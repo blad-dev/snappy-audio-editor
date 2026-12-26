@@ -41,8 +41,8 @@ def test_the_original_is_found_by_its_package_or_folder(tmp_path: Path) -> None:
 def test_what_the_user_never_changed_there_stays_as_it_was_there() -> None:
     """SPEC C56: Play goes on repeating, and no graph shows by itself. Anki stores a setting only once it is saved."""
     defaults = {"repeat": False, "graph": True, "speed": 1.5, "size": 1.0, "buttons": ["ours"], "_config_version": 3}
-    original = {"repeat": True, "graph": False, "speed": 1.2, "size": 2.0, "buttons": ["theirs"], "_config_version": 2}
-    original["gone"] = 1
+    original = {"_config_version": 2, "buttons": ["theirs"], "gone": 1}  # first: what is passed over ends nothing
+    original |= {"repeat": True, "graph": False, "speed": 1.2, "size": 2.0}
     ours = {**defaults, "speed": 1.7}  # changed here before the import
     config = imports.merged_config({"graph": True}, ours, defaults, original)
     assert config == {**ours, "repeat": True, "size": 2.0}
@@ -298,7 +298,7 @@ def test_presets_and_rules_made_here_since_stay_beside_the_originals() -> None:
     assert ours["audio_processing_presets"][1]["name"] == "Same name"
 
 
-def test_what_needs_the_originals_de_reverb_stays_there() -> None:
+def test_what_needs_the_originals_de_reverb_stays_there(caplog: pytest.LogCaptureFixture) -> None:
     """Its 1.9 release candidates have that function, this add-on has not. One such preset hid all the others, and one
     such rule kept Settings from being saved."""
     [shipped] = OURS["audio_processing_presets"]
@@ -337,3 +337,5 @@ def test_what_needs_the_originals_de_reverb_stays_there() -> None:
     shown: dict[str, Any] = {**settings_config(config)}
     assert checked(shown) == shown, "Settings could not save what was imported"
     assert len(theirs["audio_processing_presets"]) == 2
+    told = ["not imported, unknown functions: ['Less room']", "not imported, unknown functions: ['dry', 'room']"]
+    assert [record.getMessage() for record in caplog.records] == told
