@@ -81,6 +81,9 @@ export class NotePage {
   private held: (() => unknown)[] | null = null; // what the keys pressed while the page exchanges the note will do
   private typedNow = false; // among them is one that changes the text
   private moved = false; // the caret may have moved by itself since the last of them
+  private where: Element | null = null; // what had the focus then
+  private caret: Back | null = null; // to where it was before the first of them
+  private releasing = false; // it is we who move the caret
   private exchange: Promise<void> | null = null;
   private saving = false; // it is we who call saveNow
   private silent = false; // the next "saved" of Anki's page is about our save
@@ -137,11 +140,12 @@ export class NotePage {
   /** After each save Anki's page reads the note anew, over what was typed meanwhile, and puts the caret at the field's
    * end. So the keys pressed during ``work``, which saves, take effect after it, from where the caret was. */
   private async holding(work: () => Promise<void>): Promise<void> {
-    const caret = keepCaret();
+    this.caret = keepCaret();
     this.held = [];
     this.typedNow = this.moved = false;
+    this.where = document.activeElement;
     let released: Promise<void> | null = null;
-    const release = (): Promise<void> => (released ??= this.release(caret));
+    const release = (): Promise<void> => (released ??= this.release());
     let free = (): void => undefined;
     this.exchange = new Promise((done) => (free = done));
     const limit = setTimeout(() => void release().finally(free), HOLD_MS);
@@ -153,21 +157,32 @@ export class NotePage {
     }
   }
 
-  private async release(caret: Back | null): Promise<void> {
+  private async release(): Promise<void> {
     const held = this.held!;
     try {
-      if (held.length) caret?.(true);
-      else if (!this.moved) caret?.(false);
-      if (held.length && this.moved) held.push(this.place());
-      for (let key; (key = held.shift()); ) await key(); // more can come meanwhile
+      if (this.strayed()) held.push(this.place());
+      else if (!held.length) this.caret?.(false);
+      this.releasing = true;
+      for (let key; (key = held.shift()); ) {
+        const placed = key();
+        // More can come meanwhile. Not between two letters: Anki's page could move the caret there.
+        if (placed instanceof Promise) await placed;
+      }
     } finally {
+      this.releasing = false;
       this.held = this.exchange = null; // whatever fails, the keys are free
     }
+  }
+
+  /** Not where the last key was: the user has clicked, or Anki or another add-on has moved the focus. */
+  private strayed(): boolean {
+    return this.moved || (!this.releasing && document.activeElement !== this.where);
   }
 
   /** Back to where the user has gone by themselves; Anki takes what was typed in the field before a moment later. */
   private place(): () => Promise<void> {
     this.moved = false;
+    this.where = document.activeElement;
     const back = keepPlace();
     return () => new Promise((done) => setTimeout(() => done(back())));
   }
@@ -194,7 +209,8 @@ export class NotePage {
   private hold(event: Event, key: () => void, types: boolean): void {
     event.preventDefault();
     event.stopImmediatePropagation();
-    if (this.moved) this.held!.push(this.place());
+    if (this.strayed()) this.held!.push(this.place());
+    else if (!this.held!.length && !this.releasing) this.held!.push(() => this.caret?.(true));
     this.typedNow ||= types;
     this.held!.push(key);
   }
@@ -208,8 +224,12 @@ export class NotePage {
 
   /** What we cannot do later is left to the page, but not between what was typed before and after it. */
   private pass(event: Event): void {
-    if (this.typedNow && event.type !== "pointerdown") this.hold(event, () => undefined, false);
-    else this.moved = true;
+    if (this.typedNow && !event.type.startsWith("pointer")) this.hold(event, () => undefined, false);
+    else {
+      this.moved = true;
+      // At once: Anki's page puts the caret at the field's end when it has read the note.
+      setTimeout(() => this.held && this.moved && this.held.push(this.place()));
+    }
   }
 
   /** A click, or a key that types nothing. */
@@ -332,7 +352,7 @@ export function start(page: AnkiPage & { __snappyN?: NotePage; bridgeCommand?: T
   notes.look();
   document.addEventListener("input", () => notes.typed(), true);
   document.addEventListener("beforeinput", (event) => notes.input(event), true);
-  for (const type of ["keydown", "pointerdown"]) document.addEventListener(type, (event) => notes.other(event), true);
+  for (const type of ["keydown", "pointerdown", "pointerup"]) document.addEventListener(type, (event) => notes.other(event), true);
   setInterval(() => document.hidden || notes.look(), LOOK_MS);
 }
 

@@ -21,6 +21,7 @@ from tests.e2e.browser_helpers import close_browser, open_browser, select_one
 from tests.e2e.conftest import import_runtime_addon_module
 from tests.e2e.editor_helpers import (
     EditorTestParent,
+    activate,
     basic_audio_note,
     button_selector,
     sound_filename,
@@ -693,6 +694,67 @@ def test_a_click_into_another_field_while_an_edit_is_stored(anki_mw, new_editor)
         lambda: stored(anki_mw, note)[0].startswith("ZPrompt "), timeout=5.0, message="not where clicked"
     )
     assert "__aqe_" in stored(anki_mw, note)[0]
+
+
+@pytest.mark.parametrize("keys", ["", "abc"])
+def test_a_click_while_an_edit_is_stored_stays_where_it_was(anki_mw, new_editor, keys: str) -> None:
+    """Also when nothing is typed after it before the edit is stored: Anki's page puts the caret at the field's end."""
+    name, words = tone(anki_mw, "new_editor_click_last.wav"), "one two three four five six seven " * 12
+    note = basic_audio_note(anki_mw, name)
+    note["Front"] = f"[sound:{name}] {words}."
+    anki_mw.col.update_note(note)
+    configure(anki_mw)
+    new_editor.set_note(note)
+    wait_for_single_controls(new_editor, name, timeout=15.0)
+    type_into_field(new_editor, "word", 1)
+    page = QApplication.focusWidget()
+    begin_exchange(new_editor, 700)
+    QTest.keyClicks(page, keys)
+    trusted_pointer_to_selector(new_editor.web, '.field-container[data-index="0"] .rich-text-input', click=True)
+    selection = "document.activeElement?.shadowRoot?.getSelection()"
+    clicked = f"[{selection}?.focusNode?.length - {selection}?.focusOffset, Array.isArray(__snappyN.held)]"
+    from_end, held = wait_for_js_condition(new_editor.web, clicked, lambda found: bool(found[0]))
+    assert held, "the click came too late"
+    assert 1 < from_end < len(words), "the click is not among the words"
+    all_is_written(new_editor)
+    a_moment(0.1)
+    QTest.keyClicks(page, "Z")
+    with suppress(TimeoutError):
+        wait_for_condition(lambda: "Z" in stored(anki_mw, note)[0], timeout=5.0)
+    front, back = stored(anki_mw, note)
+    text = f"{words}."
+    assert front.partition("] ")[2] == f"{text[:-from_end]}Z{text[-from_end:]}"
+    assert "__aqe_" in front
+    assert back == f"word{keys}"
+
+
+@pytest.mark.parametrize("wait", [0, 100, 250])
+@pytest.mark.parametrize("goal", [0, 1])
+@pytest.mark.parametrize("first", [None, 0, 1])
+def test_the_field_that_a_script_goes_to_gets_the_keys(anki_mw, new_editor, first, goal: int, wait: int) -> None:
+    """Anki itself, or another add-on, moves the focus while an edit is stored: no click and no key of the user's."""
+    names = [tone(anki_mw, f"new_editor_goes_{first}_{goal}_{wait}_{side}.wav") for side in ("front", "back")]
+    note = basic_audio_note(anki_mw, names[0])
+    note["Back"] = f"Back [sound:{names[1]}]"
+    anki_mw.col.update_note(note)
+    configure(anki_mw)
+    new_editor.set_note(note)
+    wait_for_js_condition(new_editor.web, SOURCES, lambda found: found == names, timeout=15.0)
+    activate(new_editor)
+    if first is not None:
+        run_js(new_editor.web, f"focusField({first})")
+        a_moment()
+    begin_exchange(new_editor)
+    QTest.qWait(wait)
+    run_js(new_editor.web, f"focusField({goal})")
+    a_moment(0.03)  # no hand is faster; Anki's page alone loses what comes in the same moment
+    QTest.keyClicks(QApplication.focusWidget(), "ab")
+    all_is_written(new_editor)
+    with suppress(TimeoutError):
+        wait_for_condition(lambda: stored(anki_mw, note)[goal].endswith("]ab"), timeout=5.0)
+    fields = stored(anki_mw, note)
+    assert fields[goal].endswith("]ab")
+    assert fields[1 - goal].endswith(".wav]")
 
 
 @pytest.mark.parametrize("html", [False, True])
