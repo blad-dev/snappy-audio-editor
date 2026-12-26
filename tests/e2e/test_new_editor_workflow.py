@@ -274,6 +274,11 @@ def test_what_is_typed_while_an_edit_is_on_its_way_stays(anki_mw, new_editor) ->
 def test_what_is_typed_on_and_on_beside_an_edit_stays(anki_mw, new_editor, ord_: int, pause: int, slow: bool) -> None:
     """Anki's page reads the note anew after each save, over what was typed since, and an edit's text was made before
     it: letters in the middle were gone, in the sound's own field all of them."""
+    tries = (typed_beside_an_edit(anki_mw, new_editor, ord_, pause, slow) for _ in range(3))
+    assert any(tries), "no try without a pause in which Anki itself loses letters"
+
+
+def typed_beside_an_edit(anki_mw, new_editor, ord_: int, pause: int, slow: bool) -> bool:
     name = tone(anki_mw, "new_editor_typist.wav")
     note = basic_audio_note(anki_mw, name)
     configure(anki_mw)
@@ -283,6 +288,11 @@ def test_what_is_typed_on_and_on_beside_an_edit_stays(anki_mw, new_editor, ord_:
         run_js(new_editor.web, SLOW_NOTE)
     sound = f"[sound:{name}] " if ord_ == 0 else ""
     type_into_field(new_editor, f"{sound}a", ord_)  # over what was there
+    run_js(
+        new_editor.web,
+        "window.longest = 0; { let last = performance.now(); document.addEventListener('input', () => {"
+        " const now = performance.now(); longest = Math.max(longest, now - last); last = now; }, true) }",
+    )
     run_js(new_editor.web, "document.querySelector('[data-sae-command=slower]').click()")
     QTest.qWait(pause)  # the hand goes back to the keys
     text = "abcdefghijklmnopqrstuvwxyz0123456789"
@@ -299,7 +309,15 @@ def test_what_is_typed_on_and_on_beside_an_edit_stays(anki_mw, new_editor, ord_:
         before, _, typed = stored(anki_mw, note)[ord_].rpartition("] ")
         return typed == text and ("__aqe_" in before) == (ord_ == 0)
 
-    wait_for_condition(all_there, timeout=5.0, message="letters are gone")
+    try:
+        wait_for_condition(all_there, timeout=5.0, message="letters are gone")
+    except TimeoutError:
+        # After a pause of 0.55 s Anki's page stores the field and reads it anew over the next letters, with or without
+        # an edit (26.11). A slow runner can stretch a pause of ours to that: then this try says nothing about us.
+        if wait_for_js_condition(new_editor.web, "[longest]")[0] < 530:
+            raise
+        return False
+    return True
 
 
 def test_the_next_note_gets_its_own_toolbar(anki_mw, new_editor) -> None:
@@ -778,6 +796,12 @@ def test_tab_among_the_held_letters_goes_where_it_always_goes(anki_mw, add_windo
     assert wait_for_js_condition(editor.web, AT) == alone
 
 
+WORD_BACK = (
+    Qt.Key.Key_Backspace,
+    Qt.KeyboardModifier.AltModifier if sys.platform == "darwin" else Qt.KeyboardModifier.ControlModifier,
+)
+
+
 def into_the_tags(editor) -> QWidget:
     run_js(editor.web, "document.querySelector('.tag-add-button').click()")
     wait_for_js_condition(editor.web, AT, lambda at: "tag-input" in at, timeout=5.0)
@@ -836,6 +860,47 @@ def test_a_tag_typed_while_an_edit_comes_stays_one_tag(anki_mw, request, where: 
     assert sorted(anki_mw.col.get_note(note.id).tags) == ["abcdefghijklxyz", "verb"]
 
 
+ADD_TAG = "document.querySelector('.tag-add-button')"
+VERB = "[...document.querySelectorAll('.tag-editor .tag')].find((tag) => tag.innerText.trim() === 'verb')"
+
+
+def click_on(editor, element: str) -> None:
+    box = f"(() => {{ const at = {element}.getBoundingClientRect(); return [at.x, at.y, at.width, at.height] }})()"
+    left, top, width, height = wait_for_js_condition(editor.web, box)
+    x, y = left + width / 3, top + height / 2
+    zoom = editor.web.zoomFactor()
+    page = editor.web.focusProxy()
+    QTest.mouseClick(page, Qt.MouseButton.LeftButton, pos=QPoint(int(x * zoom), int(y * zoom)))
+
+
+@pytest.mark.parametrize("wait", [0, 60, 120])
+@pytest.mark.parametrize("slow", [0, 150])
+@pytest.mark.parametrize(
+    ("element", "tags"),
+    [(ADD_TAG, ["abcdefghijklmnopqrst", "verb"]), (VERB, ["verbabcdefghijklmnopqrst"])],
+    ids=["a new tag", "an old tag"],
+)
+def test_a_tag_begun_while_an_edit_is_stored_stays_whole(
+    anki_mw, new_editor, element, tags, slow: int, wait: int
+) -> None:
+    """Anki's page then builds the tags of a stored note anew, under the user's hands."""
+    name = tone(anki_mw, "new_editor_tag_begun.wav")
+    configure(anki_mw)
+    note = with_a_tag(anki_mw, new_editor, name)
+    begin_exchange(new_editor, slow)
+    QTest.qWait(wait)
+    click_on(new_editor, element)
+    for letter in "abcdefghijklmnopqrst":
+        QTest.keyClicks(new_editor.web.focusProxy(), letter)
+        QTest.qWait(40)
+    a_moment()
+    run_js(new_editor.web, "document.activeElement.blur()")
+    all_is_written(new_editor)
+    a_moment(1.0)
+    assert sorted(anki_mw.col.get_note(note.id).tags) == tags
+    assert "__aqe_" in stored(anki_mw, note)[0]
+
+
 def test_a_click_on_our_buttons_ends_the_tag_as_any_other_click_does(anki_mw, new_editor) -> None:
     """They leave the focus where it is, and the edit would wait for as long."""
     name = tone(anki_mw, "new_editor_tag_click.wav")
@@ -844,11 +909,7 @@ def test_a_click_on_our_buttons_ends_the_tag_as_any_other_click_does(anki_mw, ne
     page = into_the_tags(new_editor)
     QTest.keyClicks(page, "abc")
     a_moment()
-    where = """(() => { const at = document.querySelector('[data-sae-command=slower]').getBoundingClientRect();
-        return [at.x + at.width / 2, at.y + at.height / 2] })()"""
-    x, y = wait_for_js_condition(new_editor.web, where)
-    zoom = new_editor.web.zoomFactor()
-    QTest.mouseClick(page, Qt.MouseButton.LeftButton, pos=QPoint(int(x * zoom), int(y * zoom)))
+    click_on(new_editor, "document.querySelector('[data-sae-command=slower]')")
     wait_for_condition(lambda: "__aqe_" in stored(anki_mw, note)[0], timeout=9.0, message="the edit does not come")
     assert sorted(anki_mw.col.get_note(note.id).tags) == ["abc", "verb"]
 
@@ -862,8 +923,9 @@ def test_a_click_on_our_buttons_ends_the_tag_as_any_other_click_does(anki_mw, ne
         (["ab", Qt.Key.Key_Space, "cd"], ["ab::cd", "verb"]),
         (["ab", Qt.Key.Key_Left, "c"], ["acb", "verb"]),
         (["ab", Qt.Key.Key_Left, Qt.Key.Key_Delete, "c"], ["ac", "verb"]),
+        (["ab", WORD_BACK, "cd"], ["cd", "verb"]),
     ],
-    ids=["enter", "backspace", "space", "left", "delete"],
+    ids=["enter", "backspace", "space", "left", "delete", "word"],
 )
 def test_keys_in_a_tag_while_an_edit_is_stored_do_what_they_always_do(
     anki_mw, add_window, keys, tags, ours: bool
@@ -885,7 +947,10 @@ def test_keys_in_a_tag_while_an_edit_is_stored_do_what_they_always_do(
         begin_exchange(editor, 400)
     page = into_the_tags(editor)
     for key in keys:
-        QTest.keyClicks(page, key) if isinstance(key, str) else QTest.keyClick(page, key)
+        if isinstance(key, str):
+            QTest.keyClicks(page, key)
+        else:
+            QTest.keyClick(page, *(key if isinstance(key, tuple) else (key,)))
         ours or a_moment(0.1)
     if ours:
         assert wait_for_js_condition(editor.web, "[Array.isArray(__snappyN.held)]") == [True], "the keys came too late"

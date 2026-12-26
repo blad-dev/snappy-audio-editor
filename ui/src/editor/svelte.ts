@@ -72,6 +72,13 @@ export function rebased(before: string, after: string, now: string): string | nu
 const NEW = "0"; // the id of a note that is not added yet
 /** Where a tag is being typed: whenever Anki's page saves or reads the note anew, it closes that input. */
 const tagInput = (node = document.activeElement): HTMLInputElement | null => (node?.matches(".tag-input") ? (node as HTMLInputElement) : null);
+/** Backspace or Delete; with Ctrl it takes a word. */
+function erase(selection: Selection | null, key: string, command: boolean, line: boolean): void {
+  const [direction, way] = key === "Delete" ? (["forward", "forwardDelete"] as const) : (["backward", "delete"] as const);
+  const input = tagInput();
+  if (command && (input ? input.selectionStart === input.selectionEnd : selection?.isCollapsed)) selection?.modify("extend", direction, line ? "lineboundary" : "word");
+  document.execCommand(way);
+}
 const sleep = (ms: number): Promise<void> => new Promise((done) => setTimeout(done, ms));
 
 export class NotePage {
@@ -184,24 +191,32 @@ export class NotePage {
 
   /** Not where the last key was: the user has clicked, or Anki or another add-on has moved the focus. */
   private strayed(): boolean {
-    return this.moved || (!this.releasing && document.activeElement !== this.where);
+    return this.moved || (!this.releasing && document.activeElement !== this.where && !this.rebuilt());
+  }
+
+  /** Not the user has left the tag: Anki's page builds the tags anew once it has read the note, without its input. */
+  private rebuilt(): boolean {
+    return document.activeElement === document.body && !!this.where && !this.where.isConnected && !!tagInput(this.where);
   }
 
   /** Back to where the user has gone by themselves; Anki takes what was typed in the field before a moment later. */
   private place(): () => Promise<void> {
     this.moved = false;
     this.where = document.activeElement;
-    const tag = tagInput();
+    const tag = tagInput()?.value;
     const back = keepPlace();
     return async () => {
       await sleep(0);
-      if (!tag) back();
-      else if (!tagInput()) await this.openTags();
+      if (tag === undefined) back();
+      else if (!tagInput()) await this.openTags(tag);
     };
   }
 
-  private async openTags(): Promise<void> {
-    document.querySelector<HTMLElement>(".tag-add-button")?.focus();
+  /** The tag called ``name`` again, or a new one. */
+  private async openTags(name = ""): Promise<void> {
+    const old = name && Array.from(document.querySelectorAll<HTMLElement>(".tag-editor .tag")).find((tag) => tag.innerText.trim() === name);
+    if (old) old.click();
+    else document.querySelector<HTMLElement>(".tag-add-button")?.focus();
     for (let left = 20; left > 0 && !tagInput(); left -= 1) await sleep(10);
   }
 
@@ -316,7 +331,8 @@ export class NotePage {
     if (this.ends(event) || event.type === "click") return;
     const { key = "", ctrlKey, metaKey, altKey, shiftKey, isComposing } = event as KeyboardEvent;
     const command = ctrlKey || metaKey || altKey;
-    if (isComposing || (key.length === 1 && !command && !(/[ :]/.test(key) && tagInput())) || /^(Shift|Control|Alt|Meta|CapsLock|Dead|Process|Unidentified)/.test(key)) return;
+    const rebuilt = !!this.held && this.rebuilt();
+    if (isComposing || (key.length === 1 && !command && !rebuilt && !(/[ :]/.test(key) && tagInput())) || /^(Shift|Control|Alt|Meta|CapsLock|Dead|Process|Unidentified)/.test(key)) return;
     const target = event.composedPath()[0] as HTMLElement;
     // Our buttons leave the focus where it is; a tag ends as with any other click, or the edit would wait for it.
     if (event.type === "pointerdown" && target.closest?.(".sae-controls")) tagInput()?.blur();
@@ -331,7 +347,7 @@ export class NotePage {
       // The HTML view acts on the key itself, not on what it would do to a text.
       const again = new KeyboardEvent(event.type, event as KeyboardEvent);
       this.hold(event, () => target.dispatchEvent(again), edits || command);
-    } else if (tagInput(target) && !command && key !== "Tab") {
+    } else if ((rebuilt || tagInput(target)) && key !== "Tab" && (!command || move || /^(Backspace|Delete)$/.test(key))) {
       this.hold(event, () => this.tagKey(new KeyboardEvent(event.type, event as KeyboardEvent)), true);
     } else if (move && target.isContentEditable) {
       const [direction, alone, ctrl, cmd] = move;
@@ -339,13 +355,7 @@ export class NotePage {
       this.hold(event, () => selected()?.modify(shiftKey ? "extend" : "move", direction, by), false);
     } else if (/^(Backspace|Delete)$/.test(key) && target.isContentEditable) {
       // On a Mac no "beforeinput" event tells of Backspace. With Ctrl it takes a word.
-      const [direction, way] = key === "Delete" ? (["forward", "forwardDelete"] as const) : (["backward", "delete"] as const);
-      const take = () => {
-        const selection = selected();
-        if (command && selection?.isCollapsed) selection.modify("extend", direction, metaKey ? "lineboundary" : "word");
-        document.execCommand(way);
-      };
-      this.hold(event, take, true);
+      this.hold(event, () => erase(selected(), key, command, metaKey), true);
     } else if ((ctrlKey || metaKey) && /^a$/i.test(key) && target.isContentEditable) {
       this.hold(event, () => document.execCommand("selectAll"), false);
     } else if (key === "Tab" && !command && this.held.length) {
@@ -357,15 +367,16 @@ export class NotePage {
 
   /** Anki's page acts on some keys in a tag by itself, and says a moment later whether it did. */
   private async tagKey(event: KeyboardEvent): Promise<void> {
-    const { key, shiftKey } = event;
+    const { key, shiftKey, metaKey } = event;
+    const command = event.ctrlKey || event.altKey || metaKey;
     const at = tagInput();
     if (!at) return;
     at.dispatchEvent(event);
     await sleep(0);
     if (event.defaultPrevented || !tagInput()) return;
     const move = MOVES[key];
-    if (move) document.getSelection()?.modify(shiftKey ? "extend" : "move", move[0], move[1]);
-    else if (key === "Backspace" || key === "Delete") document.execCommand(key === "Delete" ? "forwardDelete" : "delete");
+    if (move) document.getSelection()?.modify(shiftKey ? "extend" : "move", move[0], metaKey ? move[3] : command ? move[2] : move[1]);
+    else if (key === "Backspace" || key === "Delete") erase(document.getSelection(), key, command, metaKey);
     else if (key.length === 1) document.execCommand("insertText", false, key);
   }
 
