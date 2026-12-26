@@ -49,6 +49,7 @@ SOURCES = "Array.from(document.querySelectorAll('.sae-controls')).map((node) => 
 FIELDS = "(() => { try { return getNoteInfo().fields } catch { return null } })()"
 # Every answer to "what is in this note?" comes 150 ms late.
 SLOW_NOTE = """(() => { const { fetch } = window; window.fetch = async (...asked) => {
+    window.askedAt = performance.now();
     const answer = await fetch(...asked);
     if (!String(asked[0].url ?? asked[0]).endsWith('/getNote')) return answer;
     const body = await answer.arrayBuffer();
@@ -660,6 +661,8 @@ def test_the_caret_stays_where_it_was_when_an_edit_is_stored(anki_mw, new_editor
     QTest.keyClicks(QApplication.focusWidget(), "word")
     if where == "the HTML view":
         open_html_view(new_editor, "aword")
+    if slow:  # Anki stores and reads what was typed so far: alone, too, it loses what is typed in that moment
+        wait_for_js_condition(new_editor.web, "performance.now() - window.askedAt > 1200", timeout=20.0)
     page = QApplication.focusWidget()
     QTest.keyClick(page, Qt.Key.Key_Left)
     QTest.keyClick(page, Qt.Key.Key_Left)
