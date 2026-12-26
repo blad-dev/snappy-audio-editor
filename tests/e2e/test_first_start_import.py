@@ -21,6 +21,9 @@ FOLDER = "1234567890"
 SECOND = "snappy_audio_editor"
 
 
+_started: list[bool] = []
+
+
 def boxes() -> list[QMessageBox]:
     return [w for w in QApplication.topLevelWidgets() if isinstance(w, QMessageBox) and w.isVisible()]
 
@@ -29,6 +32,21 @@ def answer(text: str, button: QMessageBox.StandardButton) -> None:
     wait_for_condition(lambda: any(text in box.text() for box in boxes()), timeout=10.0, message=f"no question: {text}")
     box = next(box for box in boxes() if text in box.text())
     box.button(button).click()
+
+
+def close_all() -> None:
+    while boxes():  # a No to the first question brings the next one
+        boxes()[0].close()
+
+
+@pytest.fixture(autouse=True)
+def start_is_over(anki_mw) -> None:
+    """A second after its start the add-on looks for both by itself; at the same moment as a test, it asks twice."""
+    if not _started:
+        looked = import_runtime_addon_module(".second_copy").LOOKED
+        wait_for_condition(lambda: hasattr(anki_mw, looked), timeout=20.0, message="the add-on has not looked")
+        wait_a_little()
+        _started.append(True)
 
 
 @pytest.fixture
@@ -44,8 +62,7 @@ def original(anki_mw) -> Iterator[Path]:
     asked = import_runtime_addon_module(".first_start")._asked()
     asked.unlink(missing_ok=True)
     yield folder
-    for box in boxes():
-        box.close()
+    close_all()
     asked.unlink(missing_ok=True)
     import_runtime_addon_module(".runtime").persistent_undo().wait()  # Windows deletes no file that is being read
     shutil.rmtree(folder)
@@ -167,8 +184,7 @@ def second_copy(anki_mw) -> Iterator[Path]:
     kept.unlink(missing_ok=True)
     anki_mw.__dict__.pop(second.LOOKED, None)
     yield folder
-    for box in boxes():
-        box.close()
+    close_all()
     kept.unlink(missing_ok=True)
     anki_mw.__dict__.pop(second.LOOKED, None)
     shutil.rmtree(folder)
