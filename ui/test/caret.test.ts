@@ -1,5 +1,5 @@
 // The input with the caret shows an edit's new file, which Anki leaves out there (its next key would save the old one).
-import { beforeEach, describe, expect, it } from "vitest";
+import { afterEach, beforeEach, describe, expect, it } from "vitest";
 
 import { showSounds } from "../src/editor/caret";
 
@@ -67,6 +67,30 @@ describe("the rich text", () => {
     expect(shown("[sound:c.mp3] x [sound:c.mp3]", "[sound:c.mp3] x")).toBe("[sound:c.mp3] x ");
     expect(shown("word", "[sound:c.mp3] [sound:c.mp3]")).toBe("word"); // two at once: another text
     expect(shown("[sound:a.mp3] typed", "[sound:a.mp3] [sound:c.mp3]")).toBe("[sound:a.mp3] [sound:c.mp3] typed");
+  });
+
+  describe("in Anki's new editor", () => {
+    const page = window as { __snappyN?: unknown; getNoteInfo?: () => { id: string } };
+    const now = () => shown("[sound:a.mp3] typed", "[sound:b.mp3]");
+    beforeEach(() => void (page.__snappyN = {}));
+    afterEach(() => {
+      delete page.__snappyN;
+      delete page.getNoteInfo;
+    });
+
+    it("is left to our own script there, or Anki's page would take the new name for typing", () => {
+      page.getNoteInfo = () => ({ id: "7" });
+      expect(now()).toBe("[sound:a.mp3] typed");
+    });
+
+    it("gets the new names in a note that is not added yet, which Anki's page does not read anew", () => {
+      page.getNoteInfo = () => ({ id: "0" });
+      expect(now()).toBe("[sound:b.mp3] typed");
+    });
+
+    it("stays as it is while the page cannot tell its note", () => {
+      expect(now()).toBe("[sound:a.mp3] typed");
+    });
   });
 
   it("stays as it is with more or fewer sounds, or without the caret", () => {
