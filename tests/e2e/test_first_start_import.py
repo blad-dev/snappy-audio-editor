@@ -47,6 +47,7 @@ def original(anki_mw) -> Iterator[Path]:
     for box in boxes():
         box.close()
     asked.unlink(missing_ok=True)
+    import_runtime_addon_module(".runtime").persistent_undo().wait()  # Windows deletes no file that is being read
     shutil.rmtree(folder)
 
 

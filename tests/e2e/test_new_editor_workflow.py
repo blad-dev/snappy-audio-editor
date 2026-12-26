@@ -18,7 +18,7 @@ import pytest
 from PyQt6 import sip
 from PyQt6.QtCore import QPoint, Qt
 from PyQt6.QtTest import QTest
-from PyQt6.QtWidgets import QApplication, QWidget
+from PyQt6.QtWidgets import QWidget
 
 from tests.e2e.browser_helpers import close_browser, open_browser, select_one
 from tests.e2e.conftest import import_runtime_addon_module
@@ -27,6 +27,7 @@ from tests.e2e.editor_helpers import (
     activate,
     basic_audio_note,
     button_selector,
+    focused,
     sound_filename,
     type_into_field,
     wait_for_single_controls,
@@ -54,6 +55,7 @@ SLOW_NOTE = """(() => { const { fetch } = window; window.fetch = async (...asked
     if (!String(asked[0].url ?? asked[0]).endsWith('/getNote')) return answer;
     const body = await answer.arrayBuffer();
     await new Promise((done) => setTimeout(done, 150));
+    while (performance.now() < (window.heldUntil ?? 0)) await new Promise((done) => setTimeout(done, 10));
     (asked[1]?.signal ?? asked[0].signal)?.throwIfAborted();
     return new Response(body, { status: answer.status, headers: answer.headers }); } })()"""
 
@@ -297,11 +299,11 @@ def typed_beside_an_edit(anki_mw, new_editor, ord_: int, pause: int, slow: bool)
     QTest.qWait(pause)  # the hand goes back to the keys
     text = "abcdefghijklmnopqrstuvwxyz0123456789"
     for letter in text[1:]:
-        QTest.keyClicks(QApplication.focusWidget(), letter)
+        QTest.keyClicks(focused(), letter)
         QTest.qWait(50)
         if letter in "cfimpsv":
-            QTest.keyClicks(QApplication.focusWidget(), "!")
-            QTest.keyClick(QApplication.focusWidget(), Qt.Key.Key_Backspace)
+            QTest.keyClicks(focused(), "!")
+            QTest.keyClick(focused(), Qt.Key.Key_Backspace)
             QTest.qWait(50)
     wait_for_condition(lambda: "__aqe_" in stored(anki_mw, note)[0], timeout=15.0, message="the edit is not stored")
 
@@ -595,7 +597,9 @@ def test_triggers_run_once_the_page_has_saved(anki_mw, new_editor, monkeypatch) 
     assert ran == [("edit", "changed")]
 
 
-def an_exchange(anki_mw, editor, name: str, text: str = "word", *, html: bool = False, ms: int = 150):
+def an_exchange(
+    anki_mw, editor, name: str, text: str = "word", *, html: bool = False, ms: int = 150, wait: bool = False
+):
     """``text`` in the back field, and an edit that is just being stored, on a slow page: the note, where keys go."""
     note = basic_audio_note(anki_mw, tone(anki_mw, name))
     configure(anki_mw)
@@ -604,8 +608,8 @@ def an_exchange(anki_mw, editor, name: str, text: str = "word", *, html: bool = 
     type_into_field(editor, text, 1)
     if html:
         open_html_view(editor, text)
-    begin_exchange(editor, ms)
-    return note, QApplication.focusWidget()
+    begin_exchange(editor, ms, wait=wait)
+    return note, focused()
 
 
 def open_html_view(editor, text: str, ord_: int = 1) -> None:
@@ -618,8 +622,11 @@ def open_html_view(editor, text: str, ord_: int = 1) -> None:
     a_moment()
 
 
-def begin_exchange(editor, ms: int = 150) -> None:
+def begin_exchange(editor, ms: int = 150, *, wait: bool = False) -> None:
+    """``wait``: it goes on only when ``they_were_held``, however slowly the keys come (we hold them for 3 s)."""
     run_js(editor.web, SLOW_NOTE.replace("150", str(ms)))
+    if wait:
+        run_js(editor.web, "window.heldUntil = performance.now() + 2500")
     count = "{ const save = window.saveNow; window.saveNow = (...a) => (saving++, save(...a)); }"
     run_js(editor.web, f"window.saving = 0; {count}")
     run_js(editor.web, "document.querySelector('[data-sae-command=slower]').click()")
@@ -640,7 +647,7 @@ def test_keys_pressed_while_an_edit_is_stored_stay_when_the_user_goes_on(anki_mw
         type_into_field(browser.editor, "word", 1)
         begin_exchange(browser.editor)
         QTest.qWait(late)
-        QTest.keyClicks(QApplication.focusWidget(), "abc")
+        QTest.keyClicks(focused(), "abc")
         if how == "next note":
             select_one(browser, following.card_ids()[0])
             wait_for_single_controls(browser.editor, other, timeout=15.0)
@@ -650,12 +657,18 @@ def test_keys_pressed_while_an_edit_is_stored_stay_when_the_user_goes_on(anki_mw
     assert stored(anki_mw, following)[1] == "Back"
 
 
+def they_were_held(editor) -> None:
+    held = wait_for_js_condition(editor.web, "[Array.isArray(__snappyN.held)]")
+    run_js(editor.web, "window.heldUntil = 0")
+    assert held == [True], "the keys came too late"
+
+
 def type_on_until_the_edit_waits(editor) -> str:
     """A letter each 150 ms: an edit is stored only when the user pauses. Then two letters more."""
     note, typed = getattr(editor, import_runtime_addon_module(".new_editor").ATTRIBUTE), ""
     more = 2
     while more and len(typed) < 100:
-        QTest.keyClicks(QApplication.focusWidget(), "x")
+        QTest.keyClicks(focused(), "x")
         typed += "x"
         QTest.qWait(150)
         more -= bool(note._writes)
@@ -704,12 +717,15 @@ def test_a_note_is_added_with_the_edit_that_is_on_its_way(anki_mw, add_window, w
     if when == "it is being stored":
         begin_exchange(editor)
         typed = "xyz"
-        QTest.keyClicks(QApplication.focusWidget(), typed)
+        QTest.keyClicks(focused(), typed)
+        # Before, the sound is still being made: Add takes the old one then, as in Anki's other editor.
+        ours = getattr(editor, import_runtime_addon_module(".new_editor").ATTRIBUTE)
+        wait_for_condition(lambda: ours._writes > 0, timeout=10.0, message="Python has written nothing")
     else:
         run_js(editor.web, "document.querySelector('[data-sae-command=slower]').click()")
         typed = type_on_until_the_edit_waits(editor)
     if how == "key":
-        QTest.keyClick(QApplication.focusWidget(), Qt.Key.Key_Return, Qt.KeyboardModifier.ControlModifier)
+        QTest.keyClick(focused(), Qt.Key.Key_Return, Qt.KeyboardModifier.ControlModifier)
     else:
         run_js(editor.web, ADD)
     wait_for_condition(lambda: anki_mw.col.note_count() == before + 1, timeout=10.0, message="Anki added no note")
@@ -734,7 +750,9 @@ def test_a_note_is_added_with_the_edit_that_is_on_its_way(anki_mw, add_window, w
 )
 def test_commands_keep_their_order_among_the_held_letters(anki_mw, new_editor, keys, expected: str, html: bool) -> None:
     """They were dropped, and the letters after them came out in the wrong place."""
-    note, page = an_exchange(anki_mw, new_editor, f"new_editor_commands_{html}.wav", "one two", html=html)
+    if sys.platform == "win32" and "WordDelete" in keys and not html:
+        expected = "Ztwoa"  # Chromium takes the space after the word there, too
+    note, page = an_exchange(anki_mw, new_editor, f"new_editor_commands_{html}.wav", "one two", html=html, wait=True)
     word = Qt.KeyboardModifier.AltModifier if sys.platform == "darwin" else Qt.KeyboardModifier.ControlModifier
     named = {
         "All": (Qt.Key.Key_A, Qt.KeyboardModifier.ControlModifier),
@@ -742,15 +760,28 @@ def test_commands_keep_their_order_among_the_held_letters(anki_mw, new_editor, k
         "WordBack": (Qt.Key.Key_Backspace, word),
         "WordDelete": (Qt.Key.Key_Delete, word),
     }
-    for key in keys:
-        QTest.keyClick(page, *named[key]) if key in named else QTest.keyClicks(page, key)
-    assert wait_for_js_condition(new_editor.web, "[Array.isArray(__snappyN.held)]") == [True], "the keys came too late"
+
+    def press(pause: float) -> None:
+        for key in keys:
+            QTest.keyClick(page, *named[key]) if key in named else QTest.keyClicks(page, key)
+            if pause:
+                a_moment(pause)
+
+    press(0)
+    they_were_held(new_editor)
     all_is_written(new_editor)
     with suppress(TimeoutError):
         wait_for_condition(
             lambda: stored(anki_mw, note)[1].replace("&nbsp;", " ").strip() == expected.strip(), timeout=5.0
         )
     assert stored(anki_mw, note)[1].replace("&nbsp;", " ").strip() == expected.strip()
+
+    if html:
+        return
+    type_into_field(new_editor, "one two", 1)  # the same keys while nothing is stored
+    press(0.1)
+    alone = wait_for_js_condition(new_editor.web, FIELDS)[1]
+    assert alone.replace("&nbsp;", " ").replace("\xa0", " ").strip() == expected.strip()
 
 
 # What has the focus: its field and what it is.
@@ -779,15 +810,15 @@ def test_tab_among_the_held_letters_goes_where_it_always_goes(anki_mw, add_windo
         a_moment()
 
     go()
-    QTest.keyClick(QApplication.focusWidget(), *tab)
+    QTest.keyClick(focused(), *tab)
     a_moment()
     alone = wait_for_js_condition(editor.web, AT)
     go()
-    begin_exchange(editor, 400)
+    begin_exchange(editor, 400, wait=True)
     a_moment(0.05)
-    QTest.keyClicks(QApplication.focusWidget(), "a")
-    QTest.keyClick(QApplication.focusWidget(), *tab)
-    assert wait_for_js_condition(editor.web, "[Array.isArray(__snappyN.held)]") == [True], "the keys came too late"
+    QTest.keyClicks(focused(), "a")
+    QTest.keyClick(focused(), *tab)
+    they_were_held(editor)
     # Not until all is written: what is still to be done waits as long as the user is in the tags.
     wait_for_js_condition(editor.web, "[Array.isArray(__snappyN.held)]", lambda held: not held[0], timeout=10.0)
     a_moment()
@@ -805,7 +836,7 @@ WORD_BACK = (
 def into_the_tags(editor) -> QWidget:
     run_js(editor.web, "document.querySelector('.tag-add-button').click()")
     wait_for_js_condition(editor.web, AT, lambda at: "tag-input" in at, timeout=5.0)
-    return QApplication.focusWidget()
+    return focused()
 
 
 def with_a_tag(anki_mw, editor, name: str):
@@ -944,7 +975,7 @@ def test_keys_in_a_tag_while_an_edit_is_stored_do_what_they_always_do(
     run_js(editor.web, "focusField(1)")
     a_moment()
     if ours:
-        begin_exchange(editor, 400)
+        begin_exchange(editor, 400, wait=True)
     page = into_the_tags(editor)
     for key in keys:
         if isinstance(key, str):
@@ -953,7 +984,7 @@ def test_keys_in_a_tag_while_an_edit_is_stored_do_what_they_always_do(
             QTest.keyClick(page, *(key if isinstance(key, tuple) else (key,)))
         ours or a_moment(0.1)
     if ours:
-        assert wait_for_js_condition(editor.web, "[Array.isArray(__snappyN.held)]") == [True], "the keys came too late"
+        they_were_held(editor)
     a_moment(1.0)
     added = add(anki_mw, editor)
     assert sorted(added.tags) == tags
@@ -973,12 +1004,13 @@ def test_the_window_of_the_current_card_closes_with_the_edit_stored(anki_mw, whe
         editor = window.editor
         wait_for_single_controls(editor, name, timeout=15.0)
         a_moment(1.0)
-        run_js(editor.web, "focusField(1)")  # nothing typed yet: after each save Anki goes to the first field here
+        activate(editor)
+        run_js(editor.web, "focusField(1)")
         a_moment(1.0)
         if when == "it is being stored":
             begin_exchange(editor)
             typed = "xyz"
-            QTest.keyClicks(QApplication.focusWidget(), typed)
+            QTest.keyClicks(focused(), typed)
         else:
             run_js(editor.web, "document.querySelector('[data-sae-command=slower]').click()")
             typed = type_on_until_the_edit_waits(editor)
@@ -993,7 +1025,17 @@ def test_the_window_of_the_current_card_closes_with_the_edit_stored(anki_mw, whe
     finally:
         anki_mw.reviewer.card = None
     wait_for_condition(lambda: "__aqe_" in stored(anki_mw, note)[0], timeout=5.0, message="the edit is gone")
-    wait_for_condition(lambda: stored(anki_mw, note)[1] == f"Back{typed}", timeout=5.0, message="letters are gone")
+
+    # After each save Anki's page goes to the first field of this window, without us too: on a slow machine the user is
+    # still typing then, and the rest goes there.
+    def all_there() -> bool:
+        first, second = stored(anki_mw, note)
+        rest = first.partition("]")[2]
+        return second.startswith("Back") and second.removeprefix("Back") + rest == typed
+
+    with suppress(TimeoutError):
+        wait_for_condition(all_there, timeout=5.0)
+    assert all_there(), stored(anki_mw, note)
 
 
 def test_keys_pressed_in_the_html_view_while_an_edit_is_stored_keep_their_order(anki_mw, new_editor) -> None:
@@ -1021,13 +1063,13 @@ def test_the_caret_stays_where_it_was_when_an_edit_is_stored(anki_mw, new_editor
     ord_ = 0 if where == "the sound's field" else 1
     type_into_field(new_editor, f"[sound:{name}]" if ord_ == 0 else "a", ord_)
     if where == "a second line":
-        QTest.keyClick(QApplication.focusWidget(), Qt.Key.Key_Return)
-    QTest.keyClicks(QApplication.focusWidget(), "word")
+        QTest.keyClick(focused(), Qt.Key.Key_Return)
+    QTest.keyClicks(focused(), "word")
     if where == "the HTML view":
         open_html_view(new_editor, "aword")
     if slow:  # Anki stores and reads what was typed so far: alone, too, it loses what is typed in that moment
         wait_for_js_condition(new_editor.web, "performance.now() - window.askedAt > 1200", timeout=20.0)
-    page = QApplication.focusWidget()
+    page = focused()
     QTest.keyClick(page, Qt.Key.Key_Left)
     QTest.keyClick(page, Qt.Key.Key_Left)
     QTest.keyClicks(page, "1")
@@ -1052,10 +1094,10 @@ def test_keys_pressed_while_an_edit_is_stored_keep_their_order(anki_mw, new_edit
 
 
 def test_a_click_into_another_field_while_an_edit_is_stored(anki_mw, new_editor) -> None:
-    note, page = an_exchange(anki_mw, new_editor, "new_editor_click.wav", ms=700)
+    note, page = an_exchange(anki_mw, new_editor, "new_editor_click.wav", ms=700, wait=True)
     QTest.keyClicks(page, "abc")
     trusted_pointer_to_selector(new_editor.web, '.field-container[data-index="0"] .rich-text-input', click=True)
-    assert wait_for_js_condition(new_editor.web, "[Array.isArray(__snappyN.held)]") == [True], "the click came too late"
+    they_were_held(new_editor)
     QTest.keyClick(page, Qt.Key.Key_Home)
     QTest.keyClicks(page, "Z")
     wait_for_condition(lambda: "__aqe_" in stored(anki_mw, note)[0], timeout=15.0, message="the edit is not stored")
@@ -1077,13 +1119,14 @@ def test_a_click_while_an_edit_is_stored_stays_where_it_was(anki_mw, new_editor,
     new_editor.set_note(note)
     wait_for_single_controls(new_editor, name, timeout=15.0)
     type_into_field(new_editor, "word", 1)
-    page = QApplication.focusWidget()
-    begin_exchange(new_editor, 700)
+    page = focused()
+    begin_exchange(new_editor, 700, wait=True)
     QTest.keyClicks(page, keys)
     trusted_pointer_to_selector(new_editor.web, '.field-container[data-index="0"] .rich-text-input', click=True)
     selection = "document.activeElement?.shadowRoot?.getSelection()"
     clicked = f"[{selection}?.focusNode?.length - {selection}?.focusOffset, Array.isArray(__snappyN.held)]"
     from_end, held = wait_for_js_condition(new_editor.web, clicked, lambda found: bool(found[0]))
+    run_js(new_editor.web, "window.heldUntil = 0")
     assert held, "the click came too late"
     assert 1 < from_end < len(words), "the click is not among the words"
     all_is_written(new_editor)
@@ -1130,7 +1173,7 @@ def test_the_field_with_the_caret_gets_the_new_sound_from_the_exchange_alone(ank
     all_is_written(editor)
     before = wait_for_js_condition(editor.web, "window.before", bool)[0].replace("\xa0", " ").replace("&nbsp;", " ")
     assert before == f"[sound:{name}] a" or window == "add_window"  # there Anki shows it only without the caret
-    QTest.keyClicks(QApplication.focusWidget(), "b")
+    QTest.keyClicks(focused(), "b")
     a_moment(1.0)
     text = wait_for_js_condition(editor.web, seen, bool).replace("\xa0", " ").replace("&nbsp;", " ")
     assert re.fullmatch(r"\[sound:new_editor_seen__aqe_\w+\.wav\] ab", text)
@@ -1138,7 +1181,7 @@ def test_the_field_with_the_caret_gets_the_new_sound_from_the_exchange_alone(ank
 
 def test_backspace_waits_for_the_letters_before_it_on_a_mac_too(anki_mw, new_editor) -> None:
     """There Chromium sends no "beforeinput" for it: it overtook the held letters, and took away another one."""
-    note, page = an_exchange(anki_mw, new_editor, "new_editor_backspace.wav", ms=400)
+    note, page = an_exchange(anki_mw, new_editor, "new_editor_backspace.wav", ms=400, wait=True)
     hide = "(event) => event.inputType.startsWith('delete') && event.stopImmediatePropagation()"
     run_js(new_editor.web, f"window.addEventListener('beforeinput', {hide}, true)")
     a_moment(0.05)
@@ -1147,7 +1190,7 @@ def test_backspace_waits_for_the_letters_before_it_on_a_mac_too(anki_mw, new_edi
     QTest.keyClicks(page, "def")
     QTest.keyClick(page, Qt.Key.Key_Left)
     QTest.keyClick(page, Qt.Key.Key_Delete)
-    assert wait_for_js_condition(new_editor.web, "[Array.isArray(__snappyN.held)]") == [True], "the keys came too late"
+    they_were_held(new_editor)
     all_is_written(new_editor)
     with suppress(TimeoutError):
         wait_for_condition(lambda: stored(anki_mw, note)[1] == "wordabcde", timeout=5.0)
@@ -1176,7 +1219,7 @@ def test_the_field_that_a_script_goes_to_gets_the_keys(anki_mw, new_editor, firs
     there = "document.activeElement.closest('.field-container')?.dataset.index"
     wait_for_js_condition(new_editor.web, there, lambda at: at == str(goal))  # Anki alone loses what comes before
     a_moment(0.03)
-    QTest.keyClicks(QApplication.focusWidget(), "ab")
+    QTest.keyClicks(focused(), "ab")
     all_is_written(new_editor)
     with suppress(TimeoutError):
         wait_for_condition(lambda: stored(anki_mw, note)[goal].endswith("]ab"), timeout=5.0)

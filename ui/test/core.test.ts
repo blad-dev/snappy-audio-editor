@@ -609,6 +609,7 @@ describe("Playback (F-PLY-01..03, F-TB-06)", () => {
   });
 
   describe("a card was opened (SPEC C57)", () => {
+    afterEach(() => void vi.useRealTimers());
     const wait = (ms: number) => new Promise((resolve) => setTimeout(resolve, ms));
     const open = (runtime: Runtime, note: string, files: string[][], more = {}) =>
       runtime.mount({ note, fields: files.map((each, ord) => ({ ord, files: each })), play: { repeat: true, pause: 0 }, hear: true, test: true, ...more });
@@ -652,15 +653,16 @@ describe("Playback (F-PLY-01..03, F-TB-06)", () => {
     it("a card the user only passes by is silent, and the next one stops the one before", async () => {
       const { calls } = fakeAudio();
       const runtime = await loadRuntime();
+      vi.useFakeTimers({ toFake: ["setTimeout", "clearTimeout"] }); // a slow machine takes longer than 20 ms for them
       open(runtime, "n1", [["a.mp3"], ["b.mp3"]]);
-      await wait(20);
+      await vi.advanceTimersByTimeAsync(20);
       open(runtime, "n2", [["c.mp3"], ["d.mp3"]]);
-      await wait(70);
+      await vi.advanceTimersByTimeAsync(70);
       expect(calls).toEqual(["play c.mp3 at 0"]);
       const before = audio(0);
       open(runtime, "n3", [["e.mp3"], ["f.mp3"]]);
       expect(before.paused).toBe(true);
-      await wait(70);
+      await vi.advanceTimersByTimeAsync(70);
       expect(calls.filter((call) => call.startsWith("play"))).toEqual(["play c.mp3 at 0", "play e.mp3 at 0"]);
     });
 

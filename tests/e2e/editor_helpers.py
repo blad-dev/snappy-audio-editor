@@ -130,18 +130,24 @@ def activate(editor) -> None:
     wait_for_js_condition(editor.web, "document.hasFocus()", bool)
 
 
+def focused() -> QWidget:
+    """What gets the keys. Without it Qt would end the whole run, and say nothing."""
+    from PyQt6.QtWidgets import QApplication
+
+    widget = QApplication.focusWidget()
+    assert widget is not None, "no window has the focus: call activate(editor) first"
+    return widget
+
+
 def press_shortcut(editor, key: str) -> None:
     """Press Ctrl+Shift with the letter or ``Space``, wherever the focus is; on a Mac with the letter it has there."""
     from PyQt6.QtCore import Qt
     from PyQt6.QtTest import QTest
-    from PyQt6.QtWidgets import QApplication
 
     if sys.platform == "darwin":
         key = {"Z": "J", "Y": "K", "K": "E", "W": "U"}.get(key, key)
     held = Qt.KeyboardModifier.ControlModifier | Qt.KeyboardModifier.ShiftModifier
-    focused = QApplication.focusWidget()
-    assert focused is not None, "no window has the focus: call activate(editor) first"  # Qt would end the whole run
-    QTest.keyClick(focused, getattr(Qt.Key, f"Key_{key}"), held)
+    QTest.keyClick(focused(), getattr(Qt.Key, f"Key_{key}"), held)
 
 
 def type_into_field(editor, text: str, ord_: int = 0, *, leave: bool = False) -> None:
