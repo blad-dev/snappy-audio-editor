@@ -806,7 +806,9 @@ def test_the_field_that_a_script_goes_to_gets_the_keys(anki_mw, new_editor, firs
     begin_exchange(new_editor)
     QTest.qWait(wait)
     run_js(new_editor.web, f"focusField({goal})")
-    a_moment(0.03)  # no hand is faster; Anki's page alone loses what comes in the same moment
+    there = "document.activeElement.closest('.field-container')?.dataset.index"
+    wait_for_js_condition(new_editor.web, there, lambda at: at == str(goal))  # Anki alone loses what comes before
+    a_moment(0.03)
     QTest.keyClicks(QApplication.focusWidget(), "ab")
     all_is_written(new_editor)
     with suppress(TimeoutError):

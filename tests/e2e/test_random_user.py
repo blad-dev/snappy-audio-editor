@@ -298,6 +298,8 @@ class User:
             page = {each["ord"]: each["source"] for each in shown if each["source"]}
             fields = [re.findall(r"\[sound:([^\]]+)\]", field) for field in self.fields]
             files = {ord_: [fs.current_filename for fs in every] for ord_, every in session.fields.items()}
+            if self.shown.note is None:
+                return False  # the page is just reading another note
             return (
                 not any(each["busy"] == "true" for each in shown)
                 and all(page.get(ord_, "") in ([*names] or [""]) for ord_, names in enumerate(fields))
