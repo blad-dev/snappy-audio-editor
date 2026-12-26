@@ -735,20 +735,108 @@ def test_commands_keep_their_order_among_the_held_letters(anki_mw, new_editor, k
     assert stored(anki_mw, note)[1].replace("&nbsp;", " ").strip() == expected.strip()
 
 
-def test_tab_takes_the_held_letters_after_it_to_the_next_field(anki_mw, new_editor) -> None:
-    note, _page = an_exchange(anki_mw, new_editor, "new_editor_tab.wav")
-    run_js(new_editor.web, "focusField(0)")
+# What has the focus: its field and what it is.
+AT = """(() => { const at = document.activeElement; return [at.closest('.field-container')?.dataset.index ?? '',
+    at.tagName, at.className, at.dataset.saeCommand ?? ''].join(' ') })()"""
+
+
+@pytest.mark.parametrize("back", [False, True])
+@pytest.mark.parametrize("where", ["the sound's field", "the last field", "a field with its HTML view"])
+def test_tab_among_the_held_letters_goes_where_it_always_goes(anki_mw, add_window, where: str, back: bool) -> None:
+    name = tone(anki_mw, "new_editor_tab.wav")
+    configure(anki_mw)
+    editor = add_window.editor
+    put_in(editor, 0, f"word [sound:{name}]")
+    wait_for_single_controls(editor, name, timeout=10.0)
+    ord_ = 0 if where == "the sound's field" else 1
+    type_into_field(editor, "word", 1)
+    if where == "a field with its HTML view":
+        open_html_view(editor, "word")
+    tab = (Qt.Key.Key_Tab, Qt.KeyboardModifier.ShiftModifier) if back else (Qt.Key.Key_Tab,)
+
+    def go() -> None:
+        run_js(editor.web, "document.activeElement.blur()")
+        run_js(editor.web, f"focusField({ord_})")
+        wait_for_js_condition(editor.web, AT, lambda at: at.startswith(f"{ord_} DIV"), timeout=5.0)
+        a_moment()
+
+    go()
+    QTest.keyClick(QApplication.focusWidget(), *tab)
+    a_moment()
+    alone = wait_for_js_condition(editor.web, AT)
+    go()
+    begin_exchange(editor, 400)
     a_moment(0.05)
+    QTest.keyClicks(QApplication.focusWidget(), "a")
+    QTest.keyClick(QApplication.focusWidget(), *tab)
+    assert wait_for_js_condition(editor.web, "[Array.isArray(__snappyN.held)]") == [True], "the keys came too late"
+    all_is_written(editor)
+    a_moment()
+    if (ord_, back) == (0, False):
+        alone = alone.replace("BUTTON sae-button play", "BUTTON sae-help ")  # Play cannot be used just then
+    assert wait_for_js_condition(editor.web, AT) == alone
+
+
+def test_a_tag_typed_while_an_edit_is_stored_stays_one_tag(anki_mw, add_window) -> None:
+    name = tone(anki_mw, "new_editor_tag.wav")
+    configure(anki_mw)
+    editor = add_window.editor
+    put_in(editor, 0, f"word [sound:{name}]")
+    wait_for_single_controls(editor, name, timeout=10.0)
+    type_into_field(editor, "back", 1)  # the page has the focus
+    run_js(editor.web, "document.querySelector('.tag-add-button').click()")
+    wait_for_js_condition(editor.web, AT, lambda at: "tag-input" in at, timeout=5.0)
+    a_moment()
     page = QApplication.focusWidget()
-    QTest.keyClicks(page, "a")
-    QTest.keyClick(page, Qt.Key.Key_Tab)
-    QTest.keyClicks(page, "Z")
-    assert wait_for_js_condition(new_editor.web, "[Array.isArray(__snappyN.held)]") == [True], "the keys came too late"
-    all_is_written(new_editor)
-    with suppress(TimeoutError):
-        wait_for_condition(lambda: stored(anki_mw, note)[1] == "wordZ", timeout=5.0)
-    front, back = stored(anki_mw, note)
-    assert (back, front.count("a"), "Z" in front) == ("wordZ", front.replace("a", "", 1).count("a") + 1, False)
+    run_js(editor.web, "document.querySelector('[data-sae-command=slower]').click()")
+    for letter in "abcdefghijkl":
+        QTest.keyClicks(page, letter)
+        a_moment(0.1)
+    all_is_written(editor)
+    QTest.keyClicks(page, "xyz")
+    a_moment()
+    value = "[document.activeElement.value ?? document.activeElement.tagName]"
+    assert wait_for_js_condition(editor.web, value) == ["abcdefghijklxyz"]
+    before = anki_mw.col.note_count()
+    run_js(editor.web, ADD)
+    wait_for_condition(lambda: anki_mw.col.note_count() > before, timeout=9.0, message="Anki added no note")
+    added = anki_mw.col.get_note(anki_mw.col.db.scalar("select max(id) from notes"))
+    assert added.tags == ["abcdefghijklxyz"]
+    assert "__aqe_" in added.fields[0]
+
+
+@pytest.mark.parametrize("how", ["window", "button"])
+@pytest.mark.parametrize("when", ["it waits for a pause", "it is being stored"])
+def test_the_window_of_the_current_card_closes_with_the_edit_stored(anki_mw, when: str, how: str) -> None:
+    """The page is hidden then, and Anki's page saves by itself: its word of that closed the window too early."""
+    name = tone(anki_mw, "new_editor_current.wav")
+    note = basic_audio_note(anki_mw, name)
+    configure(anki_mw)
+    anki_mw.reviewer.card = note.cards()[0]
+    window = aqt.dialogs.open("NewEditCurrent", anki_mw)
+    try:
+        editor = window.editor
+        wait_for_single_controls(editor, name, timeout=15.0)
+        a_moment(1.0)
+        run_js(editor.web, "focusField(1)")  # nothing typed yet: after each save Anki goes to the first field here
+        a_moment(1.0)
+        if when == "it is being stored":
+            begin_exchange(editor)
+            typed = "xyz"
+            QTest.keyClicks(QApplication.focusWidget(), typed)
+        else:
+            run_js(editor.web, "document.querySelector('[data-sae-command=slower]').click()")
+            typed = type_on_until_the_edit_waits(editor)
+        if how == "window":
+            window.close()
+        else:
+            run_js(editor.web, "document.querySelector('.action-button button').click()")
+        closed = lambda: aqt.dialogs._dialogs["NewEditCurrent"][1] is None  # noqa: E731
+        wait_for_condition(closed, timeout=9.0, message="the window stays open")
+    finally:
+        anki_mw.reviewer.card = None
+    wait_for_condition(lambda: "__aqe_" in stored(anki_mw, note)[0], timeout=5.0, message="the edit is gone")
+    wait_for_condition(lambda: stored(anki_mw, note)[1] == f"Back{typed}", timeout=5.0, message="letters are gone")
 
 
 def test_keys_pressed_in_the_html_view_while_an_edit_is_stored_keep_their_order(anki_mw, new_editor) -> None:

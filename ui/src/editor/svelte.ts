@@ -16,7 +16,6 @@ interface AnkiPage {
   saveNow(...args: unknown[]): Promise<void>;
   reloadNote(): Promise<void>;
   loadNote?(...args: unknown[]): Promise<void>;
-  focusField?(ord: number): void;
 }
 
 export const LOOK_MS = 250;
@@ -91,6 +90,7 @@ export class NotePage {
   private waiting = 0; // so much is still to be done
   private leaving = 0; // the user goes on: what waits for a pause waits no longer
   private hurry = (): void => undefined;
+  private passing = 0; // Anki's saves that have waited for us
   private ending = false; // Add was pressed, and waits for us
   private saving = false; // it is we who call saveNow
   private silent = false; // the next "saved" of Anki's page is about our save
@@ -194,8 +194,14 @@ export class NotePage {
 
   /** Anki saves by itself, before it goes on to another note or closes: with what is held, and with our edits. */
   async others(save: () => Promise<void>): Promise<void> {
-    if (!this.saving) await this.finish();
-    return save();
+    if (this.saving) return save();
+    await this.finish();
+    this.passing += 1;
+    try {
+      await save();
+    } finally {
+      this.passing -= 1;
+    }
   }
 
   /** What is still to be done for this note, now: it is the last moment. */
@@ -209,6 +215,10 @@ export class NotePage {
       for (let last; last !== this.last && !late; ) await Promise.race([(last = this.last), limit]);
     } finally {
       this.leaving -= 1;
+      if (late) {
+        this.waiting = 0; // it stops nobody
+        this.silent = false;
+      }
     }
   }
 
@@ -225,7 +235,6 @@ export class NotePage {
     this.ending = true;
     const again = event.type === "click" ? null : new KeyboardEvent(event.type, event as KeyboardEvent);
     void this.finish().then(() => {
-      this.waiting = 0; // what did not end in time stops nobody
       this.ending = false;
       if (again) target.dispatchEvent(again);
       else target.click();
@@ -234,11 +243,13 @@ export class NotePage {
   }
 
   /** Anki goes on to another note, or closes, at the first "saved" from the page, whichever save it is about. So ours
-   * says nothing: Anki's own save, which waits for us, says it once the page has all that was typed. */
+   * says nothing, nor does the one that the page makes by itself when it is hidden, as long as something waits: Anki's
+   * own save, which waits for us, says it once the page has all that was typed. */
   silences(message: unknown): boolean {
-    const ours = this.silent && message === "saved";
-    if (ours) this.silent = false;
-    return ours;
+    if (message !== "saved") return false;
+    const ours = this.silent;
+    this.silent = false;
+    return ours || (this.waiting > 0 && !this.passing);
   }
 
   /** Until the user pauses, or goes on: what an input method composes cannot be held back. */
@@ -317,14 +328,16 @@ export class NotePage {
     }
   }
 
-  /** To the next field or the one before, as Tab does. */
+  /** To the next place that takes the keys, or the one before, as Tab does. */
   private async tab(by: number): Promise<void> {
-    const ord = Number(document.activeElement?.closest<HTMLElement>(".field-container")?.dataset.index) + by;
-    const field = document.querySelector(`.field-container[data-index="${ord}"]`);
-    if (!field) return;
-    this.anki.focusField?.(ord);
-    for (let left = 50; left > 0 && !field.contains(document.activeElement); left -= 1) await sleep(10);
+    const all = Array.from(document.querySelectorAll<HTMLElement>("a[href],button,input,select,textarea,[tabindex],.rich-text-editable")).filter(
+      (node) => (node.tabIndex >= 0 || node.shadowRoot) && !node.matches(":disabled") && node.checkVisibility({ visibilityProperty: true }),
+    );
+    const next = all[all.indexOf(document.activeElement as HTMLElement) + by];
+    if (next) (next.shadowRoot?.querySelector<HTMLElement>("anki-editable") ?? next).focus();
+    else (document.activeElement as HTMLElement | null)?.blur();
     await sleep(0); // for the caret
+    for (let left = 20; next && left > 0 && document.activeElement === document.body; left -= 1) await sleep(10); // the tags make their input first
   }
 
   /** Our ``writes``th change, made for the note that was Python's ``load``th: ``changes`` by the fields' positions, and
@@ -381,11 +394,16 @@ export class NotePage {
 
   private async store(): Promise<void> {
     this.saving = this.silent = true;
+    // A save makes a tag of what is being typed there, and closes its input. Ours leaves the user in it.
+    const at = document.activeElement;
+    const tag: { blur?: () => void } | null = at?.matches(".tag-input") ? (at as HTMLElement) : null;
+    if (tag) tag.blur = () => undefined;
     try {
       const stored = this.anki.saveNow();
       this.saving = false;
       await stored;
     } finally {
+      if (tag) delete tag.blur;
       this.saving = this.silent = false;
     }
   }

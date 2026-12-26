@@ -427,4 +427,22 @@ describe("an edit that waits for a pause", () => {
     await vi.advanceTimersByTimeAsync(200);
     expect(gone).toBe(true);
   });
+
+  it("lets no word of a save through that the page makes by itself meanwhile: Anki would close on it", async () => {
+    const heard: boolean[] = [];
+    edit();
+    expect(notes.silences("saved")).toBe(true);
+    void notes.others(async () => void heard.push(notes.silences("saved")));
+    await vi.advanceTimersByTimeAsync(CALM_MS * 2);
+    expect(heard).toEqual([false]);
+    expect(notes.silences("saved")).toBe(false); // nothing waits any more
+  });
+
+  it("does not silence Anki for good when a save never ends", async () => {
+    page.saveNow = () => new Promise(() => undefined);
+    edit();
+    void notes.others(async () => undefined);
+    await vi.advanceTimersByTimeAsync(LEAVE_MS + 100);
+    expect(notes.silences("saved")).toBe(false);
+  });
 });
