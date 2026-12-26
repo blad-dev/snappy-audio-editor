@@ -2,7 +2,9 @@
 
 from __future__ import annotations
 
+import json
 import random
+import re
 import sys
 import time
 from collections.abc import Iterator
@@ -587,13 +589,13 @@ def an_exchange(anki_mw, editor, name: str, text: str = "word", *, html: bool = 
     return note, QApplication.focusWidget()
 
 
-def open_html_view(editor, text: str) -> None:
-    """Of the back field, which has ``text``, with the caret at its end."""
-    field = "document.querySelector('.field-container[data-index=\"1\"]')"
+def open_html_view(editor, text: str, ord_: int = 1) -> None:
+    """Of a field, which has ``text``, with the caret at its end."""
+    field = f"document.querySelector('.field-container[data-index=\"{ord_}\"]')"
     run_js(editor.web, f"{field}.querySelector('.plain-text-badge').click()")
     cm = f"{field}.querySelector('.CodeMirror')?.CodeMirror"
     wait_for_js_condition(editor.web, f"{cm}?.getValue()", lambda value: value == text)
-    run_js(editor.web, f"{cm}.focus(); {cm}.setCursor(9, 9)")
+    run_js(editor.web, f"{cm}.focus(); {cm}.setCursor(9, 999)")
     a_moment()
 
 
@@ -727,6 +729,44 @@ def test_a_click_while_an_edit_is_stored_stays_where_it_was(anki_mw, new_editor,
     assert front.partition("] ")[2] == f"{text[:-from_end]}Z{text[-from_end:]}"
     assert "__aqe_" in front
     assert back == f"word{keys}"
+
+
+# The sound as the field with the caret shows it.
+SEEN = """(() => { const box = document.querySelector('.field-container[data-index="0"]');
+    return (HTML ? box.querySelector('.CodeMirror')?.CodeMirror.getValue()
+        : box.querySelector('.rich-text-editable')?.shadowRoot.querySelector('anki-editable')?.textContent)
+        ?? ''; })()"""
+
+
+@pytest.mark.parametrize("html", [False, True])
+@pytest.mark.parametrize("window", ["new_editor", "add_window"])
+def test_the_field_with_the_caret_gets_the_new_sound_from_the_exchange_alone(anki_mw, request, window, html) -> None:
+    """The toolbar had written the name there first: Anki's page took that for typing, saved it on its own and read the
+    note anew when our exchange was over, over what was typed since."""
+    editor = request.getfixturevalue(window)
+    editor = getattr(editor, "editor", editor)
+    name = tone(anki_mw, "new_editor_seen.wav")
+    configure(anki_mw)
+    if window == "new_editor":
+        editor.set_note(basic_audio_note(anki_mw, name))
+        wait_for_single_controls(editor, name, timeout=15.0)
+    type_into_field(editor, f"[sound:{name}] a", 0)
+    wait_for_single_controls(editor, name, timeout=15.0)
+    seen = SEEN.replace("HTML", json.dumps(html))
+    if html:
+        open_html_view(editor, f"[sound:{name}] a", 0)
+    run_js(editor.web, SLOW_NOTE.replace("150", "1500"))
+    note_text = f"{{ const set = window.setFields; window.setFields = (...a) => (before.push({seen}), set(...a)); }}"
+    run_js(editor.web, f"window.before = []; {note_text}")
+    run_js(editor.web, "document.querySelector('[data-sae-command=slower]').click()")
+    wait_for_js_condition(editor.web, seen, lambda text: "__aqe_" in text, timeout=15.0)
+    all_is_written(editor)
+    before = wait_for_js_condition(editor.web, "window.before", bool)[0].replace("\xa0", " ").replace("&nbsp;", " ")
+    assert before == f"[sound:{name}] a" or window == "add_window"  # there Anki shows it only without the caret
+    QTest.keyClicks(QApplication.focusWidget(), "b")
+    a_moment(1.0)
+    text = wait_for_js_condition(editor.web, seen, bool).replace("\xa0", " ").replace("&nbsp;", " ")
+    assert re.fullmatch(r"\[sound:new_editor_seen__aqe_\w+\.wav\] ab", text)
 
 
 def test_backspace_waits_for_the_letters_before_it_on_a_mac_too(anki_mw, new_editor) -> None:

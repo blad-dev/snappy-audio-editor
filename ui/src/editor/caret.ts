@@ -52,6 +52,10 @@ const sounds = <T>(text: string, at: (index: number) => T): [string, T][] => Arr
 /** Shows the sounds of the field's new ``html`` in the input of ``container`` that has the caret. */
 export function showSounds(container: Element, html: string): void {
   if (!container.contains(document.activeElement)) return; // Anki shows the new text itself
+  // So does Anki's new editor once our change is made there (svelte.ts), but for a note that is not added yet. It would
+  // take ours for typing, save it on its own and read the note anew after that, over what was typed since.
+  const page = window as { __snappyN?: unknown; getNoteInfo?: () => { id: string } };
+  if (page.__snappyN && page.getNoteInfo?.().id !== "0") return;
   const source = container.querySelector<HTMLElement & { CodeMirror?: CodeMirror }>(".CodeMirror")?.CodeMirror;
   if (source?.hasFocus()) {
     const value = source.getValue();
