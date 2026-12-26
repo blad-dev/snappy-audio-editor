@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import random
+import sys
 import time
 from collections.abc import Iterator
 from contextlib import suppress
@@ -728,6 +729,24 @@ def test_a_click_while_an_edit_is_stored_stays_where_it_was(anki_mw, new_editor,
     assert back == f"word{keys}"
 
 
+def test_backspace_waits_for_the_letters_before_it_on_a_mac_too(anki_mw, new_editor) -> None:
+    """There Chromium sends no "beforeinput" for it: it overtook the held letters, and took away another one."""
+    note, page = an_exchange(anki_mw, new_editor, "new_editor_backspace.wav", ms=400)
+    hide = "(event) => event.inputType.startsWith('delete') && event.stopImmediatePropagation()"
+    run_js(new_editor.web, f"window.addEventListener('beforeinput', {hide}, true)")
+    a_moment(0.05)
+    QTest.keyClicks(page, "abc!")
+    QTest.keyClick(page, Qt.Key.Key_Backspace)
+    QTest.keyClicks(page, "def")
+    QTest.keyClick(page, Qt.Key.Key_Left)
+    QTest.keyClick(page, Qt.Key.Key_Delete)
+    assert wait_for_js_condition(new_editor.web, "[Array.isArray(__snappyN.held)]") == [True], "the keys came too late"
+    all_is_written(new_editor)
+    with suppress(TimeoutError):
+        wait_for_condition(lambda: stored(anki_mw, note)[1] == "wordabcde", timeout=5.0)
+    assert stored(anki_mw, note)[1] == "wordabcde"
+
+
 @pytest.mark.parametrize("wait", [0, 100, 250])
 @pytest.mark.parametrize("goal", [0, 1])
 @pytest.mark.parametrize("first", [None, 0, 1])
@@ -786,7 +805,7 @@ def test_whatever_is_typed_around_an_edit_comes_out_as_typed(anki_mw, new_editor
                 QTest.keyClick(page, Qt.Key.Key_Home if key == "Home" else Qt.Key.Key_End)
                 at = 0 if key == "Home" else len(text)
             elif key == "Start":
-                QTest.keyClick(page, Qt.Key.Key_Home, control)
+                QTest.keyClick(page, Qt.Key.Key_Up if sys.platform == "darwin" else Qt.Key.Key_Home, control)
                 at = 0
             else:
                 QTest.keyClicks(page, key)

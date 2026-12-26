@@ -252,6 +252,9 @@ export class NotePage {
       const root = target.getRootNode() as Document;
       const by = metaKey ? cmd : command ? ctrl : alone;
       this.hold(event, () => (root.getSelection?.() ?? document.getSelection())?.modify(shiftKey ? "extend" : "move", direction, by), false);
+    } else if (/^(Backspace|Delete)$/.test(key) && !command && target.isContentEditable) {
+      // On a Mac no "beforeinput" event tells of Backspace.
+      this.hold(event, () => document.execCommand(key === "Delete" ? "forwardDelete" : "delete"), true);
     } else if (!edits || command) {
       this.pass(event); // input() is asked next about the others
     }
