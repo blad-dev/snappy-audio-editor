@@ -282,6 +282,8 @@ def test_leaving_the_note_or_closing_the_editor_ends_the_recording(anki_mw, micr
 
 
 def test_a_second_editor_waits_for_the_first_ones_recording(anki_mw, microphone) -> None:
+    from PyQt6.QtTest import QTest
+
     editor, parent = open_target(anki_mw, "editor_voice_recording_two.wav")
     other, other_parent = open_editor(anki_mw, basic_audio_note(anki_mw, "editor_voice_recording_two.wav"))
     try:
@@ -296,6 +298,7 @@ def test_a_second_editor_waits_for_the_first_ones_recording(anki_mw, microphone)
         for each, window in ((other, other_parent), (editor, parent)):
             each.set_note(None)
             window.close()
+            QTest.qWait(300)  # Qt can crash when two windows with pages close at once, without Anki too
 
 
 def test_a_take_starts_with_the_words_voice_and_can_be_dragged(anki_mw, microphone) -> None:

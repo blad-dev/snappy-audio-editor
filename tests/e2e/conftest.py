@@ -231,6 +231,10 @@ def qapp(anki_base):
         if runtime is not None:
             runtime.shutdown()
         app.closeAllWindows()
+        end = time.monotonic() + 1.0  # the last test's page may still be saving, and Qt crashes when it goes meanwhile
+        while time.monotonic() < end:
+            app.processEvents()
+            time.sleep(0.01)
         for widget in app.topLevelWidgets():
             widget.close()
             widget.deleteLater()

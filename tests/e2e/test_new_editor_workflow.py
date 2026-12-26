@@ -51,11 +51,15 @@ FIELDS = "(() => { try { return getNoteInfo().fields } catch { return null } })(
 # Every answer to "what is in this note?" comes 150 ms late.
 SLOW_NOTE = """(() => { const { fetch } = window; window.fetch = async (...asked) => {
     window.askedAt = performance.now();
+    const url = String(asked[0].url ?? asked[0]);
+    const keys = async () => {
+        while (performance.now() < (window.heldUntil ?? 0)) await new Promise((done) => setTimeout(done, 10)); };
+    if (url.endsWith('/decodeIriPaths') && getNoteInfo().id === '0') await keys(); // it does not read a new note anew
     const answer = await fetch(...asked);
-    if (!String(asked[0].url ?? asked[0]).endsWith('/getNote')) return answer;
+    if (!url.endsWith('/getNote')) return answer;
     const body = await answer.arrayBuffer();
     await new Promise((done) => setTimeout(done, 150));
-    while (performance.now() < (window.heldUntil ?? 0)) await new Promise((done) => setTimeout(done, 10));
+    await keys();
     (asked[1]?.signal ?? asked[0].signal)?.throwIfAborted();
     return new Response(body, { status: answer.status, headers: answer.headers }); } })()"""
 
