@@ -70,6 +70,8 @@ export function rebased(before: string, after: string, now: string): string | nu
   return parts.slice(0, at).join(old) + after.slice(start, to) + parts.slice(at).join(old);
 }
 const NEW = "0"; // the id of a note that is not added yet
+/** Where a tag is being typed: whenever Anki's page saves or reads the note anew, it closes that input. */
+const tagInput = (node = document.activeElement): HTMLInputElement | null => (node?.matches(".tag-input") ? (node as HTMLInputElement) : null);
 const sleep = (ms: number): Promise<void> => new Promise((done) => setTimeout(done, ms));
 
 export class NotePage {
@@ -131,6 +133,7 @@ export class NotePage {
   ask(answers: number, typed: boolean): void {
     this.next(async () => {
       if (!typed) return this.look(answers);
+      await this.tagged();
       await this.holding(async () => {
         await this.save();
         this.look(answers);
@@ -188,8 +191,18 @@ export class NotePage {
   private place(): () => Promise<void> {
     this.moved = false;
     this.where = document.activeElement;
+    const tag = tagInput();
     const back = keepPlace();
-    return () => new Promise((done) => setTimeout(() => done(back())));
+    return async () => {
+      await sleep(0);
+      if (!tag) back();
+      else if (!tagInput()) await this.openTags();
+    };
+  }
+
+  private async openTags(): Promise<void> {
+    document.querySelector<HTMLElement>(".tag-add-button")?.focus();
+    for (let left = 20; left > 0 && !tagInput(); left -= 1) await sleep(10);
   }
 
   /** Anki saves by itself, before it goes on to another note or closes: with what is held, and with our edits. */
@@ -236,8 +249,9 @@ export class NotePage {
     const again = event.type === "click" ? null : new KeyboardEvent(event.type, event as KeyboardEvent);
     void this.finish().then(() => {
       this.ending = false;
-      if (again) target.dispatchEvent(again);
-      else target.click();
+      // What had the keys may be gone by now, such as the input of a tag.
+      if (again) (target.isConnected ? target : (document.activeElement ?? document.body)).dispatchEvent(again);
+      else (target.closest("button") ?? target).click();
     });
     return true;
   }
@@ -252,10 +266,19 @@ export class NotePage {
     return ours || (this.waiting > 0 && !this.passing);
   }
 
+  private wait(ms: number): Promise<void> {
+    return Promise.race([sleep(ms), new Promise<void>((done) => (this.hurry = done))]);
+  }
+
+  /** Until the tag is typed, or the user goes on. */
+  private async tagged(): Promise<void> {
+    while (!this.leaving && tagInput()) await this.wait(CALM_MS / 4);
+  }
+
   /** Until the user pauses, or goes on: what an input method composes cannot be held back. */
   private async calm(): Promise<void> {
-    for (let left; !this.leaving && ((left = this.typedAt + CALM_MS - performance.now()) > 0 || this.composing); )
-      await Promise.race([sleep(left > 0 ? left : CALM_MS), new Promise<void>((done) => (this.hurry = done))]);
+    for (let left; !this.leaving && ((left = this.typedAt + CALM_MS - performance.now()) > 0 || this.composing || tagInput()); )
+      await this.wait(left > 0 ? left : CALM_MS / 4);
   }
 
   composes(event: Event): void {
@@ -293,8 +316,10 @@ export class NotePage {
     if (this.ends(event) || event.type === "click") return;
     const { key = "", ctrlKey, metaKey, altKey, shiftKey, isComposing } = event as KeyboardEvent;
     const command = ctrlKey || metaKey || altKey;
-    if (isComposing || (key.length === 1 && !command) || /^(Shift|Control|Alt|Meta|CapsLock|Dead|Process|Unidentified)/.test(key)) return;
+    if (isComposing || (key.length === 1 && !command && !(/[ :]/.test(key) && tagInput())) || /^(Shift|Control|Alt|Meta|CapsLock|Dead|Process|Unidentified)/.test(key)) return;
     const target = event.composedPath()[0] as HTMLElement;
+    // Our buttons leave the focus where it is; a tag ends as with any other click, or the edit would wait for it.
+    if (event.type === "pointerdown" && target.closest?.(".sae-controls")) tagInput()?.blur();
     const move = MOVES[key];
     const edits = /^(Enter|Backspace|Delete)$/.test(key);
     const html = target.closest?.(".CodeMirror");
@@ -306,6 +331,8 @@ export class NotePage {
       // The HTML view acts on the key itself, not on what it would do to a text.
       const again = new KeyboardEvent(event.type, event as KeyboardEvent);
       this.hold(event, () => target.dispatchEvent(again), edits || command);
+    } else if (tagInput(target) && !command && key !== "Tab") {
+      this.hold(event, () => this.tagKey(new KeyboardEvent(event.type, event as KeyboardEvent)), true);
     } else if (move && target.isContentEditable) {
       const [direction, alone, ctrl, cmd] = move;
       const by = metaKey ? cmd : command ? ctrl : alone;
@@ -328,16 +355,30 @@ export class NotePage {
     }
   }
 
+  /** Anki's page acts on some keys in a tag by itself, and says a moment later whether it did. */
+  private async tagKey(event: KeyboardEvent): Promise<void> {
+    const { key, shiftKey } = event;
+    const at = tagInput();
+    if (!at) return;
+    at.dispatchEvent(event);
+    await sleep(0);
+    if (event.defaultPrevented || !tagInput()) return;
+    const move = MOVES[key];
+    if (move) document.getSelection()?.modify(shiftKey ? "extend" : "move", move[0], move[1]);
+    else if (key === "Backspace" || key === "Delete") document.execCommand(key === "Delete" ? "forwardDelete" : "delete");
+    else if (key.length === 1) document.execCommand("insertText", false, key);
+  }
+
   /** To the next place that takes the keys, or the one before, as Tab does. */
   private async tab(by: number): Promise<void> {
-    const all = Array.from(document.querySelectorAll<HTMLElement>("a[href],button,input,select,textarea,[tabindex],.rich-text-editable")).filter(
-      (node) => (node.tabIndex >= 0 || node.shadowRoot) && !node.matches(":disabled") && node.checkVisibility({ visibilityProperty: true }),
+    const all = Array.from(document.querySelectorAll<HTMLElement>("a[href],button,input,select,textarea,[tabindex],.rich-text-editable,.tag-input")).filter(
+      (node) => (node.tabIndex >= 0 || node.shadowRoot || node === document.activeElement) && !node.matches(":disabled") && node.checkVisibility({ visibilityProperty: true }),
     );
     const next = all[all.indexOf(document.activeElement as HTMLElement) + by];
+    if (next?.matches(".tag-add-button")) return this.openTags();
     if (next) (next.shadowRoot?.querySelector<HTMLElement>("anki-editable") ?? next).focus();
     else (document.activeElement as HTMLElement | null)?.blur();
     await sleep(0); // for the caret
-    for (let left = 20; next && left > 0 && document.activeElement === document.body; left -= 1) await sleep(10); // the tags make their input first
   }
 
   /** Our ``writes``th change, made for the note that was Python's ``load``th: ``changes`` by the fields' positions, and
@@ -394,16 +435,11 @@ export class NotePage {
 
   private async store(): Promise<void> {
     this.saving = this.silent = true;
-    // A save makes a tag of what is being typed there, and closes its input. Ours leaves the user in it.
-    const at = document.activeElement;
-    const tag: { blur?: () => void } | null = at?.matches(".tag-input") ? (at as HTMLElement) : null;
-    if (tag) tag.blur = () => undefined;
     try {
       const stored = this.anki.saveNow();
       this.saving = false;
       await stored;
     } finally {
-      if (tag) delete tag.blur;
       this.saving = this.silent = false;
     }
   }
