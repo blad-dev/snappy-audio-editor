@@ -570,6 +570,8 @@ def test_a_silent_take_says_why_it_has_no_line(anki_mw, microphone) -> None:
 
 
 def test_record_in_a_second_window_says_where_the_microphone_is(anki_mw, microphone) -> None:
+    from PyQt6.QtTest import QTest
+
     one, first = open_target(anki_mw, "editor_voice_recording_window_one.wav")
     two, second = open_target(anki_mw, "editor_voice_recording_window_two.wav")
     try:
@@ -582,6 +584,7 @@ def test_record_in_a_second_window_says_where_the_microphone_is(anki_mw, microph
         for editor, parent in ((one, first), (two, second)):
             editor.set_note(None)
             parent.close()
+            QTest.qWait(300)  # as above
 
 
 def test_recording_is_said_only_once_the_words_count(anki_mw, microphone) -> None:
