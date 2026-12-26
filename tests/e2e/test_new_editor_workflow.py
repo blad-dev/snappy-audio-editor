@@ -826,9 +826,10 @@ def test_tab_among_the_held_letters_goes_where_it_always_goes(anki_mw, add_windo
     # Not until all is written: what is still to be done waits as long as the user is in the tags.
     wait_for_js_condition(editor.web, "[Array.isArray(__snappyN.held)]", lambda held: not held[0], timeout=10.0)
     a_moment()
-    if (ord_, back) == (0, False):
-        alone = alone.replace("BUTTON sae-button play", "BUTTON sae-help ")  # Play cannot be used just then
-    assert wait_for_js_condition(editor.web, AT) == alone
+    there = {alone}
+    if (ord_, back) == (0, False):  # Play cannot be used while the edit runs, which may be over by now
+        there.add(alone.replace("BUTTON sae-button play", "BUTTON sae-help "))
+    assert wait_for_js_condition(editor.web, AT) in there
 
 
 WORD_BACK = (
