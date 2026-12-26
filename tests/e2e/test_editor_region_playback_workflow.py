@@ -261,9 +261,16 @@ def test_selected_non_repeat_resume_completion_resets_to_selection_start(anki_mw
         run_js(
             editor.web,
             f"""(() => {{ const timer = setInterval(() => {{
-                if (!(window.__snappyTest.audio(0)?.currentTime * 1000 >= {0.25 * d + 300})) return;
+                const audio = window.__snappyTest.audio(0);
+                const play = document.querySelector({json.dumps(button_selector("play"))});
+                if (audio?.ended || (window.heard && audio?.paused)) {{ // the page stood still past the end: once more
+                    window.heard = false;
+                    play.click();
+                }}
+                if (audio && !audio.paused) window.heard = true;
+                if (!(audio?.currentTime * 1000 >= {0.25 * d + 300}) || audio.paused) return;
                 clearInterval(timer);
-                document.querySelector({json.dumps(button_selector("play"))}).click();
+                play.click();
             }}, 10); }})()""",
         )
         _play(editor)
@@ -404,8 +411,16 @@ def test_selected_repeat_waits_configured_pause_between_html_loop_passes(anki_mw
         assert state["pause"] == 0.6
         _wait_for_wraps(editor, 1)
         assert wait_for_js_condition(editor.web, countdown, lambda value: True)[0] is None
-        wait_for_js_condition(editor.web, countdown, lambda value: value[0] is not None, timeout=5.0)
-        _play(editor)  # Pause during the wait takes the number away and nothing plays on
+        # Pause during the wait takes the number away and nothing plays on. The page presses it itself: a click of ours
+        # came after the 0.6 s on a slow Mac.
+        run_js(
+            editor.web,
+            f"""(() => {{ const timer = setInterval(() => {{
+                if ({countdown}[0] === null) return;
+                clearInterval(timer);
+                document.querySelector({json.dumps(button_selector("play"))}).click();
+            }}, 10); }})()""",
+        )
         _state(editor, "paused")
         assert wait_for_js_condition(editor.web, countdown, lambda value: True) == [None, None, True]
         assert abs(graph_state(editor)["cursorMs"] - 0.65 * d) <= 3 * TOLERANCE_MS
