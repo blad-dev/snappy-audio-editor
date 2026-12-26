@@ -10,15 +10,24 @@ import json
 from pathlib import Path
 
 import pytest
+from PyQt6.QtTest import QTest
 
-from tests.e2e.conftest import ADDON_NUMERIC_ID
-from tests.e2e.editor_helpers import basic_audio_note, button_selector, open_editor, wait_for_single_controls
+from tests.e2e.conftest import ADDON_NUMERIC_ID, import_runtime_addon_module
+from tests.e2e.editor_helpers import (
+    basic_audio_note,
+    button_selector,
+    open_editor,
+    press_shortcut,
+    type_into_field,
+    wait_for_single_controls,
+)
 from tests.e2e.helpers import (
     click_selector,
     generate_tone,
     run_js,
     trusted_pointer_to_selector,
     wait_for_condition,
+    wait_for_js,
     wait_for_js_condition,
 )
 from tests.e2e.playback_helpers import configure
@@ -65,6 +74,40 @@ def test_a_disabled_button_shows_its_tooltip_with_the_reason_under_a_real_pointe
         wait_for_js_condition(  # between them the shortcut, as the system writes it
             editor.web, TOOLTIP, lambda text: text and text.startswith(start) and text.endswith(reason), 5.0
         )
+    finally:
+        editor.set_note(None)
+        parent.close()
+
+
+def test_a_shortcut_changed_in_settings_shows_and_works_at_once_in_an_open_editor(anki_mw) -> None:
+    runtime = import_runtime_addon_module(".runtime")
+    editor, parent = _open(anki_mw, "editor_tooltip_shortcut.wav")
+
+    def tooltip(says: str | None) -> None:
+        """What Play's tooltip has in brackets; the pointer leaves the button first, so that it opens anew."""
+        trusted_pointer_to_selector(editor.web, button_selector("show-file"), click=False)
+        wait_for_js_condition(editor.web, TOOLTIP, lambda text: text and text.startswith("Folder"), 5.0)
+        trusted_pointer_to_selector(editor.web, button_selector("play"), click=False)
+        text = wait_for_js_condition(editor.web, TOOLTIP, lambda text: text and text.startswith("Play"), 5.0)
+        assert f"{says})" in text if says else "(" not in text, text  # the system writes what is before the key
+
+    def heard(key: str, count: int) -> None:
+        press_shortcut(editor, key)
+        QTest.qWait(200)
+        assert wait_for_js(editor.web, "window.saeKeys") == ["play"] * count, key
+
+    try:
+        run_js(editor.web, "window.saeKeys = []; window.__snappy.key = (command) => { window.saeKeys.push(command); }")
+        type_into_field(editor, "typed", 1)
+        tooltip("Space")
+        heard("Space", 1)
+        for keys, says in (({"play": "Ctrl+Shift+B"}, "B"), ({"play": ""}, None), ({}, "Space")):
+            before = wait_for_js(editor.web, "window.saeKeys.length")
+            runtime.save_config({**runtime.config(), "keyboard_shortcuts": keys})
+            QTest.qWait(300)
+            tooltip(says)
+            heard("B", before + (says == "B"))
+            heard("Space", before + (says is not None))
     finally:
         editor.set_note(None)
         parent.close()

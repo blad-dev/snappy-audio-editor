@@ -354,6 +354,67 @@ describe("our change", () => {
     expect(told).toHaveLength(2); // and nothing else is kept from it
   });
 
+  it.each([0, 1, 10, 19, 20, 21, 60])("that comes %i ms after Anki began to save does not keep the end of that save from Anki", async (ms) => {
+    const told: string[] = [];
+    const anki = Object.assign(page, { bridgeCommand: (message: string) => void told.push(`${message} with ${page.stored?.[0]}`) });
+    const { saveNow } = page;
+    page.saveNow = async () => {
+      await new Promise((done) => setTimeout(done, 20));
+      await saveNow.call(page);
+      anki.bridgeCommand("saved");
+    };
+    start(anki, (message) => said.push(message as Said));
+    void anki.saveNow(); // the user goes on to another note
+    setTimeout(() => anki.__snappyN!.write(1, 1, ["Front", "Back"], { 0: "[sound:b.mp3]" }), ms);
+    await vi.advanceTimersByTimeAsync(ms + 1000);
+    // Once, and at the latest moment for it: Anki closes the window then, and an edit that waits would be lost.
+    expect(told).toEqual([`saved with ${ms > 20 ? undefined : "[sound:b.mp3]"}`]);
+    expect(page.note!.fields[0]).toBe("[sound:b.mp3]");
+  });
+
+  it("does not keep Anki for good when one edit follows the other", async () => {
+    const told: string[] = [];
+    const anki = Object.assign(page, { bridgeCommand: (message: string) => void told.push(message) });
+    let writes = 0;
+    page.saveNow = async (...args: unknown[]) => {
+      if (args.length && !told.length) anki.__snappyN!.write((writes += 1), 1, ["Front", "Back"], { 0: `[sound:${writes}.mp3]` });
+      await new Promise((done) => setTimeout(done, 20));
+      anki.bridgeCommand("saved");
+    };
+    start(anki, (message) => said.push(message as Said));
+    void (anki.saveNow as (focus: boolean) => Promise<void>)(false); // only Anki says whether the focus stays
+    await vi.advanceTimersByTimeAsync(LEAVE_MS * 2);
+    expect(told).toEqual(["saved"]);
+    expect(writes).toBe(5);
+    expect(page.typed.get(0) ?? page.note!.fields[0]).toBe("[sound:5.mp3]"); // the last one goes in after that
+  });
+
+  it("keeps Anki only once when a save of ours never ends, also when a further edit comes", async () => {
+    const told: string[] = [];
+    const anki = Object.assign(page, { bridgeCommand: (message: string) => void told.push(message) });
+    const edit = () => anki.__snappyN!.write(1, 1, ["Front", "Back"], { 0: "[sound:b.mp3]" });
+    page.saveNow = async (...args: unknown[]) => {
+      if (!args.length) return new Promise(() => undefined);
+      edit();
+      anki.bridgeCommand("saved");
+    };
+    start(anki, (message) => said.push(message as Said));
+    edit();
+    await vi.advanceTimersByTimeAsync(0);
+    void (anki.saveNow as (focus: boolean) => Promise<void>)(false);
+    await vi.advanceTimersByTimeAsync(LEAVE_MS + 100);
+    expect(told).toEqual(["saved"]);
+  });
+
+  it("does not wait for ever for a save of Anki's that never ends", async () => {
+    void notes.others(() => new Promise(() => undefined));
+    await vi.advanceTimersByTimeAsync(0);
+    notes.look();
+    notes.write(1, 1, ["Front", "Back"], { 0: "[sound:b.mp3]" });
+    await vi.advanceTimersByTimeAsync(LEAVE_MS + 1000);
+    expect(page.note!.fields[0]).toBe("[sound:b.mp3]");
+  });
+
   it("that fails does not keep the next one from the page", async () => {
     notes.look();
     const right = page.setFields;

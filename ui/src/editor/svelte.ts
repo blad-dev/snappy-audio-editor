@@ -100,6 +100,8 @@ export class NotePage {
   private leaving = 0; // the user goes on: what waits for a pause waits no longer
   private hurry = (): void => undefined;
   private passing = 0; // Anki's saves that have waited for us
+  private again = false; // an edit came during one of them: it goes in, and Anki saves once more
+  private patient = false; // but not for ever
   private ending = false; // Add was pressed, and waits for us
   private saving = false; // it is we who call saveNow
   private silent = false; // the next "saved" of Anki's page is about our save
@@ -223,17 +225,27 @@ export class NotePage {
   /** Anki saves by itself, before it goes on to another note or closes: with what is held, and with our edits. */
   async others(save: () => Promise<void>): Promise<void> {
     if (this.saving) return save();
-    await this.finish();
-    this.passing += 1;
-    try {
-      await save();
-    } finally {
-      this.passing -= 1;
+    for (let left = TRIES; left > 0; left -= 1) {
+      const late = await this.finish();
+      this.again = false;
+      this.patient = left > 1 && !late;
+      // An edit that comes meanwhile waits: its save would take the "saved" of this one for its own.
+      let passed = (): void => undefined;
+      const over = Promise.race([new Promise<void>((done) => (passed = done)), sleep(LEAVE_MS)]);
+      this.last = this.last.then(() => over);
+      this.passing += 1;
+      try {
+        await save();
+      } finally {
+        this.passing -= 1;
+        passed();
+      }
+      if (!this.again) return;
     }
   }
 
-  /** What is still to be done for this note, now: it is the last moment. */
-  private async finish(): Promise<void> {
+  /** What is still to be done for this note, now: it is the last moment. True if it took too long. */
+  private async finish(): Promise<boolean> {
     let late = false;
     const limit = sleep(LEAVE_MS).then(() => void (late = true));
     this.leaving += 1;
@@ -248,6 +260,7 @@ export class NotePage {
         this.silent = false;
       }
     }
+    return late;
   }
 
   /** Add, or Close beside the card: Anki's buttons save by themselves, and take the note as it is by then. So what is
@@ -273,12 +286,13 @@ export class NotePage {
 
   /** Anki goes on to another note, or closes, at the first "saved" from the page, whichever save it is about. So ours
    * says nothing, nor does the one that the page makes by itself when it is hidden, as long as something waits: Anki's
-   * own save, which waits for us, says it once the page has all that was typed. */
+   * own save, which waits for us, says it once the page has all that was typed, and every edit: Anki may close then. */
   silences(message: unknown): boolean {
     if (message !== "saved") return false;
     const ours = this.silent;
     this.silent = false;
-    return ours || (this.waiting > 0 && !this.passing);
+    if (ours || !this.waiting) return ours;
+    return !this.passing || (this.again = this.patient);
   }
 
   private wait(ms: number): Promise<void> {
