@@ -1,7 +1,7 @@
 // Our script in Anki's new editor (SPEC C39), with a stand-in for what Anki's page offers.
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
-import { CALM_MS, LOOK_MS, NotePage, SETTLE_MS, type NoteInfo, rebased, start } from "../src/editor/svelte";
+import { CALM_MS, LEAVE_MS, LOOK_MS, NotePage, SETTLE_MS, type NoteInfo, rebased, start } from "../src/editor/svelte";
 
 type Said = { load: number; typed?: boolean; writes: number; id: string; fields: string[]; answers?: number };
 
@@ -377,4 +377,54 @@ it("looks when Anki has loaded a note, and every quarter of a second", async () 
   page.note!.fields[0] = "x";
   await vi.advanceTimersByTimeAsync(LOOK_MS);
   expect(said).toHaveLength(3);
+});
+
+describe("an edit that waits for a pause", () => {
+  const edit = () => notes.write(1, 1, ["Front", "Back"], { 0: "[sound:b.mp3]" });
+  beforeEach(() => {
+    notes.look();
+    notes.typed();
+  });
+
+  it("waits as long as an input method composes, also while the user looks through what it offers", async () => {
+    notes.composes(new Event("compositionstart"));
+    edit();
+    await vi.advanceTimersByTimeAsync(CALM_MS * 20);
+    expect(page.typed.size).toBe(0);
+    expect(page.note?.fields[0]).toBe("[sound:a.mp3]");
+    notes.composes(new Event("compositionend"));
+    await vi.advanceTimersByTimeAsync(CALM_MS * 2);
+    expect(page.note?.fields[0]).toBe("[sound:b.mp3]");
+  });
+
+  it("is stored at once when Anki saves to go on, and before that save", async () => {
+    notes.composes(new Event("compositionstart"));
+    edit();
+    const found: string[] = [];
+    void notes.others(async () => void found.push(page.note!.fields[0]!));
+    await vi.advanceTimersByTimeAsync(CALM_MS / 2);
+    expect(found).toEqual(["[sound:b.mp3]"]);
+  });
+
+  it("is stored also when Python sends it only while Anki already waits to go on", async () => {
+    const found: string[] = [];
+    page.reloadNote = () => new Promise((done) => setTimeout(done, 100));
+    notes.ask(1, true);
+    void notes.others(async () => void found.push(page.note!.fields[0]!));
+    await vi.advanceTimersByTimeAsync(50);
+    edit();
+    await vi.advanceTimersByTimeAsync(500);
+    expect(found).toEqual(["[sound:b.mp3]"]);
+  });
+
+  it("does not keep Anki from going on when a save never ends", async () => {
+    let gone = false;
+    page.saveNow = () => new Promise(() => undefined);
+    edit();
+    void notes.others(async () => void (gone = true));
+    await vi.advanceTimersByTimeAsync(LEAVE_MS - 100);
+    expect(gone).toBe(false);
+    await vi.advanceTimersByTimeAsync(200);
+    expect(gone).toBe(true);
+  });
 });

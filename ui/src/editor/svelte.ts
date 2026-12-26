@@ -16,10 +16,12 @@ interface AnkiPage {
   saveNow(...args: unknown[]): Promise<void>;
   reloadNote(): Promise<void>;
   loadNote?(...args: unknown[]): Promise<void>;
+  focusField?(ord: number): void;
 }
 
 export const LOOK_MS = 250;
 const HOLD_MS = 3000; // no longer: a save that never ends must not keep the keys
+export const LEAVE_MS = 5000; // nor may it keep a window open
 export const CALM_MS = 400; // so long without a key, and the user has stopped typing
 export const SETTLE_MS = 150; // in the Add window, whose note Anki's page cannot read anew
 const TRIES = 5;
@@ -69,6 +71,7 @@ export function rebased(before: string, after: string, now: string): string | nu
   return parts.slice(0, at).join(old) + after.slice(start, to) + parts.slice(at).join(old);
 }
 const NEW = "0"; // the id of a note that is not added yet
+const sleep = (ms: number): Promise<void> => new Promise((done) => setTimeout(done, ms));
 
 export class NotePage {
   private shown: NoteInfo | null = null;
@@ -84,7 +87,11 @@ export class NotePage {
   private where: Element | null = null; // what had the focus then
   private caret: Back | null = null; // to where it was before the first of them
   private releasing = false; // it is we who move the caret
-  private exchange: Promise<void> | null = null;
+  private composing = false; // an input method is at work
+  private waiting = 0; // so much is still to be done
+  private leaving = 0; // the user goes on: what waits for a pause waits no longer
+  private hurry = (): void => undefined;
+  private ending = false; // Add was pressed, and waits for us
   private saving = false; // it is we who call saveNow
   private silent = false; // the next "saved" of Anki's page is about our save
   private late: ((fields: string[]) => boolean) | null = null; // Anki has put back what was there before our change
@@ -146,14 +153,12 @@ export class NotePage {
     this.where = document.activeElement;
     let released: Promise<void> | null = null;
     const release = (): Promise<void> => (released ??= this.release());
-    let free = (): void => undefined;
-    this.exchange = new Promise((done) => (free = done));
-    const limit = setTimeout(() => void release().finally(free), HOLD_MS);
+    const limit = setTimeout(() => void release(), HOLD_MS);
     try {
       await work();
     } finally {
       clearTimeout(limit);
-      await release().finally(free);
+      await release();
     }
   }
 
@@ -170,7 +175,7 @@ export class NotePage {
       }
     } finally {
       this.releasing = false;
-      this.held = this.exchange = null; // whatever fails, the keys are free
+      this.held = null; // whatever fails, the keys are free
     }
   }
 
@@ -187,10 +192,45 @@ export class NotePage {
     return () => new Promise((done) => setTimeout(() => done(back())));
   }
 
-  /** Anki saves by itself, before it goes on to another note or closes: with what is held, so after our exchange. */
+  /** Anki saves by itself, before it goes on to another note or closes: with what is held, and with our edits. */
   async others(save: () => Promise<void>): Promise<void> {
-    if (!this.saving) await this.exchange;
+    if (!this.saving) await this.finish();
     return save();
+  }
+
+  /** What is still to be done for this note, now: it is the last moment. */
+  private async finish(): Promise<void> {
+    let late = false;
+    const limit = sleep(LEAVE_MS).then(() => void (late = true));
+    this.leaving += 1;
+    this.hurry();
+    try {
+      // Python answers a question with an edit, which comes while the question is still being worked on.
+      for (let last; last !== this.last && !late; ) await Promise.race([(last = this.last), limit]);
+    } finally {
+      this.leaving -= 1;
+    }
+  }
+
+  /** Add, or Close beside the card: Anki's buttons save by themselves, and take the note as it is by then. So what is
+   * still to be done comes first, and then the same click or key again. True if ``event`` has to wait. */
+  private ends(event: Event): boolean {
+    const { key, ctrlKey, metaKey } = event as KeyboardEvent;
+    const target = event.composedPath()[0] as HTMLElement;
+    if (!(event.type === "click" ? target.closest?.(".action-button") : event.type === "keydown" && key === "Enter" && (ctrlKey || metaKey))) return false;
+    if (!this.waiting) return false;
+    event.preventDefault();
+    event.stopImmediatePropagation();
+    if (this.ending) return true;
+    this.ending = true;
+    const again = event.type === "click" ? null : new KeyboardEvent(event.type, event as KeyboardEvent);
+    void this.finish().then(() => {
+      this.waiting = 0; // what did not end in time stops nobody
+      this.ending = false;
+      if (again) target.dispatchEvent(again);
+      else target.click();
+    });
+    return true;
   }
 
   /** Anki goes on to another note, or closes, at the first "saved" from the page, whichever save it is about. So ours
@@ -201,9 +241,14 @@ export class NotePage {
     return ours;
   }
 
-  /** Until the user pauses: what an input method composes cannot be held back. */
+  /** Until the user pauses, or goes on: what an input method composes cannot be held back. */
   private async calm(): Promise<void> {
-    for (let left; (left = this.typedAt + CALM_MS - performance.now()) > 0; ) await new Promise((done) => setTimeout(done, left));
+    for (let left; !this.leaving && ((left = this.typedAt + CALM_MS - performance.now()) > 0 || this.composing); )
+      await Promise.race([sleep(left > 0 ? left : CALM_MS), new Promise<void>((done) => (this.hurry = done))]);
+  }
+
+  composes(event: Event): void {
+    this.composing = event.type === "compositionstart";
   }
 
   private hold(event: Event, key: () => void, types: boolean): void {
@@ -234,6 +279,7 @@ export class NotePage {
 
   /** A click, or a key that types nothing. */
   other(event: Event): void {
+    if (this.ends(event) || event.type === "click") return;
     const { key = "", ctrlKey, metaKey, altKey, shiftKey, isComposing } = event as KeyboardEvent;
     const command = ctrlKey || metaKey || altKey;
     if (isComposing || (key.length === 1 && !command) || /^(Shift|Control|Alt|Meta|CapsLock|Dead|Process|Unidentified)/.test(key)) return;
@@ -243,28 +289,49 @@ export class NotePage {
     const html = target.closest?.(".CodeMirror");
     if (html && (edits || command)) this.typed(); // no "input" event tells of it
     if (!this.held || !event.isTrusted) return;
-    if (html && (move || edits || (command && !/^[acxv]$/i.test(key)))) {
+    const root = target.getRootNode() as Document;
+    const selected = () => root.getSelection?.() ?? document.getSelection();
+    if (html && (move || edits || (command && !/^[cxv]$/i.test(key)))) {
       // The HTML view acts on the key itself, not on what it would do to a text.
       const again = new KeyboardEvent(event.type, event as KeyboardEvent);
       this.hold(event, () => target.dispatchEvent(again), edits || command);
     } else if (move && target.isContentEditable) {
       const [direction, alone, ctrl, cmd] = move;
-      const root = target.getRootNode() as Document;
       const by = metaKey ? cmd : command ? ctrl : alone;
-      this.hold(event, () => (root.getSelection?.() ?? document.getSelection())?.modify(shiftKey ? "extend" : "move", direction, by), false);
-    } else if (/^(Backspace|Delete)$/.test(key) && !command && target.isContentEditable) {
-      // On a Mac no "beforeinput" event tells of Backspace.
-      this.hold(event, () => document.execCommand(key === "Delete" ? "forwardDelete" : "delete"), true);
+      this.hold(event, () => selected()?.modify(shiftKey ? "extend" : "move", direction, by), false);
+    } else if (/^(Backspace|Delete)$/.test(key) && target.isContentEditable) {
+      // On a Mac no "beforeinput" event tells of Backspace. With Ctrl it takes a word.
+      const [direction, way] = key === "Delete" ? (["forward", "forwardDelete"] as const) : (["backward", "delete"] as const);
+      const take = () => {
+        const selection = selected();
+        if (command && selection?.isCollapsed) selection.modify("extend", direction, metaKey ? "lineboundary" : "word");
+        document.execCommand(way);
+      };
+      this.hold(event, take, true);
+    } else if ((ctrlKey || metaKey) && /^a$/i.test(key) && target.isContentEditable) {
+      this.hold(event, () => document.execCommand("selectAll"), false);
+    } else if (key === "Tab" && !command && this.held.length) {
+      this.hold(event, () => this.tab(shiftKey ? -1 : 1), false);
     } else if (!edits || command) {
       this.pass(event); // input() is asked next about the others
     }
+  }
+
+  /** To the next field or the one before, as Tab does. */
+  private async tab(by: number): Promise<void> {
+    const ord = Number(document.activeElement?.closest<HTMLElement>(".field-container")?.dataset.index) + by;
+    const field = document.querySelector(`.field-container[data-index="${ord}"]`);
+    if (!field) return;
+    this.anki.focusField?.(ord);
+    for (let left = 50; left > 0 && !field.contains(document.activeElement); left -= 1) await sleep(10);
+    await sleep(0); // for the caret
   }
 
   /** Our ``writes``th change, made for the note that was Python's ``load``th: ``changes`` by the fields' positions, and
    * ``texts``, what Python had there before and after, for a field that the user has typed into since. */
   write(writes: number, load: number, names: string[], changes: Record<number, string>, texts: Record<number, [string, string]> = {}): void {
     this.next(() => this.calm().then(() => this.holding(async () => {
-      if (this.unsaved) await this.save(); // setFields takes all fields
+      for (let left = TRIES; this.unsaved && left > 0; left -= 1) await this.save(); // setFields takes all fields
       this.look();
       this.writes = writes;
       if (load !== this.load) return; // the user has gone on to another note
@@ -297,7 +364,7 @@ export class NotePage {
    * it when the next change comes: the text from before that change then takes its place, even in the middle of its save,
    * which stores nothing. A new reading ends all that are on their way. */
   private async settle(load: number): Promise<void> {
-    if (this.shown?.id === NEW) return new Promise((done) => setTimeout(done, SETTLE_MS));
+    if (this.shown?.id === NEW) return sleep(SETTLE_MS);
     if (this.unsaved) await this.save(); // what the user typed meanwhile
     if (load !== this.load) return;
     try {
@@ -324,11 +391,15 @@ export class NotePage {
   }
 
   private next(work: () => Promise<void>): void {
-    this.last = this.last.then(work).catch((error: unknown) => {
-      setTimeout(() => {
-        throw error; // into the log
-      });
-    });
+    this.waiting += 1;
+    this.last = this.last
+      .then(work)
+      .catch((error: unknown) => {
+        setTimeout(() => {
+          throw error; // into the log
+        });
+      })
+      .then(() => void (this.waiting = Math.max(0, this.waiting - 1)));
   }
 }
 
@@ -355,7 +426,8 @@ export function start(page: AnkiPage & { __snappyN?: NotePage; bridgeCommand?: T
   notes.look();
   document.addEventListener("input", () => notes.typed(), true);
   document.addEventListener("beforeinput", (event) => notes.input(event), true);
-  for (const type of ["keydown", "pointerdown", "pointerup"]) document.addEventListener(type, (event) => notes.other(event), true);
+  for (const type of ["compositionstart", "compositionend"]) document.addEventListener(type, (event) => notes.composes(event), true);
+  for (const type of ["keydown", "pointerdown", "pointerup", "click"]) document.addEventListener(type, (event) => notes.other(event), true);
   setInterval(() => document.hidden || notes.look(), LOOK_MS);
 }
 
