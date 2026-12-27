@@ -13,8 +13,8 @@ DEFAULTS = {
     "compare-recording": "Ctrl+Shift+L",
     "copy-recording": "Ctrl+Shift+K",
     "stop": "Ctrl+Shift+O",
-    "undo": "Ctrl+Shift+Z",
-    "redo": "Ctrl+Shift+Y",
+    "undo": "Ctrl+Shift+U",
+    "redo": "Ctrl+Shift+Z",
 }
 
 
@@ -41,8 +41,8 @@ def test_the_users_own_keys_go_before_the_defaults() -> None:
         "compare-recording": "Ctrl+Shift+L",
         "copy-recording": "Ctrl+Shift+K",
         "stop": "Ctrl+Shift+O",
-        "undo": "Ctrl+Shift+Z",
-        "redo": "Ctrl+Shift+Y",
+        "undo": "Ctrl+Shift+U",
+        "redo": "Ctrl+Shift+Z",
     }
 
 

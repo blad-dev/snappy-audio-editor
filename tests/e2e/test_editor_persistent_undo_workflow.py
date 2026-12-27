@@ -19,6 +19,7 @@ from tests.e2e.editor_helpers import (
     click_and_wait_for_new_file,
     focused,
     open_editor,
+    press_shortcut,
     sound_filename,
     wait_for_single_controls,
 )
@@ -261,7 +262,10 @@ def test_redo_makes_again_what_ankis_undo_took_back(anki_mw, new_editor: bool) -
         QTest.keyClick(focused(), Qt.Key.Key_Z, Qt.KeyboardModifier.ControlModifier)
         wait_for_condition(lambda: stored() == source.name, timeout=10.0, message="Anki's Undo did not take both back")
         wait_for_single_controls(editor, source.name, timeout=10.0)
-        assert edit("redo", source.name) == faster
+        wait_for_history_button(editor, "redo", disabled=False)
+        press_shortcut(editor, "Z")  # the keys that are Anki's Redo elsewhere
+        wait_for_condition(lambda: stored() == faster, timeout=10.0, message="our Redo's keys did nothing")
+        wait_for_single_controls(editor, faster, timeout=10.0)
         assert edit("redo", faster) == slower
         wait_for_history_button(editor, "redo", disabled=True)
         assert edit("undo", slower) == faster
@@ -272,7 +276,7 @@ def test_redo_makes_again_what_ankis_undo_took_back(anki_mw, new_editor: bool) -
         QTest.qWait(900)
         QTest.keyClick(focused(), Qt.Key.Key_Z, Qt.KeyboardModifier.ControlModifier)
         wait_for_condition(lambda: stored() != latest, timeout=10.0, message="Anki's Undo did nothing")
-        # By its menu: its keys on Linux, Ctrl+Shift+Z, are our Undo while the editor has the focus (SPEC C20).
+        # By its menu: its keys on Linux, Ctrl+Shift+Z, are our own Redo while the editor has the focus (SPEC C20).
         redo = browser.form.actionRedo
         wait_for_condition(redo.isEnabled, timeout=5.0, message="Anki offers no Redo")
         redo.trigger()

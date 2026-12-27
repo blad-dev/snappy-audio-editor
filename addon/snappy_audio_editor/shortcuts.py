@@ -26,10 +26,10 @@ _DEFAULTS = {
     "compare-recording": "Ctrl+Shift+L",  # listen
     "copy-recording": "Ctrl+Shift+K",  # keep
     "stop": "Ctrl+Shift+O",  # off
-    "undo": "Ctrl+Shift+Z",
-    "redo": "Ctrl+Shift+Y",
+    "undo": "Ctrl+Shift+U",
+    "redo": "Ctrl+Shift+Z",  # as in Anki, whose Ctrl+Z may have taken our edits back (SPEC C62)
 }
-# Command+Shift+Z is Redo in every program there, and Command+Shift+W closes windows.
+# Command+Shift+Z stays the page's and Anki's Redo there, and Command+Shift+W closes windows.
 _ON_A_MAC = {
     "undo": "Ctrl+Shift+J",
     "redo": "Ctrl+Shift+K",

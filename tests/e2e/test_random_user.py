@@ -127,7 +127,7 @@ class User:
         return f"select {start:.2f}-{end:.2f} in {ord_}"
 
     def press(self) -> str:
-        press_shortcut(self.editor, key := self.random.choice(["Space", "G", "S", "L", "K", "O", "Z", "Y"]))
+        press_shortcut(self.editor, key := self.random.choice(["Space", "G", "S", "L", "K", "O", "U", "Z"]))
         return f"press {key}"
 
     def type(self) -> str:

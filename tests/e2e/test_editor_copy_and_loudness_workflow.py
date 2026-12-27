@@ -256,11 +256,11 @@ def test_the_shortcuts_work_while_typing_and_leave_the_text_alone(anki_mw) -> No
         assert (media_dir / faster).is_file()
         _shown(editor, faster)
         wait_for_js_condition(editor.web, BUSY, lambda value: value == "")
-        press_shortcut(editor, "Z")
+        press_shortcut(editor, "U")
         wait_for_condition(lambda: sound_filename(note.fields[0]) == source.name, message="not undone")
         _shown(editor, source.name)
         wait_for_js_condition(editor.web, BUSY, lambda value: value == "")
-        press_shortcut(editor, "Y")
+        press_shortcut(editor, "Z")
         wait_for_condition(lambda: sound_filename(note.fields[0]) == faster, message="not redone")
         press_shortcut(editor, "G")
         wait_for_track(editor, lambda state: state["sourceFilename"] == faster)
@@ -287,7 +287,7 @@ def test_in_the_browser_a_key_is_the_toolbars_in_the_page_and_ankis_elsewhere(an
             action.triggered.connect(lambda *_, name=name: ankis.append(name))
         run_js(editor.web, "window.saeKeys = []; window.__snappy.key = (command) => { window.saeKeys.push(command); }")
         type_into_field(editor, "typed", 1)
-        ours = ["record-voice", "graph", "compare-recording", "undo"]
+        ours = ["record-voice", "graph", "compare-recording", "redo"]
         for count, key in enumerate("SGLZ", start=1):  # the page's own Ctrl+Shift+Z is the text's Redo
             press_shortcut(editor, key)
             wait_for_js_condition(editor.web, "window.saeKeys.length", lambda found, count=count: found == count)
