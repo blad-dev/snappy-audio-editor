@@ -66,7 +66,7 @@ export abstract class Playback {
   suspend(field: FieldControls): boolean {
     this.menus?.stopTake(field);
     if (field.state !== "playing") return false;
-    field.due = field.wait !== null || field.ready !== null; // the next pass, or the first one's file, was on its way
+    field.due = field.wait !== null; // the next pass was on its way
     this.clearWait(field);
     field.held = true;
     field.audio?.pause();
@@ -104,7 +104,8 @@ export abstract class Playback {
   resume(field: FieldControls): void {
     if (field.state !== "playing" || !field.audio) return;
     field.held = false;
-    if (field.due) this.playPass(field, field.audio);
+    if (field.awaited !== null) this.playFrom(field, field.audio, field.awaited, field.afterEdit);
+    else if (field.due) this.playPass(field, field.audio);
     else if (field.sourceEnd < field.windowEnd) this.playFrom(field, field.audio, field.audio.currentTime * 1000, false); // no selection ends it now
     else this.playAudio(field, field.audio);
     this.tick(field);
@@ -185,7 +186,8 @@ export abstract class Playback {
       this.countPasses(field);
       field.passStart = region?.startMs ?? 0;
       this.playFrom(field, audio, field.passStart, afterEdit);
-    } else this.playAudio(field, audio);
+    } else if (field.awaited !== null) this.playFrom(field, audio, field.awaited, false); // paused before it could start
+    else this.playAudio(field, audio);
     this.tick(field);
   }
 
@@ -198,6 +200,7 @@ export abstract class Playback {
     if (part && field.copy?.made && field.copy.filename === field.filename) {
       let wanted = true;
       audio.pause(); // not on with what played before
+      field.awaited = ms;
       field.ready = () => (wanted = false);
       void field.copy.made.then(() => {
         if (!wanted || field.audio !== audio || field.state !== "playing") return;
@@ -231,6 +234,7 @@ export abstract class Playback {
       this.playAudio(field, audio);
     };
     audio.addEventListener("loadedmetadata", loaded, { once: true });
+    field.awaited = ms;
     field.ready = () => audio.removeEventListener("loadedmetadata", loaded);
   }
 
@@ -238,6 +242,7 @@ export abstract class Playback {
   private playAudio(field: FieldControls, audio: HTMLAudioElement): void {
     audio.playbackRate = this.quickValue(field.ord, "playback_speed_percent") / 100;
     field.asked = performance.now();
+    field.awaited = null;
     void audio.play()?.catch((error: unknown) => {
       if ((error as Error | null)?.name === "NotAllowedError" && field.audio === audio) this.stopPlayback(field);
     });

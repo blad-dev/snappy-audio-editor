@@ -865,6 +865,45 @@ describe("Playback (F-PLY-01..03, F-TB-06)", () => {
       expect(calls).toEqual(["play a.mp3 at 0", "play blob:1 at 0.5"]);
     });
 
+    it("Pause while the copy is made, then Play: the part plays, not the clip from where it stood", async () => {
+      await graph("a.mp3");
+      button(0, "play").click();
+      audio(0).currentTime = 1.5; // past the part's end
+      select(500, 900, true);
+      button(0, "play").click();
+      expect(api().playback(0).state).toBe("paused");
+      await copied();
+      expect(calls).toEqual(["play a.mp3 at 0"]);
+      button(0, "play").click();
+      expect(calls).toEqual(["play a.mp3 at 0", "play blob:1 at 0.5"]);
+      button(0, "play").click();
+      audio(0).currentTime = 0.7;
+      button(0, "play").click();
+      expect(calls[2]).toBe("play blob:1 at 0.7"); // a later Pause only pauses
+    });
+
+    it("Pause and Play before the copy is there wait for it again", async () => {
+      await graph("a.mp3");
+      select(500, 900);
+      for (let click = 0; click < 3; click += 1) button(0, "play").click();
+      expect(calls).toEqual([]);
+      await copied();
+      await copied();
+      expect(calls).toEqual(["play blob:1 at 0.5"]);
+    });
+
+    it("a gesture given up while the copy is made goes on from the cursor", async () => {
+      await graph("a.mp3");
+      select(500, 900);
+      runtime.moved(field, { cursorMs: 700 }, false);
+      button(0, "play").click();
+      expect(runtime.suspend(field)).toBe(true);
+      runtime.resume(field);
+      await copied();
+      await copied();
+      expect(calls).toEqual(["play blob:1 at 0.7"]);
+    });
+
     it("a very long clip has no copy: the clock ends its part, as near as it can", async () => {
       await graph("a.mp3", 301_000);
       select(500, 900);

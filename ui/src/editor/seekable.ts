@@ -92,8 +92,8 @@ export function header(bytes: number, channels: number, rate: number): ArrayBuff
   return view.buffer as ArrayBuffer;
 }
 
-/** How long a Vorbis clip in Ogg says it is: the page also plays the rest of its last block, which is no sound of the
- * clip. NaN for any other file, and one of several streams. */
+/** How long a Vorbis clip in Ogg says it is, from its start to its end: the page also plays the rest of its last block,
+ * which is no sound of the clip. NaN for any other file, and one of several streams. */
 export function vorbisSeconds(file: DataView): number {
   const word = (at: number) => (at + 4 <= file.byteLength ? file.getUint32(at) : 0);
   const PAGE = 0x4f676753; // "OggS"
@@ -101,5 +101,33 @@ export function vorbisSeconds(file: DataView): number {
   let last = file.byteLength - 27;
   while (last > 0 && word(last) !== PAGE) last -= 1;
   if (last <= 0 || word(last + 14) !== word(14)) return NaN; // the stream's number
-  return Number(file.getBigInt64(last + 6, true)) / file.getUint32(40, true);
+  return (Number(file.getBigInt64(last + 6, true)) - vorbisStart(file, last)) / file.getUint32(40, true);
+}
+
+// The sample a Vorbis clip starts at, 0 or, as FFmpeg writes them, a little later: where its first page with sound ends,
+// less the sound on it. If that page is the ``last``, less sound means that the end was cut off, not the start.
+function vorbisStart(file: DataView, last: number): number {
+  const byte = (at: number) => (at < file.byteLength ? file.getUint8(at) : 0);
+  const sizes = byte(56); // of the two blocks: the short one's exponent, then the long one's
+  let packets = 0; // the first three are headers
+  let [sound, before, size] = [0, 0, 0];
+  for (let page = 0; page < last; ) {
+    const segments = byte(page + 26);
+    let at = page + 27 + segments;
+    for (let index = 0; index < segments; index += 1) {
+      const length = byte(page + 27 + index);
+      size ||= 1 << (byte(at) & 2 ? sizes >> 4 : sizes & 15);
+      at += length;
+      if (length === 255) continue; // the packet goes on
+      if (packets > 3) sound += (before + size) / 4;
+      [before, size] = [size, 0];
+      packets += 1;
+    }
+    if (packets > 4) {
+      const start = Number(file.getBigInt64(page + 6, true)) - sound;
+      return start > 0 && start < 1 << (sizes >> 4) ? start : 0;
+    }
+    page = at;
+  }
+  return 0;
 }

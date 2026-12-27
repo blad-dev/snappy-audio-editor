@@ -39,6 +39,27 @@ function vorbis({ rate = 44100, granule = 44100n, serial = 7, last = 7 } = {}): 
   return view;
 }
 
+/** An Ogg Vorbis file with pages of sound: of each its end and its packets, L for a long block (2048), s for a short (256). */
+function pages(...sound: Array<[end: number, packets: string]>): DataView {
+  const bytes: number[] = [];
+  const page = (granule: number, packets: number[][]) => {
+    const head = new DataView(new ArrayBuffer(27));
+    head.setUint32(0, 0x4f676753);
+    head.setBigInt64(6, BigInt(granule), true);
+    head.setUint32(14, 7);
+    head.setUint8(26, packets.length);
+    bytes.push(...new Uint8Array(head.buffer), ...packets.map((packet) => packet.length), ...packets.flat());
+  };
+  const format = new DataView(new ArrayBuffer(30));
+  format.setUint32(0, 0x01766f72);
+  format.setUint32(12, 48000, true);
+  format.setUint8(28, 0xb8);
+  page(0, [[...new Uint8Array(format.buffer)]]);
+  page(0, [[3, 1], [5, 1]]);
+  for (const [end, packets] of sound) page(end, [...packets].map((kind) => [kind === "L" ? 2 : 0, 9]));
+  return new DataView(Uint8Array.from(bytes).buffer);
+}
+
 describe("the WAV copy a part of a clip plays from (SPEC C59)", () => {
   it("has a 16-bit PCM header", () => {
     const view = new DataView(header(12, 2, 48000));
@@ -87,6 +108,16 @@ describe("the WAV copy a part of a clip plays from (SPEC C59)", () => {
 describe("a Vorbis clip's own length", () => {
   it("is what its last page says", () => {
     expect(vorbisSeconds(vorbis({ granule: 22050n }))).toBe(0.5);
+  });
+
+  it("knows the start of a Vorbis clip that does not start at 0, as FFmpeg writes them", () => {
+    const samples = (view: DataView) => Math.round(vorbisSeconds(view) * 48000);
+    // s to s: 128 samples, s to L: 576, L to L: 1024; the first packet only starts the decoder.
+    expect(samples(pages([139 + 576, "sL"], [139 + 576 + 2048, "LL"]))).toBe(576 + 2048);
+    expect(samples(pages([576, "sL"], [576 + 2048, "LL"]))).toBe(576 + 2048);
+    expect(samples(pages([128 + 576, "ssL"], [128 + 576 + 1000, "L"]))).toBe(128 + 576 + 1000);
+    expect(samples(pages([500, "sL"]))).toBe(500); // one page only: what is missing was taken off its end
+    expect(samples(pages([100, "sL"], [1000, "L"]))).toBe(1000); // no start that can be
   });
 
   it("is unknown for another format, for several streams and for a broken file", () => {

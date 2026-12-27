@@ -7,6 +7,7 @@ page, everything at 48 kHz: there a millisecond is 48 samples, and a border alwa
 from __future__ import annotations
 
 import json
+import subprocess
 from collections.abc import Callable, Sequence
 from math import sqrt
 from pathlib import Path
@@ -44,6 +45,9 @@ def _vorbis_length(file: Path) -> int | None:
     if data[28:35] != b"\x01vorbis":
         return None
     last, rate = data.rindex(b"OggS"), int.from_bytes(data[40:44], "little")
+    if data.count(b"OggS") > 3:  # FFmpeg lets such a file start a little after 0, and knows it when it reads it
+        command = ["ffmpeg", "-v", "error", "-i", str(file), "-f", "s16le", "-ac", "1", "-"]
+        return round(len(subprocess.run(command, capture_output=True, check=True).stdout) / 2 * RATE / rate)
     return round(int.from_bytes(data[last + 6 : last + 14], "little") * RATE / rate)
 
 

@@ -520,6 +520,45 @@ describe("Recording (F-REC-01)", () => {
         }
       });
 
+      it("stopped and started again while the attempt's copy is still made, it plays that once, as selected now (SPEC C59)", async () => {
+        const made: number[] = [];
+        let ready!: () => void;
+        const slow = new Promise<void>((resolve) => (ready = resolve));
+        vi.stubGlobal("fetch", async (url: string) => {
+          if (url.includes("take")) await slow;
+          return { ok: true, arrayBuffer: async () => new ArrayBuffer(8) };
+        });
+        vi.stubGlobal("OfflineAudioContext", class {
+          async decodeAudioData() {
+            return { numberOfChannels: 1, sampleRate: 48000, length: 76800, getChannelData: () => new Float32Array(76800) };
+          }
+        });
+        Object.assign(URL, { createObjectURL: (blob: Blob) => `blob:${made.push((blob.size - 44) / 96)}`, revokeObjectURL: () => undefined });
+        try {
+          again(1);
+          const field = (runtime as unknown as { fields: Map<number, FieldControls> }).fields.get(0)!;
+          const { startMs } = graph().take as { startMs: number };
+          const select = (ms: number) => (runtime as unknown as MenuHost).moved(field, { cursorMs: startMs, selection: { startMs, endMs: startMs + ms } }, false);
+          select(50);
+          compare().click();
+          await vi.waitFor(() => expect(clip()).toHaveLength(1));
+          ended();
+          compare().click();
+          select(80);
+          compare().click();
+          await vi.waitFor(() => expect(clip()).toHaveLength(2));
+          ended();
+          ready();
+          await vi.waitFor(() => expect(clip()).toHaveLength(3));
+          await new Promise((resolve) => setTimeout(resolve));
+          expect(graph().take).toMatchObject({ comparing: true, playback: "playing" });
+          expect(clip()).toHaveLength(3);
+          expect(made.slice(-1)).toEqual([80]);
+        } finally {
+          vi.unstubAllGlobals();
+        }
+      });
+
       it("the toolbar's Play takes over", () => {
         again(1);
         compare().click();

@@ -189,6 +189,7 @@ The M1 scenarios that opened the graph only as setup do so again since slice 9.
   - [x] `test_copying_and_deleting_a_selection_use_the_borders_that_were_heard`
   - [x] `test_each_pass_of_a_repeated_selection_is_heard_exactly`
   - [x] `test_at_another_speed_a_selection_sounds_as_its_file_does`
+  - [x] `test_play_pause_play_before_the_copy_is_made_plays_the_selection`
 - **`editor_region_loop_graph_repeat_workflow`**: F-PLY-02, F-GRA-06
   - [x] `test_graph_default_repeat_can_be_turned_off_for_selected_region_playback`
   - [x] `test_aac_full_repeat_stops_with_warning_when_browser_audio_rejects_after_graph`

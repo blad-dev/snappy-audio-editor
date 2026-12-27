@@ -81,7 +81,8 @@ export interface FieldControls {
   ready: (() => void) | null; // cancels the wait for an edited file's metadata
   afterEdit: boolean;
   exhausted: boolean;
-  due: boolean; // a gesture held it back while the next pass, or the first one's file, was on its way
+  awaited: number | null; // the ms that playback starts from once its file or copy is there; a Pause or a gesture leaves it
+  due: boolean; // a gesture held it back while the next pass was on its way
   held: boolean; // a gesture holds the playback: it is paused, and goes on afterwards
   asked: number; // when playback was last started, as performance.now() has it
   once: (() => void) | null; // this pass is the only one, whatever Repeat says, and what follows it (SPEC C26)

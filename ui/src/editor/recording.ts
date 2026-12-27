@@ -107,6 +107,7 @@ export class Voices {
   private readonly attempts = new Map<FieldControls, Voice[]>(); // all finished ones, with the chosen one (SPEC C24)
   private waiting: FieldControls | null = null; // Record was pressed there, and its graph is being drawn (SPEC C42)
   private comparing: FieldControls | null = null; // where the speaker and the attempt play in turn (SPEC C26)
+  private run: object | null = null; // the last Compare that waits for the copy of an attempt
 
   constructor(
     private readonly host: MenuHost,
@@ -398,8 +399,10 @@ export class Voices {
         return;
       }
       this.compares(field);
+      const run = (this.run = {});
       void this.copyOf(voice).then((sound) => {
-        if (this.comparing === field && field.state === "stopped" && this.voices.get(field) === voice) play(to, sound);
+        // Compare may have been stopped meanwhile, and started again.
+        if (this.run === run && this.comparing === field && field.state === "stopped" && voice.playback === "stopped" && this.voices.get(field) === voice) play(to, sound);
       });
     });
     if (field.state === "playing") this.compares(field);

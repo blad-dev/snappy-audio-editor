@@ -434,6 +434,7 @@ class Runtime extends Playback implements MenuHost {
         afterEdit: false,
         exhausted: false,
         moved: false,
+        awaited: null,
         due: false,
         held: false,
         asked: 0,
