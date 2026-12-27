@@ -14,7 +14,7 @@ DEFAULTS = {
     "copy-recording": "Ctrl+Shift+K",
     "stop": "Ctrl+Shift+O",
     "undo": "Ctrl+Shift+U",
-    "redo": "Ctrl+Shift+Z",
+    "redo": "Ctrl+Shift+Y",
 }
 
 
@@ -42,7 +42,7 @@ def test_the_users_own_keys_go_before_the_defaults() -> None:
         "copy-recording": "Ctrl+Shift+K",
         "stop": "Ctrl+Shift+O",
         "undo": "Ctrl+Shift+U",
-        "redo": "Ctrl+Shift+Z",
+        "redo": "Ctrl+Shift+Y",
     }
 
 

@@ -145,7 +145,7 @@ def press_shortcut(editor, key: str) -> None:
     from PyQt6.QtTest import QTest
 
     if sys.platform == "darwin":
-        key = {"U": "J", "Z": "K", "K": "E", "W": "U"}.get(key, key)
+        key = {"U": "J", "Y": "K", "K": "E", "W": "U"}.get(key, key)
     held = Qt.KeyboardModifier.ControlModifier | Qt.KeyboardModifier.ShiftModifier
     QTest.keyClick(focused(), getattr(Qt.Key, f"Key_{key}"), held)
 
