@@ -266,5 +266,18 @@ def test_redo_makes_again_what_ankis_undo_took_back(anki_mw, new_editor: bool) -
         wait_for_history_button(editor, "redo", disabled=True)
         assert edit("undo", slower) == faster
         assert edit("undo", faster) == source.name
+        # Anki's Redo brings back what its Undo took, if it comes before the page stores the note once more.
+        assert edit("faster", source.name) != source.name
+        latest = edit("slower", stored())
+        QTest.qWait(900)
+        QTest.keyClick(focused(), Qt.Key.Key_Z, Qt.KeyboardModifier.ControlModifier)
+        wait_for_condition(lambda: stored() != latest, timeout=10.0, message="Anki's Undo did nothing")
+        # By its menu: its keys on Linux, Ctrl+Shift+Z, are our Undo while the editor has the focus (SPEC C20).
+        redo = browser.form.actionRedo
+        wait_for_condition(redo.isEnabled, timeout=5.0, message="Anki offers no Redo")
+        redo.trigger()
+        wait_for_condition(lambda: stored() == latest, timeout=10.0, message="Anki's Redo did nothing")
+        wait_for_single_controls(editor, latest, timeout=10.0)
+        assert edit("undo", latest) != latest
     finally:
         close_browser(browser)
