@@ -409,7 +409,6 @@ def support_report(tell: Tell) -> Path:
     tell(50, tr("Checking the audio engine"))
     engine = engine_health(lambda done, text: tell(50 + done // 4, text))
     tell(75, tr("Reading recent logs"))
-    diagnostics.flush()
     text = report_text(
         diagnostics,
         about=described,

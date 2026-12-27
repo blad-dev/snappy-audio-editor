@@ -53,14 +53,16 @@ class Diagnostics:
         self._recorder = _Recorder(self)
         self._queue: SimpleQueue[Any] = SimpleQueue()
         self._lines = QueueHandler(self._queue)
+        self._others = _Others(self._logger)
         self._writer = threading.Thread(target=self._write, name="snappy-log", daemon=True)
 
     def start(self, *, debug: bool) -> None:
         self.unfinished = self._read_unfinished()
         self._write_session(ended=False)
         self._writer.start()
-        for handler in (self._lines, self._recorder):
+        for handler in (self._lines, self._recorder, self._others):
             self._logger.addHandler(handler)
+        self._logger.propagate = False  # `_others` passes on what is for all
         self.set_debug(debug)
         self._watch_uncaught()
         if self.unfinished is not None:
@@ -104,7 +106,8 @@ class Diagnostics:
         self._events.close()
 
     def stop(self) -> None:
-        for handler in (self._lines, self._recorder):
+        self._logger.propagate = True
+        for handler in (self._lines, self._recorder, self._others):
             self._logger.removeHandler(handler)
             handler.close()
         self._queue.put(None)
@@ -172,6 +175,19 @@ class _File(RotatingFileHandler):
 
     def handleError(self, record: logging.LogRecord) -> None:  # noqa: N802
         pass
+
+
+class _Others(logging.Handler):
+    """Passes warnings and errors on to the loggers above ours. Anki writes what gets there to its own output, on the
+    thread that logs, so a line for each click would make it wait for the disk after all (P7)."""
+
+    def __init__(self, logger: logging.Logger) -> None:
+        super().__init__(logging.WARNING)
+        self._logger = logger
+
+    def emit(self, record: logging.LogRecord) -> None:
+        if self._logger.parent is not None:
+            self._logger.parent.callHandlers(record)
 
 
 class _Recorder(logging.Handler):

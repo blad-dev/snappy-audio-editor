@@ -70,7 +70,7 @@ class Stuck(logging.Handler):
 
     def emit(self, record: logging.LogRecord) -> None:
         self.reached.set()
-        self.free.wait(10)
+        self.free.wait(20)
         self.lines.append(record.getMessage())
 
 
@@ -111,8 +111,44 @@ def test_a_disk_that_hangs_does_not_keep_anki_from_closing(
     assert stuck.reached.wait(5)
     begun = time.monotonic()
     diagnostics.finish()
-    assert time.monotonic() - begun < 4
+    diagnostics.stop()
+    assert time.monotonic() - begun < 8
     stuck.free.set()
+
+
+def test_a_disk_that_hangs_does_not_keep_the_process_alive(made: list[Diagnostics], tmp_path: Path) -> None:
+    start(made, tmp_path)
+    writers = [thread for thread in threading.enumerate() if thread.name == "snappy-log"]
+    assert [thread.daemon for thread in writers] == [True]
+
+
+def test_details_stay_in_our_files_and_warnings_reach_everyone(made: list[Diagnostics], tmp_path: Path) -> None:
+    """Anki writes what reaches the root logger to its own output, on the thread that logs: again a slow disk (P7)."""
+
+    class Others(logging.Handler):
+        def __init__(self) -> None:
+            super().__init__()
+            self.heard: list[tuple[str, str]] = []
+
+        def emit(self, record: logging.LogRecord) -> None:
+            self.heard.append((record.levelname, record.getMessage()))
+
+    others, log = Others(), logging.getLogger(f"{NAME}.editor")
+    logging.getLogger().addHandler(others)
+    try:
+        diagnostics = start(made, tmp_path, debug=True)
+        log.debug("a click")
+        log.info("a version")
+        log.warning("careful: %s", "disk")
+        log.error("broken")
+        assert others.heard == [("WARNING", "careful: disk"), ("ERROR", "broken")]
+        assert all(said in written(diagnostics) for said in ("a click", "a version", "careful: disk", "broken"))
+        diagnostics.stop()
+        others.heard.clear()
+        logging.getLogger(NAME).warning("after the end")
+        assert others.heard == [("WARNING", "after the end")]
+    finally:
+        logging.getLogger().removeHandler(others)
 
 
 def test_what_was_said_last_is_in_the_file_when_anki_closes(made: list[Diagnostics], tmp_path: Path) -> None:
@@ -314,7 +350,7 @@ def test_the_report_has_all_a_developer_needs(made: list[Diagnostics], tmp_path:
         "Previous session ended cleanly: yes",
         "Fatal Python error: Segmentation fault",
         "Recent events",
-        f"Log (last {LOG_TAIL_LINES} lines)",
+        f"Log (last {LOG_TAIL_LINES} lines)\n2",  # and then its first line, which begins with the year
     ):
         assert part in text, part
     latest = text.split("Latest error\n")[1].splitlines()[0]
