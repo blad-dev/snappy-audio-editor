@@ -7,10 +7,17 @@ from __future__ import annotations
 
 from pathlib import Path
 
+import pytest
+from PyQt6.QtCore import Qt
+from PyQt6.QtTest import QTest
+
+from tests.e2e.browser_helpers import close_browser, open_browser
 from tests.e2e.editor_helpers import (
+    activate,
     basic_audio_note,
     button_selector,
     click_and_wait_for_new_file,
+    focused,
     open_editor,
     sound_filename,
     wait_for_single_controls,
@@ -222,3 +229,42 @@ def test_redo_passes_no_version_when_undo_went_from_this_session_into_the_stored
         finally:
             editor.set_note(None)
             parent.close()
+
+
+@pytest.mark.parametrize("new_editor", [False, True], ids=["classic", "new"])
+def test_redo_makes_again_what_ankis_undo_took_back(anki_mw, new_editor: bool) -> None:
+    """SPEC C62: Anki joins the edits of a note into one step, so one Ctrl+Z in the browser takes back all of them."""
+    reset_persistent_undo_db(anki_mw)
+    media_dir = Path(anki_mw.col.media.dir())
+    source = media_dir / f"editor_ankis_undo_{'new' if new_editor else 'classic'}.wav"
+    generate_tone(source, 1.0)
+    note = basic_audio_note(anki_mw, source.name)
+    browser = open_browser(anki_mw, (note,), new_editor=new_editor)
+    editor = browser.editor
+
+    def stored() -> str:
+        return sound_filename(anki_mw.col.get_note(note.id).fields[0])
+
+    def edit(command: str, before: str) -> str:
+        wait_for_history_button(editor, command, disabled=False)
+        click_selector(editor.web, button_selector(command), timeout=5.0)
+        wait_for_condition(lambda: stored() != before, timeout=20.0, message=f"{command} was not stored")
+        wait_for_single_controls(editor, stored(), timeout=10.0)
+        return stored()
+
+    try:
+        wait_for_single_controls(editor, source.name, timeout=15.0)
+        activate(editor)
+        faster = edit("faster", source.name)
+        slower = edit("slower", faster)
+        QTest.qWait(900)  # Anki's page stores the note once more after a change
+        QTest.keyClick(focused(), Qt.Key.Key_Z, Qt.KeyboardModifier.ControlModifier)
+        wait_for_condition(lambda: stored() == source.name, timeout=10.0, message="Anki's Undo did not take both back")
+        wait_for_single_controls(editor, source.name, timeout=10.0)
+        assert edit("redo", source.name) == faster
+        assert edit("redo", faster) == slower
+        wait_for_history_button(editor, "redo", disabled=True)
+        assert edit("undo", slower) == faster
+        assert edit("undo", faster) == source.name
+    finally:
+        close_browser(browser)

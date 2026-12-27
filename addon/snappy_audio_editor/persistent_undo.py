@@ -281,6 +281,16 @@ class Journal:
         )
         return [Row(row) for row in rows]
 
+    def edits(self, collection: str, note_id: int, field_index: int) -> list[tuple[int, str, str, bool]]:
+        """Every edit of a note's field, oldest first: its id, old file, new file, and whether it was undone."""
+        found = self._connect().execute(
+            "select id, old_filename, new_filename, undone_at_ms is not null from persistent_undo_operations"
+            " where collection_id = ? and note_id = ? and field_index = ? and expired_at_ms is null order by id",
+            (collection, note_id, field_index),
+        )
+        name = safe_media_basename
+        return [(id_, name(old), name(new), bool(undone)) for id_, old, new, undone in found]
+
     def mark_undone(self, ids: list[int], at_ms: int | None) -> None:
         """Mark the rows as undone at ``at_ms``, or as made again."""
         connection = self._connect()
@@ -443,6 +453,10 @@ class PersistentUndo:
         """The undone rows that lead on from ``target``'s file, the next one first, or None without SQLite."""
         self._ask(lambda: self._forward(target, limit), done)
 
+    def settle(self, target: Target) -> None:
+        """Bring the history to where the field is: Anki's own Undo and Redo change its files, too (SPEC C62)."""
+        self._submit(lambda: self._settle(target))
+
     def _ask(self, read: Callable[[], list[Row] | None], done: Callable[[list[Row] | None], None]) -> None:
         def run() -> None:
             rows: list[Row] | None = None
@@ -543,6 +557,33 @@ class PersistentUndo:
             }
         )
 
+    def _settle(self, target: Target) -> None:
+        try:
+            _import_sqlite()
+        except ImportError:
+            return
+        names = {safe_media_basename(ref.filename) for ref in supported_sound_references(target.field_html)}
+        edits = self._journal.edits(collection_id(target.media_dir), target.note_id, target.ord) if names else []
+        made: set[int] = set()  # the edits that led to a file in the field
+        passed = set(names)  # those files, and what they were before
+        for name in names:
+            here = name
+            for id_, old, new, _undone in reversed(edits):
+                if new == here:
+                    made.add(id_)
+                    passed.add(here := old)
+        taken_back: list[int] = []  # the edits that led on from any of them to files that are gone from the field
+        for id_, old, new, undone in edits:
+            if id_ not in made and old in passed:
+                passed.add(new)
+                if not undone:
+                    taken_back.append(id_)
+        again = [id_ for id_, _old, _new, undone in edits if undone and id_ in made]
+        if taken_back:
+            self._journal.mark_undone(taken_back, int(time.time() * 1000))
+        if again:
+            self._journal.mark_undone(again, None)
+
     def _chain(self, target: Target, limit: int) -> list[Row] | None:
         try:
             _import_sqlite()
@@ -588,8 +629,9 @@ class PersistentUndo:
         chain: list[Row] = []
         name = names[target.file]
         while len(chain) < limit:
-            # Of several ways on from a file the newest one, as after an edit in the open editor.
-            row = next((each for each in rows if _same_file(each.old_filename, name)), None)
+            # Of several ways on from a file the one that was undone last, as in the open editor.
+            ways = [each for each in rows if _same_file(each.old_filename, name)]
+            row = max(ways, key=lambda each: (each.undone_at_ms or 0, each.id), default=None)
             if row is None or (chain and row.id <= chain[-1].id):
                 break
             # The file shown has to be the one that Undo comes back to, too.

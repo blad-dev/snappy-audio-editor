@@ -318,6 +318,75 @@ def test_an_edit_after_an_undo_is_what_redo_leads_to(service: Service, media: Pa
     assert _redo(service, Target(media, 7, 0, _html("b.mp3"))) == ["d.mp3"]
 
 
+def _comes_back(service: Service, media: Path, html: str, file: int = 0) -> tuple[list[str] | None, list[str] | None]:
+    """The note shows ``html`` though our Undo and Redo did nothing: the files they lead over from there."""
+    target = Target(media, 7, 0, html, file)
+    service.undo.settle(target)
+    return service.chain(target), _redo(service, target)
+
+
+def test_the_history_moves_to_a_file_of_ours_that_comes_back(service: Service, media: Path) -> None:
+    # SPEC C62: Anki's own Undo took back one, two or all edits at once, and its Redo made them again.
+    _three_edits(service, media)
+    assert _comes_back(service, media, _html("c.mp3")) == (["c.mp3", "b.mp3", "a.mp3"], [])
+    assert _comes_back(service, media, _html("source.wav")) == ([], ["a.mp3", "b.mp3", "c.mp3"])
+    assert _comes_back(service, media, _html("b.mp3")) == (["b.mp3", "a.mp3"], ["c.mp3"])
+    assert _comes_back(service, media, "Other text [sound:a.mp3]") == (["a.mp3"], ["b.mp3", "c.mp3"])
+    assert _comes_back(service, media, _html("c.mp3")) == (["c.mp3", "b.mp3", "a.mp3"], [])
+
+
+def test_our_undo_taken_back_by_ankis_undo(service: Service, media: Path) -> None:
+    _three_edits(service, media)
+    _undo(service, media, "c.mp3", 2)
+    assert _comes_back(service, media, _html("c.mp3")) == (["c.mp3", "b.mp3", "a.mp3"], [])
+
+
+def test_a_version_that_an_edit_took_the_place_of_can_come_back(service: Service, media: Path) -> None:
+    for name in ("a.mp3", "b.mp3", "c.mp3"):
+        _file(media, name)
+    service.undo.record(_edit(media, "a.mp3", "b.mp3"))
+    _undo(service, media, "b.mp3", 1)
+    service.undo.record(_edit(media, "a.mp3", "c.mp3"))
+    assert _comes_back(service, media, _html("c.mp3")) == (["c.mp3"], [])
+    assert _comes_back(service, media, _html("b.mp3")) == (["b.mp3"], [])
+    time.sleep(0.002)
+    _undo(service, media, "b.mp3", 1)
+    assert _comes_back(service, media, _html("a.mp3"))[1] == ["b.mp3"], "Redo makes again what Undo just took back"
+
+
+def test_a_file_that_is_not_ours_moves_nothing(service: Service, media: Path) -> None:
+    _three_edits(service, media)
+    everything = ["c.mp3", "b.mp3", "a.mp3"]
+    for html in (_html(_file(media, "other.mp3")), "no sound", ""):
+        assert _comes_back(service, media, html) == ([], [])
+        assert service.chain(Target(media, 7, 0, _html("c.mp3"))) == everything
+    for note, ord_ in ((8, 0), (7, 1), (0, 0)):
+        service.undo.settle(Target(media, note, ord_, _html("source.wav")))
+        assert service.chain(Target(media, 7, 0, _html("c.mp3"))) == everything
+
+
+def test_only_the_file_that_came_back_moves_in_its_history(service: Service, media: Path) -> None:
+    html = _two_file_edits(service, media)
+    back = html.replace("a2.mp3", "a.mp3")
+    assert _comes_back(service, media, back, 0) == ([], ["a1.mp3", "a2.mp3"])
+    assert _comes_back(service, media, back, 1) == (["x1.mp3"], [])
+
+
+def test_a_file_put_beside_the_one_made_of_it_takes_nothing_back(service: Service, media: Path) -> None:
+    _three_edits(service, media)
+    both = "[sound:b.mp3] [sound:c.mp3]"
+    service.undo.settle(Target(media, 7, 0, both, 0))
+    assert service.chain(Target(media, 7, 0, _html("c.mp3"))) == ["c.mp3", "b.mp3", "a.mp3"]
+
+
+def test_a_history_that_runs_in_a_circle_is_settled_too(service: Service, media: Path) -> None:
+    for name in ("a.mp3", "b.mp3"):
+        _file(media, name)
+    service.undo.record(_edit(media, "a.mp3", "b.mp3"))
+    service.undo.record(_edit(media, "b.mp3", "a.mp3"))
+    assert _comes_back(service, media, _html("a.mp3")) == (["a.mp3", "b.mp3"], [])
+
+
 def test_redo_stops_where_a_file_is_gone_or_changed(service: Service, media: Path) -> None:
     _three_edits(service, media)
     _undo(service, media, "c.mp3", 3)
@@ -340,6 +409,13 @@ def test_each_file_of_a_field_is_made_again_by_itself(service: Service, media: P
     before = html.replace("a2.mp3", "a1.mp3")
     assert _redo(service, Target(media, 7, 0, before, 0)) == ["a2.mp3"]
     assert _redo(service, Target(media, 7, 0, before, 1)) == []
+
+
+def test_without_sqlite_nothing_is_settled(service: Service, media: Path, monkeypatch, caplog) -> None:
+    monkeypatch.setitem(sys.modules, "sqlite3", None)
+    service.undo.settle(Target(media, 7, 0, _html("a.mp3")))
+    service.run()
+    assert not caplog.records
 
 
 def test_without_sqlite_there_is_nothing_to_make_again(service: Service, media: Path, monkeypatch) -> None:

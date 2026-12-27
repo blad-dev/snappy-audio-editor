@@ -5,6 +5,7 @@ What is new for you in each version. The newest one is on top.
 ## Next version
 
 - Redo also works after you left the note or closed Anki, and after Undo went back to edits of an earlier day.
+- After Ctrl+Z in the browser, which can take back several sound edits at once, the Redo button makes them again one by one. Before, both Undo and Redo were off then.
 
 ## 2.0.0 beta 1 (26 December 2026)
 

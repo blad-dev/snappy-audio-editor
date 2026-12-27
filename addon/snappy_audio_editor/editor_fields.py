@@ -206,6 +206,7 @@ def load_persistent(editor: Any, token: str, fs: FieldSession) -> None:
 
     target = Target(media_dir(), fs.note_id, fs.ord, html, fs.index)
     history = runtime.persistent_undo()
+    history.settle(target)
     history.chain(target, fs.history_size, lambda rows: undoable.extend(rows or []))
     history.forward(target, fs.history_size, done)
 
