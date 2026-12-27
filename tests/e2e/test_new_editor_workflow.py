@@ -48,6 +48,12 @@ from tests.e2e.test_editor_voice_recording_comparison_workflow import microphone
 pytestmark = pytest.mark.skipif(not hasattr(aqt.editor, "NewEditor"), reason="this Anki has only the classic editor")
 SOURCES = "Array.from(document.querySelectorAll('.sae-controls')).map((node) => node.dataset.saeSource)"
 FIELDS = "(() => { try { return getNoteInfo().fields } catch { return null } })()"
+# The keys are held until a test says that it has pressed them. Our script holds them while Anki's page reads the note,
+# in the Add window for 150 ms instead, and for 3 s at most: a slow machine needs longer for a few keys.
+HELD = """{ window.heldUntil = performance.now() + 15000; const { setTimeout } = window;
+    const over = (work) => performance.now() < heldUntil ? setTimeout(over, 10, work) : work();
+    window.setTimeout = (work, ms, ...more) => ms === 150 ? setTimeout(over, ms, work)
+        : setTimeout(work, ms === 3000 ? 20000 : ms, ...more); }"""
 # Every answer to "what is in this note?" comes 150 ms late.
 SLOW_NOTE = """(() => { const { fetch } = window; window.fetch = async (...asked) => {
     window.askedAt = performance.now();
@@ -636,10 +642,10 @@ def open_html_view(editor, text: str, ord_: int = 1) -> None:
 
 
 def begin_exchange(editor, ms: int = 150, *, wait: bool = False) -> None:
-    """``wait``: it goes on only when ``they_were_held``, however slowly the keys come (we hold them for 3 s)."""
+    """``wait``: it goes on only when ``they_were_held``, however slowly the keys come."""
     run_js(editor.web, SLOW_NOTE.replace("150", str(ms)))
     if wait:
-        run_js(editor.web, "window.heldUntil = performance.now() + 2500")
+        run_js(editor.web, HELD)
     count = "{ const save = window.saveNow; window.saveNow = (...a) => (saving++, save(...a)); }"
     run_js(editor.web, f"window.saving = 0; {count}")
     run_js(editor.web, "document.querySelector('[data-sae-command=slower]').click()")

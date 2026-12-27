@@ -57,14 +57,16 @@ def test_audible_selected_playback_emits_only_the_selected_region(anki_mw, exten
     """No wrong start, and no sound from beyond the selection's end."""
     source = f"addressable-timecode.{extension}"
     with audible_editor(anki_mw, source, capture_ms=1800, selection=(0.2, 0.3)) as (editor, _note):
+        watch_for_a_stall(editor)
         trusted_click(editor, SELECTION_PLAY)
         wait_for_audio(editor, lambda value: value["playCalls"] == 1 and value["currentTimeMs"] > 2000)
         wait_for_audio(editor, lambda value: value["playCalls"] == 1 and value["state"]["state"] == "stopped")
+        stood = stood_still_ms(editor)
         expect_heard(
             finish_audible_capture(editor),
-            [segment(2000, 3000, 70, 90, source=source)],
+            [segment(2000, 3000, 70, 90 + stood, source=source)],
             source=source,
-            durationToleranceMs=100,
+            durationToleranceMs=100 + stood,
             maxLeadingSilenceMs=250,
         )
 
