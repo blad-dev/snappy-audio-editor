@@ -15,13 +15,13 @@ The first version under the name Snappy Audio Editor. It is written anew, based 
 
 **New for your cards**
 
-- Same Loudness: no card is louder than the next.
+- Same Loudness: no card is louder than the next. Before, only the export could do that.
 - Copy the selected region or the whole file beside the clip or into another field, also with a right-click, and remove the copy again.
 - Slower and faster playback at the same pitch, from 7 to 1600 %, without changing the file.
 
 **New for practising**
 
-- The graph shows by itself, so you can play from any point and cut at once. You can turn that off in Settings, at the Graph button. Settings taken over from the old add-on stay as they were.
+- The graph shows by itself from the start, so you can play from any point and cut at once. Before, that was an option that was off. You can turn it off in Settings, at the Graph button. Settings taken over from the old add-on stay as they were.
 - When you open a card in the browser, its sounds play by themselves, each once. You can turn that off in Settings, at the Play button.
 - Play plays a sound once. To hear it again and again, turn on Repeat in the menu beside Play, or for good in Settings.
 - The record buttons are shown from the start, and Record draws the graph by itself.
