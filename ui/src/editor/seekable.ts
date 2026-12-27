@@ -104,8 +104,9 @@ export function vorbisSeconds(file: DataView): number {
   return (Number(file.getBigInt64(last + 6, true)) - vorbisStart(file, last)) / file.getUint32(40, true);
 }
 
-// The sample a Vorbis clip starts at, 0 or, as FFmpeg writes them, a little later: where its first page with sound ends,
-// less the sound on it. If that page is the ``last``, less sound means that the end was cut off, not the start.
+// The sample a Vorbis clip starts at: where its first page with sound ends, less the sound on it. That is 0, a little
+// later as FFmpeg writes them, or before 0 in a clip trimmed without encoding it anew. If that page is the ``last``, less
+// sound means that the end was cut off, not the start.
 function vorbisStart(file: DataView, last: number): number {
   const byte = (at: number) => (at < file.byteLength ? file.getUint8(at) : 0);
   const sizes = byte(56); // of the two blocks: the short one's exponent, then the long one's
@@ -125,7 +126,7 @@ function vorbisStart(file: DataView, last: number): number {
     }
     if (packets > 4) {
       const start = Number(file.getBigInt64(page + 6, true)) - sound;
-      return start > 0 && start < 1 << (sizes >> 4) ? start : 0;
+      return start < 1 << (sizes >> 4) ? start : 0;
     }
     page = at;
   }

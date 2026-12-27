@@ -117,7 +117,8 @@ describe("a Vorbis clip's own length", () => {
     expect(samples(pages([576, "sL"], [576 + 2048, "LL"]))).toBe(576 + 2048);
     expect(samples(pages([128 + 576, "ssL"], [128 + 576 + 1000, "L"]))).toBe(128 + 576 + 1000);
     expect(samples(pages([500, "sL"]))).toBe(500); // one page only: what is missing was taken off its end
-    expect(samples(pages([100, "sL"], [1000, "L"]))).toBe(1000); // no start that can be
+    expect(samples(pages([100, "sL"], [1000, "L"]))).toBe(1476); // trimmed without encoding it anew: from 476 before 0
+    expect(samples(pages([9000, "sL"], [9500, "L"]))).toBe(9500); // no start that can be
   });
 
   it("is unknown for another format, for several streams and for a broken file", () => {
