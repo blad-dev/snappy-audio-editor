@@ -16,7 +16,7 @@ const TAKEN = new Set(
   (
     "Ctrl+A Ctrl+B Ctrl+C Ctrl+D Ctrl+F Ctrl+G Ctrl+H Ctrl+I Ctrl+J Ctrl+K Ctrl+L Ctrl+M Ctrl+N Ctrl+P Ctrl+Q Ctrl+R Ctrl+T Ctrl+U Ctrl+V Ctrl+W Ctrl+X Ctrl+Y Ctrl+Z " +
     "Ctrl+0 Ctrl+1 Ctrl+2 Ctrl+3 Ctrl+4 Ctrl+5 Ctrl+6 Ctrl+7 Alt+1 Alt+2 Alt+3 Alt+4 Alt+5 Alt+6 Alt+7 Alt+8 Alt+9 Ctrl+Left Ctrl+Right Ctrl+Up Ctrl+Down Ctrl+Home Ctrl+End " +
-    "Ctrl+Shift+A Ctrl+Shift+B Ctrl+Shift+C Ctrl+Shift+D Ctrl+Shift+F Ctrl+Shift+H Ctrl+Shift+I Ctrl+Shift+M Ctrl+Shift+N Ctrl+Shift+P Ctrl+Shift+R Ctrl+Shift+T Ctrl+Shift+V Ctrl+Shift+X " +
+    "Ctrl+Shift+A Ctrl+Shift+C Ctrl+Shift+D Ctrl+Shift+F Ctrl+Shift+H Ctrl+Shift+I Ctrl+Shift+M Ctrl+Shift+N Ctrl+Shift+P Ctrl+Shift+R Ctrl+Shift+T Ctrl+Shift+V Ctrl+Shift+X " +
     "Ctrl+Shift+Left Ctrl+Shift+Right Ctrl+Shift+Up Ctrl+Shift+Down Ctrl+Shift+Home Ctrl+Shift+End Ctrl+Alt+E Ctrl+Alt+G Ctrl+Alt+I Ctrl+Alt+N Ctrl+Alt+Shift+C Ctrl+Alt+Shift+M F1 F3 F4 F5 F7 F8 F9 F11 Shift+F9 Alt+F4 Ctrl+Space Ctrl+Ins Shift+Ins"
   ).split(" "),
 );

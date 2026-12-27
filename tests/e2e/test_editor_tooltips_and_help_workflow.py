@@ -101,12 +101,12 @@ def test_a_shortcut_changed_in_settings_shows_and_works_at_once_in_an_open_edito
         type_into_field(editor, "typed", 1)
         tooltip("Space")
         heard("Space", 1)
-        for keys, says in (({"play": "Ctrl+Shift+B"}, "B"), ({"play": ""}, None), ({}, "Space")):
+        for keys, says in (({"play": "Ctrl+Shift+Q"}, "Q"), ({"play": ""}, None), ({}, "Space")):
             before = wait_for_js(editor.web, "window.saeKeys.length")
             runtime.save_config({**runtime.config(), "keyboard_shortcuts": keys})
             QTest.qWait(300)
             tooltip(says)
-            heard("B", before + (says == "B"))
+            heard("Q", before + (says == "Q"))
             heard("Space", before + (says is not None))
     finally:
         editor.set_note(None)

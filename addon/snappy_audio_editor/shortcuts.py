@@ -26,7 +26,7 @@ _DEFAULTS = {
     "compare-recording": "Ctrl+Shift+L",  # listen
     "copy-recording": "Ctrl+Shift+K",  # keep
     "stop": "Ctrl+Shift+O",  # off
-    "undo": "Ctrl+Shift+U",
+    "undo": "Ctrl+Shift+B",  # back; on Linux, IBus has Ctrl+Shift+U for Unicode characters
     "redo": "Ctrl+Shift+Y",  # Ctrl+Shift+Z is the page's and Anki's own
 }
 # Command+Shift+Z stays the page's and Anki's Redo there, and Command+Shift+W closes windows.

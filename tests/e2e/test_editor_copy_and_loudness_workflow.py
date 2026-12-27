@@ -256,7 +256,7 @@ def test_the_shortcuts_work_while_typing_and_leave_the_text_alone(anki_mw) -> No
         assert (media_dir / faster).is_file()
         _shown(editor, faster)
         wait_for_js_condition(editor.web, BUSY, lambda value: value == "")
-        press_shortcut(editor, "U")
+        press_shortcut(editor, "B")
         wait_for_condition(lambda: sound_filename(note.fields[0]) == source.name, message="not undone")
         _shown(editor, source.name)
         wait_for_js_condition(editor.web, BUSY, lambda value: value == "")

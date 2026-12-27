@@ -2,6 +2,8 @@
 
 from __future__ import annotations
 
+from pathlib import Path
+
 import pytest
 from snappy_audio_editor.shortcuts import chosen_shortcuts, default_shortcuts, latin_key, shortcuts
 
@@ -13,7 +15,7 @@ DEFAULTS = {
     "compare-recording": "Ctrl+Shift+L",
     "copy-recording": "Ctrl+Shift+K",
     "stop": "Ctrl+Shift+O",
-    "undo": "Ctrl+Shift+U",
+    "undo": "Ctrl+Shift+B",
     "redo": "Ctrl+Shift+Y",
 }
 
@@ -31,6 +33,16 @@ def test_the_most_used_have_a_key_and_a_mac_other_ones_for_undo_and_redo(monkeyp
     assert shortcuts({}) == DEFAULTS | on_a_mac
 
 
+@pytest.mark.parametrize("platform", ["linux", "darwin"])
+def test_settings_refuses_none_of_the_defaults_as_ankis(monkeypatch: pytest.MonkeyPatch, platform: str) -> None:
+    """Else a default that was taken away could not be typed in again."""
+    monkeypatch.setattr("sys.platform", platform)
+    source = (Path(__file__).parents[2] / "ui/src/dialogs/settings-shortcuts.ts").read_text(encoding="utf-8")
+    ankis = set(source.split("const TAKEN = ")[1].split(".split(")[0].replace('"', " ").split())
+    assert "Ctrl+Shift+A" in ankis
+    assert not ankis & set(default_shortcuts().values())
+
+
 def test_the_users_own_keys_go_before_the_defaults() -> None:
     config = {"keyboard_shortcuts": {"play": "", "faster": "F6", "slower": "Ctrl+Shift+G"}}
     assert shortcuts(config) == {
@@ -41,7 +53,7 @@ def test_the_users_own_keys_go_before_the_defaults() -> None:
         "compare-recording": "Ctrl+Shift+L",
         "copy-recording": "Ctrl+Shift+K",
         "stop": "Ctrl+Shift+O",
-        "undo": "Ctrl+Shift+U",
+        "undo": "Ctrl+Shift+B",
         "redo": "Ctrl+Shift+Y",
     }
 
