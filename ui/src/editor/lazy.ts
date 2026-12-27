@@ -74,6 +74,7 @@ import {
   isEdit,
   levelLabel,
   needsEngine,
+  type Sound,
 } from "./shared";
 import { BUTTON_TITLES, HUM_TITLE, PAUSES_TITLE, SHARE_TITLE, addTitles, compressTitle, convertTitle, denoiseTitle, syncTitles } from "./titles";
 import { keyText } from "../shared/keys";
@@ -415,7 +416,7 @@ class SplitMenus implements Menus {
 
   showSounds = showSounds;
 
-  seekable(url: string): Promise<string | null> {
+  seekable(url: string): Promise<Sound | null> {
     return seekableCopy(url);
   }
 

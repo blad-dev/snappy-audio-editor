@@ -183,6 +183,12 @@ The M1 scenarios that opened the graph only as setup do so again since slice 9.
 - **`editor_region_delete_workflow`**: F-OPS-21
   - [x] `test_delete_region_button_cuts_middle_region_and_redraws_graph`
   - [x] `test_delete_rest_button_keeps_selected_middle_region_and_redraws_graph`
+- **`editor_exact_cut_workflow`**: F-PLY-01, F-OPS-21, C59
+  - [x] `test_a_selection_is_heard_exactly_to_its_borders`
+  - [x] `test_the_file_that_keeps_a_selection_sounds_as_the_selection_did`
+  - [x] `test_copying_and_deleting_a_selection_use_the_borders_that_were_heard`
+  - [x] `test_each_pass_of_a_repeated_selection_is_heard_exactly`
+  - [x] `test_at_another_speed_a_selection_sounds_as_its_file_does`
 - **`editor_region_loop_graph_repeat_workflow`**: F-PLY-02, F-GRA-06
   - [x] `test_graph_default_repeat_can_be_turned_off_for_selected_region_playback`
   - [x] `test_aac_full_repeat_stops_with_warning_when_browser_audio_rejects_after_graph`

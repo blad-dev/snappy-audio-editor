@@ -458,6 +458,18 @@ pub(crate) fn encode(
     policy: &OutputPolicy,
     cancel: &AtomicI32,
 ) -> Result<(), Failure> {
+    encode_as(input, reader, output, filters, (policy, false), cancel)
+}
+
+/// With the policy goes whether it is a cut, for which every sample counts (`RenderSpec::exact`).
+fn encode_as(
+    input: &Path,
+    reader: Option<&mut Reader<'_>>,
+    output: &Path,
+    filters: &str,
+    (policy, exact): (&OutputPolicy, bool),
+    cancel: &AtomicI32,
+) -> Result<(), Failure> {
     let spec = RenderSpec {
         input,
         output,
@@ -469,6 +481,7 @@ pub(crate) fn encode(
         sample_rate: policy.sample_rate,
         channels: policy.channels,
         compression_level: policy.compression_level,
+        exact,
     };
     let result = match reader {
         Some(reader) => snappy_media::render_from(&spec, reader, cancel),
@@ -581,12 +594,13 @@ pub(crate) fn render(
     };
     let compressing = compress.is_some();
     let duration_ms = probed.result.duration_ms;
+    let padded = probed.meta.codec.as_deref() == Some("aac");
     let (policy, filters) = match (compress, p.steps.as_slice()) {
         (Some(policy), _) => (policy, UNFILTERED.to_owned()),
         (None, []) => (resolve_output_policy(p.format, &probed.meta), UNFILTERED.to_owned()),
         (None, [Step::Region { start_ms, end_ms, keep }]) => (
             resolve_output_policy(p.format, &probed.meta),
-            region_filter_graph(duration_ms, *start_ms, *end_ms, *keep)
+            region_filter_graph(duration_ms, padded, *start_ms, *end_ms, *keep)
                 .map_err(|message| Failure::new(ErrorCode::AudioProcessingFailed, message))?,
         ),
         (None, steps) => (
@@ -603,7 +617,8 @@ pub(crate) fn render(
     argv.push(output.to_string_lossy().into_owned());
     emit_progress(id, json!({ "ffmpeg_equivalent": argv }));
     let started = Instant::now();
-    encode(source, None, &output, &filters, &policy, cancel)?;
+    let cuts = matches!(p.steps.as_slice(), [Step::Region { .. }]);
+    encode_as(source, None, &output, &filters, (&policy, cuts), cancel)?;
     let compute_ms = started.elapsed().as_secs_f64() * 1000.0;
     // The original kept the note unchanged when compressing did not save space (F-OPS-18).
     if compressing && file_len(&output) >= file_len(source) {

@@ -49,27 +49,44 @@ fn volume_comes_before_atempo_with_two_decimals() {
 
 #[test]
 fn deleting_a_region_joins_what_is_before_and_after_it() {
-    let graph = |start, end| region_filter_graph(3000, start, end, false).unwrap();
+    let graph = |start, end| region_filter_graph(3000, false, start, end, false).unwrap();
     assert_eq!(
         graph(1000, 1250),
-        "asplit[b][c];[b]atrim=start=0.000:end=1.000,asetpts=PTS-STARTPTS[a0];\
-         [c]atrim=start=1.250:end=3.000,asetpts=PTS-STARTPTS[a1];[a0][a1]concat=n=2:v=0:a=1"
+        "asetpts=N,asplit[b][c];[b]atrim=start=0.000:end=1.000,asetpts=PTS-STARTPTS[a0];\
+         [c]atrim=start=1.250,asetpts=PTS-STARTPTS[a1];[a0][a1]concat=n=2:v=0:a=1"
     );
-    assert_eq!(graph(0, 1250), "atrim=start=1.250,asetpts=PTS-STARTPTS");
-    assert_eq!(graph(1000, 9999), "atrim=end=1.000,asetpts=PTS-STARTPTS"); // an end past the clip is the clip's
+    assert_eq!(graph(0, 1250), "asetpts=N,atrim=start=1.250,asetpts=PTS-STARTPTS");
+    assert_eq!(
+        graph(1000, 9999), // an end past the clip is the clip's
+        "asetpts=N,atrim=end=1.000,asetpts=PTS-STARTPTS"
+    );
 }
 
 #[test]
 fn deleting_the_rest_keeps_only_the_region() {
     assert_eq!(
-        region_filter_graph(3000, 1000, 1250, true).unwrap(),
-        "atrim=start=1.000:end=1.250,asetpts=PTS-STARTPTS"
+        region_filter_graph(3000, false, 1000, 1250, true).unwrap(),
+        "asetpts=N,atrim=start=1.000:end=1.250,asetpts=PTS-STARTPTS"
+    );
+    assert_eq!(
+        region_filter_graph(3000, false, 1000, 3000, true).unwrap(), // to the last sample, which no whole ms may name
+        "asetpts=N,atrim=start=1.000,asetpts=PTS-STARTPTS"
     );
 }
 
 #[test]
+fn a_clip_whose_decoder_adds_silence_ends_where_its_length_says() {
+    let graph = |start, end, keep| region_filter_graph(3000, true, start, end, keep).unwrap();
+    assert_eq!(
+        graph(1000, 3000, true),
+        "asetpts=N,atrim=start=1.000:end=3.000,asetpts=PTS-STARTPTS"
+    );
+    assert!(graph(1000, 1250, false).contains("[c]atrim=start=1.250:end=3.000,"));
+}
+
+#[test]
 fn an_empty_region_and_the_whole_clip_are_refused_with_the_originals_texts() {
-    let refused = |start, end, keep| region_filter_graph(3000, start, end, keep).unwrap_err();
+    let refused = |start, end, keep| region_filter_graph(3000, false, start, end, keep).unwrap_err();
     assert_eq!(refused(500, 500, false), "Select a region before deleting it.");
     assert_eq!(refused(3000, 4000, true), "Select a region before deleting the rest.");
     assert_eq!(refused(0, 3000, false), "Cannot delete the whole audio clip.");

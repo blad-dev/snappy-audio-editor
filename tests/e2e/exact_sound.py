@@ -1,0 +1,132 @@
+"""What is heard of a selection against what the finished file holds, sample by sample.
+
+The editor's <audio> is recorded as the page sends it out (audible_capture.py) and the files are decoded by the same
+page, everything at 48 kHz: there a millisecond is 48 samples, and a border always falls on one.
+"""
+
+from __future__ import annotations
+
+import json
+from collections.abc import Callable, Sequence
+from math import sqrt
+from pathlib import Path
+
+from tests.e2e.audible_capture import finish_audible_capture, install_audible_capture
+from tests.e2e.helpers import run_js, wait_for_js_condition
+
+PER_MS = 48
+RATE = PER_MS * 1000
+QUIET = 1.5 / 32768  # the copy the page plays has 16 bits
+
+
+def decoded(editor, name: str) -> list[float]:
+    """The media file ``name``, mixed to mono as the recording is. Of an Ogg Vorbis file the page also decodes the rest
+    of the last block, which is no sound of the clip: every other player leaves it out."""
+    run_js(
+        editor.web,
+        f"""
+        window.__decoded = null;
+        (async () => {{
+          const file = await fetch("/" + encodeURIComponent({json.dumps(name)}));
+          const sound = await new OfflineAudioContext(1, 1, {RATE}).decodeAudioData(await file.arrayBuffer());
+          const channels = Array.from({{ length: sound.numberOfChannels }}, (_, index) => sound.getChannelData(index));
+          const mixed = (_, at) => channels.reduce((sum, channel) => sum + channel[at], 0) / channels.length;
+          window.__decoded = Array.from(channels[0], mixed);
+        }})()
+        """,
+    )
+    sound = wait_for_js_condition(editor.web, "window.__decoded", bool, timeout=20.0)
+    return sound[: _vorbis_length(Path(editor.mw.col.media.dir()) / name)]
+
+
+def _vorbis_length(file: Path) -> int | None:
+    data = file.read_bytes()
+    if data[28:35] != b"\x01vorbis":
+        return None
+    last, rate = data.rindex(b"OggS"), int.from_bytes(data[40:44], "little")
+    return round(int.from_bytes(data[last + 6 : last + 14], "little") * RATE / rate)
+
+
+def recorded(editor, play: Callable[[], object], ended: Callable[[], object], ms: int) -> list[float]:
+    """What the field sends out from ``play`` until a moment after ``ended``, at most ``ms`` of it."""
+    install_audible_capture(editor, max_duration_ms=ms, sample_rate=RATE)
+    play()
+    ended()
+    status = "window.__saeAudibleCapture.status()"
+    since = wait_for_js_condition(editor.web, status, bool)["totalFrames"]
+    enough = min(ms * PER_MS, since + 150 * PER_MS)
+    wait_for_js_condition(editor.web, status, lambda now: now["totalFrames"] >= enough, timeout=5.0)
+    capture = finish_audible_capture(editor)
+    assert capture["sampleRate"] == RATE
+    return capture["samples"]
+
+
+def sounding(samples: Sequence[float]) -> Sequence[float]:
+    """``samples`` without the silence before and after them."""
+    loud = [index for index, value in enumerate(samples) if abs(value) > QUIET]
+    return samples[loud[0] : loud[-1] + 1] if loud else []
+
+
+def passes(samples: Sequence[float], wanted: Sequence[float]) -> list[str]:
+    """``same`` for each time that ``samples`` holds ``wanted`` in full, with any silence in between."""
+    size = len(sounding(wanted))
+    found = []
+    at = 0
+    while at < len(samples):
+        if abs(samples[at]) <= QUIET:
+            at += 1
+            continue
+        if at + size <= len(samples):
+            found.append(same(samples[at : at + size], wanted))
+        at += size
+    return found
+
+
+def same(heard: Sequence[float], wanted: Sequence[float], within: float = QUIET) -> str:
+    """ "" if ``heard`` is ``wanted`` and else silence, each sample at most ``within`` off; else what is different."""
+    first, begins = _first(heard), _first(wanted)
+    if first is None or begins is None:
+        return f"nothing heard ({len(heard)} samples of {len(wanted)})"
+    if _worst(heard, wanted, first - begins) <= within:
+        return ""
+    loud, sound = sounding(heard), sounding(wanted)
+    lag = _lag(loud, sound, len(sound) // 2)
+    worst = _worst(heard, wanted, first - begins + lag)
+    end = len(loud) - lag - len(sound)
+    return (
+        f"starts {-lag / PER_MS:+.2f} ms and ends {end / PER_MS:+.2f} ms off, or a sample is ({worst:.5f})"
+        if worst > within
+        else ""
+    )
+
+
+def _first(samples: Sequence[float]) -> int | None:
+    return next((index for index, value in enumerate(samples) if abs(value) > QUIET), None)
+
+
+def _worst(heard: Sequence[float], wanted: Sequence[float], shift: int) -> float:
+    """The largest difference when ``wanted`` begins at ``shift`` of ``heard``; where one has none is silence."""
+    at = lambda sound, index: sound[index] if 0 <= index < len(sound) else 0.0  # noqa: E731
+    span = range(min(0, shift), max(len(heard), len(wanted) + shift))
+    return max(abs(at(heard, index) - at(wanted, index - shift)) for index in span)
+
+
+def place(heard: Sequence[float], wanted: Sequence[float]) -> tuple[int, int]:
+    """How many samples ``heard`` starts and ends after ``wanted``, for a sound that was encoded anew."""
+    middle = len(wanted) // 2
+    shift = _lag(heard, wanted, middle)
+    return -shift, len(heard) - shift - len(wanted)
+
+
+def _lag(heard: Sequence[float], wanted: Sequence[float], at: int, size: int = 960, reach: int = 1600) -> int:
+    """Where in ``heard`` the sound at ``at`` of ``wanted`` is, against where it should be: the best match."""
+    piece = wanted[at : at + size]
+
+    def likeness(lag: int) -> float:
+        there = heard[max(0, at + lag) : max(0, at + lag) + size]
+        if at + lag < 0 or len(there) < len(piece):
+            return -1.0
+        power = sqrt(sum(value * value for value in there)) or 1.0
+        return sum(a * b for a, b in zip(piece, there, strict=True)) / power
+
+    return max(range(-reach, reach + 1), key=likeness)

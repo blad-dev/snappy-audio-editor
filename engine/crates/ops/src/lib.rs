@@ -67,7 +67,18 @@ pub fn edit_filter_chain(duration_ms: u64, edit: &Edit) -> String {
 /// The filter graph that cuts [start, end] out of a clip, or with `keep` cuts everything else (F-OPS-21), as the
 /// original's `build_region_delete_plan` and `build_region_keep_plan`. One input and one output, so the clip is
 /// split here where the original named its input twice. The error is what the user reads.
-pub fn region_filter_graph(duration_ms: u64, start_ms: u64, end_ms: u64, keep: bool) -> Result<String, &'static str> {
+///
+/// The cut is the one the user heard and saw (SPEC C59): times count the clip's samples, as the graph does, for some
+/// files' own time stamps start late; and a part up to the clip's end has its last samples, which no whole ms names.
+/// `padded`: the decoder gives more than the clip's own sound (AAC fills its last block up), so there the clip's length
+/// says where it ends.
+pub fn region_filter_graph(
+    duration_ms: u64,
+    padded: bool,
+    start_ms: u64,
+    end_ms: u64,
+    keep: bool,
+) -> Result<String, &'static str> {
     let start = start_ms.min(duration_ms);
     let end = end_ms.min(duration_ms);
     if end <= start {
@@ -86,7 +97,14 @@ pub fn region_filter_graph(duration_ms: u64, start_ms: u64, end_ms: u64, keep: b
     }
     let s = |ms: u64| format!("{:.3}", ms as f64 / 1000.0);
     let (start_s, end_s) = (s(start), s(end));
-    Ok(if keep {
+    let last = if padded {
+        format!(":end={}", s(duration_ms))
+    } else {
+        String::new()
+    };
+    let cut = if keep && end == duration_ms {
+        format!("atrim=start={start_s}{last},asetpts=PTS-STARTPTS")
+    } else if keep {
         format!("atrim=start={start_s}:end={end_s},asetpts=PTS-STARTPTS")
     } else if start == 0 {
         format!("atrim=start={end_s},asetpts=PTS-STARTPTS")
@@ -95,10 +113,10 @@ pub fn region_filter_graph(duration_ms: u64, start_ms: u64, end_ms: u64, keep: b
     } else {
         format!(
             "asplit[b][c];[b]atrim=start=0.000:end={start_s},asetpts=PTS-STARTPTS[a0];\
-             [c]atrim=start={end_s}:end={},asetpts=PTS-STARTPTS[a1];[a0][a1]concat=n=2:v=0:a=1",
-            s(duration_ms)
+             [c]atrim=start={end_s}{last},asetpts=PTS-STARTPTS[a1];[a0][a1]concat=n=2:v=0:a=1"
         )
-    })
+    };
+    Ok(format!("asetpts=N,{cut}"))
 }
 
 /// Python's `max(0, round(float("%f" % seconds) * 1000))`: the original's ffprobe duration.

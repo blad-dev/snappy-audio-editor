@@ -46,10 +46,18 @@ export interface Mark {
   fromStart?: boolean;
 }
 
-// An Ogg clip's WAV copy to seek in: its blob URL (null: not there, or it could not be made) and the wait for it.
+// A clip's WAV copy, to play a part of it exactly (seekable.ts): ``upTo`` gives the URL of one that ends at a time.
+export interface Sound {
+  url: string; // the last one asked for, and where it ends (Infinity: with the clip)
+  endMs: number;
+  upTo(ms: number): string;
+  free(): void;
+}
+
+// The copy of a field's clip (null: not there, or it could not be made) and the wait for it.
 export interface AudioCopy {
   filename: string;
-  url: string | null;
+  sound: Sound | null;
   made: Promise<void> | null;
 }
 
@@ -86,6 +94,7 @@ export interface FieldControls {
   marks: Map<string, Mark>;
   // Where the playing window ends (a selection's end, else the clip's), and the frame that moves the cursor line.
   windowEnd: number;
+  sourceEnd: number; // where the loaded copy ends by itself; Infinity for a whole clip
   frame: number;
   // Auto-advance (F-CHO-04), from the start of a playback: the passes done, and after how many the selection moves.
   passes: { done: number; of: number } | null;
@@ -202,7 +211,7 @@ export interface Menus {
   /** The cursor line moves with the audio (``ms``), and goes back to the placed cursor on ``null``. */
   progress(field: FieldControls, ms: number | null): void;
   /** A blob URL of the clip as WAV, which can always be seeked in; null when the page can't make one. */
-  seekable(url: string): Promise<string | null>;
+  seekable(url: string): Promise<Sound | null>;
   /** Counts ``seconds`` down over the graph while playback waits to repeat (F-PLY-02); 0 takes it away. */
   countdown(field: FieldControls, seconds: number): void;
   setViewport(field: FieldControls, startMs: number, endMs: number): void;

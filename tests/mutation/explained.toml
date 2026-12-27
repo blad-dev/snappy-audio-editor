@@ -346,7 +346,7 @@ why = "The one byte too many is written before what belongs there."
 
 [[ui]]
 where = "editor/seekable.ts"
-like = 'frame <⟦ → =⟧ frames'
+like = 'frame <⟦ → =⟧ length'
 why = "A write beyond the end of a typed array does nothing."
 
 [[ui]]

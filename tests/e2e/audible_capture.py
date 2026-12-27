@@ -37,9 +37,14 @@ def enable_audible_worklet(anki_mw) -> None:
     shutil.copyfile(WORKLET, target)
 
 
-def install_audible_capture(editor, *, ord_: int = 0, max_duration_ms: int = 1500) -> None:
-    """Attach a bounded capture to the field's <audio> (and to any that replaces it) before a trusted Play."""
-    run_js(editor.web, _install_script(ord_, max_duration_ms))
+def install_audible_capture(
+    editor, *, ord_: int = 0, max_duration_ms: int = 1500, sample_rate: int | None = None
+) -> None:
+    """Attach a bounded capture to the field's <audio> (and to any that replaces it) before a trusted Play.
+
+    The page's first capture sets the ``sample_rate`` of them all, by default the sound card's.
+    """
+    run_js(editor.web, _install_script(ord_, max_duration_ms, sample_rate))
     status = wait_for_js_condition(
         editor.web,
         "window.__saeAudibleCapture?.status() || null",
@@ -133,7 +138,8 @@ def _without_samples(result: dict[str, Any]) -> dict[str, Any]:
     return {key: value for key, value in result.items() if key != "samples"}
 
 
-def _install_script(ord_: int, max_duration_ms: int) -> str:
+def _install_script(ord_: int, max_duration_ms: int, sample_rate: int | None) -> str:
+    options = json.dumps({"latencyHint": "interactive", **({"sampleRate": sample_rate} if sample_rate else {})})
     selector = json.dumps(f'.sae-controls[data-sae-ord="{ord_}"] audio')
     worklet_url = json.dumps(f"/_addons/{ADDON_NUMERIC_ID}/{WORKLET_PATH}")
     return f"""
@@ -165,7 +171,7 @@ def _install_script(ord_: int, max_duration_ms: int) -> str:
       const shared = window.__saeAudibleShared ??= {{ context: null, sources: new WeakMap() }};
       void (async () => {{
         try {{
-          const context = shared.context ??= new AudioContext({{ latencyHint: 'interactive' }});
+          const context = shared.context ??= new AudioContext({options});
           controller.context = context;
           controller.sampleRate = context.sampleRate;
           controller.maxFrames = Math.floor(context.sampleRate * {max_duration_ms} / 1000);

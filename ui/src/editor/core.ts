@@ -444,6 +444,7 @@ class Runtime extends Playback implements MenuHost {
         analyses: 0,
         marks: new Map(),
         windowEnd: Infinity,
+        sourceEnd: Infinity,
         frame: 0,
         passes: null,
         passStart: 0,
@@ -602,6 +603,9 @@ class Runtime extends Playback implements MenuHost {
   protected prepare(field: FieldControls): HTMLAudioElement | null {
     if (field.filename === null) return field.audio;
     const media = mediaUrl(field.filename);
+    const { copy } = field;
+    if (field.state === "playing" && copy?.sound?.url && copy.filename === field.filename) return field.audio;
+    this.setWindow(field, false);
     const url = this.copyOf(field) ?? media;
     if (!field.audio) {
       const audio = (field.audio = document.createElement("audio"));
@@ -626,36 +630,35 @@ class Runtime extends Playback implements MenuHost {
     audio.setAttribute("src", url);
     audio.load?.();
     field.exhausted = false;
+    field.sourceEnd = url === field.copy?.sound?.url ? field.copy.sound.endMs : Infinity;
   }
 
-  // The WAV copy of the field's Ogg clip once there is one.
+  // The WAV copy of the field's clip once there is one, made to end where the playing window does.
   protected copyOf(field: FieldControls): string | null {
-    return field.copy !== null && field.copy.filename === field.filename ? field.copy.url : null;
+    return (field.copy?.filename === field.filename && field.copy?.sound?.upTo(field.windowEnd)) || null;
   }
 
-  // An Ogg clip gets its copy as soon as its graph is drawn, for a cursor or selection to play from; a stopped clip
-  // moves to it at once, so the next Play click only plays (P6).
-  private makeCopy(field: FieldControls): void {
+  // A clip gets its copy with the first cursor or selection (``part``), an Ogg clip as soon as its graph is drawn; a
+  // stopped clip moves to it at once, so the next Play click only plays (P6).
+  protected makeCopy(field: FieldControls, part = false): void {
     const filename = field.filename;
-    if (filename === null || !NO_SEEK.test(filename) || field.copy?.filename === filename) return;
+    if (filename === null || field.copy?.filename === filename) return;
     this.dropCopy(field);
+    if (!part && !NO_SEEK.test(filename)) return;
     const menus = this.loadMenus();
     if (!menus || !field.track || field.track.duration_ms > MAX_COPY_MS) return;
-    const copy: AudioCopy = { filename, url: null, made: null };
+    const copy: AudioCopy = { filename, sound: null, made: null };
     field.copy = copy;
-    copy.made = menus.seekable(mediaUrl(filename)).then((url) => {
+    copy.made = menus.seekable(mediaUrl(filename)).then((sound) => {
       copy.made = null;
-      if (field.copy !== copy) {
-        if (url !== null) URL.revokeObjectURL(url); // the field moved on
-        return;
-      }
-      copy.url = url;
+      if (field.copy !== copy) return; // the field moved on
+      copy.sound = sound;
       if (field.state === "stopped" && field.audio) this.prepare(field);
     });
   }
 
   private dropCopy(field: FieldControls): void {
-    if (field.copy?.url) URL.revokeObjectURL(field.copy.url);
+    field.copy?.sound?.free();
     field.copy = null;
   }
 

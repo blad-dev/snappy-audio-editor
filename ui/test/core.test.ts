@@ -771,13 +771,128 @@ describe("Playback (F-PLY-01..03, F-TB-06)", () => {
     expect(calls).toEqual([`play ${name} at 0`, ...(reloads ? [`load ${name}`] : []), `play ${name} at 0`]);
   });
 
+  describe("a part of a clip (SPEC C59)", () => {
+    const made: number[] = []; // the ms of sound in each file made
+    const revoked: string[] = [];
+    let calls: string[];
+    let runtime: Runtime & MenuHost;
+    let field: FieldControls;
+    const seconds = 2;
+
+    async function graph(filename: string, duration_ms = seconds * 1000): Promise<void> {
+      made.length = revoked.length = 0;
+      vi.stubGlobal("fetch", async () => ({ ok: true, arrayBuffer: async () => new ArrayBuffer(8) }));
+      vi.stubGlobal("OfflineAudioContext", class {
+        async decodeAudioData() {
+          return { numberOfChannels: 1, sampleRate: 48000, length: 48000 * seconds, getChannelData: () => new Float32Array(48000 * seconds) };
+        }
+      });
+      Object.assign(URL, { createObjectURL: (blob: Blob) => `blob:${made.push((blob.size - 44) / 96)}`, revokeObjectURL: (url: string) => revoked.push(url) });
+      calls = fakeAudio().calls;
+      runtime = (await loadRuntime()) as Runtime & MenuHost;
+      runtime.mount({ note: "n1", fields: [{ ord: 0, files: [filename] }], play: { repeat: false, pause: 0 }, test: true });
+      button(0, "graph").click();
+      runtime.receive({
+        type: "graph", note: "n1", ord: 0, file: 0, filename, duration_ms, pitch_min_hz: 100, pitch_max_hz: 200,
+        times_ms: [0, 1000], pitch_hz: [100, 200], intensity: [0, 1], decoder: "ffmpeg",
+      });
+      field = (runtime as unknown as { fields: Map<number, FieldControls> }).fields.get(0)!;
+      vi.spyOn(window.HTMLMediaElement.prototype, "readyState", "get").mockReturnValue(4);
+    }
+    const copied = async () => {
+      await field.copy?.made;
+      await Promise.resolve();
+    };
+    const select = (startMs: number, endMs: number, resume = false) => runtime.moved(field, { cursorMs: startMs, selection: { startMs, endMs } }, resume);
+
+    afterEach(() => vi.unstubAllGlobals());
+
+    it("plays from a copy that ends where the part ends, in every format", async () => {
+      await graph("a.mp3");
+      expect(field.copy).toBeNull(); // the whole clip plays as it is
+      select(500, 1200);
+      button(0, "play").click(); // before the copy is there: Play waits for it
+      expect(calls).toEqual([]);
+      await copied();
+      expect(calls).toEqual(["play blob:1 at 0.5"]);
+      expect(made).toEqual([1200]);
+      expect(api().playback(0)).toMatchObject({ state: "playing", src: "a.mp3" });
+      audio(0).currentTime = 1.2; // the clock is there a little before the sound is: only the file's own end counts
+      audio(0).dispatchEvent(new Event("timeupdate"));
+      expect(api().playback(0).state).toBe("playing");
+      audio(0).dispatchEvent(new Event("ended"));
+      expect(api().playback(0).state).toBe("stopped");
+      button(0, "play").click();
+      expect(calls).toEqual(["play blob:1 at 0.5", "play blob:1 at 0.5"]);
+    });
+
+    it("a stopped clip has its copy ready before Play, and another part another end", async () => {
+      await graph("a.mp3");
+      button(0, "play").click();
+      button(0, "play").click();
+      runtime.moved(field, { cursorMs: 300, selection: null }, false);
+      await copied();
+      button(0, "play").click();
+      expect(calls).toEqual(["play a.mp3 at 0", "play blob:1 at 0.3"]);
+      expect(made).toEqual([2000]);
+      select(500, 900, true);
+      expect(calls[2]).toBe("play blob:2 at 0.5");
+      expect(made).toEqual([2000, 900]);
+      expect(revoked).toEqual(["blob:1"]);
+    });
+
+    it("a selection taken away while its part plays lets the sound go on to the clip's end", async () => {
+      await graph("a.mp3");
+      select(500, 900);
+      await copied();
+      button(0, "play").click();
+      runtime.suspend(field);
+      audio(0).currentTime = 0.7;
+      runtime.moved(field, { selection: null }, false);
+      runtime.resume(field);
+      expect(calls).toEqual(["play blob:1 at 0.5", "play blob:2 at 0.7"]);
+      expect(made).toEqual([900, 2000]);
+    });
+
+    it("what played before is silent while the copy is made", async () => {
+      await graph("a.mp3");
+      button(0, "play").click();
+      expect(audio(0).paused).toBe(false);
+      select(500, 900, true);
+      expect(audio(0).paused).toBe(true);
+      expect(api().playback(0).state).toBe("playing");
+      await copied();
+      expect(calls).toEqual(["play a.mp3 at 0", "play blob:1 at 0.5"]);
+    });
+
+    it("a very long clip has no copy: the clock ends its part, as near as it can", async () => {
+      await graph("a.mp3", 301_000);
+      select(500, 900);
+      expect(field.copy).toBeNull();
+      button(0, "play").click();
+      expect(calls).toEqual(["play a.mp3 at 0.5"]);
+      audio(0).currentTime = 0.9;
+      audio(0).dispatchEvent(new Event("timeupdate"));
+      expect(api().playback(0).state).toBe("stopped");
+    });
+
+    it("the copy goes with the note", async () => {
+      await graph("a.mp3");
+      select(500, 900);
+      await copied();
+      button(0, "play").click();
+      runtime.mount({ note: "n2", fields: [{ ord: 0, files: ["c.mp3"] }], test: true });
+      expect(revoked).toEqual(["blob:1"]);
+    });
+  });
+
   it("an Ogg clip with a graph seeks in its WAV copy; the copy goes with the note", async () => {
     const { calls } = fakeAudio();
     const revoked: string[] = [];
     vi.stubGlobal("fetch", async () => ({ ok: true, arrayBuffer: async () => new ArrayBuffer(8) }));
     vi.stubGlobal("OfflineAudioContext", class {
       async decodeAudioData() {
-        return { numberOfChannels: 1, sampleRate: 48000, getChannelData: () => new Float32Array(4) };
+        return { numberOfChannels: 1, sampleRate: 48000, length: 4, getChannelData: () => new Float32Array(4) };
       }
     });
     Object.assign(URL, { createObjectURL: () => "blob:copy", revokeObjectURL: (url: string) => revoked.push(url) });
@@ -925,13 +1040,15 @@ describe("Playback (F-PLY-01..03, F-TB-06)", () => {
       expect(calls).toHaveLength(3);
     });
 
-    it("Pause between two passes, then Play, starts where Play began", () => {
+    it("Pause between two passes, then Play, starts where Play began", async () => {
       field.track = { filename: "a.mp3", duration_ms: 2000 } as NonNullable<FieldControls["track"]>;
       runtime.mark(field).cursorMs = 800;
       ended();
       button(0, "play").click();
       expect(api().playback(0).state).toBe("paused");
       button(0, "play").click();
+      await field.copy?.made; // a part waits for the clip's copy, which this page can't make
+      await Promise.resolve();
       audio(0).dispatchEvent(new Event("loadedmetadata"));
       expect(calls[calls.length - 1]).toBe("play a.mp3 at 0.8");
     });

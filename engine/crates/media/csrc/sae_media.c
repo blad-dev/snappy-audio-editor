@@ -24,6 +24,7 @@
 #include <libavutil/avstring.h>
 #include <libavutil/bprint.h>
 #include <libavutil/channel_layout.h>
+#include <libavutil/intreadwrite.h>
 #include <libavutil/mathematics.h>
 #include <libavutil/opt.h>
 #include <libswresample/swresample.h>
@@ -381,6 +382,8 @@ typedef struct Render {
     AVIOContext *io;     // spec->read's
     int64_t last_dts;  // of the packets written
     int filters_done;  // the filters take no more input
+    int64_t first_pos, first_duration;  // of the input's first packet: its Ogg page, and how long FFmpeg takes it for
+    int packets_out;
     int dec_bits_per_raw_sample;
 } Render;
 
@@ -677,6 +680,37 @@ static void repair_ts(Render *r) {
     r->last_dts = pkt->dts;
 }
 
+// The first packet of a Vorbis file only starts the decoder. FFmpeg finds out from the first Ogg page, unless that is
+// the last one too: then it counts the packet as sound, and takes as much away at the end.
+static int is_vorbis_ogg(const char *format, enum AVCodecID codec) {
+    return codec == AV_CODEC_ID_VORBIS && av_match_name(format, "ogg,oga");
+}
+
+// Such an input: its last packet gets back what was taken from it.
+static void repair_end(Render *r, const AVStream *ist) {
+    AVPacket *pkt = r->pkt;
+    if (!is_vorbis_ogg(r->ic->iformat->name, ist->codecpar->codec_id)) return;
+    if (r->first_pos < 0) {
+        r->first_pos = pkt->pos;
+        r->first_duration = pkt->pts == 0 ? pkt->duration : 0;
+    }
+    size_t size;
+    uint8_t *skip = av_packet_get_side_data(pkt, AV_PKT_DATA_SKIP_SAMPLES, &size);
+    if (!skip || size < 8 || pkt->pos != r->first_pos) return;
+    uint32_t end = AV_RL32(skip + 4);
+    if (end < r->first_duration) return;
+    AV_WL32(skip + 4, end - (uint32_t)r->first_duration);
+    pkt->duration += r->first_duration;
+}
+
+// An output that would be such a file gets a page of its own for its first two packets.
+static int end_first_page(Render *r) {
+    if (!r->spec->exact || ++r->packets_out != 2 || !is_vorbis_ogg(r->oc->oformat->name, r->enc->codec_id)) return 0;
+    int ret = av_interleaved_write_frame(r->oc, NULL);
+    if (ret >= 0) ret = av_write_frame(r->oc, NULL);
+    return ret < 0 ? ret : 0;
+}
+
 static int write_packets(Render *r) {
     int ret;
     while ((ret = avcodec_receive_packet(r->enc, r->pkt)) >= 0) {
@@ -684,6 +718,7 @@ static int write_packets(Render *r) {
         av_packet_rescale_ts(r->pkt, r->enc->time_base, r->ost->time_base);
         repair_ts(r);
         ret = av_interleaved_write_frame(r->oc, r->pkt);
+        if (ret >= 0) ret = end_first_page(r);
         if (ret < 0) return ret;
     }
     return ret == AVERROR(EAGAIN) || ret == AVERROR_EOF ? 0 : ret;
@@ -755,6 +790,7 @@ int sae_render(const SaeRenderSpec *spec, SaeRenderOut *out, char *err, int errl
     r.spec = spec;
     r.last_frame_tb = (AVRational){1, 1};
     r.last_dts = AV_NOPTS_VALUE;
+    r.first_pos = -1;
     r.last_frame_pts = AV_NOPTS_VALUE;
     r.last_filter_in_rescale_delta = AV_NOPTS_VALUE;
     memset(out, 0, sizeof(*out));
@@ -813,6 +849,7 @@ int sae_render(const SaeRenderSpec *spec, SaeRenderOut *out, char *err, int errl
             av_packet_unref(r.pkt);
             continue;
         }
+        if (spec->exact) repair_end(&r, ist);
         int64_t off = av_rescale_q(r.ts_offset, AV_TIME_BASE_Q, ist->time_base);
         if (r.pkt->dts != AV_NOPTS_VALUE) r.pkt->dts += off;
         if (r.pkt->pts != AV_NOPTS_VALUE) r.pkt->pts += off;

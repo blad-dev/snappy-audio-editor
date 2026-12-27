@@ -21,6 +21,7 @@ fn spec<'a>(input: &'a Path, output: &'a Path, encoder: &'a str) -> RenderSpec<'
         sample_rate: Some(48_000),
         channels: Some(1),
         compression_level: None,
+        exact: false,
     }
 }
 

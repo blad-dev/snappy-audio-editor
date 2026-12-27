@@ -510,6 +510,7 @@ fn compress_refuses_audio_that_is_already_compact_and_writes_nothing() {
 #[test]
 fn region_edits_write_the_same_bytes_as_the_originals_command_line() {
     // F-OPS-21: the original named its input twice (-filter_complex); the engine splits it. Same samples, same file.
+    // A Vorbis file is another one since SPEC C59: see a_cut_holds_the_selected_samples_and_no_others_in_ogg_too.
     let dir = temp_dir("render-region");
     let sources = [
         tone(&dir, "clip.mp3", 3.0, &["-b:a", "64k"]),
@@ -517,7 +518,7 @@ fn region_edits_write_the_same_bytes_as_the_originals_command_line() {
         tone(&dir, "clip24.wav", 3.0, &["-c:a", "pcm_s24le"]),
         tone(&dir, "clip.flac", 3.0, &[]),
         tone(&dir, "clip.m4a", 3.0, &["-c:a", "aac"]),
-        tone(&dir, "clip.ogg", 3.0, &["-c:a", "libvorbis", "-b:a", "96k"]),
+        tone(&dir, "clip.opus", 3.0, &["-c:a", "libopus", "-b:a", "64k"]),
     ];
     let trim = |range: &str| format!("[0:a]atrim={range},asetpts=PTS-STARTPTS[out]");
     let cases = [
@@ -566,6 +567,73 @@ fn region_edits_write_the_same_bytes_as_the_originals_command_line() {
                     argv.join(" ")
                 );
             }
+        }
+    }
+}
+
+/// The clip mixed to mono, as the ffmpeg command line decodes it.
+fn heard(path: &Path) -> Vec<f64> {
+    let decoded = path.with_extension("decoded.wav");
+    let decoded = std::env::temp_dir().join(decoded.file_name().unwrap());
+    let names = [path.to_str().unwrap(), decoded.to_str().unwrap()];
+    ffmpeg(&["-i", names[0], "-ac", "1", "-c:a", "pcm_s16le", names[1]]);
+    let wav = std::fs::read(&decoded).unwrap();
+    std::fs::remove_file(&decoded).unwrap();
+    let data = wav.windows(4).position(|w| w == b"data").unwrap() + 8;
+    let sample = |pair: &[u8; 2]| f64::from(i16::from_le_bytes(*pair));
+    wav[data..].as_chunks::<2>().0.iter().map(sample).collect()
+}
+
+/// How far `got` is from `wanted`, as noise against sound: 0.1 is an encoder's work, 1 or more another sound.
+fn unlike(got: &[f64], wanted: &[f64]) -> f64 {
+    let noise: f64 = got.iter().zip(wanted).map(|(a, b)| (a - b).powi(2)).sum();
+    (noise / wanted.iter().map(|b| b * b).sum::<f64>()).sqrt()
+}
+
+#[test]
+fn a_cut_holds_the_selected_samples_and_no_others_in_ogg_too() {
+    // SPEC C59. This recording has all its sound on one Ogg page, as short clips have: FFmpeg takes the time of its
+    // first packet, which holds no sound, for sound. Cuts were 128 samples early, and lost as many at the end.
+    let ogg = repo_path("tests/e2e/fixtures/audio/forvo_Vertrag.ogg");
+    let dir = temp_dir("render-exact");
+    let (mut engine, _, _) = Engine::start();
+    let sound = heard(&ogg);
+    let whole = 107_136; // by the file's own last page; the command line gives 128 fewer
+    let at = |ms: usize| (ms * 441 + 5) / 10;
+    let cases = [
+        (true, 200, 600, at(600) - at(200)),
+        (true, 0, 300, at(300)),
+        (true, 900, 960, at(960) - at(900)),
+        (true, 1500, 2429, whole - at(1500)),
+        (false, 200, 600, whole - at(600) + at(200)),
+        (false, 0, 1000, whole - at(1000)),
+        (false, 1000, 2429, at(1000)),
+    ];
+    for (id, (keep, start, end, samples)) in (1..).zip(cases) {
+        let reply = engine.call(
+            id,
+            "render",
+            json!({"source": ogg, "output_dir": dir, "output_stem": format!("cut{id}"), "format": "source",
+                   "steps": [{"op": "region", "start_ms": start, "end_ms": end, "keep": keep}]}),
+        );
+        let made = heard(Path::new(reply["ok"]["output"].as_str().unwrap()));
+        let what = format!("{start}-{end} keep={keep}");
+        assert_eq!(made.len(), samples, "{what}");
+        let wanted = match keep {
+            true => sound[at(start)..at(end).min(sound.len())].to_vec(),
+            false => [&sound[..at(start)], &sound[at(end).min(sound.len())..]].concat(),
+        };
+        let edge = 441; // 10 ms
+        for part in [
+            edge..2 * edge,
+            wanted.len() / 2..wanted.len() / 2 + edge,
+            wanted.len() - 2 * edge..wanted.len() - edge,
+        ] {
+            if wanted[part.clone()].iter().all(|value| value.abs() < 300.0) {
+                continue; // the silence before and after the word is mostly the encoder's own noise
+            }
+            let noise = unlike(&made[part.clone()], &wanted[part.clone()]);
+            assert!(noise < 0.5, "{what}: another sound at {part:?} ({noise:.2})");
         }
     }
 }
