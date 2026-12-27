@@ -650,7 +650,7 @@ class Runtime extends Playback implements MenuHost {
     if (!menus || !field.track || field.track.duration_ms > MAX_COPY_MS) return;
     const copy: AudioCopy = { filename, sound: null, made: null };
     field.copy = copy;
-    copy.made = menus.seekable(mediaUrl(filename)).then((sound) => {
+    copy.made = menus.seekable(mediaUrl(filename), field).then((sound) => {
       copy.made = null;
       if (field.copy !== copy) return; // the field moved on
       copy.sound = sound;

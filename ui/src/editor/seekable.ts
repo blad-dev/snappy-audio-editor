@@ -34,6 +34,7 @@ export function copyOf(pcm: Blob, channels: number, rate: number): Sound {
   const sound: Sound = {
     url: "",
     endMs: NaN,
+    lengthMs: (pcm.size / frame / rate) * 1000,
     upTo(ms) {
       if (ms === sound.endMs) return sound.url;
       sound.free();

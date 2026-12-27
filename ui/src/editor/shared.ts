@@ -50,6 +50,7 @@ export interface Mark {
 export interface Sound {
   url: string; // the last one asked for, and where it ends (Infinity: with the clip)
   endMs: number;
+  lengthMs: number; // all that the page could decode
   upTo(ms: number): string;
   free(): void;
 }
@@ -212,7 +213,7 @@ export interface Menus {
   /** The cursor line moves with the audio (``ms``), and goes back to the placed cursor on ``null``. */
   progress(field: FieldControls, ms: number | null): void;
   /** A blob URL of the clip as WAV, which can always be seeked in; null when the page can't make one. */
-  seekable(url: string): Promise<Sound | null>;
+  seekable(url: string, field: FieldControls): Promise<Sound | null>;
   /** Counts ``seconds`` down over the graph while playback waits to repeat (F-PLY-02); 0 takes it away. */
   countdown(field: FieldControls, seconds: number): void;
   setViewport(field: FieldControls, startMs: number, endMs: number): void;

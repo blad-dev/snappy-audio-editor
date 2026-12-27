@@ -36,6 +36,7 @@ CLIPS = {
 }
 LOSSLESS = ("clip.wav", "clip.flac")
 START, WORD, SHORT, SOFT, END = (0.0, 0.3), (0.2, 0.4), (0.55, 0.58), (0.05, 0.12), (0.7, 1.0)
+STATUS = "document.querySelector('.sae-status').textContent"
 
 every_clip = pytest.mark.parametrize("clip", CLIPS)
 
@@ -104,6 +105,7 @@ def test_a_selection_is_heard_exactly_to_its_borders(anki_mw, clip) -> None:
             heard = hear(editor, SELECTION_PLAY)
             wrong[start, end] = same(heard, piece(sound, start, end, duration))
         assert not any(wrong.values()), wrong
+        wait_for_js_condition(editor.web, STATUS, lambda text: text == "")  # all of the clip can be played
 
 
 @every_clip
@@ -183,3 +185,55 @@ def test_play_pause_play_before_the_copy_is_made_plays_the_selection(anki_mw, cl
             trusted_click(editor, SELECTION_PLAY)
 
         assert same(recorded(editor, play, stopped(editor), 5000), piece(sound, start, end, duration)) == ""
+
+
+def _joined(source: Path, *second: str) -> None:
+    """An MP3 whose second half has another number of channels or sample rate, as joining two files makes it."""
+    parts = [source.with_suffix(f".{index}.mp3") for index in range(2)]
+    for part, options in zip(parts, (("-ac", "1", "-ar", "48000"), second), strict=True):
+        ffmpeg_convert(SPEECH, part, *options, "-b:a", "128k")
+    source.write_bytes(b"".join(part.read_bytes() for part in parts))
+
+
+def _damaged(source: Path) -> None:
+    ffmpeg_convert(SPEECH, source, "-ac", "1")
+    data = bytearray(source.read_bytes())
+    middle = len(data) // 2
+    data[middle : middle + 400] = bytes(400)
+    source.write_bytes(data)
+
+
+@pytest.mark.parametrize(
+    ("name", "make", "partly"),
+    [
+        ("stereo.mp3", lambda file: _joined(file, "-ac", "2", "-ar", "48000"), True),
+        ("rate.mp3", lambda file: _joined(file, "-ac", "1", "-ar", "44100"), True),
+        ("damaged.flac", _damaged, True),
+        # Its length can only be guessed, from the bit rate of its start.
+        ("guessed.mp3", lambda file: ffmpeg_convert(SPEECH, file, "-q:a", "5", "-write_xing", "0"), False),
+    ],
+    ids=["mono and stereo", "two rates", "damaged", "of a guessed length"],
+)
+def test_a_selection_says_when_the_page_can_play_only_part_of_the_clip(anki_mw, name, make, partly: bool) -> None:
+    source = Path(anki_mw.col.media.dir()) / f"partly_{name}"
+    make(source)
+    editor, parent, _track = open_real_graph_editor(anki_mw, source)
+    try:
+        select(editor, WORD)
+        # The copy is there, and with it the answer, once the selection plays from it.
+        trusted_click(editor, SELECTION_PLAY)
+        wait_for_playback(editor, lambda state: state["state"] == "stopped")
+        said = "Anki can play only part of this audio. Edits use all of it: to hear everything, convert it."
+        wait_for_js_condition(editor.web, STATUS, lambda text: text == (said if partly else ""), timeout=5.0)
+        if partly:  # and what it advises helps
+            made = cut(editor, "slower", source.name)
+            select(editor, WORD)
+            trusted_click(editor, SELECTION_PLAY)
+            wait_for_playback(editor, lambda state: state["state"] == "playing")
+            wait_for_playback(editor, lambda state: state["state"] == "stopped")
+            assert made in editor.note.fields[0]
+            wait_for_js_condition(editor.web, STATUS, lambda text: said not in text)
+    finally:
+        stop_audio(editor)
+        editor.set_note(None)
+        parent.close()

@@ -779,7 +779,7 @@ describe("Playback (F-PLY-01..03, F-TB-06)", () => {
     let field: FieldControls;
     const seconds = 2;
 
-    async function graph(filename: string, duration_ms = seconds * 1000): Promise<void> {
+    async function graph(filename: string, duration_ms = seconds * 1000, last = 1000): Promise<void> {
       made.length = revoked.length = 0;
       vi.stubGlobal("fetch", async () => ({ ok: true, arrayBuffer: async () => new ArrayBuffer(8) }));
       vi.stubGlobal("OfflineAudioContext", class {
@@ -794,7 +794,7 @@ describe("Playback (F-PLY-01..03, F-TB-06)", () => {
       button(0, "graph").click();
       runtime.receive({
         type: "graph", note: "n1", ord: 0, file: 0, filename, duration_ms, pitch_min_hz: 100, pitch_max_hz: 200,
-        times_ms: [0, 1000], pitch_hz: [100, 200], intensity: [0, 1], decoder: "ffmpeg",
+        times_ms: [0, last], pitch_hz: [100, 200], intensity: [0, 1], decoder: "ffmpeg",
       });
       field = (runtime as unknown as { fields: Map<number, FieldControls> }).fields.get(0)!;
       vi.spyOn(window.HTMLMediaElement.prototype, "readyState", "get").mockReturnValue(4);
@@ -902,6 +902,24 @@ describe("Playback (F-PLY-01..03, F-TB-06)", () => {
       await copied();
       await copied();
       expect(calls).toEqual(["play blob:1 at 0.7"]);
+    });
+
+    it("says so when the page could decode only the beginning of the clip", async () => {
+      const text = "Anki can play only part of this audio. Edits use all of it: to hear everything, convert it.";
+      for (const [last, said] of [[2090, ""], [2110, text]] as const) {
+        await graph("a.mp3", 9000, last); // how long the file says it is, or is guessed to be, can be wrong
+        select(500, 900);
+        await copied();
+        expect(field.status.textContent).toBe(said);
+      }
+    });
+
+    it("does not say so over what is running", async () => {
+      await graph("a.mp3", 4000, 3990);
+      select(500, 900);
+      runtime.setStatus(field, "processing", "Working...");
+      await copied();
+      expect(field.status.textContent).toMatch(/^Working/);
     });
 
     it("a very long clip has no copy: the clock ends its part, as near as it can", async () => {
