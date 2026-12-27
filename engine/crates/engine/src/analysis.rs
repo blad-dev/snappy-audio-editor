@@ -1,8 +1,8 @@
 //! The `analyze` method: Praat's pitch and intensity for the graph (F-GRA-01, F-GRA-10, F-GRA-11).
 //!
-//! Files Praat reads itself (WAV, AIFF, FLAC, MP3) go through its own readers, as
-//! `parselmouth.Sound(path)` did in the original; the rest is decoded with FFmpeg and handed to
-//! Praat as samples (SPEC §5.1). The series then go through the original's postprocessing.
+//! Files Praat reads itself (WAV, AIFF, FLAC) go through its own readers, as
+//! `parselmouth.Sound(path)` did in the original; MP3 (SPEC C61) and the rest are decoded with FFmpeg
+//! and handed to Praat as samples (SPEC §5.1). The series then go through the original's postprocessing.
 
 use std::fs::File;
 use std::io::{BufReader, Read, Seek};
@@ -141,10 +141,20 @@ fn overstates_its_length(path: &Path) -> bool {
     matches!(data(), Ok(Some((size, left))) if size <= TO_THE_END && u64::from(size) > left + FAR_MORE)
 }
 
-/// Praat's own readers first, as parselmouth; FFmpeg for what they refuse (Ogg, MP4/m4a, WebM…).
+/// Whether Praat would take the file for an MP3 (its `mp3_recognize`). Its reader drops 625 samples of every one,
+/// whatever the file's header says of its lead-in, so the graph would lie 14 to 66 ms beside the sound (SPEC C61).
+fn praat_takes_it_for_an_mp3(path: &Path) -> bool {
+    let mut head = [0; 3];
+    let read = File::open(path).and_then(|mut file| file.read_exact(&mut head));
+    read.is_ok() && (&head == b"ID3" || (head[0] == 0xff && head[1] & 0xe0 == 0xe0))
+}
+
+/// Praat's own readers first, as parselmouth; FFmpeg, as the page, for MP3 and what they refuse (Ogg, MP4/m4a, WebM…).
 fn load(path: &Path, cancel: &AtomicI32) -> Result<(Sound, AnalysisDecoder), Failure> {
-    let praat_error = if overstates_its_length(path) {
+    let not_praat = if overstates_its_length(path) {
         "The WAV header promises far more sound than the file has.".to_owned()
+    } else if praat_takes_it_for_an_mp3(path) {
+        "It is not asked to read an MP3.".to_owned()
     } else {
         match Sound::read(path) {
             Ok(sound) => return Ok((sound, AnalysisDecoder::Praat)),
@@ -154,7 +164,7 @@ fn load(path: &Path, cancel: &AtomicI32) -> Result<(Sound, AnalysisDecoder), Fai
     check(cancel)?;
     let pcm = snappy_media::decode(path, cancel).map_err(|error| match error {
         MediaError::Cancelled => Failure::new(ErrorCode::Cancelled, "cancelled"),
-        MediaError::Failed(message) => graph_failure(format!("{message} (Praat: {praat_error})")),
+        MediaError::Failed(message) => graph_failure(format!("{message} (Praat: {not_praat})")),
     })?;
     let planes: Vec<&[f64]> = pcm.channels.iter().map(Vec::as_slice).collect();
     let sound = Sound::from_samples(&planes, f64::from(pcm.sample_rate)).map_err(|e| graph_failure(e.to_string()))?;

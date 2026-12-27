@@ -5,6 +5,7 @@ What is new for you in each version. The newest one is on top.
 ## Next version
 
 - What you hear of a selection is exactly what the cut file holds, in every format. Before, the sound before the cut could start up to 30 ms beside the selection and end a little late.
+- The graph of an MP3 lies exactly on its sound. Before, it was drawn 14 to 66 ms beside it, so a border you set by eye was that far off. Pitch Hum of an MP3 now fits its sound, too.
 
 ## 2.0.0 beta 1 (26 December 2026)
 

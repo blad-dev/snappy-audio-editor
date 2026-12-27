@@ -33,7 +33,7 @@ OUT = Path(sys.argv[sys.argv.index("--out") + 1]) if "--out" in sys.argv else HE
 CASES = {
     "default": ("vertrag_16k_mono.wav", {}),
     "bass": (
-        "vertrag_44k_stereo.mp3",
+        "vertrag_22k_mono.flac",  # not an MP3: the original hummed those beside their sound (SPEC C61)
         {
             "graph_voice_range": "bass",
             "graph_recording_condition": "noisy",
