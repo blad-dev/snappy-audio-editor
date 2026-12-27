@@ -431,12 +431,17 @@ export class NotePage {
           this.look(); // Anki may store it a little differently, and the user may have typed elsewhere
           await this.settle(load);
           this.look();
-          if (load !== this.load || !late(this.anki.getNoteInfo().fields)) return;
+          if (load !== this.load || !this.late?.(this.anki.getNoteInfo().fields)) return;
         }
       } finally {
         this.late = null;
       }
     })));
+  }
+
+  /** The user has undone something in Anki: the text from before our change is no old reading then, it is to stay. */
+  undid(): void {
+    this.late = null;
   }
 
   /** Until the page has what Anki has stored. After each save the page reads the note anew, and a slow machine is still at

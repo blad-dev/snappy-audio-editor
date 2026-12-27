@@ -431,18 +431,27 @@ def test_nothing_is_analyzed_for_a_window_that_has_closed(anki_mw, new_editor, m
     assert asked == []
 
 
-def test_anki_undo_takes_the_edit_back_in_the_toolbar_too(anki_mw, new_editor) -> None:
+@pytest.mark.parametrize("at_once", [False, True])
+def test_anki_undo_takes_the_edit_back_in_the_toolbar_too(anki_mw, new_editor, at_once: bool) -> None:
+    """At once: our script still watches whether Anki's page has kept the edit, and must not put it in again."""
     name = tone(anki_mw, "new_editor_anki_undo.wav")
     note = basic_audio_note(anki_mw, name)
     configure(anki_mw)
     new_editor.set_note(note)
     wait_for_single_controls(new_editor, name, timeout=15.0)
+    if at_once:
+        a_moment(1.0)  # Anki's page is at rest
+        run_js(new_editor.web, SLOW_NOTE)
     wait_for_single_controls(new_editor, edit(anki_mw, new_editor, note, "volume-up"))
-    a_moment()
+    if not at_once:
+        all_is_written(new_editor)
     anki_mw.undo()
     wait_for_condition(lambda: name in stored(anki_mw, note)[0], timeout=5.0, message="Anki undid nothing")
+    all_is_written(new_editor)
     wait_for_single_controls(new_editor, name)
-    aqt.utils._tooltipLabel.hide()  # Anki says what it undid
+    assert name in stored(anki_mw, note)[0]
+    if aqt.utils._tooltipLabel:
+        aqt.utils._tooltipLabel.hide()  # Anki says what it undid
 
 
 def test_in_the_browser(anki_mw) -> None:

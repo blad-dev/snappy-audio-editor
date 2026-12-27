@@ -167,6 +167,13 @@ def on_operation(changes: Any) -> None:
             editor.newest = editor.added = newest
 
 
+def on_undo() -> None:
+    """The user has undone something in Anki, whose pages read their note next: our script must not put it in again."""
+    for editor in list(_open):
+        if not editor.adding and editor.web is not None:
+            editor.web.eval("window.__snappyN?.undid()")
+
+
 def _on_added(note_id: int) -> None:
     from anki.errors import NotFoundError
     from anki.notes import NoteId

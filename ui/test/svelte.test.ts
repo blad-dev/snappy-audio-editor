@@ -238,6 +238,26 @@ describe("our change", () => {
     expect(said.map(({ writes, fields }) => [writes, fields[0]])).toEqual([[0, "[sound:a.mp3]"], [1, "[sound:b.mp3]"]]);
   });
 
+  it("stays undone when the user undoes it in Anki right after it is stored", async () => {
+    notes.look();
+    const { saveNow } = page;
+    let undo = true;
+    page.saveNow = async () => {
+      await saveNow.call(page);
+      if (!undo) return page.read(0); // an old reading once more: the next edit is looked after again
+      undo = false;
+      page.stored = ["[sound:a.mp3]", "back"];
+      notes.undid(); // Python says so before Anki's page reads the note
+      await page.reloadNote();
+    };
+    notes.write(1, 1, ["Front", "Back"], { 0: "[sound:b.mp3]" });
+    await settled();
+    expect([page.stored?.[0], said[said.length - 1].fields[0]]).toEqual(["[sound:a.mp3]", "[sound:a.mp3]"]);
+    notes.write(2, 1, ["Front", "Back"], { 0: "[sound:c.mp3]" });
+    await settled();
+    expect([page.stored?.[0], said[said.length - 1].fields[0]]).toEqual(["[sound:c.mp3]", "[sound:c.mp3]"]);
+  });
+
   it("that Anki takes back again and again is told as it is in the end", async () => {
     notes.look();
     page.saveNow = async () => void (page.note = { id: "7", mid: "1", fields: ["[sound:a.mp3]", "back"] });
