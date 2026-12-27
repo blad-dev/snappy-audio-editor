@@ -292,7 +292,7 @@ Each module hides a lot behind a small interface.
 | `original_import`, `first_start`, `second_copy` | What comes over from the original (§6, D14); pure. The two questions about it. The question about a second copy (C50). |
 | `recording` | Qt and macOS recorder (F-REC-02). |
 | `share`, `reveal` | F-TB-09 and F-TB-08. |
-| `diagnostics`, `support_report` | Logs, events, crash data and failed jobs, all from the package's loggers (F-RUN-02); pure. The report over them (F-RUN-03). A crash of the process is in Anki's own `crash.log`: Python can write to one file only, so the add-on does not take it over. |
+| `diagnostics`, `support_report` | Logs, events, crash data and failed jobs, all from the package's loggers (F-RUN-02); pure. A thread of their own writes the files: a slow disk holds nobody who logs (P7). The report over them (F-RUN-03). A crash of the process is in Anki's own `crash.log`: Python can write to one file only, so the add-on does not take it over. |
 | `l10n` | F-UX-01: `tr("…")` looks a text up by its English wording in `locales/<language>.json`. The pages mark theirs with ``t`…` ``, have catalogs of their own (`ui/locales/`) and get a build per language (`ui/l10n.mjs`), so they look nothing up. |
 
 ### 5.3 Web UI (`ui/`)

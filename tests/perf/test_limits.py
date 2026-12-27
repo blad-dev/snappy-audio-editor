@@ -920,9 +920,9 @@ def test_p7_no_main_thread_work_over_4_ms(anki_mw) -> None:
         over = sum(1 for item in items if item[1] > 4)
         record("P7", f"{name}: longest (gc {gc_ms:.1f}, cpu {cpu:.1f}), {over}/{len(items)} > 4 (info)", wall, 4e9)
     for name, items in sorted(by_name.items()):
-        slow = [(index, item[1]) for index, item in enumerate(items, 1) if item[1] > 4]
-        if slow:
-            which = ", ".join(f"#{index} {ms:.1f} ms" for index, ms in slow)
+        slow = [(index, item[1], item[3]) for index, item in enumerate(items, 1) if item[1] > 4]
+        if slow:  # much less CPU than time: it waited, for the disk or a lock for example
+            which = ", ".join(f"#{index} {ms:.1f} ms (cpu {cpu:.1f})" for index, ms, cpu in slow)
             record("P7", f"{name} over 4 ms: {which} of {len(items)} (info)", len(slow), 4e9, "")
     exempt = [item for item in work if item[0] in P7_EXCEPTIONS]
     if exempt:

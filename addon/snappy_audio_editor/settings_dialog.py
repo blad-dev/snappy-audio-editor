@@ -210,7 +210,7 @@ class SettingsController:
             "repair-engine": lambda: runtime.engine_setup().repair(tell),
             "install-engine": lambda: runtime.engine_setup().from_file(cast("Path", file), tell),
             "support-report": lambda: support_report(tell),
-            "show-log": runtime.log_path,
+            "show-log": runtime.written_log,
         }
         mw.taskman.run_in_background(work[job], done, uses_collection=False)
 
@@ -409,6 +409,7 @@ def support_report(tell: Tell) -> Path:
     tell(50, tr("Checking the audio engine"))
     engine = engine_health(lambda done, text: tell(50 + done // 4, text))
     tell(75, tr("Reading recent logs"))
+    diagnostics.flush()
     text = report_text(
         diagnostics,
         about=described,

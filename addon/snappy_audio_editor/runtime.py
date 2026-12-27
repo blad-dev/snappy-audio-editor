@@ -228,6 +228,12 @@ def log_path() -> Path:
     return diagnostics().log_path
 
 
+def written_log() -> Path:
+    """The log with all that was said until now; not on the main thread, for the disk may be slow."""
+    diagnostics().flush()
+    return log_path()
+
+
 def release_info() -> dict[str, str]:
     """Which commit this copy was built from; a copy run from the source has no such file."""
     try:
