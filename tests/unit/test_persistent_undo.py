@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import hashlib
+import itertools
 import json
 import logging
 import sqlite3
@@ -124,7 +125,7 @@ def _three_edits(service: Service, media: Path) -> None:
 def test_the_database_has_the_original_schema(tmp_path: Path) -> None:
     db = tmp_path / "addon" / "user_files" / "persistent_undo.sqlite3"
     journal = Journal(db)
-    journal.recent_undoable("c", 1, 0, limit=1)
+    journal.recent_undoable("c", 1, 0)
     journal.close()
     with closing(sqlite3.connect(db)) as connection:
         columns = [
@@ -169,7 +170,7 @@ def test_the_chain_runs_newest_first_from_the_field_as_it_is(service: Service, m
     assert service.chain(Target(media, 7, 0, _html("c.mp3")), limit=2) == ["c.mp3", "b.mp3"]
     assert service.chain(Target(media, 7, 0, _html("c.mp3")), limit=0) == []
     assert service.chain(Target(media, 7, 0, "Other text [sound:c.mp3]")) == ["c.mp3", "b.mp3", "a.mp3"]
-    assert service.chain(Target(media, 7, 0, _html("b.mp3"))) == []  # the newest row no longer applies
+    assert service.chain(Target(media, 7, 0, _html("b.mp3"))) == ["b.mp3", "a.mp3"]  # where the field is (SPEC C62)
     assert service.chain(Target(media, 7, 1, _html("c.mp3"))) == []
     assert service.chain(Target(media, 8, 0, _html("c.mp3"))) == []
 
@@ -489,9 +490,36 @@ def test_each_file_of_a_field_has_its_own_chain(service: Service, media: Path) -
     assert service.chain(Target(media, 7, 0, moved, 1)) == ["a2.mp3", "a1.mp3"]
 
 
-def test_a_row_of_no_file_in_the_field_still_ends_every_chain(service: Service, media: Path) -> None:
+def test_a_sound_keeps_its_history_when_another_one_is_taken_out_of_the_field(service: Service, media: Path) -> None:
     _two_file_edits(service, media)
-    assert service.chain(Target(media, 7, 0, "[sound:a1.mp3] and [sound:x1.mp3]", 1)) == []
+    for html, chain in (("[sound:x1.mp3]", ["x1.mp3"]), ("[sound:a2.mp3]", ["a2.mp3", "a1.mp3"])):
+        left = Target(media, 7, 0, html)
+        service.undo.settle(left)
+        assert service.chain(left) == chain
+    back = Target(media, 7, 0, "[sound:a2.mp3] and [sound:x1.mp3]", 1)  # and so does the other, once it is back
+    service.undo.settle(back)
+    assert service.chain(back) == ["x1.mp3"]
+
+
+def test_many_later_edits_of_a_sound_that_is_gone_hide_no_history(service: Service, media: Path) -> None:
+    _file(media, "a.mp3")
+    _file(media, "a1.mp3")
+    service.undo.record(_edit(media, "a.mp3", "a1.mp3"))
+    names = [_file(media, f"x{index}.mp3") for index in range(persistent_undo.MAX_RECENT + 6)]
+    for old, new in itertools.pairwise(names):
+        service.undo.record(_edit(media, old, new))
+    service.run()
+    assert service.chain(Target(media, 7, 0, _html("a1.mp3"))) == ["a1.mp3"]
+
+
+def test_redo_leads_on_when_very_many_edits_were_undone(service: Service, media: Path) -> None:
+    names = [_file(media, f"n{index}.mp3") for index in range(persistent_undo.MAX_RECENT + 6)]
+    for old, new in itertools.pairwise(names):
+        service.undo.record(_edit(media, old, new))
+    service.run()
+    here = Target(media, 7, 0, _html(names[0]))
+    service.undo.settle(here)
+    assert _redo(service, here) == names[1 : persistent_undo.MAX_RECENT + 1]
 
 
 def test_restoring_one_file_keeps_the_later_edit_of_the_other(service: Service, media: Path) -> None:
@@ -674,7 +702,7 @@ def test_work_that_fails_is_logged_and_the_next_still_runs(service: Service, med
     (tmp_path / "broken.sqlite3").write_text("no database, but long enough to be looked at" * 40, encoding="utf-8")
     service.undo.copy_from(tmp_path / "broken.sqlite3")
     _three_edits(service, media)
-    assert service.chain(Target(media, 7, 0, _html("a.mp3")), limit=1) == []
+    assert service.chain(Target(media, 7, 0, _html("a.mp3")), limit=1) == ["a.mp3"]
     assert service.chain(Target(media, 7, 0, _html("c.mp3")), limit=1) == ["c.mp3"]
     assert caplog.messages == ["persistent undo failed"]
     assert not list((tmp_path / "addon" / "user_files").glob("*.damaged")), "the damaged file was not ours"
@@ -699,7 +727,7 @@ def test_closing_ends_the_worker_and_lets_go_of_the_file(service: Service, media
 def test_a_closed_journal_opens_again(tmp_path: Path) -> None:
     journal = Journal(tmp_path / "undo.sqlite3")
     for _ in range(2):
-        assert journal.recent_undoable("c", 1, 0, limit=1) == []
+        assert journal.recent_undoable("c", 1, 0) == []
         journal.close()
 
 

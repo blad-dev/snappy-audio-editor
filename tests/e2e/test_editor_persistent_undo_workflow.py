@@ -5,13 +5,15 @@ Ported from the original's e2e/test_editor_persistent_undo_workflow.py.
 
 from __future__ import annotations
 
+import threading
 from pathlib import Path
 
 import pytest
-from PyQt6.QtCore import Qt
+from PyQt6.QtCore import Qt, QTimer
 from PyQt6.QtTest import QTest
 
 from tests.e2e.browser_helpers import close_browser, open_browser
+from tests.e2e.conftest import import_runtime_addon_module
 from tests.e2e.editor_helpers import (
     activate,
     basic_audio_note,
@@ -207,6 +209,57 @@ def test_redo_goes_on_after_the_note_was_left(anki_mw) -> None:
         _history(editor, note, "redo", names[1])
         _history(editor, note, "redo", made)  # the newest way, as after any new edit
     finally:
+        editor.set_note(None)
+        parent.close()
+
+
+def test_a_failed_edit_leaves_the_stored_history_that_was_still_being_read(anki_mw, monkeypatch) -> None:
+    """On a slow disk: Faster is clicked before what can be undone is known, and fails."""
+    reset_persistent_undo_db(anki_mw)
+    media_dir = Path(anki_mw.col.media.dir())
+    source = media_dir / "editor_stored_history_late.wav"
+    generate_tone(source, 1.0)
+    note = basic_audio_note(anki_mw, source.name)
+    names = [source.name]
+    editor, parent = open_editor(anki_mw, note)
+    try:
+        wait_for_single_controls(editor, source.name)
+        for _edit in range(2):
+            names.append(click_and_wait_for_new_file(editor, note, media_dir, "faster", names[-1]))
+        _history(editor, note, "undo", names[1])
+    finally:
+        editor.set_note(None)
+        parent.close()
+
+    runtime = import_runtime_addon_module(".runtime")
+    client, disk_is_free = runtime.client(), threading.Event()
+    request = client.request
+    failed: list[str] = []
+
+    def render_fails(method, params, **more):
+        if method != "render":
+            return request(method, params, **more)
+
+        def fail() -> None:
+            failed.append(method)
+            more["callback"]({"error": {"code": "AQE-RENDER-001", "message": "No space left."}})
+
+        QTimer.singleShot(0, fail)
+        return 0
+
+    monkeypatch.setattr(client, "request", render_fails)
+    runtime.persistent_undo()._submit(lambda: disk_is_free.wait(20))
+    editor, parent = open_editor(anki_mw, note)
+    try:
+        wait_for_single_controls(editor, names[1])
+        click_selector(editor.web, button_selector("faster"), timeout=5.0)
+        wait_for_condition(lambda: bool(failed), timeout=5.0, message="nothing was rendered")
+        disk_is_free.set()
+        wait_for_history_button(editor, "undo", disabled=False)
+        wait_for_history_button(editor, "redo", disabled=False)
+        _history(editor, note, "redo", names[2])
+    finally:
+        disk_is_free.set()
         editor.set_note(None)
         parent.close()
 

@@ -208,7 +208,7 @@ def test_its_undo_history_is_older_than_ours(tmp_path: Path) -> None:
     for old, new in (("d", "e"), ("e", "f"), ("f", "g"), ("g", "h")):
         ours.append(row(1, old, new))
     ours.copy_from(tmp_path / "theirs.sqlite3")
-    found = ours.recent_undoable("x", 1, 0, limit=100)
+    found = ours.recent_undoable("x", 1, 0)
     assert [(r.old_filename, r.new_filename) for r in found] == [
         ("g", "h"),
         ("f", "g"),
@@ -218,7 +218,7 @@ def test_its_undo_history_is_older_than_ours(tmp_path: Path) -> None:
         ("a", "b"),
     ]
     ours.append(row(1, "h", "i"))
-    assert ours.recent_undoable("x", 1, 0, limit=1)[0].new_filename == "i"
+    assert ours.recent_undoable("x", 1, 0)[0].new_filename == "i"
     ours.close()
 
 
@@ -232,10 +232,10 @@ def test_its_undo_history_can_come_over_again(tmp_path: Path) -> None:
     theirs.close()
     for _ in range(2):
         ours.copy_from(tmp_path / "theirs.sqlite3")
-        found = ours.recent_undoable("x", 1, 0, limit=100)
+        found = ours.recent_undoable("x", 1, 0)
         assert [(r.old_filename, r.new_filename) for r in found] == [("c", "d"), ("b", "c"), ("a", "b")]
     ours.append({**row(1, "d", "e"), "created_at_ms": 4})
-    assert ours.recent_undoable("x", 1, 0, limit=1)[0].new_filename == "e"
+    assert ours.recent_undoable("x", 1, 0)[0].new_filename == "e"
     ours.close()
 
 
@@ -245,7 +245,7 @@ def test_a_broken_undo_history_leaves_ours_alone(tmp_path: Path) -> None:
     ours.append(row(1, "a", "b"))
     with pytest.raises(Exception, match="not a database"):
         ours.copy_from(tmp_path / "theirs.sqlite3")
-    assert len(ours.recent_undoable("x", 1, 0, limit=9)) == 1
+    assert len(ours.recent_undoable("x", 1, 0)) == 1
     ours.append(row(1, "b", "c"))
     ours.close()
 

@@ -192,13 +192,13 @@ def load_persistent(editor: Any, token: str, fs: FieldSession) -> None:
     """Read what the persistent history can undo and redo here on the worker thread, then show it (F-HIS-02)."""
     html = editor.note.fields[fs.ord]
     editor_ref = weakref.ref(editor)
-    generation = fs.generation
-
+    shown = fs.current_filename
     undoable: list[Row] = []
 
     def done(rows: list[Row] | None) -> None:
-        editor = _field_for(editor_ref, token, fs, generation, None)
-        if editor is None or fs.undo or fs.busy:
+        # Also while an edit runs, or after one: when it fails or is stopped, this is still the field's history.
+        editor = _field_for(editor_ref, token, fs, fs.generation, None)
+        if editor is None or fs.undo or fs.current_filename != shown:
             return
         fs.persistent = [row.status_summary.strip() or EMPTY_UNDO_LABEL for row in undoable]
         fs.persistent_redo = [row.status_summary.strip() or EMPTY_REDO_LABEL for row in rows or []]

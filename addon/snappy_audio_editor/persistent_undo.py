@@ -248,20 +248,20 @@ class Journal:
             )
         return int(cursor.lastrowid)
 
-    def recent_undoable(self, collection: str, note_id: int, field_index: int, *, limit: int) -> list[Row]:
+    def recent_undoable(self, collection: str, note_id: int, field_index: int) -> list[Row]:
         rows = (
             self._connect()
             .execute(
                 f"select {', '.join(_COLUMNS)} from persistent_undo_operations"
                 " where collection_id = ? and note_id = ? and field_index = ?"
-                " and undone_at_ms is null and expired_at_ms is null order by id desc limit ?",
-                (collection, note_id, field_index, max(0, limit)),
+                " and undone_at_ms is null and expired_at_ms is null order by id desc",
+                (collection, note_id, field_index),
             )
             .fetchall()
         )
         return [Row(row) for row in rows]
 
-    def recent_undone(self, collection: str, note_id: int, field_index: int, *, limit: int) -> list[Row]:
+    def undone(self, collection: str, note_id: int, field_index: int) -> list[Row]:
         """What was undone, newest first, but for the edits that a newer one took the place of: made again, such a row
         would stand behind the newer one, where Undo finds no way back."""
         names = ", ".join(f"r.{name}" for name in _COLUMNS)
@@ -274,8 +274,8 @@ class Journal:
                 " and not exists (select 1 from persistent_undo_operations as n where n.id > r.id"
                 " and n.collection_id = r.collection_id and n.note_id = r.note_id and n.field_index = r.field_index"
                 " and n.undone_at_ms is null and n.expired_at_ms is null"
-                " and r.old_filename in (n.old_filename, n.new_filename)) order by r.id desc limit ?",
-                (collection, note_id, field_index, max(0, limit)),
+                " and r.old_filename in (n.old_filename, n.new_filename)) order by r.id desc",
+                (collection, note_id, field_index),
             )
             .fetchall()
         )
@@ -592,18 +592,20 @@ class PersistentUndo:
         if target.note_id <= 0:
             return []
         # Each file's rows chain old_filename → new_filename (SPEC C8): a row belongs to the file whose name so far
-        # is its new_filename. A row of no file in the field ends every chain, as the original's one chain ended.
+        # is its new_filename. One of no file in the field is of a sound that was taken out: the others keep theirs.
         names = [ref.filename for ref in supported_sound_references(target.field_html)]
         if not 0 <= target.file < len(names):
             return []
         limit = min(MAX_RECENT, max(0, limit))
         collection = collection_id(target.media_dir)
-        rows = self._journal.recent_undoable(collection, target.note_id, target.ord, limit=limit * len(names))
+        rows = self._journal.recent_undoable(collection, target.note_id, target.ord)
         chain: list[Row] = []
         html = target.field_html
         for row in rows:
             owner = next((index for index, name in enumerate(names) if _same_file(name, row.new_filename)), None)
             if owner is None:
+                continue
+            if len(chain) == limit:
                 break
             names[owner] = row.old_filename
             if owner != target.file:
@@ -613,7 +615,7 @@ class PersistentUndo:
                 break
             chain.append(row)
             html = restored
-        return chain[:limit]
+        return chain
 
     def _forward(self, target: Target, limit: int) -> list[Row] | None:
         try:
@@ -625,7 +627,7 @@ class PersistentUndo:
             return []
         limit = min(MAX_RECENT, max(0, limit))
         collection = collection_id(target.media_dir)
-        rows = self._journal.recent_undone(collection, target.note_id, target.ord, limit=MAX_RECENT * len(names))
+        rows = self._journal.undone(collection, target.note_id, target.ord)
         chain: list[Row] = []
         name = names[target.file]
         while len(chain) < limit:
