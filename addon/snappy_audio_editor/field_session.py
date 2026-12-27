@@ -55,6 +55,7 @@ class FieldSession:
         "note_id",
         "ord",
         "persistent",
+        "persistent_redo",
         "redo",
         "state",
         "summary",
@@ -74,8 +75,9 @@ class FieldSession:
         self.undo: list[HistoryEntry] = []
         self.redo: list[HistoryEntry] = []
         self.history_size = DEFAULT_HISTORY_SIZE
-        # Labels of the persistent undo chain (F-HIS-02), newest first; used while `undo` is empty.
+        # Labels of the persistent history (F-HIS-02), the nearest edit first; used while `undo` or `redo` is empty.
         self.persistent: list[str] = []
+        self.persistent_redo: list[str] = []
         # The current file's mtime when this session last saw it; None until known (F-HIS-01).
         self.mtime_ns: int | None = None
         self._generation = 0
@@ -105,7 +107,7 @@ class FieldSession:
         """The edit's file is in the field: the old one goes on the undo stack, and redo is gone."""
         self._push(self.undo, self._entry())
         self.redo.clear()
-        self.persistent = []
+        self.persistent, self.persistent_redo = [], []
         self.state, new_base = self._pending.pop(generation)
         if new_base:
             self.base_filename = filename
@@ -132,7 +134,7 @@ class FieldSession:
         self.cancel()
         self.undo.clear()
         self.redo.clear()
-        self.persistent = []
+        self.persistent, self.persistent_redo = [], []
         self.base_filename = self.current_filename = filename
         self.state = EditState()
         self.summary = ""
@@ -163,11 +165,14 @@ class FieldSession:
         self.base_filename = self.current_filename
         self.state = EditState()
 
-    def restore(self, filename: str, base_filename: str, state: EditState, summary: str) -> str:
-        """Show a file from the persistent history (its chain is read again afterwards); the status text."""
+    def restore(
+        self, filename: str, base_filename: str, state: EditState, summary: str, direction: str = "undo"
+    ) -> str:
+        """Show a file from the persistent history (its chains are read again afterwards); the status text."""
         self._show(filename, base_filename, state, summary)
-        self.persistent = []
-        return _STATUS["undo"].format(self.summary)
+        self.redo.clear()  # its steps start from another file; the persistent history has them, too
+        self.persistent, self.persistent_redo = [], []
+        return _STATUS[direction].format(self.summary)
 
     @property
     def generation(self) -> int:
@@ -186,7 +191,7 @@ class FieldSession:
         limit = self.history_size
         undo = [entry.summary.strip() or _EMPTY_LABEL["undo"] for entry in reversed(self.undo[-limit:])]
         redo = [entry.summary.strip() or _EMPTY_LABEL["redo"] for entry in reversed(self.redo[-limit:])]
-        return (undo or self.persistent[:limit], redo)
+        return (undo or self.persistent[:limit], redo or self.persistent_redo[:limit])
 
     def _entry(self) -> HistoryEntry:
         return HistoryEntry(self.base_filename, self.current_filename, self.state, self.summary)

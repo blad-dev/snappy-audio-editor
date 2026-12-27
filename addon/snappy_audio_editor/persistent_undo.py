@@ -261,7 +261,28 @@ class Journal:
         )
         return [Row(row) for row in rows]
 
-    def mark_undone(self, ids: list[int], at_ms: int) -> None:
+    def recent_undone(self, collection: str, note_id: int, field_index: int, *, limit: int) -> list[Row]:
+        """What was undone, newest first, but for the edits that a newer one took the place of: made again, such a row
+        would stand behind the newer one, where Undo finds no way back."""
+        names = ", ".join(f"r.{name}" for name in _COLUMNS)
+        rows = (
+            self._connect()
+            .execute(
+                f"select {names} from persistent_undo_operations as r"
+                " where r.collection_id = ? and r.note_id = ? and r.field_index = ?"
+                " and r.undone_at_ms is not null and r.expired_at_ms is null"
+                " and not exists (select 1 from persistent_undo_operations as n where n.id > r.id"
+                " and n.collection_id = r.collection_id and n.note_id = r.note_id and n.field_index = r.field_index"
+                " and n.undone_at_ms is null and n.expired_at_ms is null"
+                " and r.old_filename in (n.old_filename, n.new_filename)) order by r.id desc limit ?",
+                (collection, note_id, field_index, max(0, limit)),
+            )
+            .fetchall()
+        )
+        return [Row(row) for row in rows]
+
+    def mark_undone(self, ids: list[int], at_ms: int | None) -> None:
+        """Mark the rows as undone at ``at_ms``, or as made again."""
         connection = self._connect()
         with connection:
             connection.executemany(
@@ -385,10 +406,19 @@ def _same_file(a: str, b: str) -> bool:
     return safe_media_basename(a) == safe_media_basename(b)
 
 
+def redone_field_html(field_html: str, file: int, row: Row) -> str:
+    """The field after making ``row`` again in the sound at ``file``; the text around it stays as it is now."""
+    return replace_sound_reference(field_html, supported_sound_references(field_html)[file], row.new_filename)
+
+
 def _old_media_matches(media_dir: Path, row: Row) -> bool:
-    path = _media_path(media_dir, row.old_filename)
+    return _media_matches(media_dir, row.old_filename, row.old_media_sha256, row.old_media_size)
+
+
+def _media_matches(media_dir: Path, filename: str, sha256: str, size: int) -> bool:
+    path = _media_path(media_dir, filename)
     try:
-        return path is not None and fingerprint(path) == (row.old_media_sha256, row.old_media_size)
+        return path is not None and fingerprint(path) == (sha256, size)
     except OSError:
         return False
 
@@ -407,18 +437,24 @@ class PersistentUndo:
 
     def chain(self, target: Target, limit: int, done: Callable[[list[Row] | None], None]) -> None:
         """The undoable rows from ``target``'s field, newest first, or None without SQLite; ``done`` gets them."""
+        self._ask(lambda: self._chain(target, limit), done)
 
+    def forward(self, target: Target, limit: int, done: Callable[[list[Row] | None], None]) -> None:
+        """The undone rows that lead on from ``target``'s file, the next one first, or None without SQLite."""
+        self._ask(lambda: self._forward(target, limit), done)
+
+    def _ask(self, read: Callable[[], list[Row] | None], done: Callable[[list[Row] | None], None]) -> None:
         def run() -> None:
             rows: list[Row] | None = None
             try:
-                rows = self._chain(target, limit)
+                rows = read()
             finally:  # the editor waits for an answer, also when the database fails
                 self._post(lambda: done(rows))
 
         self._submit(run)
 
-    def mark_undone(self, ids: list[int]) -> None:
-        at_ms = int(time.time() * 1000)
+    def mark(self, ids: list[int], *, undone: bool) -> None:
+        at_ms = int(time.time() * 1000) if undone else None
         self._submit(lambda: self._journal.mark_undone(ids, at_ms))
 
     def mark_edits(self, target: Target, edits: list[tuple[str, str]], *, undone: bool) -> None:
@@ -537,3 +573,30 @@ class PersistentUndo:
             chain.append(row)
             html = restored
         return chain[:limit]
+
+    def _forward(self, target: Target, limit: int) -> list[Row] | None:
+        try:
+            _import_sqlite()
+        except ImportError:
+            return None
+        names = [ref.filename for ref in supported_sound_references(target.field_html)]
+        if target.note_id <= 0 or not 0 <= target.file < len(names):
+            return []
+        limit = min(MAX_RECENT, max(0, limit))
+        collection = collection_id(target.media_dir)
+        rows = self._journal.recent_undone(collection, target.note_id, target.ord, limit=MAX_RECENT * len(names))
+        chain: list[Row] = []
+        name = names[target.file]
+        while len(chain) < limit:
+            # Of several ways on from a file the newest one, as after an edit in the open editor.
+            row = next((each for each in rows if _same_file(each.old_filename, name)), None)
+            if row is None or (chain and row.id <= chain[-1].id):
+                break
+            # The file shown has to be the one that Undo comes back to, too.
+            if not chain and not _old_media_matches(target.media_dir, row):
+                break
+            if not _media_matches(target.media_dir, row.new_filename, row.new_media_sha256, row.new_media_size):
+                break
+            chain.append(row)
+            name = row.new_filename
+        return chain

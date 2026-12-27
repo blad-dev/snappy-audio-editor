@@ -148,3 +148,77 @@ def test_older_history_goes_on_behind_an_edit_undone_in_the_editor(anki_mw) -> N
         finally:
             editor.set_note(None)
             parent.close()
+
+
+def _history(editor, note, command: str, expected: str) -> None:
+    """Press Undo or Redo once it is ready; the field shows ``expected`` then."""
+    wait_for_history_button(editor, command, disabled=False)
+    click_selector(editor.web, button_selector(command))
+    wait_for_condition(lambda: sound_filename(note.fields[0]) == expected, message=f"{command} to {expected}")
+
+
+def test_redo_goes_on_after_the_note_was_left(anki_mw) -> None:
+    reset_persistent_undo_db(anki_mw)
+    media_dir = Path(anki_mw.col.media.dir())
+    source = media_dir / "editor_stored_redo_source.wav"
+    generate_tone(source, 1.0)
+    note = basic_audio_note(anki_mw, source.name)
+    names = [source.name]
+
+    editor, parent = open_editor(anki_mw, note)
+    try:
+        wait_for_single_controls(editor, source.name)
+        for _edit in range(2):
+            names.append(click_and_wait_for_new_file(editor, note, media_dir, "faster", names[-1]))
+        _history(editor, note, "undo", names[1])  # with the editor's own Undo, and left there
+    finally:
+        editor.set_note(None)
+        parent.close()
+
+    editor, parent = open_editor(anki_mw, note)
+    try:
+        wait_for_single_controls(editor, names[1])
+        _history(editor, note, "undo", names[0])  # from the stored history
+        _history(editor, note, "redo", names[1])
+        _history(editor, note, "redo", names[2])
+        wait_for_history_button(editor, "redo", disabled=True)
+        _history(editor, note, "undo", names[1])
+        _history(editor, note, "undo", names[0])
+    finally:
+        editor.set_note(None)
+        parent.close()
+
+    editor, parent = open_editor(anki_mw, note)
+    try:
+        wait_for_single_controls(editor, names[0])
+        _history(editor, note, "redo", names[1])
+        made = click_and_wait_for_new_file(editor, note, media_dir, "faster", names[1])  # goes on from there
+        wait_for_history_button(editor, "redo", disabled=True)
+        _history(editor, note, "undo", names[1])
+        _history(editor, note, "undo", names[0])
+        _history(editor, note, "redo", names[1])
+        _history(editor, note, "redo", made)  # the newest way, as after any new edit
+    finally:
+        editor.set_note(None)
+        parent.close()
+
+
+def test_redo_passes_no_version_when_undo_went_from_this_session_into_the_stored_history(anki_mw) -> None:
+    reset_persistent_undo_db(anki_mw)
+    media_dir = Path(anki_mw.col.media.dir())
+    source = media_dir / "editor_stored_redo_order.wav"
+    generate_tone(source, 1.0)
+    note = basic_audio_note(anki_mw, source.name)
+    names = [source.name]
+    for _session in range(2):
+        editor, parent = open_editor(anki_mw, note)
+        try:
+            wait_for_single_controls(editor, names[-1])
+            names.append(click_and_wait_for_new_file(editor, note, media_dir, "faster", names[-1]))
+            wait_for_history_button(editor, "undo", disabled=False)
+            if len(names) == 3:
+                for command, expected in (("undo", 1), ("undo", 0), ("redo", 1), ("redo", 2)):
+                    _history(editor, note, command, names[expected])
+        finally:
+            editor.set_note(None)
+            parent.close()
