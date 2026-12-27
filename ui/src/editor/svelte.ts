@@ -11,6 +11,7 @@ export interface NoteInfo {
 }
 
 interface AnkiPage {
+  anki?: { onOperationDidExecute?(changes: { noteText?: boolean }): void };
   getNoteInfo(): NoteInfo;
   setFields(names: string[], values: string[]): void;
   saveNow(...args: unknown[]): Promise<void>;
@@ -108,6 +109,7 @@ export class NotePage {
   private late: ((fields: string[]) => boolean) | null = null; // Anki has put back what was there before our change
   private last: Promise<void> = Promise.resolve();
   loading: Promise<void> | null = null; // Anki has asked for a note, perhaps the next one, and the page is reading it
+  readings = 0; // that Anki has begun by itself: each ends the one before, which does not say so
 
   constructor(
     private readonly anki: AnkiPage,
@@ -450,11 +452,14 @@ export class NotePage {
   private async settle(load: number): Promise<void> {
     if (this.shown?.id === NEW) return sleep(SETTLE_MS);
     if (this.unsaved) await this.save(); // what the user typed meanwhile
-    if (load !== this.load) return;
-    try {
-      await (this.loading ?? this.anki.reloadNote());
-    } catch {
-      // Anki has begun one after ours
+    // Anki begins one after ours when it hears late of what was stored: once more, or it would take away what is typed next.
+    for (let left = TRIES; left > 0 && load === this.load; left -= 1) {
+      const { readings } = this;
+      const whole = await (this.loading ?? this.anki.reloadNote()).then(
+        () => true,
+        () => false,
+      );
+      if (whole && readings === this.readings) return;
     }
   }
 
@@ -503,6 +508,12 @@ export function start(page: AnkiPage & { __snappyN?: NotePage; bridgeCommand?: T
       notes.look();
     };
   }
+  const heard = page.anki?.onOperationDidExecute;
+  if (heard)
+    page.anki!.onOperationDidExecute = (changes) => {
+      if (changes.noteText) notes.readings += 1;
+      heard(changes);
+    };
   const save = page.saveNow;
   page.saveNow = (...args) => notes.others(() => save.apply(page, args));
   const tell = page.bridgeCommand;

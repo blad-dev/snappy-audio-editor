@@ -64,9 +64,10 @@ SLOW_NOTE = """(() => { const { fetch } = window; window.fetch = async (...asked
     const answer = await fetch(...asked);
     if (!url.endsWith('/getNote')) return answer;
     const body = await answer.arrayBuffer();
-    await new Promise((done) => setTimeout(done, 150));
-    await keys();
-    (asked[1]?.signal ?? asked[0].signal)?.throwIfAborted();
+    const signal = asked[1]?.signal ?? asked[0].signal;
+    const ended = new Promise((_, stop) => signal?.addEventListener('abort', () => stop(signal.reason)));
+    signal?.throwIfAborted();
+    await Promise.race([ended, new Promise((done) => setTimeout(done, 150)).then(keys)]);
     return new Response(body, { status: answer.status, headers: answer.headers }); } })()"""
 
 
@@ -1117,15 +1118,31 @@ def test_a_click_into_another_field_while_an_edit_is_stored(anki_mw, new_editor)
     note, page = an_exchange(anki_mw, new_editor, "new_editor_click.wav", ms=700, wait=True)
     QTest.keyClicks(page, "abc")
     trusted_pointer_to_selector(new_editor.web, '.field-container[data-index="0"] .rich-text-input', click=True)
-    they_were_held(new_editor)
+    a_moment(0.1)
+    # Before the edit is in: the longer name takes several lines here, and Home goes to the beginning of the last.
     QTest.keyClick(page, Qt.Key.Key_Home)
     QTest.keyClicks(page, "Z")
+    they_were_held(new_editor)
     wait_for_condition(lambda: "__aqe_" in stored(anki_mw, note)[0], timeout=15.0, message="the edit is not stored")
     wait_for_condition(lambda: stored(anki_mw, note)[1] == "wordabc", timeout=5.0, message="not in its field")
     wait_for_condition(
-        lambda: stored(anki_mw, note)[0].startswith("ZPrompt "), timeout=5.0, message="not where clicked"
+        lambda: stored(anki_mw, note)[0].startswith("ZPrompt "), timeout=5.0, message="not where clicked, or gone"
     )
     assert "__aqe_" in stored(anki_mw, note)[0]
+
+
+def test_letters_stay_when_anki_hears_late_of_what_was_stored(anki_mw, new_editor) -> None:
+    """Its page reads the note once more then, which ends our reading: the keys wait for that one, too."""
+    note, page = an_exchange(anki_mw, new_editor, "new_editor_late_notice.wav", ms=400)
+    hear = "{ const { onOperationDidExecute: hear } = anki;"
+    run_js(new_editor.web, f"{hear} anki.onOperationDidExecute = (changes) => setTimeout(hear, 150, changes); }}")
+    writing = "[__snappyN.writes, Array.isArray(__snappyN.held)]"
+    wait_for_js_condition(new_editor.web, writing, lambda at: at == [1, True])
+    wait_for_condition(lambda: "__aqe_" in stored(anki_mw, note)[0], timeout=5.0, message="the edit is not stored")
+    QTest.keyClicks(page, "abc")
+    all_is_written(new_editor)
+    a_moment(1.0)
+    assert stored(anki_mw, note)[1] == "wordabc"
 
 
 @pytest.mark.parametrize("keys", ["", "abc"])

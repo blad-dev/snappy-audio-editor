@@ -238,6 +238,34 @@ describe("our change", () => {
     expect(said.map(({ writes, fields }) => [writes, fields[0]])).toEqual([[0, "[sound:a.mp3]"], [1, "[sound:b.mp3]"]]);
   });
 
+  it("holds the keys until the page has read the note, also when Anki begins a reading after ours", async () => {
+    // As in Anki: a new reading ends the one before, which says nothing of that, and sets the fields when it is through.
+    let ended = (): void => undefined;
+    const reading = (ms: number): Promise<void> => {
+      ended();
+      return new Promise((done) => {
+        const over = setTimeout(() => done(void (page.note = { ...page.note!, fields: [...page.stored!] })), ms);
+        ended = () => done(clearTimeout(over));
+      });
+    };
+    page.reloadNote = () => ((page.reloads += 1), reading(100));
+    const anki = { onOperationDidExecute: vi.fn((changes: { noteText?: boolean }) => void (changes.noteText && reading(100))) };
+    const { onOperationDidExecute: original } = anki;
+    start(Object.assign(page, { anki }), (message) => said.push(message as Said));
+    page.__snappyN!.write(1, 1, ["Front", "Back"], { 0: "[sound:b.mp3]" });
+    await vi.waitUntil(() => page.reloads === 1, { interval: 1 });
+    const held = () => (page.__snappyN as unknown as { held: unknown }).held !== null;
+    await vi.advanceTimersByTimeAsync(50);
+    anki.onOperationDidExecute({}); // about something else: nothing is read
+    await vi.advanceTimersByTimeAsync(10);
+    expect([original.mock.calls.length, page.reloads, held()]).toEqual([1, 1, true]);
+    anki.onOperationDidExecute({ noteText: true });
+    await vi.advanceTimersByTimeAsync(90);
+    expect([page.reloads, held()]).toEqual([2, true]);
+    await vi.advanceTimersByTimeAsync(20);
+    expect([page.reloads, held()]).toEqual([2, false]);
+  });
+
   it("stays undone when the user undoes it in Anki right after it is stored", async () => {
     notes.look();
     const { saveNow } = page;
