@@ -113,6 +113,15 @@ def test_persistent_rows_fill_the_redo_menu_only_while_memory_has_none() -> None
     assert fs.menus() == ([], ["Increased volume by 15 dB."])
 
 
+def test_redoing_the_last_step_leaves_no_persistent_redo_behind() -> None:
+    fs = FieldSession(7, 0, "a.mp3")
+    _edit(fs, 1.5, "b.mp3", "Increased speed to x1.5.")
+    fs.jump("undo", 1)
+    fs.persistent_redo = ["Increased speed to x1.5."]  # the same step, read from the stored history
+    fs.jump("redo", 1)
+    assert fs.menus() == (["Original audio."], [])
+
+
 def test_making_a_persistent_row_again_shows_it_and_says_so() -> None:
     fs = FieldSession(7, 0, "a.mp3")
     fs.persistent_redo = ["Increased volume by 15 dB."]

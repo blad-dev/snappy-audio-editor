@@ -151,6 +151,7 @@ class FieldSession:
             self._push(target, self._entry())
             entry = source.pop()
             self._show(entry.filename, entry.base_filename, entry.state, entry.summary)
+        self.persistent_redo = []  # what was read at the old file; `redo` holds all that leads on from here
         return _STATUS[direction].format(self.summary)
 
     def names(self, direction: str, steps: int) -> list[str]:
