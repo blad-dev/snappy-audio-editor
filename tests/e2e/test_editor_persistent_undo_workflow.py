@@ -213,11 +213,14 @@ def test_redo_goes_on_after_the_note_was_left(anki_mw) -> None:
         parent.close()
 
 
-def test_a_failed_edit_leaves_the_stored_history_that_was_still_being_read(anki_mw, monkeypatch) -> None:
-    """On a slow disk: Faster is clicked before what can be undone is known, and fails."""
+@pytest.mark.parametrize("stopped", [False, True], ids=["failed", "stopped"])
+def test_an_edit_without_a_result_leaves_the_stored_history_that_was_still_being_read(
+    anki_mw, monkeypatch, stopped: bool
+) -> None:
+    """On a slow disk: Faster is clicked before what can be undone is known, and fails or is stopped."""
     reset_persistent_undo_db(anki_mw)
     media_dir = Path(anki_mw.col.media.dir())
-    source = media_dir / "editor_stored_history_late.wav"
+    source = media_dir / f"editor_stored_history_late_{stopped}.wav"
     generate_tone(source, 1.0)
     note = basic_audio_note(anki_mw, source.name)
     names = [source.name]
@@ -234,14 +237,17 @@ def test_a_failed_edit_leaves_the_stored_history_that_was_still_being_read(anki_
     runtime = import_runtime_addon_module(".runtime")
     client, disk_is_free = runtime.client(), threading.Event()
     request = client.request
-    failed: list[str] = []
+    rendered: list[str] = []
 
     def render_fails(method, params, **more):
         if method != "render":
             return request(method, params, **more)
 
+        rendered.append(method)
+        if stopped:
+            return 0  # no answer: the user stops it
+
         def fail() -> None:
-            failed.append(method)
             more["callback"]({"error": {"code": "AQE-RENDER-001", "message": "No space left."}})
 
         QTimer.singleShot(0, fail)
@@ -253,7 +259,9 @@ def test_a_failed_edit_leaves_the_stored_history_that_was_still_being_read(anki_
     try:
         wait_for_single_controls(editor, names[1])
         click_selector(editor.web, button_selector("faster"), timeout=5.0)
-        wait_for_condition(lambda: bool(failed), timeout=5.0, message="nothing was rendered")
+        wait_for_condition(lambda: bool(rendered), timeout=5.0, message="nothing was rendered")
+        if stopped:
+            editor.web.eval("__snappy.key('stop')")  # the shortcut: the button comes only after a while
         disk_is_free.set()
         wait_for_history_button(editor, "undo", disabled=False)
         wait_for_history_button(editor, "redo", disabled=False)

@@ -68,7 +68,7 @@ Each line gives the milestone and the feature IDs from [FEATURES.md](FEATURES.md
   - [x] `test_persistent_undo_restores_last_edit_after_reopening_editor`
   - [x] `test_persistent_undo_is_unavailable_after_original_media_is_removed`
   - [x] `test_redo_goes_on_after_the_note_was_left` (C60)
-  - [x] `test_a_failed_edit_leaves_the_stored_history_that_was_still_being_read` (C60)
+  - [x] `test_an_edit_without_a_result_leaves_the_stored_history_that_was_still_being_read` (C60)
   - [x] `test_redo_passes_no_version_when_undo_went_from_this_session_into_the_stored_history` (C60)
   - [x] `test_redo_makes_again_what_ankis_undo_took_back` (C62)
 - **`editor_playback_resume_behavior`**: F-PLY-04
