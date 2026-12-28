@@ -150,7 +150,7 @@ Get your system's engine pack (`snappy-engine-….zip`) from the newest `engine-
 <details>
 <summary>You use Anki Audio Quick Editor</summary>
 
-The first start offers to take over its settings, presets, triggers and undo history, and to turn it off. Later, Settings → Import old settings… does the same. Presets and triggers that use De-reverb, Mouth De-click or Normalize volume, which that add-on got later, are left out: this add-on does not have those functions (Same Loudness does what Normalize volume does).
+The first start offers to take over its settings, presets, triggers and undo history, and to turn it off. Later, Settings → Import old settings… does the same. Presets and triggers that use De-reverb, Mouth De-click or Normalize volume, which that add-on got later, are left out, and a message names them: this add-on does not have those functions (Same Loudness does what Normalize volume does).
 </details>
 
 ## Privacy

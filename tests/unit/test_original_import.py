@@ -339,3 +339,5 @@ def test_what_needs_the_originals_de_reverb_stays_there(caplog: pytest.LogCaptur
     assert len(theirs["audio_processing_presets"]) == 2
     told = ["not imported, unknown functions: ['Less room']", "not imported, unknown functions: ['dry', 'room']"]
     assert [record.getMessage() for record in caplog.records] == told
+    assert imports.left_out(theirs) == (["Less room"], ["dry", "room"])  # for the user's eyes
+    assert imports.left_out({}) == ([], [])

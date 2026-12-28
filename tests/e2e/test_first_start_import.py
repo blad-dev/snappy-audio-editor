@@ -10,6 +10,7 @@ from pathlib import Path
 from typing import Any
 
 import pytest
+from PyQt6.QtCore import Qt
 from PyQt6.QtWidgets import QApplication, QLabel, QMessageBox
 
 from tests.e2e.conftest import import_runtime_addon_module
@@ -109,6 +110,22 @@ def test_the_originals_data_comes_over_and_it_is_turned_off(anki_mw, original: P
     first_start.look_for_original()  # the next start
     wait_a_little()
     assert not boxes(), "it was asked twice"
+
+
+def test_what_cannot_come_over_is_named(anki_mw, original: Path) -> None:
+    dry = {"id": "1", "operation": "dereverb", "parameters": {}}
+    preset = {"id": "room", "name": "Less <b>room", "steps": [dry]}
+    rule = {"id": "r", "name": "New words", "action_type": "preset", "preset_id": "room"}
+    theirs = {"_config_version": 3, "audio_processing_presets": [preset], "audio_trigger_rules": [rule]}
+    anki_mw.addonManager.writeAddonMeta(FOLDER, {"config": theirs})
+    import_runtime_addon_module(".first_start").look_for_original()
+    answer("Import its settings", QMessageBox.StandardButton.Yes)
+    wait_for_condition(lambda: any("Less <b>room" in box.text() for box in boxes()), timeout=10.0, message="no word")
+    [box] = boxes()  # one after the other
+    assert "Preset: Less <b>room\nTrigger: New words" in box.text()
+    assert box.textFormat() == Qt.TextFormat.PlainText
+    box.button(QMessageBox.StandardButton.Ok).click()
+    answer("Turn Anki Audio Quick Editor off?", QMessageBox.StandardButton.No)
 
 
 def test_without_the_import_the_original_can_still_be_turned_off(anki_mw, original: Path) -> None:

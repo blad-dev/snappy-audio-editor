@@ -180,5 +180,8 @@
  "Your recordings on the last note: {0}. Move them to Anki's trash?": "前のノートでのあなたの録音：{0} 件。Anki のゴミ箱に移動しますか？",
  "{0} brings them back.": "「{0}」で元に戻せます。",
  "{0} note {1}{2}: {3}": "{0} ノート {1}{2}: {3}",
- "“{0}” will be uploaded to {1}. Everyone who has the link can hear it.": "「{0}」を {1} にアップロードします。リンクを知っている人は誰でも聞くことができます。"
+ "“{0}” will be uploaded to {1}. Everyone who has the link can hear it.": "「{0}」を {1} にアップロードします。リンクを知っている人は誰でも聞くことができます。",
+ "These were not imported, as they use functions that Snappy Audio Editor does not have:": "次のものは、Snappy Audio Editor にない機能を使用しているため、取り込まれませんでした：",
+ "Preset: {0}": "プリセット：{0}",
+ "Trigger: {0}": "トリガー：{0}"
 }
