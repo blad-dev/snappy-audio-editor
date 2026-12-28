@@ -13,7 +13,6 @@ import importlib
 import logging
 import math
 import platform
-import re
 import sys
 import threading
 import time
@@ -23,6 +22,7 @@ from pathlib import Path
 from typing import Any, NamedTuple, Protocol, cast
 
 from .errors import AudioEditorError
+from .operations import safe_filename_stem
 
 log = logging.getLogger(__name__)
 
@@ -127,8 +127,8 @@ class Timer(Protocol):
 
 def take_name(filename: str, now_ns: int | None = None) -> str:
     """The media file of a new take on ``filename``'s graph."""
-    stem = re.sub(r"[^A-Za-z0-9._-]+", "_", Path(filename).stem).strip("._") or "recording"
-    return f"{stem[:48]}__aqe_voice_{time.time_ns() if now_ns is None else now_ns}.wav"
+    stem = safe_filename_stem(Path(filename).stem, 80)  # with the rest it is shorter than Anki's 120 bytes
+    return f"{stem}__aqe_voice_{time.time_ns() if now_ns is None else now_ns}.wav"
 
 
 def write_wav(path: Path, sound: bytes | bytearray, fmt: Format) -> None:
