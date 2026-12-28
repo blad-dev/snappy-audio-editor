@@ -26,10 +26,10 @@ _DEFAULTS = {
     "compare-recording": "Ctrl+Shift+L",  # listen
     "copy-recording": "Ctrl+Shift+K",  # keep
     "stop": "Ctrl+Shift+O",  # off
-    "undo": "Ctrl+Shift+Z",
-    "redo": "Ctrl+Shift+Y",
+    "undo": "Ctrl+Shift+B",  # back; on Linux, IBus has Ctrl+Shift+U for Unicode characters
+    "redo": "Ctrl+Shift+Y",  # Ctrl+Shift+Z is the page's and Anki's own
 }
-# Command+Shift+Z is Redo in every program there, and Command+Shift+W closes windows.
+# Command+Shift+Z stays the page's and Anki's Redo there, and Command+Shift+W closes windows.
 _ON_A_MAC = {
     "undo": "Ctrl+Shift+J",
     "redo": "Ctrl+Shift+K",
@@ -80,8 +80,8 @@ def installed(editor: Any) -> bool:
 def install(editor: Any, config: Mapping[str, Any]) -> None:
     """Give ``editor``'s window the shortcuts, in the place of those it had.
 
-    While the focus is in the editor's page they come before all others: the page would take Ctrl+Shift+Z for the text's
-    Redo, and in the browser a menu has it, as it has Ctrl+Shift+G (Grade Now). Two shortcuts with one key silence each
+    While the focus is in the editor's page they come before all others: in the browser a menu has Ctrl+Shift+G
+    (Grade Now). Two shortcuts with one key silence each
     other in Qt, so outside the page a key that a menu has is the menu's alone."""
     from aqt.qt import QAction, QKeySequence, QShortcut, Qt, qconnect
 

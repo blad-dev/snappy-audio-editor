@@ -586,5 +586,8 @@
  "Turn this warning off": "Tắt cảnh báo này",
  "Replace and Start": "Thay thế và bắt đầu",
  "The graph replaces everything in this field.": "Biểu đồ thay thế mọi thứ trong trường này.",
- "Toolbar edits of this sound are saved as {0}, too. A format you choose with Convert stays.": "Các chỉnh sửa âm thanh này bằng thanh công cụ cũng được lưu thành {0}. Định dạng bạn chọn bằng “Chuyển đổi” được giữ nguyên."
+ "Toolbar edits of this sound are saved as {0}, too. A format you choose with Convert stays.": "Các chỉnh sửa âm thanh này bằng thanh công cụ cũng được lưu thành {0}. Định dạng bạn chọn bằng “Chuyển đổi” được giữ nguyên.",
+ "Cancel selection": "Bỏ chọn",
+ "The sound stays as it is, and Undo brings the selection back (Esc)": "Âm thanh giữ nguyên, và Hoàn tác sẽ khôi phục vùng chọn (Esc)",
+ "Bring the selection back": "Khôi phục vùng chọn"
 }

@@ -5,6 +5,7 @@ import type { Commands } from "./commands";
 import type {
   GraphEvent,
 } from "../shared/contracts";
+import { cancelSelection, settleSelection } from "./cancel";
 import { icon } from "./icons";
 import { clampedStart, distanceTo } from "./align";
 import { clampToRange, expandRange, isClick, normalizeRange, type Range, resizeRange, stepStart } from "./region";
@@ -251,8 +252,16 @@ export class FieldGraph {
     return this.host.mark(this.field).selection ?? null;
   }
 
+  /** The X of the selection's toolbar, Escape and the right-click menu (SPEC C67); false when nothing was cancelled. */
+  cancelSelection(): boolean {
+    const cancelled = !this.gesture && cancelSelection(this.host, this.field);
+    if (cancelled) this.syncSelection();
+    return cancelled;
+  }
+
   // Zoom to selection fits a selection that is a part of the clip; without one the button says why it can't.
-  private syncSelection(): void {
+  syncSelection(): void {
+    settleSelection(this.host, this.field);
     const range = this.selection;
     const part = range !== null && this.track !== null && (range.startMs > 0 || range.endMs < this.track.duration_ms);
     const button = this.zoomSelection;
@@ -513,7 +522,7 @@ export class FieldGraph {
         if (this.track !== track) return;
         this.paintedAt = performance.now();
         // The selection toolbar comes after the graph, which the user waits for (P5).
-        this.toolbar ??= new SelectionToolbar(this.field, this.host, this.plot);
+        this.toolbar ??= new SelectionToolbar(this.field, this.host, this.plot, () => this.cancelSelection());
         this.placeSelection();
       }, 0),
     );

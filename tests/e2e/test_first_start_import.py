@@ -97,7 +97,7 @@ def test_the_originals_data_comes_over_and_it_is_turned_off(anki_mw, original: P
     assert not anki_mw.addonManager.isEnabled(FOLDER)
     runtime.persistent_undo().wait()
     ours = undo.Journal(runtime.ADDON_DIR / "user_files" / undo.DB_FILENAME)
-    assert [row.new_filename for row in ours.recent_undoable("imported", 0, 0, limit=9)] == ["a__aqe_1.mp3"]
+    assert [row.new_filename for row in ours.recent_undoable("imported", 0, 0)] == ["a__aqe_1.mp3"]
     ours.close()
     meta = json.loads((original / "meta.json").read_text(encoding="utf-8"))
     assert meta["config"] == {"_config_version": 2, "speed_step": 1.3}, "the original's own settings were changed"

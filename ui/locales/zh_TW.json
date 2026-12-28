@@ -586,5 +586,8 @@
  "Turn this warning off": "關閉此警告",
  "Replace and Start": "取代並開始",
  "The graph replaces everything in this field.": "圖表會取代此欄位中的全部內容。",
- "Toolbar edits of this sound are saved as {0}, too. A format you choose with Convert stays.": "用工具列編輯此聲音時，也會儲存為 {0}。您用「轉換」選擇的格式會保留。"
+ "Toolbar edits of this sound are saved as {0}, too. A format you choose with Convert stays.": "用工具列編輯此聲音時，也會儲存為 {0}。您用「轉換」選擇的格式會保留。",
+ "Cancel selection": "取消選取",
+ "The sound stays as it is, and Undo brings the selection back (Esc)": "音訊保持不變，復原可恢復所選區域 (Esc)",
+ "Bring the selection back": "恢復所選區域"
 }

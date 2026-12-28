@@ -9,11 +9,16 @@ from __future__ import annotations
 import json
 from pathlib import Path
 
+from PyQt6.QtCore import Qt
+from PyQt6.QtTest import QTest
+
 from tests.e2e.editor_helpers import (
     basic_audio_note,
     button_selector,
     click_and_wait_for_new_file,
+    focused,
     open_editor,
+    press_shortcut,
     sound_filename,
     type_into_field,
     wait_for_single_controls,
@@ -236,6 +241,33 @@ def test_history_resets_when_the_field_gets_other_audio_outside_the_toolbar(anki
             lambda value: value is True,
             timeout=5.0,
         )
+    finally:
+        editor.set_note(None)
+        parent.close()
+
+
+def test_the_texts_own_redo_brings_the_text_back_and_not_a_rejected_edit(anki_mw) -> None:
+    """SPEC C20: Ctrl+Shift+Z was our Redo's once, and took the place of the text's."""
+    media_dir = Path(anki_mw.col.media.dir())
+    source = media_dir / "editor_text_redo.wav"
+    generate_tone(source, 1.0)
+    note = basic_audio_note(anki_mw, source.name)
+    editor, parent = open_editor(anki_mw, note)
+    back = "document.querySelectorAll('.rich-text-editable')[1].shadowRoot.querySelector('anki-editable').textContent"
+    held = Qt.KeyboardModifier.ControlModifier
+    try:
+        wait_for_single_controls(editor, source.name)
+        faster = click_and_wait_for_new_file(editor, note, media_dir, "faster", source.name)
+        click_selector(editor.web, button_selector("undo"), timeout=5.0)
+        wait_for_controls_source(editor, source.name)
+        type_into_field(editor, "word", 1)
+        QTest.keyClick(focused(), Qt.Key.Key_Z, held)
+        wait_for_js_condition(editor.web, back, lambda text: text != "word", timeout=5.0)
+        QTest.keyClick(focused(), Qt.Key.Key_Z, held | Qt.KeyboardModifier.ShiftModifier)
+        wait_for_js_condition(editor.web, back, lambda text: text == "word", timeout=5.0)
+        assert sound_filename(note.fields[0]) == source.name
+        press_shortcut(editor, "Y")
+        wait_for_controls_source(editor, faster)
     finally:
         editor.set_note(None)
         parent.close()

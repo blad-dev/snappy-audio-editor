@@ -78,11 +78,6 @@ like = 'source_field, "⟦ → XXXX⟧"'
 why = "Neither is the name of an audio file, so a note without the field is never written to."
 
 [[python]]
-where = "persistent_undo.Journal.recent_undoable"
-like = 'max\(⟦0 → 1⟧, limit\)'
-why = "Its caller cuts the result to the limit again; the bound is there for a negative one, which SQLite takes as none."
-
-[[python]]
 where = "persistent_undo.fingerprint"
 like = 'handle\.read\('
 why = "How much is read at a time does not change the hash."

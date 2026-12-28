@@ -67,6 +67,10 @@ Each line gives the milestone and the feature IDs from [FEATURES.md](FEATURES.md
 - **`editor_persistent_undo_workflow`**: F-HIS-02
   - [x] `test_persistent_undo_restores_last_edit_after_reopening_editor`
   - [x] `test_persistent_undo_is_unavailable_after_original_media_is_removed`
+  - [x] `test_redo_goes_on_after_the_note_was_left` (C60)
+  - [x] `test_an_edit_without_a_result_leaves_the_stored_history_that_was_still_being_read` (C60)
+  - [x] `test_redo_passes_no_version_when_undo_went_from_this_session_into_the_stored_history` (C60)
+  - [x] `test_redo_makes_again_what_ankis_undo_took_back` (C62)
 - **`editor_playback_resume_behavior`**: F-PLY-04
   - [x] `test_playback_completion_clears_status_and_returns_cursor_to_anchor`
   - [x] `test_playback_starts_from_graph_positioned_cursor`
@@ -120,6 +124,7 @@ Each line gives the milestone and the feature IDs from [FEATURES.md](FEATURES.md
 - **`editor_undo_redo_workflow`**: F-HIS-01, F-TB-19
   - [x] `test_undo_restores_previous_generated_reference`
   - [x] `test_processing_undo_redo_and_new_edit_clears_redo`
+  - [x] `test_the_texts_own_redo_brings_the_text_back_and_not_a_rejected_edit` (C20)
   - [x] `test_processing_history_split_buttons_jump_multiple_steps`
 - **`native_playback_guard`**: F-PLY-06
   - [x] `test_approved_native_playback_seam_records_every_operation`

@@ -716,6 +716,140 @@ describe("the graph's zoom", () => {
       expect(id("zoom-selection").getAttribute("aria-disabled")).toBe("false");
     });
 
+    describe("is cancelled (SPEC C67)", () => {
+      const whole = { startMs: 0, endMs: 4000 };
+      const part = { startMs: 1000, endMs: 3000 };
+      const control = (selector: string) => root().querySelector<HTMLButtonElement>(selector)!;
+      const button = (direction: string) => control(`[data-sae-command="${direction}"]`);
+      const steps = () => sent.map((message) => JSON.parse(message.slice("snappy:".length))).filter((command) => command.cmd === "history").map(({ direction, steps: count }) => [direction, count]);
+      const select = () => {
+        pointer("pointerdown", 0.25, { shiftKey: true });
+        pointer("pointermove", 0.75, { shiftKey: true });
+        pointer("pointerup", 0.75, { shiftKey: true });
+      };
+      const escape = (target: EventTarget = document.body) => {
+        const event = new KeyboardEvent("keydown", { key: "Escape", bubbles: true, cancelable: true });
+        target.dispatchEvent(event);
+        return event.defaultPrevented;
+      };
+      const history = (runtime: { receive(event: unknown): void }, undo: string[], redo: string[] = []) =>
+        runtime.receive({ type: "history", note: "n1", ord: 0, file: 0, undo, redo });
+      const selected = async () => {
+        const runtime = await drawn();
+        await vi.waitFor(() => expect(id("cancel-selection")).not.toBeNull());
+        select();
+        expect(state().selection).toEqual(part);
+        return runtime;
+      };
+
+      it("by the X, which only a part of the clip has", async () => {
+        await drawn();
+        await vi.waitFor(() => expect(id("cancel-selection").hidden).toBe(true));
+        select();
+        expect(id("cancel-selection").hidden).toBe(false);
+        id("cancel-selection").click();
+        expect(state().selection).toEqual(whole);
+        expect(id("cancel-selection").hidden).toBe(true);
+        expect(id("zoom-selection").getAttribute("aria-disabled")).toBe("true");
+      });
+
+      it("and Undo brings it back, Redo cancels it again, without a word to Python", async () => {
+        await selected();
+        expect(button("undo").disabled).toBe(true);
+        id("cancel-selection").click();
+        expect([button("undo").disabled, button("redo").disabled]).toEqual([false, true]);
+        button("undo").click();
+        expect(state().selection).toEqual(part);
+        expect([button("undo").disabled, button("redo").disabled]).toEqual([true, false]);
+        button("redo").click();
+        expect(state().selection).toEqual(whole);
+        expect([button("undo").disabled, button("redo").disabled]).toEqual([false, true]);
+        expect(steps()).toEqual([]);
+      });
+
+      it("as one step before the edits", async () => {
+        const runtime = await selected();
+        history(runtime, ["Louder", "Slower"], ["Faster"]);
+        id("cancel-selection").click();
+        button("undo").click();
+        expect([state().selection, steps()]).toEqual([part, []]);
+        button("undo").click();
+        expect(steps()).toEqual([["undo", 1]]);
+      });
+
+      it("and the history's menu goes back over it to an edit", async () => {
+        const runtime = await selected();
+        history(runtime, ["Louder", "Slower"]);
+        id("cancel-selection").click();
+        control('[data-sae-menu="undo"]').click();
+        const items = Array.from(root().querySelectorAll<HTMLElement>("[data-sae-history]"));
+        expect(items.map((node) => node.textContent)).toEqual(["Cancel selection", "Louder", "Slower"]);
+        items[2]!.click();
+        expect(steps()).toEqual([["undo", 2]]);
+      });
+
+      it("and the step is over with the next edit or selection", async () => {
+        const runtime = await selected();
+        id("cancel-selection").click();
+        history(runtime, ["Louder"]);
+        button("undo").click();
+        expect(steps()).toEqual([["undo", 1]]);
+        history(runtime, []);
+        select();
+        id("cancel-selection").click();
+        select();
+        expect(button("undo").disabled).toBe(true);
+        id("cancel-selection").click();
+        button("undo").click();
+        pointer("pointerdown", 0.1);
+        pointer("pointerup", 0.1); // grows it
+        expect(state().selection).toEqual({ startMs: 400, endMs: 3000 });
+        expect(button("redo").disabled).toBe(true);
+      });
+
+      it("by Escape after a click in our part of the page, not while one types elsewhere", async () => {
+        await selected();
+        const elsewhere = document.body.appendChild(document.createElement("input"));
+        elsewhere.dispatchEvent(new KeyboardEvent("keydown", { key: "a", bubbles: true }));
+        expect([escape(elsewhere), state().selection]).toEqual([false, part]);
+        plot().dispatchEvent(new MouseEvent("pointerdown", { bubbles: true, button: 1 }));
+        expect([escape(), state().selection]).toEqual([true, whole]);
+        expect(escape()).toBe(false); // nothing left to cancel: Anki's
+        button("undo").click();
+        elsewhere.dispatchEvent(new MouseEvent("pointerdown", { bubbles: true }));
+        expect([escape(elsewhere), state().selection]).toEqual([false, part]);
+        elsewhere.remove();
+      });
+
+      it("after the drag that Escape ends first", async () => {
+        await selected();
+        pointer("pointerdown", 0.1, { shiftKey: true });
+        pointer("pointermove", 0.2, { shiftKey: true });
+        escape(window.document.body);
+        expect(state()).toMatchObject({ draft: null, selection: part });
+        expect([escape(), state().selection]).toEqual([true, whole]);
+      });
+
+      it("by the last entry of the right-click menu", async () => {
+        await selected();
+        plot().dispatchEvent(new MouseEvent("contextmenu", { bubbles: true, cancelable: true, clientX: at(0.5), button: 2 }));
+        const items = Array.from(root().querySelectorAll<HTMLElement>("[data-sae-region]"));
+        const last = items[items.length - 1]!;
+        expect(last.textContent).toBe("Cancel selection");
+        last.click();
+        expect(state().selection).toEqual(whole);
+      });
+
+      it("while it plays: the clip plays on to its end", async () => {
+        const runtime = await selected();
+        const { fields } = runtime as unknown as { fields: Map<number, FieldControls> };
+        control('.sae-selection-toolbar [data-sae-command="play"]').click();
+        expect(fields.get(0)!.windowEnd).toBe(3000);
+        id("cancel-selection").click();
+        expect(fields.get(0)!.windowEnd).toBe(Infinity);
+      });
+    });
+
     it("Escape drops a draft and a Shift-click clears the selection", async () => {
       await drawn();
       pointer("pointerdown", 0.25, { shiftKey: true });
@@ -866,7 +1000,7 @@ describe("the selection toolbar (F-TB-18, F-OPS-21)", () => {
     release(0.5);
     expect([rightClick(0.75), menu()]).toEqual([false, null]);
     expect(rightClick(0.3)).toBe(true);
-    expect(items()).toEqual(["Play selection", "Copy Region", "Copy to field...", "Delete Region", "Delete the rest"]);
+    expect(items()).toEqual(["Play selection", "Copy Region", "Copy to field...", "Delete Region", "Delete the rest", "Cancel selection"]);
     choose("Copy to field...");
     expect(items()).toEqual(["Back"]);
     choose("Back");

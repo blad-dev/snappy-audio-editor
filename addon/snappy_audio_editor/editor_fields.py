@@ -18,7 +18,7 @@ from .errors import (
 )
 from .field_session import FieldSession, follow_files, normalize_history_size
 from .l10n import tr
-from .persistent_undo import Row, Target, restored_field_html, state_from_json
+from .persistent_undo import Row, Target, redone_field_html, restored_field_html, state_from_json
 from .sound_refs import (
     add_sound,
     insert_sound_after,
@@ -61,6 +61,7 @@ PERSISTENT_UNDO_UNAVAILABLE = tr(
     "Persistent undo is unavailable because this Anki build does not provide SQLite support."
 )
 EMPTY_UNDO_LABEL = tr("Previous edit")
+EMPTY_REDO_LABEL = tr("Restored edit")
 
 
 def drop_late_saves(note: Any, session: EditorSession) -> None:
@@ -142,8 +143,8 @@ def go_in_history(
         return
     reference = reference_of(old_html, fs)
     assert reference is not None  # checked by follow
-    if direction == "undo" and not fs.undo:
-        _restore_persistent(editor, session, fs, old_html, steps)
+    if not fs.undo and (direction == "undo" or not fs.redo):
+        _restore_persistent(editor, session, fs, old_html, steps, str(direction))
         return
     names = fs.names(str(direction), steps)
     if not names:
@@ -188,23 +189,33 @@ def _field_for(editor_ref: weakref.ref[Any], token: str, fs: FieldSession, gener
 
 
 def load_persistent(editor: Any, token: str, fs: FieldSession) -> None:
-    """Read the persistent undo chain for this field on the worker thread, then show it (F-HIS-02)."""
+    """Read what the persistent history can undo and redo here on the worker thread, then show it (F-HIS-02)."""
     html = editor.note.fields[fs.ord]
     editor_ref = weakref.ref(editor)
-    generation = fs.generation
+    shown = fs.current_filename
+    undoable: list[Row] = []
 
     def done(rows: list[Row] | None) -> None:
-        editor = _field_for(editor_ref, token, fs, generation, None)
-        if editor is None or fs.undo or fs.busy:
+        # Also while an edit runs, or after one: when it fails or is stopped, this is still the field's history.
+        editor = _field_for(editor_ref, token, fs, fs.generation, None)
+        if editor is None or fs.undo or fs.current_filename != shown:
             return
-        fs.persistent = [row.status_summary.strip() or EMPTY_UNDO_LABEL for row in rows or []]
+        fs.persistent = [row.status_summary.strip() or EMPTY_UNDO_LABEL for row in undoable]
+        fs.persistent_redo = [row.status_summary.strip() or EMPTY_REDO_LABEL for row in rows or []]
         send(editor, history_event(token, fs))
 
-    runtime.persistent_undo().chain(Target(media_dir(), fs.note_id, fs.ord, html, fs.index), fs.history_size, done)
+    target = Target(media_dir(), fs.note_id, fs.ord, html, fs.index)
+    history = runtime.persistent_undo()
+    history.settle(target)
+    history.chain(target, fs.history_size, lambda rows: undoable.extend(rows or []))
+    history.forward(target, fs.history_size, done)
 
 
-def _restore_persistent(editor: Any, session: EditorSession, fs: FieldSession, html: str, steps: int) -> None:
-    """Undo ``steps`` rows of the persistent history; the worker checks the media fingerprints first."""
+def _restore_persistent(
+    editor: Any, session: EditorSession, fs: FieldSession, html: str, steps: int, direction: str
+) -> None:
+    """Undo or redo ``steps`` rows of the persistent history; the worker checks the media fingerprints first."""
+    undo = direction == "undo"
     editor_ref = weakref.ref(editor)
     generation = fs.generation
     token = session.token
@@ -219,30 +230,41 @@ def _restore_persistent(editor: Any, session: EditorSession, fs: FieldSession, h
         if editor is None:
             editor = _field_for(editor_ref, token, fs, generation, None)
             if editor is not None:  # the user typed around the audio meanwhile: the same on the field as it is now
-                _restore_persistent(editor, session, fs, editor.note.fields[fs.ord], steps)
+                _restore_persistent(editor, session, fs, editor.note.fields[fs.ord], steps, direction)
                 return
             editor = editor_ref()
             if (now := session_of(editor)) is not None and now.token == token:
                 send_status(editor, token, fs.ord, "info", HISTORY_ITEM_UNAVAILABLE)
             return
-        if rows is None:
+        if rows is None and undo:
             send_error(editor, token, fs.ord, PERSISTENT_UNDO_UNAVAILABLE, AQE_PERSISTENT_UNDO_UNAVAILABLE)
             return
+        rows = (rows or [])[:steps]
         restored: str | None = html
-        for row in rows[:steps]:
-            restored = restored_field_html(restored, row) if restored is not None else None
+        for row in rows:
+            if not undo:
+                restored = redone_field_html(html, fs.index, row)
+            elif restored is not None:
+                restored = restored_field_html(restored, row)
         if len(rows) < steps or restored is None:
-            send_status(editor, token, fs.ord, "info", NOTHING_TO["undo"] if steps == 1 else HISTORY_ITEM_UNAVAILABLE)
+            send_status(
+                editor, token, fs.ord, "info", NOTHING_TO[direction] if steps == 1 else HISTORY_ITEM_UNAVAILABLE
+            )
             return
-        row = rows[steps - 1]
-        base_filename, state = state_from_json(row.old_state_json, row.old_filename)
+        row = rows[-1]
+        filename, state_json = (
+            (row.old_filename, row.old_state_json) if undo else (row.new_filename, row.new_state_json)
+        )
+        base_filename, state = state_from_json(state_json, filename)
         drop_prefetch(editor, fs)
-        text = fs.restore(row.old_filename, base_filename, state, row.status_summary)
-        runtime.persistent_undo().mark_undone([undone.id for undone in rows[:steps]])
+        text = fs.restore(filename, base_filename, state, row.status_summary, direction)
+        runtime.persistent_undo().mark([each.id for each in rows], undone=undo)
         show_file(editor, fs, token, restored, text)
         load_persistent(editor, token, fs)
 
-    runtime.persistent_undo().chain(Target(media_dir(), fs.note_id, fs.ord, html, fs.index), fs.history_size, done)
+    history = runtime.persistent_undo()
+    read = history.chain if undo else history.forward
+    read(Target(media_dir(), fs.note_id, fs.ord, html, fs.index), fs.history_size, done)
 
 
 def add_beside(editor: Any, fs: FieldSession, generation: int, name: str, token: str, summary: str) -> None:

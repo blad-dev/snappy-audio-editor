@@ -102,6 +102,43 @@ def test_persistent_rows_fill_the_undo_menu_only_while_memory_has_none() -> None
     assert fs.menus() == (["Previous edit"], [])
 
 
+def test_persistent_rows_fill_the_redo_menu_only_while_memory_has_none() -> None:
+    fs = FieldSession(7, 0, "a.mp3")
+    fs.persistent_redo = ["Increased speed to x1.5."]
+    assert fs.menus() == ([], ["Increased speed to x1.5."])
+    _edit(fs, 1.5, "b.mp3", "Increased volume by 15 dB.")
+    assert fs.menus() == (["Previous edit"], [])  # a new edit goes another way
+    fs.jump("undo", 1)
+    fs.persistent_redo = ["Older edit"]
+    assert fs.menus() == ([], ["Increased volume by 15 dB."])
+
+
+def test_redoing_the_last_step_leaves_no_persistent_redo_behind() -> None:
+    fs = FieldSession(7, 0, "a.mp3")
+    _edit(fs, 1.5, "b.mp3", "Increased speed to x1.5.")
+    fs.jump("undo", 1)
+    fs.persistent_redo = ["Increased speed to x1.5."]  # the same step, read from the stored history
+    fs.jump("redo", 1)
+    assert fs.menus() == (["Original audio."], [])
+
+
+def test_making_a_persistent_row_again_shows_it_and_says_so() -> None:
+    fs = FieldSession(7, 0, "a.mp3")
+    fs.persistent_redo = ["Increased volume by 15 dB."]
+    text = fs.restore("b.mp3", "source.wav", EditState(1.5, 15.0), "Increased volume by 15 dB.", "redo")
+    assert text == "Redid: Increased volume by 15 dB."
+    assert (fs.current_filename, fs.base_filename, fs.state) == ("b.mp3", "source.wav", EditState(1.5, 15.0))
+    assert fs.menus() == ([], [])  # both are read again
+
+
+def test_a_persistent_undo_leaves_no_redo_that_would_pass_a_version() -> None:
+    fs = FieldSession(7, 0, "b.mp3")
+    _edit(fs, 1.5, "c.mp3", "Increased speed to x1.5.")
+    fs.jump("undo", 1)
+    fs.restore("a.mp3", "a.mp3", EditState(), "Increased volume by 15 dB.")
+    assert fs.names("redo", 1) == []  # from a.mp3 the way leads over b.mp3, which only the stored history knows
+
+
 def test_restoring_a_persistent_row_sets_the_base_state_and_summary() -> None:
     fs = FieldSession(7, 0, "c.mp3")
     fs.persistent = ["Decreased speed to x1.5.", "Increased volume by 15 dB."]
@@ -148,7 +185,7 @@ def test_sync_resets_the_history_when_the_file_or_its_mtime_changed(filename: st
     # F-HIS-01: the original resets its session when the field's file or its mtime changes.
     fs = _session_with_three_edits()
     fs.jump("undo", 1)
-    fs.persistent = ["Older edit"]
+    fs.persistent, fs.persistent_redo = ["Older edit"], ["Newer edit"]
     fs.sync("b.mp3", 100)
     generation = fs.generation
     assert fs.sync(filename, mtime_ns) is True

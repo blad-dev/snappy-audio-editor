@@ -22,8 +22,10 @@ import {
   SIZE_REDUCTION_BITRATE_KBPS_RANGE,
   SIZE_REDUCTION_LEVELS,
   SIZE_REDUCTION_SAMPLE_RATE_HZ_VALUES,
+  type HistoryDirection,
 } from "../shared/contracts";
 import { BUTTONS } from "./buttons";
+import { CANCEL, cancelStep, CROSS, recallSelection } from "./cancel";
 import { Commands } from "./commands";
 import { showSounds } from "./caret";
 import { seekableCopy } from "./seekable";
@@ -99,6 +101,7 @@ class SplitMenus implements Menus {
   private patience = 0; // until a running command gets its Stop, and whose it is
   private patient: FieldControls | null = null;
   private stoppable = false; // it has it
+  private clicked: FieldControls | null = null; // whose toolbar or graph was clicked last, until something is typed elsewhere
   private prepared: { field: FieldControls; graph: FieldGraph } | null = null;
   private resized =
     typeof ResizeObserver === "undefined"
@@ -122,6 +125,7 @@ class SplitMenus implements Menus {
       themed.observe(node, { attributes: true, attributeFilter: ["class", "data-bs-theme"] });
     }
     document.addEventListener("keydown", (event) => this.onKeyDown(event), true);
+    document.addEventListener("pointerdown", (event) => (this.clicked = host.fieldFor(event.target)), true);
     document.addEventListener("change", (event) => this.onChange(event));
     document.addEventListener("input", (event) => this.onInput(event));
     const place = (event: Event) => {
@@ -141,6 +145,7 @@ class SplitMenus implements Menus {
     const command = node.dataset.saeCommand;
     if (node.closest(".sae-selection-toolbar") && command === "play") title = field?.state === "playing" ? TEXT.pausePart : TEXT.playPart;
     else if (command === "play" && field && this.host.partial(field)) title = TEXT.playSelection;
+    else if (field && command && cancelStep(field) === command) title = command === "undo" ? t`Bring the selection back` : CANCEL;
     const keys = pageConfig().keys?.[command ?? node.dataset.saeKey ?? ""] as string | undefined;
     if (keys) title += ` (${keyText(keys)})`;
     if (!(node as HTMLButtonElement).disabled) return [title, ""];
@@ -313,6 +318,7 @@ class SplitMenus implements Menus {
       } else {
         this.close(false);
         if (wanted === "play") host.playPause(field);
+        else if (wanted === "cancel") this.graphs.get(field)?.cancelSelection();
         else this.commands.cut(field, wanted as RegionOp);
       }
     } else if (button.dataset.saeFile !== undefined) {
@@ -481,6 +487,12 @@ class SplitMenus implements Menus {
     if (this.menu?.field === field && (this.menu.kind === "undo" || this.menu.kind === "redo")) this.fill(this.menu);
   }
 
+  recall(field: FieldControls, direction: HistoryDirection): boolean {
+    const done = recallSelection(this.host, field, direction);
+    if (done) this.graphs.get(field)?.syncSelection();
+    return done;
+  }
+
   sourceInfo(field: FieldControls, event: SourceInfoEvent): void {
     const info = this.info.get(field);
     if (!info || info.filename !== field.filename) return;
@@ -634,13 +646,15 @@ class SplitMenus implements Menus {
   // A right-click on the selected region: what its small toolbar does, in words (SPEC C18).
   private fillRegion(menu: OpenMenu): void {
     const { field } = menu;
-    const cuts = this.host.partial(field) ? (["copy-selection", "fields", "delete-selection", "delete-rest"] as const) : (["fields"] as const);
+    const cuts = this.host.partial(field) ? (["copy-selection", "fields", "delete-selection", "delete-rest", "cancel"] as const) : (["fields"] as const);
     const items = (["play", ...cuts] as const).map((name) => {
       const [text, drawing] =
         name === "play"
           ? [field.state === "playing" ? TEXT.pausePart : TEXT.playPart, icon(field.state === "playing" ? "pause" : "play")]
           : name === "fields"
             ? [`${BUTTONS["copy-file"][0]}...`, icon("copy")]
+          : name === "cancel"
+            ? [CANCEL, CROSS]
             : [REGION_BUTTONS[name][0], REGION_BUTTONS[name][2]];
       const node = button({ class: "sae-menu-item sae-menu-drawn", role: "menuitem", "data-sae-region": name }, text);
       node.insertAdjacentHTML("afterbegin", drawing);
@@ -1178,7 +1192,11 @@ class SplitMenus implements Menus {
   private onKeyDown(event: KeyboardEvent): void {
     const menu = this.menu;
     if (!menu) {
-      if (event.key !== "Escape" || !this.voices.callOff()) return;
+      if (event.key !== "Escape") {
+        if (!this.clicked?.root.contains(event.target as Node)) this.clicked = null;
+        return;
+      }
+      if (!this.voices.callOff() && !(this.clicked && this.graphs.get(this.clicked)?.cancelSelection())) return;
       event.preventDefault(); // Anki's Add window would close
       event.stopPropagation();
       return;

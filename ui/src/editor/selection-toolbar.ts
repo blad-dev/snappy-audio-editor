@@ -1,5 +1,6 @@
 // The small toolbar at the end of the graph's selection (F-TB-18, F-GRA-06): Play, and for a part of the clip Copy
 // Region, Delete Region and Delete the rest. The runtime's click handler runs its commands, as those of the main toolbar.
+import { CANCEL, CANCEL_TITLE, CROSS } from "./cancel";
 import { icon } from "./icons";
 import { REGION_BUTTONS } from "./region-buttons";
 import type { FieldControls, MenuHost } from "./shared";
@@ -18,7 +19,8 @@ export const SELECTION_TOOLBAR_STYLE =
   '.sae-selection-toolbar[hidden],.sae-controls[data-busy="true"] .sae-selection-toolbar{display:none}' +
   ".sae-graph .sae-selection-toolbar button{display:inline-flex;align-items:center;justify-content:center;gap:4px;box-sizing:border-box;width:26px;height:26px;margin:0;padding:0;" +
   "border:1px solid var(--sae-border);border-radius:6px;background:transparent;color:inherit;font-size:11px;white-space:nowrap;cursor:pointer}" +
-  ".sae-graph .sae-selection-toolbar button[hidden]{display:none}.sae-graph .sae-selection-toolbar button.sae-text{width:auto;padding:0 8px}" +
+  ".sae-line{width:1px;height:18px;margin:0 5px;background:var(--sae-border)}" +
+  ".sae-graph .sae-selection-toolbar [hidden]{display:none}.sae-graph .sae-selection-toolbar button.sae-text{width:auto;padding:0 8px}" +
   ".sae-graph .sae-selection-toolbar .sae-more{width:16px;margin-left:-3px;border-left-width:0;border-top-left-radius:0;border-bottom-left-radius:0}.sae-more>svg{width:12px;height:12px}" +
   ".sae-graph .sae-selection-toolbar button:focus-visible{outline:2px solid #2563eb;outline-offset:2px}" +
   ".sae-graph .sae-selection-toolbar .sae-cut{border-color:var(--sae-cut-border);color:var(--sae-cut-text)}" +
@@ -27,10 +29,10 @@ export const SELECTION_TOOLBAR_STYLE =
 
 export class SelectionToolbar {
   readonly node = document.createElement("div");
-  private readonly cuts: HTMLButtonElement[];
+  private readonly cuts: HTMLElement[]; // for a part only
   private widths: [number, number] = [0, 0]; // measured once each: without and with the delete buttons
 
-  constructor(field: FieldControls, host: MenuHost, private readonly plot: HTMLElement) {
+  constructor(field: FieldControls, host: MenuHost, private readonly plot: HTMLElement, cancel: () => void) {
     const node = this.node;
     node.className = "sae-selection-toolbar";
     node.dataset.testid = `sae-selection-toolbar-${field.ord}`;
@@ -66,6 +68,14 @@ export class SelectionToolbar {
       more.innerHTML = icon("chevron-down");
       this.cuts.splice(this.cuts.indexOf(copy) + 1, 0, more);
     }
+    // Apart from the red buttons.
+    const line = document.createElement("span");
+    line.className = "sae-line";
+    const cross = this.button("", CANCEL, CANCEL_TITLE, CROSS);
+    delete cross.dataset.saeCommand;
+    cross.dataset.testid = `sae-cancel-selection-${field.ord}`;
+    cross.addEventListener("click", cancel);
+    this.cuts.push(line, cross);
     node.append(play, ...this.cuts);
     plot.append(node);
   }
