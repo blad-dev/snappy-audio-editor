@@ -39,6 +39,12 @@ def _notes(anki_mw, *names: str):
     return notes
 
 
+# For every sound that is stopped from now on, whether it had come to its end.
+STOPPED = """(() => { if (!window.__stopped) { window.__stopped = []; const pause = HTMLMediaElement.prototype.pause;
+  HTMLMediaElement.prototype.pause = function () {
+    if (!this.paused || this.ended) __stopped.push(this.ended); return pause.call(this); }; } return __stopped; })()"""
+
+
 KINDS = [
     "classic",
     pytest.param("new", marks=pytest.mark.skipif(not hasattr(aqt.editor, "NewEditor"), reason="no such")),
@@ -139,9 +145,12 @@ def test_ankis_preview_silences_the_editor(anki_mw, browse) -> None:
     browser = browse([note], playback_speed_percent=25)
     select_one(browser, note.card_ids()[0])
     _playing(browser, "previewed.mp3")
+    wait_for_js_condition(browser.editor.web, STOPPED, lambda stopped: stopped == [])
     browser.onTogglePreview()
     try:
-        wait_for_playback(browser.editor, lambda state: state["state"] == "stopped", timeout=2.0)
+        # A Mac of GitHub's stood still for 9 s while the preview opened: what counts is that the sound was cut short.
+        wait_for_playback(browser.editor, lambda state: state["state"] == "stopped", timeout=20.0)
+        wait_for_js_condition(browser.editor.web, STOPPED, lambda stopped: stopped[:1] == [False])
     finally:
         browser._previewer.close()
 

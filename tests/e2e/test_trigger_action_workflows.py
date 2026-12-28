@@ -236,13 +236,17 @@ def test_a_trigger_asks_for_the_collection_on_the_main_thread(anki_mw, monkeypat
     hooks = import_runtime_addon_module(".trigger_hooks")
     real, asked = anki_mw.taskman.run_in_background, []
 
-    def run_in_background(*args: Any, **kwargs: Any) -> Any:
-        asked.append(threading.current_thread() is threading.main_thread())
-        return real(*args, **kwargs)
+    def work() -> str:
+        return "written"
+
+    def run_in_background(task: Any, *args: Any, **kwargs: Any) -> Any:
+        if task is work:  # Anki has work of its own done there, too
+            asked.append(threading.current_thread() is threading.main_thread())
+        return real(task, *args, **kwargs)
 
     monkeypatch.setattr(anki_mw.taskman, "run_in_background", run_in_background)
     answers: list[Any] = []
-    worker = threading.Thread(target=lambda: answers.append(hooks._alone(lambda: "written")), daemon=True)
+    worker = threading.Thread(target=lambda: answers.append(hooks._alone(work)), daemon=True)
     worker.start()
     wait_for_condition(lambda: answers == ["written"], timeout=5.0)
     assert asked == [True]

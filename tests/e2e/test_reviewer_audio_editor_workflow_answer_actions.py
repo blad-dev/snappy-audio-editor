@@ -169,6 +169,8 @@ def test_a_note_edited_elsewhere_shows_its_new_audio(anki_mw) -> None:
     leave_review(anki_mw)
 
 
+# Anki draws the answer anew, as its text has changed, and plays the card's sound with it.
+@pytest.mark.allow_native_playback(reviewer=True, drawn_anew=True)
 def test_an_edit_keeps_what_was_changed_in_the_note_since_the_card_came(anki_mw) -> None:
     """Edit Current or the Browser may have changed the note, which the reviewer reads again only later."""
     configure(anki_mw, enable_reviewer_editor=True)

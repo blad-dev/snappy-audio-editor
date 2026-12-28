@@ -402,7 +402,8 @@ def _guard_unfaked_native_playback(monkeypatch, request):
     ``allow_native_playback(*operations)`` may use the player itself, and must use exactly those operations.
     ``allow_native_playback(reviewer=True)``: Anki's reviewer autoplays card audio; those calls are swallowed
     (no sound in tests) and not counted, and the add-on still must not call the player. When the add-on has the
-    reviewer show an answer again, the reviewer may give the player nothing to play, but no sound.
+    reviewer show an answer again, the reviewer may give the player nothing to play, but no sound, except with
+    ``drawn_anew=True``: the text has changed as well, and Anki then plays the card's sounds once more.
     """
     from aqt.sound import av_player
 
@@ -427,7 +428,7 @@ def _guard_unfaked_native_playback(monkeypatch, request):
             if marker is not None and not reviewer:
                 used.append(operation)
                 return None
-            silent = reviewer and operation == "start" and args == ([],)
+            silent = reviewer and operation == "start" and (args == ([],) or marker.kwargs.get("drawn_anew"))
             if from_addon and not silent:
                 pytest.fail(f"The add-on called av_player.{name}(); editor playback must use browser audio.")
             return None if reviewer else original(*args, **kwargs)

@@ -359,6 +359,7 @@ def _edit_ms(editor, note, command: str) -> float:
     click_at = next(c["at"] for c in reversed(perf["clicks"]) if c["cmd"] == command)
     set_at = next(c["at"] for c in perf["sets"] if new_name in c["args"])
     _settle(0.05)
+    print(f"{command}: {set_at - click_at:.1f} ms")  # a run that is over the limit shows whether all are, or a few
     return set_at - click_at
 
 
@@ -406,6 +407,7 @@ def test_p4_denoise_takes_the_models_own_time_and_little_more(
 
     def add(reply, *args):
         model_ms.append(reply["ok"]["model_ms"])
+        print(f"the model alone: {model_ms[-1]} ms")
         return add_to_media(reply, *args)
 
     monkeypatch.setattr(module, "_add_to_media", add)

@@ -11,6 +11,7 @@ import pytest
 
 from tests.e2e.audible_capture import AUDIBLE_SOURCE_NAME, finish_audible_capture
 from tests.e2e.audible_scenarios import (
+    BUSY_MAC,
     SELECTION_PLAY,
     audible_editor,
     audio_probe_js,
@@ -51,8 +52,9 @@ def test_audible_replacing_selection_during_repeat_cancels_the_old_region(anki_m
         wait_for_audio(editor, lambda value: value["playCalls"] == 2 and value["state"]["state"] == "stopped")
         expect_heard(
             finish_audible_capture(editor),
-            # The old pass is stopped before the new one starts: a slow machine can hear a gap between them.
-            [segment(2000, dropped, 80, 130), silence(0, 40), segment(6000, 7000, 90, 130)],
+            # The old pass is stopped before the new one starts: a slow machine can hear a gap between them, 50 ms on
+            # one of GitHub's Macs, which took that long to go to the new place.
+            [segment(2000, dropped, 80, 130), silence(0, 150 if BUSY_MAC else 40), segment(6000, 7000, 90, 130)],
             durationToleranceMs=190,
             maxTransitionMs=250,
             sourcePositionToleranceMs=80,
