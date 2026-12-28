@@ -59,6 +59,7 @@ EDITOR_MODULES = (
     "reviewer",
     "new_editor",
     "editor_session",
+    "add_waits",
     "editor_fields",
     "editor",
     "editor_edits",
