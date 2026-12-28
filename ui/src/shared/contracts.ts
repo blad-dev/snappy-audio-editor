@@ -17,6 +17,10 @@ export type DenoiseAlgorithm = "standard" | "rnnoise" | "dpdfnet" | "voice_only"
 
 export const DENOISE_ALGORITHM_VALUES = ["standard", "rnnoise", "dpdfnet", "voice_only"] as const;
 
+export type DeclickAlgorithm = "speech" | "decrackle" | "declicker";
+
+export const DECLICK_ALGORITHM_VALUES = ["speech", "decrackle", "declicker"] as const;
+
 export type PitchHumMode = "direct" | "pitch_tier";
 
 export const PITCH_HUM_MODE_VALUES = ["direct", "pitch_tier"] as const;
@@ -181,11 +185,21 @@ export interface ProbeResult {
   sample_fmt: string | null;
 }
 
-export type Step = SpeedStep | VolumeStep | CompressStep | RegionStep | DenoiseStep | ShortenPausesStep | PitchHumStep | LoudnessStep;
+export type Step = SpeedStep | VolumeStep | CompressStep | RegionStep | DenoiseStep | ShortenPausesStep | PitchHumStep | DeclickStep | LoudnessStep;
 
 /** Same Loudness (SPEC C17): the clip at -16 LUFS, its peaks at most -1.5 dBFS. Alone in its render. */
 export interface LoudnessStep {
   op: "loudness";
+  always?: boolean;
+}
+
+/** Mouth De-click: takes the clicks of lips and tongue out of speech. Mono or stereo, 8 to 192 kHz; every clip keeps its length. Alone in its render. */
+export interface DeclickStep {
+  op: "declick";
+  algorithm: DeclickAlgorithm;
+  sensitivity: number;
+  strength: number;
+  max_click_ms: number;
   always?: boolean;
 }
 

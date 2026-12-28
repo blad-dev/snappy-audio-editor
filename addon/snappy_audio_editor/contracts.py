@@ -12,6 +12,7 @@ PAUSE_AGGRESSIVENESS_LEVELS = {
     "aggressive": {"silencedetect_threshold_db": -52.0, "silencedetect_min_silence_seconds": 0.14, "silencedetect_min_speech_seconds": 0.04, "silero_threshold": 0.85, "silero_min_silence_seconds": 0.15, "silero_min_speech_seconds": 0.04},
 }
 DENOISE_ALGORITHM_VALUES = ("standard", "rnnoise", "dpdfnet", "voice_only")
+DECLICK_ALGORITHM_VALUES = ("speech", "decrackle", "declicker")
 PITCH_HUM_MODE_VALUES = ("direct", "pitch_tier")
 NEURAL_MODEL_VALUES = ("standard", "rnnoise", "dpdfnet", "voice_only", "silero_vad")
 DPDFNET_ATTN_LIMIT_DB_VALUES = (6, 12, 18)
@@ -86,6 +87,9 @@ if TYPE_CHECKING:
 
 
     DenoiseAlgorithm: TypeAlias = 'Literal["standard", "rnnoise", "dpdfnet", "voice_only"]'
+
+
+    DeclickAlgorithm: TypeAlias = 'Literal["speech", "decrackle", "declicker"]'
 
 
     PitchHumMode: TypeAlias = 'Literal["direct", "pitch_tier"]'
@@ -208,13 +212,24 @@ if TYPE_CHECKING:
         sample_fmt: str | None
 
 
-    Step: TypeAlias = 'SpeedStep | VolumeStep | CompressStep | RegionStep | DenoiseStep | ShortenPausesStep | PitchHumStep | LoudnessStep'
+    Step: TypeAlias = 'SpeedStep | VolumeStep | CompressStep | RegionStep | DenoiseStep | ShortenPausesStep | PitchHumStep | DeclickStep | LoudnessStep'
 
 
     class LoudnessStep(TypedDict):
         """Same Loudness (SPEC C17): the clip at -16 LUFS, its peaks at most -1.5 dBFS. Alone in its render."""
 
         op: Literal["loudness"]
+        always: NotRequired[bool]
+
+
+    class DeclickStep(TypedDict):
+        """Mouth De-click: takes the clicks of lips and tongue out of speech. Mono or stereo, 8 to 192 kHz; every clip keeps its length. Alone in its render."""
+
+        op: Literal["declick"]
+        algorithm: DeclickAlgorithm
+        sensitivity: int
+        strength: int
+        max_click_ms: float
         always: NotRequired[bool]
 
 

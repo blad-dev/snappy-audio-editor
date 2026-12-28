@@ -173,11 +173,28 @@ pub enum Step {
         mode: PitchHumMode,
         settings: GraphSettings,
     },
+    /// Mouth De-click (SPEC C69): alone in its render; ``always``: also a clip without clicks.
+    Declick {
+        algorithm: DeclickAlgorithm,
+        sensitivity: f64,
+        strength: f64,
+        max_click_ms: f64,
+        #[serde(default)]
+        always: bool,
+    },
     /// Same Loudness (SPEC C17): alone in its render; ``always``: also a clip that has it already.
     Loudness {
         #[serde(default)]
         always: bool,
     },
+}
+
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Deserialize, Serialize)]
+#[serde(rename_all = "snake_case")]
+pub enum DeclickAlgorithm {
+    Speech,
+    Decrackle,
+    Declicker,
 }
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Deserialize, Serialize)]

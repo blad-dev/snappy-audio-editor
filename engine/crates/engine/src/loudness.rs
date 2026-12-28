@@ -70,7 +70,7 @@ pub(crate) fn level(
 }
 
 /// A WAV of 32-bit floats: more than any source has.
-fn float_wav(sample_rate: u32, channels: &[Vec<f64>]) -> Vec<u8> {
+pub(crate) fn float_wav(sample_rate: u32, channels: &[Vec<f64>]) -> Vec<u8> {
     let (count, length) = (channels.len(), channels.first().map_or(0, Vec::len));
     let frame = count as u32 * 4;
     let data = u32::try_from(length as u64 * u64::from(frame)).unwrap_or(u32::MAX);

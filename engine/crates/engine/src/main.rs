@@ -6,6 +6,7 @@
 //! stdin closes, on `shutdown`, and (Linux) when its parent dies.
 
 mod analysis;
+mod declick;
 mod denoise;
 mod early_cut;
 mod export;

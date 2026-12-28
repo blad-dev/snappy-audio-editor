@@ -140,6 +140,7 @@
         { "$ref": "#/$defs/DenoiseStep" },
         { "$ref": "#/$defs/ShortenPausesStep" },
         { "$ref": "#/$defs/PitchHumStep" },
+        { "$ref": "#/$defs/DeclickStep" },
         { "$ref": "#/$defs/LoudnessStep" }
       ]
     },
@@ -151,6 +152,20 @@
       "properties": {
         "op": { "const": "loudness" },
         "always": { "type": "boolean", "description": "Among a preset's steps: a clip that is loud enough already is written too, instead of the answer that nothing changes." }
+      }
+    },
+    "DeclickStep": {
+      "type": "object",
+      "description": "Mouth De-click: takes the clicks of lips and tongue out of speech. Mono or stereo, 8 to 192 kHz; every clip keeps its length. Alone in its render.",
+      "required": ["op", "algorithm", "sensitivity", "strength", "max_click_ms"],
+      "additionalProperties": false,
+      "properties": {
+        "op": { "const": "declick" },
+        "algorithm": { "$ref": "common.schema.json#/$defs/DeclickAlgorithm" },
+        "sensitivity": { "type": "integer", "minimum": 0, "maximum": 100 },
+        "strength": { "type": "integer", "minimum": 0, "maximum": 100, "description": "How much of the repaired sound goes into the result, in percent." },
+        "max_click_ms": { "type": "number", "minimum": 0.1, "maximum": 5 },
+        "always": { "type": "boolean", "description": "Also write a clip in which no clicks were found; a preset's next step needs its file." }
       }
     },
     "PitchHumStep": {
