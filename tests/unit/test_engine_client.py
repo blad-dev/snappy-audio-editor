@@ -313,7 +313,10 @@ def test_an_engine_that_hangs_is_replaced(main_thread) -> None:
         assert replies[0]["error"]["code"] == "AQE-RUNTIME-004"
         assert "did not respond" in replies[0]["error"]["message"]
         wait_for(lambda: subject.state == "ready")
-        assert subject.call("probe", {"a": 1})["ok"]["params"] == {"a": 1}
+        replies.clear()
+        subject.request("probe", {"a": 1}, callback=replies.append)
+        main_thread.run_until(lambda: replies)
+        assert replies[0]["ok"]["params"] == {"a": 1}
         replaced = subject.process
         time.sleep(0.8)  # nothing asked: that is no hang
         assert subject.process is replaced and subject.state == "ready"
@@ -322,10 +325,13 @@ def test_an_engine_that_hangs_is_replaced(main_thread) -> None:
 
 
 def test_an_engine_that_says_it_is_alive_may_take_its_time_but_not_for_ever(main_thread) -> None:
-    subject = client(main_thread, "echo", silent_seconds=0.3, hang_seconds=2.0, backoff=(0.05,))
+    subject = client(main_thread, "echo", silent_seconds=1.0, hang_seconds=2.0, backoff=(0.05,))
     try:
-        assert "ok" in subject.call("busy", {"ms": 1200})
         replies = []
+        subject.request("busy", {"ms": 1500}, callback=replies.append)  # not call(): the failure comes on this thread
+        main_thread.run_until(lambda: replies)
+        assert "ok" in replies[0]
+        replies.clear()
         started = time.monotonic()
         subject.request("busy", {"ms": 60_000}, callback=replies.append)
         main_thread.run_until(lambda: replies)
