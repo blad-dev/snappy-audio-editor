@@ -99,3 +99,18 @@ def test_with_shift_it_drags_the_selection(editor) -> None:
     assert abs(state["cursorMs"] - state["selection"]["startMs"]) <= 1
     QTest.qWait(300)
     assert wait_for_js(editor.web, MENU) == 0
+
+
+def test_with_shift_the_zoomed_view_goes_along(editor) -> None:
+    length = wait_for_graph(editor, lambda _state: True)["durationMs"]
+    shift_drag(editor, 0.25, 0.5)
+    wait_for_graph(editor, lambda state: is_range(state["selection"], length / 4, length / 2, 10))
+    run_js(editor.web, f"window.__snappyTest.setViewport(0, {length / 8}, {length * 5 / 8})")
+    mouse = RightButton(editor, shift=True)
+    mouse.press(0.5)
+    for ratio in (0.6, 0.75, 0.9, 1.0):
+        mouse.move(ratio)
+    wait_for_js_condition(editor.web, VIEW, lambda view: is_range(view, length / 4, length * 3 / 4, length / 100))
+    mouse.release(1.0)
+    wait_for_graph(editor, lambda state: is_range(state["selection"], length / 2, length * 3 / 4, length / 100))
+    assert is_range(wait_for_js(editor.web, VIEW), length / 4, length * 3 / 4, length / 100)

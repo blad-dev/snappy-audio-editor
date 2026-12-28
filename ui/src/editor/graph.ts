@@ -894,8 +894,15 @@ export class FieldGraph {
           if (!dragged && moved) resume = this.host.suspend(this.field);
           dragged = true;
           this.plot.classList.add("sae-grabbed");
-          if (moved) this.setDraft(rangeAt(event));
-          else this.setView(panViewport(view, -by(event)));
+          let pan = -by(event);
+          if (moved) {
+            const range = rangeAt(event);
+            const went = range.startMs - moved.startMs;
+            // The view goes along as far as the selection's front would leave it.
+            pan = went > 0 ? Math.min(went, Math.max(0, range.endMs - view.endMs)) : Math.max(went, Math.min(0, range.startMs - view.startMs));
+            this.setDraft(range);
+          }
+          this.setView(panViewport(view, pan));
         },
         end: (event) => {
           this.plot.classList.remove("sae-grabbed");
@@ -914,7 +921,7 @@ export class FieldGraph {
           this.menu = dragged && this.menu === "waits" ? "dropped" : null;
           if (!dragged) return;
           if (moved) this.setDraft(null);
-          else if (this.track === track) this.setView(view);
+          if (this.track === track) this.setView(view);
           if (resume) this.host.resume(this.field);
         },
       },

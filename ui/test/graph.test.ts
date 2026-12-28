@@ -941,6 +941,37 @@ describe("the graph's zoom", () => {
         expect(menu()).toBeNull();
       });
 
+      it("with Shift takes the zoomed view along once the selection comes to its edge, and back again", async () => {
+        await drawn();
+        select(0.25, 0.5);
+        api().setViewport(0, 500, 2500);
+        pointer("pointerdown", 0.5, shift);
+        pointer("pointermove", 0.7, shift); // 400 ms: still inside
+        expect([state().draft, view()]).toEqual([{ startMs: 1400, endMs: 2400 }, [500, 2500]]);
+        pointer("pointermove", 1, shift);
+        expect([state().draft, view()]).toEqual([{ startMs: 2000, endMs: 3000 }, [1000, 3000]]);
+        pointer("pointermove", 3, shift); // the clip's end
+        expect([state().draft, view()]).toEqual([{ startMs: 3000, endMs: 4000 }, [2000, 4000]]);
+        pointer("pointermove", 0, shift);
+        expect([state().draft, view()]).toEqual([{ startMs: 0, endMs: 1000 }, [0, 2000]]);
+        pointer("pointermove", 1, shift);
+        pointer("pointerup", 1, shift);
+        expect([state().selection, view()]).toEqual([{ startMs: 2000, endMs: 3000 }, [1000, 3000]]);
+      });
+
+      it("with Shift moves the view no further than the selection, where that is longer than the view", async () => {
+        await drawn();
+        select(0.25, 0.75);
+        api().setViewport(0, 1500, 2500);
+        pointer("pointerdown", 0.5, shift);
+        pointer("pointermove", 0.6, shift);
+        expect([state().draft, view()]).toEqual([{ startMs: 1100, endMs: 3100 }, [1600, 2600]]);
+        pointer("pointermove", 0.4, shift);
+        expect([state().draft, view()]).toEqual([{ startMs: 900, endMs: 2900 }, [1400, 2400]]);
+        window.dispatchEvent(new KeyboardEvent("keydown", { key: "Escape" }));
+        expect([state().selection, view()]).toEqual([{ startMs: 1000, endMs: 3000 }, [1500, 2500]]);
+      });
+
       it("ends when the graph of another file arrives, whose view and selection stay as they come", async () => {
         const runtime = await drawn();
         for (const [name, init] of [["b.wav", right], ["c.wav", shift]] as const) {
