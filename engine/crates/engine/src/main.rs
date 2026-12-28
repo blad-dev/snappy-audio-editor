@@ -7,6 +7,7 @@
 
 mod alive;
 mod analysis;
+mod declick;
 mod denoise;
 mod early_cut;
 mod export;

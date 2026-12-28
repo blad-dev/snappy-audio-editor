@@ -82,7 +82,7 @@ describe("The Batch form", () => {
   it("offers the original's operations, Preset only when there is one, and every field of every note type", () => {
     show(VIEW);
     const texts = (id: string) => [...find<HTMLSelectElement>(id).options].map((option) => option.text);
-    expect(texts("batch-operation")).toEqual(["Graph", "Convert", "Compress Audio", "Denoise", "Shorten Pauses", "Slower", "Faster", "Volume -", "Volume +", "Same Loudness", "Preset"]);
+    expect(texts("batch-operation")).toEqual(["Graph", "Convert", "Compress Audio", "Denoise", "Mouth De-click", "Shorten Pauses", "Slower", "Faster", "Volume -", "Volume +", "Same Loudness", "Preset"]);
     expect(texts("batch-source-field")).toEqual(["Basic / Front", "Basic / Back", "Cloze / Text"]);
     expect(names()).toEqual(["Operation", "Source field", "Target field"]);
     show({ ...VIEW, presets: [] });
@@ -162,6 +162,26 @@ describe("The Batch form", () => {
     find("batch-start").click();
     expect(last().parameters).toEqual({ denoise_algorithm: "dpdfnet", dpdfnet_attn_limit_db: 18 });
     expect(start("convert").parameters).toEqual({ target_format: "source" });
+  });
+
+  it("sends Mouth De-click's filter and numbers, and shows which level they are (SPEC C69)", () => {
+    const clicks = { declick_algorithm: "speech", declick_sensitivity: 50, declick_strength: 100, declick_max_click_ms: 5 };
+    show({ ...VIEW, quick: { ...QUICK, ...clicks } as QuickSettings });
+    choose("batch-operation", "declick");
+    const level = (name: string) => find(`batch-declick-preset-${name}`).getAttribute("aria-checked");
+    expect(level("dialogue")).toBe("true");
+    find("batch-declick-preset-gentle").click();
+    expect(find<HTMLInputElement>("batch-declick-strength").value).toBe("65");
+    type("batch-declick-max-click-ms", "0");
+    expect(["gentle", "dialogue", "strong"].map(level)).toEqual(["false", "false", "false"]);
+    find("batch-start").click();
+    expect(last().parameters).toEqual({ ...clicks, declick_sensitivity: 30, declick_strength: 65, declick_max_click_ms: 0.1 });
+    show({ ...VIEW, quick: { ...QUICK, ...clicks } as QuickSettings });
+    choose("batch-operation", "declick");
+    find("batch-declick-engine-declicker").click();
+    expect(find("batch-declick-preset-gentle")).toBeNull();
+    find("batch-start").click();
+    expect(last().parameters).toEqual({ ...clicks, declick_algorithm: "declicker" });
   });
 });
 

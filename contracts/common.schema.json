@@ -24,6 +24,11 @@
       "enum": ["standard", "rnnoise", "dpdfnet", "voice_only"],
       "description": "Denoise's algorithms (F-TB-14), in the menu's order; standard is DeepFilterNet (F-OPS-12)."
     },
+    "DeclickAlgorithm": {
+      "type": "string",
+      "enum": ["speech", "decrackle", "declicker"],
+      "description": "Mouth De-click's filters, in the menu's order: Speech / Mouth Click, Airwindows DeCrackle, Paradigm E Declicker."
+    },
     "PitchHumMode": {
       "type": "string",
       "enum": ["direct", "pitch_tier"],

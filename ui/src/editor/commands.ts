@@ -1,9 +1,9 @@
 // What the toolbar's commands with choices of their own ask of Python (Convert, Compress, Denoise, Pitch Hum, Shorten
-// Pauses, Share, the region's cuts), and why a clip cannot be played. Part of editor-lazy.js: none of it is needed
+// Pauses, Share, the presets, the region's cuts), and why a clip cannot be played. Part of editor-lazy.js: none of it is needed
 // before the user presses something.
 import type { ConvertFormat, ShareTarget } from "../shared/contracts";
 import { t } from "../shared/t";
-import { type ChoiceKind, DENOISE_NAMES, type FieldControls, type MenuHost, PAUSE_KEYS, type RegionOp, formatLabel, levelLabel, mediaUrl } from "./shared";
+import { CLICK_KEYS, type ChoiceKind, DENOISE_NAMES, type FieldControls, type MenuHost, PAUSE_KEYS, type RegionOp, formatLabel, levelLabel, mediaUrl, presetTitle } from "./shared";
 
 const SHARE_NAMES: Readonly<Record<ShareTarget, string>> = { catbox: "Catbox", litterbox: "Litterbox" };
 
@@ -13,7 +13,7 @@ export class Commands {
 
   constructor(private readonly host: MenuHost) {}
 
-  run(field: FieldControls, kind: ChoiceKind | "loudness"): void {
+  run(field: FieldControls, kind: ChoiceKind | "loudness" | "preset"): void {
     const { host } = this;
     if (host.busy) return;
     const { ord } = field;
@@ -31,6 +31,11 @@ export class Commands {
         sample_rate_hz: host.quickValue(ord, "size_reduction_sample_rate_hz"),
         channels: host.quickValue(ord, "size_reduction_channels"),
       });
+    } else if (kind === "preset") {
+      const preset = host.presets[field.preset];
+      if (!preset) return;
+      this.start(field, presetTitle(preset.name));
+      host.send({ cmd: "preset", ...at, id: preset.id });
     } else if (kind === "loudness") {
       this.start(field, t`Measuring loudness...`);
       host.send({ cmd: "loudness", ...at });
@@ -38,6 +43,10 @@ export class Commands {
       const algorithm = host.quickValue(ord, "denoise_algorithm");
       this.start(field, algorithm === "voice_only" ? t`Separating the voice from the music...` : t`Denoising: ${DENOISE_NAMES[algorithm]}...`);
       host.send({ cmd: "denoise", ...at, algorithm, limit_db: host.quickValue(ord, "dpdfnet_attn_limit_db") });
+    } else if (kind === "declick") {
+      this.start(field, t`Removing mouth clicks...`);
+      const [sensitivity, strength, max_click_ms] = CLICK_KEYS.map((key) => host.quickValue(ord, key)) as [number, number, number];
+      host.send({ cmd: "declick", ...at, algorithm: host.quickValue(ord, "declick_algorithm"), sensitivity, strength, max_click_ms });
     } else if (kind === "pitch-hum") {
       this.start(field, t`Rendering pitch hum...`);
       host.send({ cmd: "pitch-hum", ...at, mode: host.quickValue(ord, "pitch_hum_mode"), settings: host.graphSettings(ord) });

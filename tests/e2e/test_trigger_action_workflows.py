@@ -33,6 +33,7 @@ from tests.e2e.graph_helpers import click_graph_and_wait
 from tests.e2e.helpers import click_selector, generate_tone, wait_for_condition, wait_for_js_condition
 from tests.e2e.playback_helpers import configure
 from tests.e2e.test_editor_processing_presets import preset
+from tests.e2e.test_mouth_declick_workflow import CLICKS
 
 
 def rule(anki_mw, name: str, event: str, **does: Any) -> dict[str, Any]:
@@ -487,12 +488,23 @@ def test_a_format_chosen_in_the_add_window_stays_when_the_note_is_added(anki_mw)
 
 @pytest.mark.parametrize(
     "command",
-    ["volume-up", "loudness", "denoise", "remove-pauses", "pitch-hum", "preset", "delete-selection", "delete-rest"],
+    [
+        "volume-up",
+        "loudness",
+        "denoise",
+        "declick",
+        "remove-pauses",
+        "pitch-hum",
+        "preset",
+        "delete-selection",
+        "delete-rest",
+    ],
 )
 def test_every_edit_of_the_toolbar_writes_the_rules_format(anki_mw, command: str) -> None:
     media = Path(anki_mw.col.media.dir())
     config_id = import_runtime_addon_module(".toolbar").config_id
-    source = real_clip(anki_mw, SPEECH, f"format-{command}.ogg")
+    suffix = CLICKS.suffix if command == "declick" else SPEECH.suffix
+    source = real_clip(anki_mw, CLICKS if command == "declick" else SPEECH, f"format-{command}{suffix}")
     flac = rule(anki_mw, "e2e-flac", "edit", operation="convert", parameters={"target_format": "flac"})
     configure(
         anki_mw,

@@ -2,10 +2,13 @@
 
 from __future__ import annotations
 
+import copy
 import math
+from typing import Any
 
 import pytest
 from snappy_audio_editor.operations import EditConfig, EditState, clamp_step, operation_summary
+from snappy_audio_editor.runtime import with_new_buttons
 from snappy_audio_editor.toolbar import (
     DEFAULT_EDITOR_BUTTON_MODES,
     DEFAULT_VISIBLE_EDITOR_BUTTONS,
@@ -36,6 +39,10 @@ PAUSE_DEFAULTS = {
     "pause_silero_min_silence_seconds": 0.45,
     "pause_silero_min_speech_seconds": 0.1,
     "pause_silero_preprocess_denoise": False,
+    "declick_algorithm": "speech",
+    "declick_sensitivity": 50,
+    "declick_strength": 100,
+    "declick_max_click_ms": 5.0,
     "pitch_hum_mode": "direct",
     "chorusing_auto_advance_by_default": False,
     "chorusing_auto_advance_repeats": 3,
@@ -45,13 +52,13 @@ PAUSE_DEFAULTS = {
 }
 
 
-def test_defaults_are_the_originals_17_visible_commands_and_our_three_and_per_command_modes() -> None:
-    assert len(DEFAULT_VISIBLE_EDITOR_BUTTONS) == 24
+def test_defaults_are_the_originals_18_visible_commands_and_our_three_and_per_command_modes() -> None:
+    assert len(DEFAULT_VISIBLE_EDITOR_BUTTONS) == 25
     assert "aqe:record-voice" in DEFAULT_VISIBLE_EDITOR_BUTTONS
     assert "aqe:volume-up" not in DEFAULT_VISIBLE_EDITOR_BUTTONS
     assert DEFAULT_EDITOR_BUTTON_MODES["aqe:slower"] == "icon"
     assert DEFAULT_EDITOR_BUTTON_MODES["aqe:preset"] == "text"
-    assert len(DEFAULT_EDITOR_BUTTON_MODES) == 28
+    assert len(DEFAULT_EDITOR_BUTTON_MODES) == 29
 
 
 def test_the_default_toolbar_shows_the_built_commands_as_icons_and_hides_volume() -> None:
@@ -63,6 +70,7 @@ def test_the_default_toolbar_shows_the_built_commands_as_icons_and_hides_volume(
         {"command": "copy-file", "mode": "icon"},
         {"command": "preset", "mode": "text"},
         {"command": "denoise", "mode": "text"},
+        {"command": "declick", "mode": "text"},
         {"command": "remove-pauses", "mode": "text"},
         {"command": "slower", "mode": "icon"},
         {"command": "faster", "mode": "icon"},
@@ -179,6 +187,37 @@ def test_steps_are_clamped_to_the_settings_ranges_and_junk_is_refused(
     assert clamp_step(key, value) == expected
 
 
+def test_a_saved_zero_of_mouth_de_click_is_a_value() -> None:
+    config = {
+        "declick_algorithm": "izotope",
+        "declick_sensitivity": 0,
+        "declick_strength": 0,
+        "declick_max_click_ms": 1,
+    }
+    settings = quick_settings(config)
+    chosen = {key: settings[key] for key in config}  # type: ignore[literal-required]
+    assert chosen == {**config, "declick_algorithm": "speech"}
+
+
+@pytest.mark.parametrize(
+    ("saved", "buttons"),
+    [
+        ({"_config_version": 3, "visible_editor_buttons": ["aqe:play"]}, ["aqe:play", "aqe:declick"]),
+        ({"_config_version": 3, "visible_editor_buttons": ["aqe:declick"]}, ["aqe:declick"]),
+        ({"_config_version": 3, "visible_editor_buttons": []}, []),
+        ({"_config_version": 3, "visible_editor_buttons": "all"}, "all"),
+        ({"_config_version": 4, "visible_editor_buttons": ["aqe:play"]}, ["aqe:play"]),
+    ],
+)
+def test_a_new_button_is_shown_once_beside_those_the_user_chose(saved: dict[str, Any], buttons: object) -> None:
+    before = copy.deepcopy(saved)
+    config = with_new_buttons(saved)
+    assert config == {"_config_version": 4, "visible_editor_buttons": buttons}
+    assert with_new_buttons(config) == config
+    assert saved == before
+    assert with_new_buttons({}) == {}
+
+
 def test_quick_settings_clamp_a_hand_edited_config() -> None:
     config = {
         "speed_step": 0.1,
@@ -216,6 +255,18 @@ def test_quick_settings_clamp_a_hand_edited_config() -> None:
         ("output_format", "ogg", None),
         ("output_format", 3, None),
         ("share_target", "catbox", "catbox"),
+        ("declick_algorithm", "decrackle", "decrackle"),
+        ("declick_algorithm", "izotope", None),  # the original's way into a paid plug-in
+        ("declick_sensitivity", 0, 0),
+        ("declick_sensitivity", 130, 100),
+        ("declick_strength", 64.6, 65),
+        ("declick_strength", True, None),
+        ("declick_strength", "all", None),
+        ("declick_max_click_ms", 0, 0.1),
+        ("declick_max_click_ms", 2.34, 2.3),
+        ("declick_max_click_ms", 50, 5.0),
+        ("declick_max_click_ms", float("nan"), None),
+        ("declick_max_click_ms", False, None),
         ("share_target", "dropbox", None),
         ("size_reduction_mode", " Aggressive ", "aggressive"),
         ("size_reduction_mode", "max", None),

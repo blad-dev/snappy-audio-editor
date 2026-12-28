@@ -7,6 +7,7 @@ import { button, h } from "../editor/popover";
 import { formatLabel, levelLabel } from "../editor/shared";
 import { check, choices, labelled, number } from "./form";
 import { draggable } from "./drag";
+import { clickFields } from "./quick-fields";
 import { SPEED, operationLabel, stepParameters, type Parameters } from "./operations";
 import { ListTab, action, chooser, copyOf, newId, tipped, type ListTexts } from "./settings-list";
 import { t } from "../shared/t";
@@ -25,7 +26,7 @@ const TEXTS: ListTexts = {
   copyTip: t`Copy this preset before experimenting with changes.`,
   deleteTip: t`Delete this preset from Settings, editor quick actions, Browser batch, and trigger choices.`,
 };
-const TRANSFORMS = (["denoise", "remove_pauses", "convert", "slower", "faster", "volume_down", "volume_up", "loudness"] as const).map((operation) => [operation, operationLabel(operation)] as const);
+const TRANSFORMS = (["denoise", "declick", "remove_pauses", "convert", "slower", "faster", "volume_down", "volume_up", "loudness"] as const).map((operation) => [operation, operationLabel(operation)] as const);
 const PAUSE_NUMBERS = ["pause_threshold", "pause_min_silence_seconds", "pause_min_speech_seconds"] as const;
 const GRAPH_KEYS = ["graph_voice_range", "graph_recording_condition", "graph_smoothness", DROPOUTS.key, "graph_voice_lock"] as const;
 
@@ -172,6 +173,8 @@ export class PresetsTab extends ListTab<PresetConfig> {
           ...(values.denoise_algorithm === "dpdfnet" ? [tipped(limit(), t`Choose how strongly the noise is reduced. Stronger settings remove more noise but can change the voice more.`)] : []),
         ];
       }
+      case "declick":
+        return [clickFields(values as unknown as SettingsConfig, `${id}-declick`, set)];
       case "remove_pauses":
         return this.pauses(values, set, amount, id);
       case "slower":

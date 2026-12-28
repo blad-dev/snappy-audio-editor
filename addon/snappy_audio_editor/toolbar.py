@@ -10,6 +10,7 @@ from typing import TYPE_CHECKING, Any, cast
 
 from .contracts import (
     CONVERT_FORMAT_VALUES,
+    DECLICK_ALGORITHM_VALUES,
     DENOISE_ALGORITHM_VALUES,
     DPDFNET_ATTN_LIMIT_DB_VALUES,
     GRAPH_CONNECT_SHORT_DROPOUTS_MS_RANGE,
@@ -59,6 +60,7 @@ DEFAULT_VISIBLE_EDITOR_BUTTONS = (
     "aqe:reduce-size",
     "aqe:remove-pauses",
     "aqe:denoise-standard",
+    "aqe:declick",
     "aqe:slower",
     "aqe:faster",
     "aqe:loudness",
@@ -71,7 +73,15 @@ DEFAULT_VISIBLE_EDITOR_BUTTONS = (
 )
 
 _TEXT_BY_DEFAULT = frozenset(
-    {"aqe:preset", "aqe:convert", "aqe:reduce-size", "aqe:remove-pauses", "aqe:denoise-standard", "aqe:pitch-hum"}
+    {
+        "aqe:preset",
+        "aqe:convert",
+        "aqe:reduce-size",
+        "aqe:remove-pauses",
+        "aqe:denoise-standard",
+        "aqe:declick",
+        "aqe:pitch-hum",
+    }
 )
 DEFAULT_EDITOR_BUTTON_MODES = {
     command: "text" if command in _TEXT_BY_DEFAULT else "icon"
@@ -92,6 +102,7 @@ DEFAULT_EDITOR_BUTTON_MODES = {
         "aqe:reduce-size",
         "aqe:remove-pauses",
         "aqe:denoise-standard",
+        "aqe:declick",
         "aqe:pitch-hum",
         "aqe:slower",
         "aqe:faster",
@@ -155,6 +166,7 @@ _CHOICES = {
     "share_target": SHARE_TARGET_VALUES,
     "size_reduction_mode": SIZE_REDUCTION_MODE_VALUES,
     "denoise_algorithm": DENOISE_ALGORITHM_VALUES,
+    "declick_algorithm": DECLICK_ALGORITHM_VALUES,
     "pause_aggressiveness": PAUSE_AGGRESSIVENESS_VALUES,
     "pitch_hum_mode": PITCH_HUM_MODE_VALUES,
     "pause_detection_algorithm": PAUSE_DETECTOR_VALUES,
@@ -172,7 +184,10 @@ _WHOLE = {
     "chorusing_auto_advance_repeats": (1, 20, 3),
     "playback_speed_percent": (7, 1600, 100),
     "voice_recording_countdown_seconds": (0, 10, 0),
+    "declick_sensitivity": (0, 100, 50),
+    "declick_strength": (0, 100, 100),
 }
+MAX_CLICK = "declick_max_click_ms"
 # Whether a detector hears a cleaned clip unless the config says otherwise.
 _PREPROCESS = {"pause_silencedetect_preprocess_denoise": True, "pause_silero_preprocess_denoise": False}
 DROPOUTS = "graph_connect_short_dropouts_ms"
@@ -235,6 +250,10 @@ def quick_value(key: str, value: object) -> float | str | bool | None:
         (low, high), digits = _PAUSE_RANGES[key]
         clamped = float(max(low, min(high, value)))
         return clamped if digits is None else round(clamped, digits)
+    if key == MAX_CLICK:
+        if isinstance(value, bool) or not isinstance(value, int | float) or not math.isfinite(value):
+            return None
+        return max(0.1, min(5.0, round(value, 1)))
     if key == DROPOUTS:
         if isinstance(value, bool) or not isinstance(value, int | float) or not math.isfinite(value):
             return None
@@ -257,6 +276,8 @@ def quick_settings(config: dict[str, Any]) -> QuickSettings:
         **compress_settings(config),
         "denoise_algorithm": quick_value("denoise_algorithm", config.get("denoise_algorithm")) or "standard",
         LIMIT: quick_value(LIMIT, config.get(LIMIT)) or 12,
+        "declick_algorithm": quick_value("declick_algorithm", config.get("declick_algorithm")) or "speech",
+        MAX_CLICK: quick_value(MAX_CLICK, config.get(MAX_CLICK)) or 5.0,
         **pause_settings(config),
         "pitch_hum_mode": quick_value("pitch_hum_mode", config.get("pitch_hum_mode")) or "direct",
         AUTO_ADVANCE: config.get(AUTO_ADVANCE) is True,

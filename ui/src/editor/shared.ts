@@ -28,7 +28,7 @@ import { t } from "../shared/t";
 
 export type { Range };
 export type QuickKind = "speed" | "volume";
-export type ChoiceKind = "convert" | "share" | "reduce-size" | "denoise" | "remove-pauses" | "pitch-hum";
+export type ChoiceKind = "convert" | "share" | "reduce-size" | "denoise" | "declick" | "remove-pauses" | "pitch-hum";
 export type MenuKind = HistoryDirection | "play" | "file" | "graph" | "record-voice" | "preset" | "copy-file" | "copy-selection" | "copy-recording" | "region" | QuickKind | ChoiceKind;
 export type TakeCommand = Extract<ToolbarCommand, "record-voice" | "play-recording" | "share-recording" | "show-recording-file">;
 export type PlayState = "stopped" | "playing" | "paused";
@@ -120,7 +120,6 @@ export interface MenuHost {
   readonly engine: string;
   /** What the Preset menu lists (F-TB-10). */
   readonly presets: readonly PresetOption[];
-  runPreset(field: FieldControls): void;
   /** The delete buttons the settings show in the graph's selection toolbar. */
   readonly regionButtons: readonly RegionButton[];
   /** How far apart the graph's markers start; null while nothing uses markers. */
@@ -298,6 +297,7 @@ export const TITLES: Readonly<Record<QuickKind | ChoiceKind, string>> = {
   share: t`Share`,
   "reduce-size": t`Compress Audio`,
   denoise: t`Denoise`,
+  declick: t`Mouth De-click`,
   "remove-pauses": t`Shorten Pauses`,
   "pitch-hum": t`Pitch Hum`,
 };
@@ -311,6 +311,7 @@ export const PAUSE_KEYS = {
   ],
   silero_vad: ["pause_silero_threshold", "pause_silero_min_silence_seconds", "pause_silero_min_speech_seconds", "pause_silero_preprocess_denoise"],
 } as const;
+export const CLICK_KEYS = ["declick_sensitivity", "declick_strength", "declick_max_click_ms"] as const;
 export const presetTitle = (name: string): string => t`Running ${name}...`;
 export const QUICK_KEY: Readonly<Record<QuickKind, "speed_step" | "volume_step_db">> = { speed: "speed_step", volume: "volume_step_db" };
 export const QUICK_OF: Readonly<Record<EditOp, QuickKind>> = { slower: "speed", faster: "speed", "volume-down": "volume", "volume-up": "volume" };
@@ -327,7 +328,7 @@ export function isEdit(command: string | undefined): command is EditOp {
 }
 
 export function isChoice(kind: string | undefined): kind is ChoiceKind {
-  return kind === "convert" || kind === "share" || kind === "reduce-size" || kind === "denoise" || kind === "remove-pauses" || kind === "pitch-hum";
+  return !!kind && kind !== "speed" && kind !== "volume" && Object.prototype.hasOwnProperty.call(TITLES, kind);
 }
 
 export function formatLabel(format: ConvertFormat): string {

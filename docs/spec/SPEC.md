@@ -126,6 +126,7 @@ Everything not listed here must behave as in FEATURES.md, and look as in the ori
 | C66 | **The right button drags (owner, 2026-12-27).** In a zoomed graph a drag with the right button moves the view, with the sound under the pointer. With Shift it moves the selection at its length, and the cursor with it; the view stays. Both end at the clip's ends, and Escape takes them back. Without a movement (4 px) it is the right-click of C18, whose menu then opens at the release. Where nothing can move, the right button does what it did. The Help says it, and names Shift and the wheel, which move the view as before. | F-GRA-04, F-GRA-06 |
 | C67 | **A selection can be cancelled (owner, 2026-12-27).** An X behind a thin line at the end of the selection's toolbar, Escape and the last entry of the right-click menu cancel the selection of a part: the graph is as if nothing had been selected, and the sound is not touched. It is one step for the toolbar's own Undo and Redo, before the edits, until the next edit or selection; Python is not asked. Escape does it only while our toolbar or graph was clicked last and nothing was typed elsewhere since: else it stays Anki's, whose Add window closes with it. An open menu, a drag and the countdown of a recording come first. | F-GRA-06, F-TB-18, F-HIS-01 |
 | C68 | **An engine that hangs keeps nobody waiting (owner, 2026-12-28).** While jobs run, the engine says every 5 s that it is alive, but only when it has used processor time: a job that waits for ever says nothing. An engine that owes a reply and gives no sign of life for 30 s is replaced; the edit fails, the note stays, and the status line says "The audio engine did not respond and was started again. Please try once more." The original waited 20 minutes for its slowest tools; that stays the limit for an engine that lives but never gets done. Before it is ready it has 2 minutes, for a virus scanner. Requests go to the engine on a thread of their own, as its full pipe could stop Anki's main thread. The time a computer sleeps does not count. Stop (C32) also comes to an edit that a shortcut started. | F-OPS-22, F-STA-01 |
+| C69 | **Mouth De-click (owner, 2026-12-28).** The original's function of version 2.0, after the inventory. Its three filters, Speech / Mouth Click, Airwindows DeCrackle and Paradigm E Declicker, give the original's samples, computed in the engine; iZotope RX is left out, as it is a program the user would have to buy. A split button after Denoise, shown from the start (also once to users whose list of buttons was saved before): the filter, for Speech the levels Gentle (30 %, 65 %, 2 ms), Dialogue (50 %, 100 %, 5 ms) and Strong (80 %, 100 %, 5 ms), and sensitivity, strength and the longest click. Also in Settings, Batch, presets and rules, and taken over from the original's settings. A sound in which nothing is found stays as it is and the status says so; the original writes it again. Mono and stereo at 8 to 192 kHz. | F-TB, F-OPS, F-BAT, F-PRE, F-SET |
 
 **Kept for compatibility with existing collections and files:**
 - generated file names (`__aqe_` in F-OPS-01, `__aqe_voice_`, `__aqe_viz_`);
@@ -227,7 +228,7 @@ Defined in `contracts/engine.schema.json`, version `protocol: 1`.
 | `stats` | Memory use, caches and loaded models. |
 | `warm` | Preloads a model. |
 
-**Render steps** match the original operations one to one: `trim`, `delete_region`, `keep_region`, `volume`, `speed`, `remove_pauses{detector,params,preprocess}`, `denoise{algorithm,params}`, `voice_only`, `convert{format}`, `compress{caps}`, `pitch_hum{mode}`, `loudnorm`, `concat`.
+**Render steps** match the original operations one to one: `trim`, `delete_region`, `keep_region`, `volume`, `speed`, `remove_pauses{detector,params,preprocess}`, `denoise{algorithm,params}`, `declick{algorithm,sensitivity,strength,max_click_ms}` (C69), `voice_only`, `convert{format}`, `compress{caps}`, `pitch_hum{mode}`, `loudnorm`, `concat`.
 
 The output codec rules of F-OPS-03 and F-OPS-04 live in the engine, so the editor, Batch, triggers and presets share them, as `audio_operations.py` did in the original.
 
@@ -313,7 +314,8 @@ Each module hides a lot behind a small interface.
 - **Tooling.** TypeScript compiled with esbuild for Chromium 90, the engine of Qt 6.2, the oldest Qt that Anki accepts. No framework.
 - **Bundles:**
   - `editor-core.js`: mounting, toolbar, status and playback.
-  - `editor-lazy.js`: graph, popovers, tooltips, recording, chorusing and help.
+  - `editor-lazy.js`: graph, popovers, tooltips, recording and chorusing.
+  - `editor-help.js`: the Help panel, fetched when it is first opened.
   - `editor-review.js`: only in the reviewer, before the others. It gives our styles more weight than any card's own CSS and opens the template filter's button.
   - `editor-test.js`: `window.__snappyTest` for the test suites; sent to the page only in test mode.
   - `dialogs.js`: the Settings, Batch and Export views.

@@ -18,6 +18,7 @@ use snappy_protocol::{
 };
 
 use crate::analysis::{analyze, svg, Analyses};
+use crate::declick::{settings, without_clicks};
 use crate::denoise::{denoise, Models, Tool};
 use crate::export::export;
 use crate::health::health;
@@ -424,30 +425,30 @@ fn edit_of(steps: &[Step]) -> Result<Edit, Failure> {
     let mut edit = Edit::default();
     let (mut speed_seen, mut volume_seen) = (false, false);
     for step in steps {
-        let seen = match step {
-            Step::Speed { speed } => {
-                if !(speed.is_finite() && *speed > 0.0) {
-                    return Err(Failure::new(ErrorCode::Protocol, "invalid speed"));
+        let seen =
+            match step {
+                Step::Speed { speed } => {
+                    if !(speed.is_finite() && *speed > 0.0) {
+                        return Err(Failure::new(ErrorCode::Protocol, "invalid speed"));
+                    }
+                    edit.speed = *speed;
+                    std::mem::replace(&mut speed_seen, true)
                 }
-                edit.speed = *speed;
-                std::mem::replace(&mut speed_seen, true)
-            }
-            Step::Volume { db } => {
-                edit.volume_db = *db;
-                std::mem::replace(&mut volume_seen, true)
-            }
-            Step::Compress { .. }
-            | Step::Region { .. }
-            | Step::Denoise { .. }
-            | Step::ShortenPauses(_)
-            | Step::PitchHum { .. }
-            | Step::Loudness { .. } => {
-                return Err(Failure::new(
+                Step::Volume { db } => {
+                    edit.volume_db = *db;
+                    std::mem::replace(&mut volume_seen, true)
+                }
+                Step::Compress { .. }
+                | Step::Region { .. }
+                | Step::Denoise { .. }
+                | Step::ShortenPauses(_)
+                | Step::PitchHum { .. }
+                | Step::Declick { .. }
+                | Step::Loudness { .. } => return Err(Failure::new(
                     ErrorCode::Protocol,
-                    "compress, region, denoise, pitch_hum and loudness stand alone, and pauses are cut once",
-                ))
-            }
-        };
+                    "compress, region, denoise, pitch_hum, declick and loudness stand alone, and pauses are cut once",
+                )),
+            };
         if seen {
             return Err(Failure::new(ErrorCode::Protocol, "a step kind appears twice"));
         }
@@ -569,6 +570,28 @@ pub(crate) fn render(
             duration_ms: finished_ms(&hummed.output)?,
             format: hummed.format,
             ffmpeg_equivalent: hummed.command,
+            compute_ms,
+            model_ms: None,
+        });
+    }
+    if let [Step::Declick {
+        algorithm,
+        sensitivity,
+        strength,
+        max_click_ms,
+        always,
+    }] = p.steps.as_slice()
+    {
+        let started = Instant::now();
+        let announce = |argv: &[String]| emit_progress(id, json!({ "ffmpeg_equivalent": argv }));
+        let settings = settings(*algorithm, *sensitivity, *strength, *max_click_ms)?;
+        let repaired = without_clicks(p, &settings, *always, &probed.meta, cancel, &announce)?;
+        let compute_ms = started.elapsed().as_secs_f64() * 1000.0;
+        return Ok(RenderResult {
+            output: repaired.output.to_string_lossy().into_owned(),
+            duration_ms: finished_ms(&repaired.output)?,
+            format: repaired.format,
+            ffmpeg_equivalent: repaired.command,
             compute_ms,
             model_ms: None,
         });

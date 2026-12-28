@@ -1105,6 +1105,103 @@ fn pitch_hum_gives_what_the_original_gave() {
     assert_eq!(file_names(&dir).len(), 4, "only the hums are left");
 }
 
+fn declick(source: &Path, dir: &Path, stem: &str, algorithm: &str) -> Value {
+    json!({
+        "source": source, "output_dir": dir, "output_stem": stem, "format": "source",
+        "steps": [{"op": "declick", "algorithm": algorithm, "sensitivity": 50, "strength": 100, "max_click_ms": 5}],
+    })
+}
+
+/// SPEC C69. That the numbers are the original's, crates/ops/tests/declick.rs shows.
+#[test]
+fn declick_takes_the_clicks_out_and_keeps_the_rest() {
+    let dir = temp_dir("declick");
+    let (mut engine, ..) = Engine::start();
+    let clean = tone(
+        &dir,
+        "clean.wav",
+        1.0,
+        &["-ar", "48000", "-ac", "2", "-af", "volume=-12dB"],
+    );
+    // Four ticks of a tenth of a millisecond on a clean tone.
+    let clicked = dir.join("clicked.wav");
+    let mut bytes = std::fs::read(&clean).unwrap();
+    let start = bytes.windows(4).position(|name| name == b"data").unwrap() + 8;
+    for tick in 0..4 {
+        for at in 0..5 {
+            for byte in [0, 2] {
+                let at = start + (tick * 11_000 + 6000 + at) * 4 + byte;
+                let sample = i16::from_le_bytes([bytes[at], bytes[at + 1]]).saturating_add(16_000);
+                bytes[at..at + 2].copy_from_slice(&sample.to_le_bytes());
+            }
+        }
+    }
+    std::fs::write(&clicked, bytes).unwrap();
+    let (want, before) = (decoded(&clean), decoded(&clicked));
+    let off = |samples: &[f64]| {
+        samples
+            .iter()
+            .zip(&want)
+            .map(|(a, b)| (a - b).abs())
+            .fold(0.0, f64::max)
+    };
+    assert!(off(&before) > 0.3);
+    for (id, algorithm) in ["speech", "decrackle", "declicker"].into_iter().enumerate() {
+        let id = id as u64;
+        let reply = engine.call(id + 1, "render", declick(&clicked, &dir, algorithm, algorithm));
+        let output = PathBuf::from(reply["ok"]["output"].as_str().unwrap_or_else(|| panic!("{reply}")));
+        let after = decoded(&output);
+        assert_eq!(after.len(), before.len(), "{algorithm}");
+        assert!(
+            off(&after) < 0.7 * off(&before),
+            "{algorithm}: {} of {}",
+            off(&after),
+            off(&before)
+        );
+        // Nothing to do: it says so, and writes no file.
+        let none = engine.call(id + 10, "render", declick(&clean, &dir, "none", algorithm));
+        assert_eq!(none["error"]["detail"]["unchanged"], json!(true), "{none}");
+        // But a preset's next step gets its file.
+        let mut step = declick(&clean, &dir, &format!("step{id}"), algorithm);
+        step["steps"][0]["always"] = json!(true);
+        let made = engine.call(id + 20, "render", step);
+        assert_eq!(
+            decoded(Path::new(made["ok"]["output"].as_str().unwrap())).len(),
+            want.len(),
+            "{made}"
+        );
+    }
+    for (id, name) in ["clicked.mp3", "clicked.ogg", "clicked.flac"].into_iter().enumerate() {
+        let source = dir.join(name);
+        ffmpeg(&["-i", clicked.to_str().unwrap(), source.to_str().unwrap()]);
+        let reply = engine.call(
+            id as u64 + 30,
+            "render",
+            declick(&source, &dir, &format!("same{id}"), "speech"),
+        );
+        let output = PathBuf::from(reply["ok"]["output"].as_str().unwrap_or_else(|| panic!("{reply}")));
+        assert_eq!(output.extension(), source.extension());
+        assert!(
+            ffprobe_duration_ms(&source).abs_diff(ffprobe_duration_ms(&output)) < 60,
+            "{name}"
+        );
+    }
+    let mut wrong = declick(&clicked, &dir, "wrong", "speech");
+    wrong["steps"][0]["sensitivity"] = json!(101);
+    assert_eq!(
+        engine.call(40, "render", wrong)["error"]["code"],
+        json!("AQE-ENGINE-PROTOCOL")
+    );
+    let surround = dir.join("surround.wav");
+    ffmpeg(&["-i", clicked.to_str().unwrap(), "-ac", "6", surround.to_str().unwrap()]);
+    let reply = engine.call(41, "render", declick(&surround, &dir, "wrong", "speech"));
+    let said = "Mouth De-click requires mono or stereo audio between 8 and 192 kHz.";
+    assert_eq!(reply["error"]["message"], json!(said), "{reply}");
+    assert!(!file_names(&dir)
+        .iter()
+        .any(|name| name.starts_with("none") || name.starts_with("wrong") || name == "declick.wav"));
+}
+
 fn loudness(source: &Path, dir: &Path, stem: &str) -> Value {
     json!({
         "source": source, "output_dir": dir, "output_stem": stem,

@@ -135,7 +135,7 @@ describe("The Presets tab (F-SET-03)", () => {
 
   it("adds, moves and removes steps", () => {
     show("presets", { audio_processing_presets: [FASTER] });
-    expect(options("preset-add-step-operation")).toEqual(["Denoise", "Shorten Pauses", "Convert", "Slower", "Faster", "Volume -", "Volume +", "Same Loudness"]);
+    expect(options("preset-add-step-operation")).toEqual(["Denoise", "Mouth De-click", "Shorten Pauses", "Convert", "Slower", "Faster", "Volume -", "Volume +", "Same Loudness"]);
     pick("preset-add-step-operation", "volume_up");
     click("preset-add-step");
     click("preset-add-step");
@@ -171,6 +171,14 @@ describe("The Presets tab (F-SET-03)", () => {
     click("preset-step-0-denoise-dpdfnet");
     click("preset-step-0-dpdfnet-18");
     expect(presets()[0]!.steps[0]!.parameters).toMatchObject({ denoise_algorithm: "dpdfnet", dpdfnet_attn_limit_db: 18 });
+  });
+
+  it("a step of Mouth De-click keeps only what was changed in it", () => {
+    show("presets", { audio_processing_presets: [FASTER] });
+    pick("preset-step-0-operation", "declick");
+    type("preset-step-0-declick-sensitivity", "0");
+    click("preset-step-0-declick-engine-decrackle");
+    expect(presets()[0]!.steps[0]!.parameters).toMatchObject({ declick_algorithm: "decrackle", declick_sensitivity: 0 });
   });
 
   it("a pause level and a detector bring their numbers", () => {

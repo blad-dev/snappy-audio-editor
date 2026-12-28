@@ -71,6 +71,8 @@ def merged_config(
         if any(button in buttons for button in BUTTONS_OF_VERSION_2):
             buttons.append("aqe:copy-selection")
         buttons += ["aqe:copy-file", "aqe:loudness"]
+        if "aqe:declick" not in buttons and not (isinstance(version, int) and version >= 5):  # it came with version 5
+            buttons.append("aqe:declick")
     return config
 
 

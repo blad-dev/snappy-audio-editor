@@ -112,6 +112,7 @@ E2E_VISIBLE_EDITOR_BUTTONS = (
     "aqe:reduce-size",
     "aqe:remove-pauses",
     "aqe:denoise-standard",
+    "aqe:declick",
     "aqe:pitch-hum",
     "aqe:slower",
     "aqe:faster",

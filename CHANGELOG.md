@@ -19,6 +19,7 @@ What is new for you in each version. The newest one is on top.
 - Drag a zoomed graph sideways with the right mouse button. With Shift, the right button moves the selected part instead, at the same length.
 - If the audio engine ever hangs, Anki stays usable, and after 30 seconds the engine is started again and a message says so. Before, that took 20 minutes.
 - Stop also appears for a long edit that you started with a keyboard shortcut.
+- Mouth De-click takes short mouth clicks out of speech, with the three filters of Anki Audio Quick Editor 2.0. It is a button of the toolbar, an operation in Batch and a step for presets.
 
 ## 1.0.0 beta 1 (December 2026)
 

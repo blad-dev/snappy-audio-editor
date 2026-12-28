@@ -40,7 +40,6 @@ import {
   QUICK_OF,
   type RegionButton,
   type RegionOp,
-  presetTitle,
   addStyle,
   isChoice,
   isEdit,
@@ -697,10 +696,8 @@ class Runtime extends Playback implements MenuHost {
       this.playPause(field);
     } else if (isEdit(command)) {
       this.startEdit(field, command);
-    } else if (isChoice(command) || command === "loudness") {
+    } else if (isChoice(command) || command === "loudness" || command === "preset") {
       this.withMenus(field, (menus) => menus.commands.run(field, command));
-    } else if (command === "preset") {
-      this.runPreset(field);
     } else if (command === "show-file") {
       this.send({ cmd: "reveal", note: this.note, ord: field.ord, file: field.file });
     } else if (isStep(command)) {
@@ -852,14 +849,6 @@ class Runtime extends Playback implements MenuHost {
     this.setStatus(field, "processing", TEXT.processing);
     const value = this.quickValue(field.ord, QUICK_KEY[QUICK_OF[op]]);
     this.send({ cmd: "edit", note: this.note, ord: field.ord, file: field.file, op, value });
-  }
-
-  runPreset(field: FieldControls): void {
-    const preset = this.presets[field.preset];
-    if (this.busy || !preset) return;
-    this.lock(field);
-    this.setStatus(field, "processing", presetTitle(preset.name));
-    this.send({ cmd: "preset", note: this.note, ord: field.ord, file: field.file, id: preset.id });
   }
 
   // A preset ends with a graph (F-PRE-02): after its new file that is the page's own work, which locks nothing; when it

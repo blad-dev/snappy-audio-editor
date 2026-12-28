@@ -5,6 +5,7 @@ import { DENOISE_NAMES, type FieldControls, type MenuHost, type RegionOp, format
 import { t } from "../shared/t";
 
 export const PAUSES_TITLE = t`Create a new file with shorter pauses`;
+export const CLICK_TITLE = t`Remove short mouth clicks from speech.`;
 export const HUM_TITLE = t`Create a new file that turns speech into a pitch-preserving hum`;
 export const SHARE_TITLE = t`Share this file online and copy the link to the clipboard`;
 
@@ -28,6 +29,7 @@ export const BUTTON_TITLES: Readonly<Record<Exclude<ToolbarCommand, RegionOp>, s
   "copy-file": t`Add the current audio file to another field of this note`,
   preset: "", // it says which one (see syncTitles)
   denoise: denoiseTitle("standard"),
+  declick: CLICK_TITLE,
   "remove-pauses": PAUSES_TITLE,
   slower: t`Create a new file with slower audio`,
   faster: t`Create a new file with faster audio`,

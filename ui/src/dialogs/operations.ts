@@ -1,7 +1,7 @@
 // The operations Batch, a preset's steps and trigger rules can run, and what each of them is run with.
 import type { BatchOperation, QuickSettings } from "../shared/contracts";
 import { LIMIT } from "../editor/options";
-import { PAUSE_KEYS } from "../editor/shared";
+import { CLICK_KEYS, PAUSE_KEYS } from "../editor/shared";
 import { t } from "../shared/t";
 
 export type Parameters = Record<string, unknown>;
@@ -11,6 +11,7 @@ export const OPERATIONS: ReadonlyArray<readonly [BatchOperation, string]> = [
   ["convert", t`Convert`],
   ["reduce_size", t`Compress Audio`],
   ["denoise", t`Denoise`],
+  ["declick", t`Mouth De-click`],
   ["remove_pauses", t`Shorten Pauses`],
   ["slower", t`Slower`],
   ["faster", t`Faster`],
@@ -39,6 +40,8 @@ export function stepParameters(operation: BatchOperation | null, quick: QuickSet
       return { target_format: quick.output_format };
     case "denoise":
       return { denoise_algorithm: quick.denoise_algorithm, [LIMIT]: quick[LIMIT] };
+    case "declick":
+      return { declick_algorithm: quick.declick_algorithm, ...Object.fromEntries(CLICK_KEYS.map((key) => [key, quick[key]])) };
     case "reduce_size":
       return {
         size_reduction_mode: quick.size_reduction_mode,

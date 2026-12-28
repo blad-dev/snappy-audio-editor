@@ -234,6 +234,8 @@ def _kind(method: str, params: dict[str, Any]) -> tuple[str, str]:
     if operation == "denoise":
         algorithm = str(steps[0].get("algorithm"))
         return "voice_only" if algorithm == "voice_only" else "denoise", f"denoise ({algorithm})"
+    if operation == "declick":
+        return "other", f"declick ({steps[0].get('algorithm')})"
     if operation == "shorten_pauses":
         return "pauses", f"shorten_pauses ({steps[0].get('detector')})"
     return "other", str(operation or method)

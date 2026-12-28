@@ -36,8 +36,12 @@ async function loadRuntime(lazy = true): Promise<Runtime> {
   vi.resetModules();
   delete window.__snappy;
   delete (window as { __snappyLazy?: unknown }).__snappyLazy;
+  delete (window as { __snappyHelp?: unknown }).__snappyHelp;
   document.head.querySelectorAll("script").forEach((node) => node.remove());
-  if (lazy) await import("../src/editor/lazy");
+  if (lazy) {
+    await import("../src/editor/lazy");
+    await import("../src/editor/help");
+  }
   await import("../src/editor/test-api");
   await import("../src/editor/core");
   return withDefaults((window as Window).__snappy as Runtime);
@@ -99,6 +103,7 @@ describe("mounting", () => {
       ["copy-file", "Copy to field"],
       ["preset", "Preset"],
       ["denoise", "Denoise"],
+      ["declick", "Mouth De-click"],
       ["remove-pauses", "Shorten Pauses"],
       ["slower", "Slower"],
       ["faster", "Faster"],
@@ -1513,7 +1518,7 @@ describe("Toolbar (F-TB-01..03)", () => {
     const runtime = await loadRuntime();
     runtime.mount({ note: "n1", fields: [{ ord: 0, files: ["a.mp3"] }] });
     expect(labels()).toEqual([
-      "Play", "Options", "Graph", "Options", "Folder", "Share", "Options", "Options", "Preset", "Options", "Denoise", "Options", "Shorten Pauses", "Options", "Slower", "Faster", "Options", "Volume -", "Volume +", "Options", "Same Loudness", "Back", "Forward", "Record", "Play yours", "Share yours", "Show yours", "Options", "Pitch Hum", "Options", "Convert", "Options",
+      "Play", "Options", "Graph", "Options", "Folder", "Share", "Options", "Options", "Preset", "Options", "Denoise", "Options", "Mouth De-click", "Options", "Shorten Pauses", "Options", "Slower", "Faster", "Options", "Volume -", "Volume +", "Options", "Same Loudness", "Back", "Forward", "Record", "Play yours", "Share yours", "Show yours", "Options", "Pitch Hum", "Options", "Convert", "Options",
       "Compress Audio", "Options", "Undo", "Options", "Redo", "Options", "Settings",
     ]);
   });
@@ -2416,7 +2421,81 @@ describe("menus load on first use (P12, SPEC §5.3)", () => {
     document.querySelector<HTMLElement>(".sae-help")!.click();
     await import("../src/editor/lazy");
     lazyScripts()[0].dispatchEvent(new Event("load"));
-    expect(document.querySelector(".sae-help-body")).not.toBeNull();
+    const helpScripts = () => Array.from(document.head.querySelectorAll("script")).slice(1);
+    expect(document.querySelector(".sae-help-body")).toBeNull();
+    expect(helpScripts()).toHaveLength(1); // Help's own file
+    helpScripts()[0].dispatchEvent(new Event("error"));
+    expect(helpScripts()).toHaveLength(0);
+    document.querySelector<HTMLElement>(".sae-help")!.click();
+    await import("../src/editor/help");
+    helpScripts()[0].dispatchEvent(new Event("load"));
+    expect(document.querySelectorAll(".sae-help-body")).toHaveLength(1);
+    expect(document.querySelector(".sae-help")!.getAttribute("aria-expanded")).toBe("true");
+  });
+
+  it("Help that arrives after the note changed stays closed", async () => {
+    const runtime = await loadRuntime(false);
+    await import("../src/editor/lazy");
+    runtime.mount({ note: "n1", fields: [{ ord: 0, files: ["a.mp3"] }] });
+    document.querySelector<HTMLElement>(".sae-help")!.click();
+    const [script] = Array.from(document.head.querySelectorAll("script")).slice(-1);
+    runtime.mount({ note: "n2", fields: [{ ord: 0, files: ["b.mp3"] }] });
+    await import("../src/editor/help");
+    script.dispatchEvent(new Event("load"));
+    expect(document.querySelector(".sae-help-body")).toBeNull();
+    expect(document.querySelector(".sae-help")!.getAttribute("aria-expanded")).toBe("false");
+  });
+});
+
+describe("Mouth De-click (SPEC C69)", () => {
+  const part = (name: string) => document.querySelector<HTMLInputElement>(`[data-testid="sae-split-0-declick-${name}"]`)!;
+  const checked = (name: string) => part(name).getAttribute("aria-checked") === "true";
+  const slide = (name: string, value: number) => {
+    part(name).value = String(value);
+    part(name).dispatchEvent(new Event("input", { bubbles: true }));
+  };
+  const mounted = async () => {
+    const runtime = await loadRuntime();
+    const toolbar = ["play", "declick", "undo"].map((command) => ({ command, mode: "text" }));
+    runtime.mount({ note: "n1", fields: [{ ord: 0, files: ["a.mp3"] }], toolbar, quick: DEFAULT_QUICK } as unknown as MountData);
+  };
+  const commands = () => sent.map((message) => JSON.parse(message.slice("snappy:".length)));
+  const COMMAND = { cmd: "declick", note: "n1", ord: 0, file: 0, algorithm: "speech", sensitivity: 50, strength: 100, max_click_ms: 5 };
+
+  it("the button sends the field's filter and numbers", async () => {
+    await mounted();
+    expect(titleOf(button(0, "declick"))).toBe("Remove short mouth clicks from speech.");
+    button(0, "declick").click();
+    expect(commands()).toEqual([COMMAND]);
+    expect(document.querySelector(".sae-status")!.textContent).toContain("Removing mouth clicks...");
+  });
+
+  it("a level sets the three numbers, a number of one's own leaves no level", async () => {
+    await mounted();
+    document.querySelector<HTMLElement>('[data-sae-menu="declick"]')!.click();
+    expect(checked("preset-speech") && checked("preset-dialogue")).toBe(true);
+    part("preset-gentle").click();
+    expect(checked("preset-gentle")).toBe(true);
+    expect(["sensitivity", "strength", "max_click_ms"].map((name) => part(name).value)).toEqual(["30", "65", "2"]);
+    slide("max_click_ms", 1.5);
+    expect(["gentle", "dialogue", "strong"].some((name) => checked(`preset-${name}`))).toBe(false);
+    expect(part("max_click_ms").parentElement!.textContent).toBe("1.5 ms");
+    expect(part("strength").parentElement!.textContent).toBe("65%");
+    part("run-declick").click();
+    expect(commands()).toEqual([{ ...COMMAND, sensitivity: 30, strength: 65, max_click_ms: 1.5 }]);
+  });
+
+  it("the two general filters have no levels, and everything is saved as the default", async () => {
+    await mounted();
+    document.querySelector<HTMLElement>('[data-sae-menu="declick"]')!.click();
+    const levels = part("preset-gentle").closest<HTMLElement>("section")!;
+    expect(levels.hidden).toBe(false);
+    part("preset-decrackle").click();
+    expect(levels.hidden).toBe(true);
+    slide("sensitivity", 0);
+    part("save-default").click();
+    const values = { declick_algorithm: "decrackle", declick_sensitivity: 0, declick_strength: 100, declick_max_click_ms: 5 };
+    expect(commands()).toEqual([{ cmd: "defaults", note: "n1", ord: 0, values }]);
   });
 });
 
@@ -2500,7 +2579,7 @@ describe("Tooltips and Help (F-STA-02, F-STA-03)", () => {
     expect(help().getAttribute("aria-expanded")).toBe("true");
     expect(Array.from(body.querySelectorAll("h4"), (node) => node.textContent)).toEqual(["Graph and regions", "Buttons", "Your own voice", "Good to know", "Resources"]);
     expect(Array.from(body.querySelectorAll(".sae-help-item > .sae-help-command"), (node) => node.textContent)).toEqual([
-      "Play", "Graph", "Folder", "Share", "Copy to field", "Convert", "Compress Audio", "Shorten Pauses", "Pitch Hum", "Denoise", "Slower", "Faster", "Volume -", "Volume +", "Same Loudness", "Undo", "Redo", "Preset", "Markers", "Record", "Play yours", "Share yours", "Show yours", "Settings", "Copy Region", "Delete Region / Delete the rest",
+      "Play", "Graph", "Folder", "Share", "Copy to field", "Convert", "Compress Audio", "Shorten Pauses", "Pitch Hum", "Mouth De-click", "Denoise", "Slower", "Faster", "Volume -", "Volume +", "Same Loudness", "Undo", "Redo", "Preset", "Markers", "Record", "Play yours", "Share yours", "Show yours", "Settings", "Copy Region", "Delete Region / Delete the rest",
     ]);
     expect(body.querySelector("a")!.href).toBe("https://ganqqwerty.github.io/anki-audio-tools/go/video-play/");
     help().click();
