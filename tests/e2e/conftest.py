@@ -27,6 +27,7 @@ import pytest
 ROOT = Path(__file__).resolve().parents[2]
 ORDER = ROOT / "e2e-artifacts" / "order.txt"
 RESULTS = ROOT / "e2e-artifacts" / "results.txt"
+FAILURES = ROOT / "e2e-artifacts" / "failures.txt"
 ADDON_DIR = ROOT / "addon" / "snappy_audio_editor"
 ADDON_NUMERIC_ID = "1000000003"
 EXE = ".exe" if sys.platform == "win32" else ""
@@ -61,6 +62,9 @@ def pytest_runtest_makereport(item, call):
     if report.failed or call.when == "call":
         with RESULTS.open("a", encoding="utf-8") as results:  # read by scripts/repeat_tests.py
             results.write(f"{report.outcome}\t{item.nodeid}\n")
+    if report.failed:  # pytest tells why at its end, which a run that stands still never reaches
+        with FAILURES.open("a", encoding="utf-8") as failures:
+            failures.write(f"== {item.nodeid} ({report.when})\n{report.longreprtext}\n")
 
 
 def pytest_addoption(parser) -> None:
@@ -530,7 +534,7 @@ def _no_modal_dialogs(monkeypatch):
 
 def pytest_sessionstart() -> None:
     RESULTS.parent.mkdir(exist_ok=True)
-    for path in (ORDER, RESULTS):
+    for path in (ORDER, RESULTS) if "GITHUB_ACTIONS" in os.environ else (ORDER, RESULTS, FAILURES):
         path.unlink(missing_ok=True)
 
 

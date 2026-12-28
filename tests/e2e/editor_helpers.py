@@ -121,11 +121,16 @@ def activate(editor) -> None:
     Under X11 a window manager does that, and xvfb has none; offscreen treats every shown window as active anyway.
     """
     from PyQt6.QtTest import QTest
+    from PyQt6.QtWidgets import QApplication
 
     window = editor.web.window()
-    window.activateWindow()
-    if not QTest.qWaitForWindowActive(window, 5000):
-        raise TimeoutError("editor window not active")
+    for _ask in range(10):  # a busy Mac may not hear the first time
+        window.raise_()
+        window.activateWindow()
+        if QTest.qWaitForWindowActive(window, 1000):
+            break
+    else:
+        raise TimeoutError(f"editor window not active, but {QApplication.activeWindow()}")
     editor.web.setFocus()
     wait_for_js_condition(editor.web, "document.hasFocus()", bool)
 
