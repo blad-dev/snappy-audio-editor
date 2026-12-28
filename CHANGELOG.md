@@ -2,6 +2,11 @@
 
 What is new for you in each version. The newest one is on top.
 
+## Next version
+
+- If the audio engine ever hangs, Anki stays usable, and after 30 seconds the engine is started again and a message says so. Before, that took 20 minutes.
+- Stop also appears for a long edit that you started with a keyboard shortcut.
+
 ## 1.0.0 beta 1 (December 2026)
 
 This is a beta: everything is there and tested by programs, but few people have used it so far. If something goes wrong or could be better, please [tell us](https://github.com/blad-dev/snappy-audio-editor/issues).

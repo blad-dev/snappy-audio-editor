@@ -11,7 +11,9 @@ import glob
 import io
 import json
 import logging
+import math
 import os
+import queue
 import shlex
 import subprocess  # nosec B404
 import sys
@@ -106,7 +108,9 @@ class EngineClient:
         max_restarts: int = 5,
         restart_window: float = 60.0,
         background_workers: int = 1,
-        hang_seconds: float = 20 * 60,  # what the original gave its slowest tools
+        silent_seconds: float = 30,  # an engine at work says every few seconds that it is alive (SPEC C68)
+        start_seconds: float = 120,  # not before it is ready: a virus scanner may take long over a new program
+        hang_seconds: float = 20 * 60,  # alive, but without a result: what the original gave its slowest tools
     ) -> None:
         self._command = list(command)
         self._env = {**os.environ, "SNAPPY_BACKGROUND_WORKERS": str(background_workers)}
@@ -123,12 +127,17 @@ class EngineClient:
         self._next_id = 1
         self._stopping = threading.Event()
         self._halting = False
+        self._silent_seconds = silent_seconds
+        self._start_seconds = start_seconds
         self._hang_seconds = hang_seconds
-        self._heard = 0.0  # when the engine last said something, or was first asked
+        self._alive = 0.0  # when the engine last said anything, or was first asked
+        self._heard = 0.0  # when it last said more than that it is alive
+        self._hung = False
         self._thread: threading.Thread | None = None
         self._restarts: deque[float] = deque()
         self._gave_up = 0.0
         self.process: subprocess.Popen[bytes] | None = None
+        self._lines: queue.SimpleQueue[str | None] = queue.SimpleQueue()  # on their way to the engine
         self.state = "idle"
         self._missing = ""  # why the installed engine may not start
         self.ready_info: dict[str, Any] = {}
@@ -183,6 +192,7 @@ class EngineClient:
             logger.debug("request %s: %s", request_id, method)
             if not self._pending:
                 self._heard = time.monotonic()
+                self._alive = max(self._alive, self._heard)
             self._pending[request_id] = _Request(method, params, callback, on_reply, on_progress, [])
             self._send_locked(json.dumps(message))
             return request_id
@@ -252,12 +262,11 @@ class EngineClient:
             self._unsent.clear()
             process = self.process
             self._set_state("stopped")
+            self._lines.put(None)  # its input ends, and so does the engine
         if process is not None and process.poll() is None:
             try:
-                assert process.stdin is not None
-                process.stdin.close()
                 process.wait(timeout=2)
-            except (OSError, subprocess.TimeoutExpired, AssertionError):
+            except subprocess.TimeoutExpired:
                 process.kill()
 
     def halt(self) -> None:
@@ -296,14 +305,21 @@ class EngineClient:
         self._run_on_main(lambda: callback(reply))
 
     def _send_locked(self, line: str) -> None:
-        if self.state != "ready" or self.process is None or self.process.stdin is None:
+        if self.state != "ready" or self.process is None:
             self._unsent.append(line)
             return
+        self._lines.put(line)
+
+    @staticmethod
+    def _write(stdin: IO[bytes], lines: queue.SimpleQueue[str | None]) -> None:
+        """On a thread of its own: an engine that hangs reads nothing, and once its pipe is full a write waits."""
         try:
-            self.process.stdin.write(line.encode("utf-8") + b"\n")
-            self.process.stdin.flush()
-        except OSError:
-            pass  # the reader sees the crash and fails the request
+            while (line := lines.get()) is not None:
+                stdin.write(line.encode("utf-8") + b"\n")
+                stdin.flush()
+            stdin.close()
+        except (OSError, ValueError):
+            pass  # the reader sees the crash and fails the requests
 
     def _fail_pending_locked(self, reply: Reply) -> None:
         pending, self._pending = self._pending, {}
@@ -343,14 +359,25 @@ class EngineClient:
             self._on_failure(request.method, request.params, error, request.commands)
 
     def _watch(self, process: subprocess.Popen[bytes]) -> None:
-        """Ends an engine that owes a reply and says nothing; the reader then sees it as crashed."""
-        while not self._stopping.wait(self._hang_seconds / 4):
+        """Ends an engine that owes a reply and gives no sign of life; the reader then sees it as crashed."""
+        pause = self._silent_seconds / 4
+        looked = started = time.monotonic()
+        while not self._stopping.wait(pause):
+            now = time.monotonic()
+            slept = now - looked - pause > self._silent_seconds / 2
+            looked = now
             with self._lock:
                 if self.process is not process:
                     return
-                hangs = bool(self._pending) and time.monotonic() - self._heard > self._hang_seconds
-            if hangs:
-                logger.warning("the engine said nothing for %s s", self._hang_seconds)
+                if slept:  # the computer did, and the engine with it
+                    started = now
+                    self._alive = max(self._alive, now)
+                    self._heard = max(self._heard, now)
+                starts = self.state != "ready"
+                silent = now - started > self._start_seconds if starts else now - self._alive > self._silent_seconds
+                self._hung = bool(self._pending) and (silent or now - self._heard > self._hang_seconds)
+            if self._hung:
+                logger.warning("the engine gave no sign of life: %s", "starting" if starts else "at work")
                 process.kill()
                 return
 
@@ -417,58 +444,73 @@ class EngineClient:
             from .windows_job import end_with_this_process
 
             end_with_this_process(process)
+        assert process.stdin is not None and process.stdout is not None and process.stderr is not None
         with self._lock:
-            self.process = process
-        assert process.stdout is not None and process.stderr is not None
+            self.process, self._hung, self._lines = process, False, queue.SimpleQueue()
+        writes = (process.stdin, self._lines)
+        threading.Thread(target=self._write, args=writes, name="snappy-engine-writer", daemon=True).start()
         threading.Thread(target=self._log_stderr, args=(process.stderr,), name="snappy-engine-log", daemon=True).start()
         threading.Thread(target=self._watch, args=(process,), name="snappy-engine-watch", daemon=True).start()
         # bufsize=0 keeps stdin unbuffered; read stdout through a buffer, as an unbuffered pipe reads a line
         # a byte at a time (a 60 s clip's ~50 KB graph took 60 ms that way, P5).
         for raw in io.BufferedReader(cast("io.RawIOBase", process.stdout), 1 << 16):
-            self._heard = time.monotonic()
+            self._alive = math.inf  # it is our turn: what this takes is not the engine's silence
             try:
                 message = json.loads(raw)
+                if message.get("event") == "alive":
+                    continue
+                self._heard = math.inf
+                if message.get("event") != "ready":
+                    self._take(message)
+                elif not self._on_ready(message):
+                    process.kill()
+                    self._lines.put(None)
+                    return "mismatch"
             except ValueError:
                 continue
-            if message.get("event") == "ready":
-                if not self._on_ready(message):
-                    process.kill()
-                    return "mismatch"
-                continue
-            request_id = message.get("id")
-            if "progress" in message:
-                with self._lock:
-                    pending = self._pending.get(request_id)
-                if pending is not None:
-                    if "ffmpeg_equivalent" in message["progress"]:
-                        pending.commands.append(message["progress"]["ffmpeg_equivalent"])
-                    if pending.on_progress is not None:
-                        self._deliver(pending.on_progress, message["progress"])
-                continue
-            with self._lock:
-                pending = self._pending.pop(request_id, None)
-                canceled = self._canceled.pop(request_id, None)
-            if canceled is not None:
-                self._throw_away(canceled, message)
-            if pending is not None:
-                logger.debug("request %s: %s", request_id, (message.get("error") or {}).get("code", "done"))
-                self._report(pending, message)
-                if pending.on_reply is not None:
-                    try:
-                        message = pending.on_reply(message)
-                    except Exception as error:  # reported to the user as a failed edit
-                        message = _error(AQE_AUDIO_PROCESSING_FAILED, f"Audio processing failed: {error}")
-                self._deliver(pending.callback, message)
+            finally:
+                self._alive = time.monotonic()
+                self._heard = min(self._heard, self._alive)
         exit_code = process.wait()
+        self._lines.put(None)
         with self._lock:
             self.process = None
             if not self._stopping.is_set():
                 logger.warning("the engine stopped with exit code %s", exit_code)
                 self._drop_unfinished(*self._pending.values(), *self._canceled.values())
-                self._fail_pending_locked(
-                    _error(AQE_RUNTIME_ENGINE_STOPPED, tr("The audio engine stopped unexpectedly."))
-                )
+                why = tr("The audio engine stopped unexpectedly.")
+                if self._hung:
+                    why = tr("The audio engine did not respond and was started again. Please try once more.")
+                self._fail_pending_locked(_error(AQE_RUNTIME_ENGINE_STOPPED, why))
         return "exited"
+
+    def _take(self, message: dict[str, Any]) -> None:
+        """A reply, or word of one that is under way."""
+        request_id = cast("int", message.get("id"))
+        if "progress" in message:
+            with self._lock:
+                pending = self._pending.get(request_id)
+            if pending is not None:
+                if "ffmpeg_equivalent" in message["progress"]:
+                    pending.commands.append(message["progress"]["ffmpeg_equivalent"])
+                if pending.on_progress is not None:
+                    self._deliver(pending.on_progress, message["progress"])
+            return
+        with self._lock:
+            pending = self._pending.pop(request_id, None)
+            canceled = self._canceled.pop(request_id, None)
+        if canceled is not None:
+            self._throw_away(canceled, message)
+        if pending is None:
+            return
+        logger.debug("request %s: %s", request_id, (message.get("error") or {}).get("code", "done"))
+        self._report(pending, message)
+        if pending.on_reply is not None:
+            try:
+                message = pending.on_reply(message)
+            except Exception as error:  # reported to the user as a failed edit
+                message = _error(AQE_AUDIO_PROCESSING_FAILED, f"Audio processing failed: {error}")
+        self._deliver(pending.callback, message)
 
     def _on_ready(self, message: dict[str, Any]) -> bool:
         with self._lock:

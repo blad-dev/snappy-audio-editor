@@ -553,6 +553,7 @@ class Runtime extends Playback implements MenuHost {
         menus.titles(field.root);
         menus.syncTitles(field);
       }
+      if (this.busy) menus.working(this.busy, true); // it may need its Stop (SPEC C32)
       return menus;
     }
     if (!this.lazy) {
@@ -1039,7 +1040,7 @@ class Runtime extends Playback implements MenuHost {
     field.status.dataset.kind = kind;
     field.status.textContent = code ? `${code}: ${text}` : text;
     field.status.title = title;
-    this.menus?.working(field, busy);
+    (busy ? this.loadMenus() : this.menus)?.working(field, busy);
     const page = code ? errorPage(code) : null;
     if (page === null) return;
     const help = document.createElement("a");

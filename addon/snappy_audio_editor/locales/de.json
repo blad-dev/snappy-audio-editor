@@ -151,6 +151,7 @@
  "The audio engine is stopped.": "Die Audio-Engine ist angehalten.",
  "The audio engine stopped repeatedly. Try again in a minute.": "Die Audio-Engine ist wiederholt abgestürzt. Versuche es in einer Minute noch einmal.",
  "The audio engine stopped unexpectedly.": "Die Audio-Engine wurde unerwartet beendet.",
+ "The audio engine did not respond and was started again. Please try once more.": "Die Audio-Engine hat nicht reagiert und wurde neu gestartet. Bitte versuche es noch einmal.",
  "The downloaded audio engine is damaged.": "Die heruntergeladene Audio-Engine ist beschädigt.",
  "The referenced audio file was not found in Anki's media folder.": "Die referenzierte Audiodatei wurde im Medienordner von Anki nicht gefunden.",
  "The selected cards do not expose any note fields.": "Die ausgewählten Karten geben keine Notizfelder frei.",
