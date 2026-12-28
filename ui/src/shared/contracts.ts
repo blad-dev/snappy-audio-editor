@@ -331,7 +331,7 @@ export type EditOp = "slower" | "faster" | "volume-down" | "volume-up";
 
 export const EDIT_OP_VALUES = ["slower", "faster", "volume-down", "volume-up"] as const;
 
-export type BridgeCommand = PageErrorCommand | EditCommand | LoudnessCommand | CopyFileCommand | RemoveCopyCommand | HistoryCommand | DefaultsCommand | ConvertCommand | RevealCommand | ShareCommand | CompressCommand | SourceInfoCommand | AnalyzeCommand | RegionCommand | DenoiseCommand | WarmCommand | TypingCommand | RemovePausesCommand | PitchHumCommand | PresetCommand | RecordCommand | RecordStopCommand | StopCommand | RemoveTakeCommand | SettingsCommand;
+export type BridgeCommand = PageErrorCommand | EditCommand | LoudnessCommand | CopyFileCommand | RemoveCopyCommand | HistoryCommand | DefaultsCommand | ConvertCommand | RevealCommand | ShareCommand | CompressCommand | SourceInfoCommand | AnalyzeCommand | RegionCommand | DenoiseCommand | WarmCommand | TypingCommand | PlayingCommand | RemovePausesCommand | PitchHumCommand | PresetCommand | RecordCommand | RecordStopCommand | StopCommand | RemoveTakeCommand | SettingsCommand;
 
 export type MeantFile = string;
 
@@ -450,6 +450,12 @@ export interface RemovePausesCommand {
 /** The user is typing in one of the note's fields, which Anki's page saves only 600 ms after the last key: sent at most every 500 ms. */
 export interface TypingCommand {
   cmd: "typing";
+  note: string;
+}
+
+/** The page starts a sound, a clip or an attempt: Python silences the other pages and Anki's own player (SPEC C63). */
+export interface PlayingCommand {
+  cmd: "playing";
   note: string;
 }
 

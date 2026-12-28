@@ -369,7 +369,7 @@ if TYPE_CHECKING:
     EditOp: TypeAlias = 'Literal["slower", "faster", "volume-down", "volume-up"]'
 
 
-    BridgeCommand: TypeAlias = 'PageErrorCommand | EditCommand | LoudnessCommand | CopyFileCommand | RemoveCopyCommand | HistoryCommand | DefaultsCommand | ConvertCommand | RevealCommand | ShareCommand | CompressCommand | SourceInfoCommand | AnalyzeCommand | RegionCommand | DenoiseCommand | WarmCommand | TypingCommand | RemovePausesCommand | PitchHumCommand | PresetCommand | RecordCommand | RecordStopCommand | StopCommand | RemoveTakeCommand | SettingsCommand'
+    BridgeCommand: TypeAlias = 'PageErrorCommand | EditCommand | LoudnessCommand | CopyFileCommand | RemoveCopyCommand | HistoryCommand | DefaultsCommand | ConvertCommand | RevealCommand | ShareCommand | CompressCommand | SourceInfoCommand | AnalyzeCommand | RegionCommand | DenoiseCommand | WarmCommand | TypingCommand | PlayingCommand | RemovePausesCommand | PitchHumCommand | PresetCommand | RecordCommand | RecordStopCommand | StopCommand | RemoveTakeCommand | SettingsCommand'
 
 
     MeantFile: TypeAlias = 'str'
@@ -498,6 +498,13 @@ if TYPE_CHECKING:
         """The user is typing in one of the note's fields, which Anki's page saves only 600 ms after the last key: sent at most every 500 ms."""
 
         cmd: Literal["typing"]
+        note: str
+
+
+    class PlayingCommand(TypedDict):
+        """The page starts a sound, a clip or an attempt: Python silences the other pages and Anki's own player (SPEC C63)."""
+
+        cmd: Literal["playing"]
         note: str
 
 

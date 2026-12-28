@@ -98,6 +98,12 @@ def _on_previewer_did_init(previewer: Any) -> None:
         editor.web.eval("window.__snappy&&__snappy.quiet()")
 
 
+def _on_anki_will_play(_tag: Any) -> None:
+    from . import editor
+
+    editor.on_sound(None)
+
+
 def _on_browser_menus_did_init(browser: Any) -> None:
     from . import browser_menu
 
@@ -260,6 +266,7 @@ def _register() -> None:
         (gui_hooks.state_did_undo, "undo", _on_undo, lambda *_: None),
         (gui_hooks.browser_did_change_row, "browser_row", _on_browser_did_change_row, lambda *_: None),
         (gui_hooks.previewer_did_init, "previewer", _on_previewer_did_init, lambda *_: None),
+        (gui_hooks.av_player_will_play, "anki_plays", _on_anki_will_play, lambda *_: None),
         (gui_hooks.browser_menus_did_init, "browser_menus", _on_browser_menus_did_init, lambda *_: None),
         (gui_hooks.webview_will_set_content, "page", _on_reviewer_page, lambda *_: None),
         (gui_hooks.card_will_show, "card_will_show", _on_card_will_show, lambda text, *_: text),

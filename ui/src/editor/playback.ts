@@ -1,7 +1,7 @@
 // Playback in a field (F-PLY-01..05, F-CHO-04): where it starts and ends, its passes, and what the browser does by itself.
 //
 // The runtime in core.ts is one of these: it has the fields, their status line and the menus.
-import type { QuickSettings, StatusKind } from "../shared/contracts";
+import type { BridgeCommand, QuickSettings, StatusKind } from "../shared/contracts";
 import { t } from "../shared/t";
 import { BUTTONS } from "./buttons";
 import { icon } from "./icons";
@@ -14,6 +14,8 @@ const TEXT = { play: BUTTONS.play[0], pause: t`Pause`, noAudio: t`No [sound:...]
 export const NO_SEEK = /\.(ogg|oga|opus)$/i;
 
 export abstract class Playback {
+  abstract note: string;
+  abstract send(command: BridgeCommand): void;
   protected menus: Menus | null = null; // once editor-lazy.js has arrived
   protected fields = new Map<number, FieldControls>();
 
@@ -188,6 +190,7 @@ export abstract class Playback {
       this.playFrom(field, audio, field.passStart, afterEdit);
     } else if (field.awaited !== null) this.playFrom(field, audio, field.awaited, false); // paused before it could start
     else this.playAudio(field, audio);
+    this.send({ cmd: "playing", note: this.note });
     this.tick(field);
   }
 
