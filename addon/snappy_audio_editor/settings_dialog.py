@@ -210,7 +210,7 @@ class SettingsController:
             "repair-engine": lambda: runtime.engine_setup().repair(tell),
             "install-engine": lambda: runtime.engine_setup().from_file(cast("Path", file), tell),
             "support-report": lambda: support_report(tell),
-            "show-log": runtime.log_path,
+            "show-log": runtime.written_log,
         }
         mw.taskman.run_in_background(work[job], done, uses_collection=False)
 

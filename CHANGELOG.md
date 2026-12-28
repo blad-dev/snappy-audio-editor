@@ -9,11 +9,11 @@ What is new for you in each version. The newest one is on top.
 - With several sounds in a field, Undo of one also works after another one was removed.
 - Undo has a new key on Linux and Windows, Ctrl+Shift+B: Ctrl+Shift+Z is Redo for text and in Anki, and does that again. On a Mac nothing changes, and keys you chose yourself in Settings stay.
 
-## 2.0.0 beta 1 (26 December 2026)
+## 1.0.0 beta 1 (December 2026)
 
 This is a beta: everything is there and tested by programs, but few people have used it so far. If something goes wrong or could be better, please [tell us](https://github.com/blad-dev/snappy-audio-editor/issues).
 
-The first version under the name Snappy Audio Editor. It is written anew, based on version 1.9 of [Anki Audio Quick Editor](https://github.com/ganqqwerty/anki-audio-tools) by Iurii Katkov. At its first start it offers to take over that add-on's settings, presets, triggers and undo history.
+The first version under the name Snappy Audio Editor. It is written anew, based on [Anki Audio Quick Editor](https://github.com/ganqqwerty/anki-audio-tools) by Iurii Katkov, as it was in July 2026 (a test version of 1.9). What that add-on got later is not in it: De-reverb, Mouth De-click and Denoise → Dialogue. At its first start it offers to take over that add-on's settings, presets, triggers and undo history.
 
 **Faster, and the same everywhere**
 
@@ -22,13 +22,13 @@ The first version under the name Snappy Audio Editor. It is written anew, based 
 
 **New for your cards**
 
-- Same Loudness: no card is louder than the next.
+- Same Loudness: no card is louder than the next. Before, only the export could do that.
 - Copy the selected region or the whole file beside the clip or into another field, also with a right-click, and remove the copy again.
 - Slower and faster playback at the same pitch, from 7 to 1600 %, without changing the file.
 
 **New for practising**
 
-- The graph shows by itself, so you can play from any point and cut at once. You can turn that off in Settings, at the Graph button. Settings taken over from the old add-on stay as they were.
+- The graph shows by itself from the start, so you can play from any point and cut at once. Before, that was an option that was off. You can turn it off in Settings, at the Graph button. Settings taken over from the old add-on stay as they were.
 - When you open a card in the browser, its sounds play by themselves, each once. You can turn that off in Settings, at the Play button.
 - Play plays a sound once. To hear it again and again, turn on Repeat in the menu beside Play, or for good in Settings.
 - The record buttons are shown from the start, and Record draws the graph by itself.

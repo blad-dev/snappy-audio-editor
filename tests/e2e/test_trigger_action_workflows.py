@@ -236,13 +236,17 @@ def test_a_trigger_asks_for_the_collection_on_the_main_thread(anki_mw, monkeypat
     hooks = import_runtime_addon_module(".trigger_hooks")
     real, asked = anki_mw.taskman.run_in_background, []
 
-    def run_in_background(*args: Any, **kwargs: Any) -> Any:
-        asked.append(threading.current_thread() is threading.main_thread())
-        return real(*args, **kwargs)
+    def work() -> str:
+        return "written"
+
+    def run_in_background(task: Any, *args: Any, **kwargs: Any) -> Any:
+        if task is work:  # Anki has work of its own done there, too
+            asked.append(threading.current_thread() is threading.main_thread())
+        return real(task, *args, **kwargs)
 
     monkeypatch.setattr(anki_mw.taskman, "run_in_background", run_in_background)
     answers: list[Any] = []
-    worker = threading.Thread(target=lambda: answers.append(hooks._alone(lambda: "written")), daemon=True)
+    worker = threading.Thread(target=lambda: answers.append(hooks._alone(work)), daemon=True)
     worker.start()
     wait_for_condition(lambda: answers == ["written"], timeout=5.0)
     assert asked == [True]
@@ -548,3 +552,32 @@ def test_a_copied_region_is_not_the_rules_sound(anki_mw) -> None:
     finally:
         editor.set_note(None)
         parent.close()
+
+
+@pytest.mark.parametrize("rules", [False, True])
+def test_a_save_asks_the_collection_only_when_there_are_rules(anki_mw, monkeypatch, rules: bool) -> None:
+    """Another change may be on its way to the disk just then: the question would wait for it, and Anki too (P7)."""
+    generate_tone(Path(anki_mw.col.media.dir()) / "quiet_save.mp3", 0.5)
+    configure(anki_mw, audio_trigger_rules=[convert(anki_mw, "edit")] if rules else [])
+    note = basic_audio_note(anki_mw, "quiet_save.mp3")
+    editor, parent = open_editor(anki_mw, note)
+    hooks = import_runtime_addon_module(".trigger_hooks")
+    asked: list[str] = []
+    try:
+        wait_for_single_controls(editor, "quiet_save.mp3", timeout=15.0)
+        scalar = anki_mw.col.db.scalar
+
+        def ask(sql: str, *args: Any) -> Any:
+            asked.append(sql)
+            return scalar(sql, *args)
+
+        monkeypatch.setattr(anki_mw.col.db, "scalar", ask)
+        hooks.on_note_changed(note)
+        hooks.on_operation(editor)
+        assert any("from notes" in sql for sql in asked) == rules
+        assert not hooks._changed
+    finally:
+        monkeypatch.undo()
+        editor.set_note(None)
+        parent.close()
+        configure(anki_mw, audio_trigger_rules=[])

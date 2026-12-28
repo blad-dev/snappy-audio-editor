@@ -4,7 +4,10 @@
 
 **Edit, compare and practise audio right in Anki's note editor.**
 
-[![Tests](https://github.com/blad-dev/snappy-audio-editor/actions/workflows/ci.yml/badge.svg?branch=main)](https://github.com/blad-dev/snappy-audio-editor/actions/workflows/ci.yml)
+[![Linux](https://github.com/blad-dev/snappy-audio-editor/actions/workflows/linux.yml/badge.svg?branch=main&event=push)](https://github.com/blad-dev/snappy-audio-editor/actions/workflows/linux.yml)
+[![Windows](https://github.com/blad-dev/snappy-audio-editor/actions/workflows/windows.yml/badge.svg?branch=main&event=push)](https://github.com/blad-dev/snappy-audio-editor/actions/workflows/windows.yml)
+[![Intel Mac](https://github.com/blad-dev/snappy-audio-editor/actions/workflows/mac-intel.yml/badge.svg?branch=main&event=push)](https://github.com/blad-dev/snappy-audio-editor/actions/workflows/mac-intel.yml)
+[![Apple Mac](https://github.com/blad-dev/snappy-audio-editor/actions/workflows/mac-apple.yml/badge.svg?branch=main&event=push)](https://github.com/blad-dev/snappy-audio-editor/actions/workflows/mac-apple.yml)
 [![Anki 25.09+](https://img.shields.io/badge/Anki-25.09%2B-2f6fdb)](https://apps.ankiweb.net)
 ![Linux, Windows, macOS](https://img.shields.io/badge/Linux%20%C2%B7%20Windows%20%C2%B7%20macOS-555)
 [![License: AGPL-3.0](https://img.shields.io/badge/License-AGPL--3.0-3da639)](LICENSE)
@@ -147,7 +150,7 @@ Get your system's engine pack (`snappy-engine-….zip`) from the newest `engine-
 <details>
 <summary>You use Anki Audio Quick Editor</summary>
 
-The first start offers to take over its settings, presets, triggers and undo history, and to turn it off. Later, Settings → Import old settings… does the same. Presets and triggers that use De-reverb, from that add-on's 1.9 test versions, are left out: this add-on does not have that function.
+The first start offers to take over its settings, presets, triggers and undo history, and to turn it off. Later, Settings → Import old settings… does the same. Presets and triggers that use De-reverb, Mouth De-click or Normalize volume, which that add-on got later, are left out: this add-on does not have those functions (Same Loudness does what Normalize volume does).
 </details>
 
 ## Privacy

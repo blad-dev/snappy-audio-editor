@@ -1,0 +1,72 @@
+"""Which scenarios are new, and what ten runs of one say (scripts/repeat_tests.py)."""
+
+from __future__ import annotations
+
+import sys
+from pathlib import Path
+
+sys.path.insert(0, str(Path(__file__).resolve().parents[2] / "scripts"))
+import repeat_tests
+
+DIFF = """diff --git a/tests/e2e/test_a.py b/tests/e2e/test_a.py
+--- a/tests/e2e/test_a.py
++++ b/tests/e2e/test_a.py
+@@ -3 +3,2 @@ def helper():
+-old
++new
++new
+@@ -20,2 +21,0 @@
+-gone
+-gone
+"""
+SOURCE = """def helper():
+    pass
+
+
+@mark
+def test_one():
+    pass
+
+
+def test_two():
+    pass
+"""
+
+
+def test_the_changed_lines_are_those_of_the_new_file():
+    assert repeat_tests.changed_lines(DIFF) == {"tests/e2e/test_a.py": {3, 4, 21}}
+
+
+def test_a_changed_line_belongs_to_its_test_and_so_do_its_decorators():
+    assert repeat_tests.tests_at(SOURCE, {1, 2}) == []
+    assert repeat_tests.tests_at(SOURCE, {5}) == ["test_one"]
+    assert repeat_tests.tests_at(SOURCE, {7, 11}) == ["test_one", "test_two"]
+
+
+def test_an_unknown_commit_has_no_new_tests():
+    assert repeat_tests.changed_since("0" * 40) == []
+
+
+def test_the_verdict_says_always_sometimes_or_not_once():
+    results = [("failed", "a"), ("failed", "a#2"), ("passed", "b[x]"), ("failed", "b[x]#2"), ("passed", "c")]
+    lines, well = repeat_tests.verdict(results, 2)
+    assert lines == [
+        "a: failed always (2 of 2)",
+        "b[x]: failed sometimes (1 of 2)",
+        "c: failed not once (0 of 1, stopped before 2)",
+    ]
+    assert not well
+    assert repeat_tests.verdict([("passed", "a")], 1) == (["a: failed not once (0 of 1)"], True)
+
+
+def test_a_test_that_fails_after_its_end_counts_once():
+    assert repeat_tests.verdict([("passed", "a"), ("failed", "a")], 1)[0] == ["a: failed always (1 of 1)"]
+
+
+def test_a_run_that_died_repeats_the_test_it_died_in(tmp_path, monkeypatch):
+    monkeypatch.setattr(repeat_tests, "OUT", tmp_path)
+    assert repeat_tests.failed() == []
+    (tmp_path / "order.txt").write_text("tests/e2e/a::b\ntests/e2e/a::c\nQt: fatal\n", encoding="utf-8")
+    assert repeat_tests.failed() == ["tests/e2e/a::c"]
+    (tmp_path / "results.txt").write_text("passed\ttests/e2e/a::b\nfailed\ttests/e2e/a::x[1]\n", encoding="utf-8")
+    assert repeat_tests.failed() == ["tests/e2e/a::x[1]"]

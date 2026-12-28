@@ -1,7 +1,8 @@
 name: weekly
 
 # SPEC §8.4, suite #13: mutation tests. A change to the code that no unit test notices fails the run: it needs a test, or
-# its reason in tests/mutation/explained.toml. GitHub runs the schedule on the default branch only.
+# its reason in tests/mutation/explained.toml. And each system once with an engine built anew: the other runs take the
+# one that is there already. GitHub runs the schedule on the default branch only.
 
 on:
   schedule:
@@ -26,6 +27,16 @@ jobs:
     steps:
       - uses: actions/checkout@v7
       - run: python3 scripts/dev.py outdated
+
+  engines:
+    name: every engine built anew
+    runs-on: ubuntu-24.04
+    permissions:
+      actions: write
+    steps:
+      - run: for system in linux windows mac-intel mac-apple; do gh workflow run $system.yml -R "$GITHUB_REPOSITORY" --ref "$GITHUB_REF_NAME" -f what=fresh; done
+        env:
+          GH_TOKEN: ${{ github.token }}
 
   add-on:
     name: mutants (${{ matrix.part }})

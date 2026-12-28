@@ -1,0 +1,51 @@
+name: mac
+
+# All that one Mac does, in one job: Macs are few, so it waits for a machine only once.
+
+on:
+  workflow_call: # mac-intel.yml, mac-apple.yml
+    inputs:
+      os: { type: string, required: true }
+      target: { type: string, required: true }
+      anki: { type: string, required: true }
+      what: { type: string, required: true }
+      new-since: { type: string, default: "", description: "tests changed since this commit run ten times" }
+
+permissions:
+  contents: read
+
+env:
+  PYTHONUTF8: "1"
+
+jobs:
+  mac:
+    name: Anki ${{ inputs.anki }}
+    runs-on: ${{ inputs.os }}
+    timeout-minutes: 200
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          fetch-depth: 0 # which tests are new
+      - uses: ./.github/actions/tools
+        with:
+          anki: ${{ inputs.anki }}
+      - name: Static checks
+        if: ${{ inputs.anki == 'stable' && inputs.what != 'random' }}
+        run: |
+          (cd engine && rustup toolchain install)
+          python scripts/dev.py check --no-rust-build
+      - name: The pages' unit tests
+        if: ${{ !cancelled() && inputs.anki == 'stable' && inputs.what != 'random' }}
+        run: cd ui && node node_modules/vitest/vitest.mjs run
+      - uses: ./.github/actions/engine-mac
+        if: ${{ !cancelled() }} # one run tells all
+        with:
+          target: ${{ inputs.target }}
+          fresh: ${{ inputs.what == 'fresh' }}
+      - uses: ./.github/actions/e2e
+        if: ${{ !cancelled() }}
+        with:
+          target: ${{ inputs.target }}
+          anki: ${{ inputs.anki }}
+          what: ${{ inputs.what }}
+          new-since: ${{ inputs.new-since }}

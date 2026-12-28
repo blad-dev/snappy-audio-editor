@@ -1,0 +1,236 @@
+"""What GitHub does next for a commit: .github/workflows/pipeline.yml asks after each finished run.
+
+Each system tests in a run of its own, and each Mac job too: GitHub restarts jobs only once their whole run has ended.
+- A run that failed only because GitHub had no machine for it is started again. A real failure never is.
+- The full set (every Anki version on every system) starts once the commit's own tests are green, and only what of it
+  has not run yet. A tag v* asks for it, and nightly.yml.
+- All green and a tag: release.yml publishes the files that these runs have built and tested.
+
+It keeps no state: it reads what GitHub knows, so a call too many does no harm."""
+
+from __future__ import annotations
+
+import argparse
+import json
+import os
+import subprocess
+import time
+from dataclasses import dataclass
+from pathlib import Path
+from typing import Any, Protocol
+
+NO_MACHINE = "was not acquired by Runner"
+TRIES = 12
+AFTER = "after"  # the job of each run that calls pipeline.yml, and so is not done yet when it does
+
+
+@dataclass(frozen=True)
+class Part:
+    workflow: str
+    anki: str
+
+    @property
+    def title(self) -> str:
+        """What the workflow's run-name makes of it."""
+        return f"Anki {self.anki}"
+
+    def __str__(self) -> str:
+        return f"{self.workflow} ({self.title})"
+
+
+PUSH = (Part("linux", "all"), Part("windows", "stable"), Part("mac-intel", "stable"), Part("mac-apple", "stable"))
+FULL = PUSH + tuple(Part(system, anki) for system in ("windows", "mac-intel", "mac-apple") for anki in ("25.9", "beta"))
+WORKFLOWS = {part.workflow for part in FULL}
+
+
+class GitHub(Protocol):
+    def runs(self, sha: str) -> list[dict[str, Any]]: ...
+    def jobs(self, run: int) -> list[dict[str, Any]]: ...
+    def annotations(self, job: int) -> list[str]: ...
+    def tags(self, sha: str) -> list[str]: ...
+    def tip(self, branch: str) -> str: ...
+    def released(self, tag: str) -> bool: ...
+    def restart(self, run: int) -> None: ...
+    def start(self, workflow: str, ref: str, **inputs: str) -> None: ...
+
+
+class RealGitHub:
+    def __init__(self, repository: str) -> None:
+        self.base = f"repos/{repository}"
+
+    def ask(self, path: str, *options: str) -> Any:
+        """GitHub fails to answer now and then; asking again does no harm."""
+        for wait in (5, 15, 30, None):
+            found = subprocess.run(
+                ["gh", "api", f"{self.base}/{path}", *options], capture_output=True, text=True, check=False
+            )
+            if found.returncode == 0:
+                return json.loads(found.stdout) if found.stdout.strip() else None
+            if "HTTP 404" in found.stderr:
+                return None
+            if wait is None:
+                raise SystemExit(f"{path}: {found.stderr}")
+            time.sleep(wait)
+
+    def runs(self, sha: str) -> list[dict[str, Any]]:
+        return self.ask(f"actions/runs?head_sha={sha}&per_page=100")["workflow_runs"]
+
+    def jobs(self, run: int) -> list[dict[str, Any]]:
+        return self.ask(f"actions/runs/{run}/jobs?filter=latest&per_page=100")["jobs"]
+
+    def annotations(self, job: int) -> list[str]:
+        return [each["message"] or "" for each in self.ask(f"check-runs/{job}/annotations") or []]
+
+    def tags(self, sha: str) -> list[str]:
+        found = []
+        for ref in self.ask("git/matching-refs/tags/v"):
+            target = ref["object"]
+            if target["type"] == "tag":
+                target = self.ask(f"git/tags/{target['sha']}")["object"]
+            if target["sha"] == sha:
+                found.append(ref["ref"].removeprefix("refs/tags/"))
+        return found
+
+    def tip(self, branch: str) -> str:
+        return self.ask(f"git/ref/heads/{branch}")["object"]["sha"]
+
+    def released(self, tag: str) -> bool:
+        return self.ask(f"releases/tags/{tag}") is not None
+
+    # These change something: asked once, for GitHub may have done it all the same.
+    def restart(self, run: int) -> None:
+        subprocess.run(["gh", "api", "-X", "POST", f"{self.base}/actions/runs/{run}/rerun-failed-jobs"], check=True)
+
+    def start(self, workflow: str, ref: str, **inputs: str) -> None:
+        given = [part for name, value in inputs.items() for part in ("-f", f"inputs[{name}]={value}")]
+        path = f"{self.base}/actions/workflows/{workflow}.yml/dispatches"
+        subprocess.run(["gh", "api", "-X", "POST", path, "-f", f"ref={ref}", *given], check=True)
+
+
+def workflow_of(run: dict[str, Any]) -> str:
+    return Path(run["path"].partition("@")[0]).stem
+
+
+def state(github: GitHub, run: dict[str, Any]) -> str:
+    """green, red, running, ending (only the job that called us is left), cancelled, or no machine."""
+    if run["status"] != "completed":
+        left = [job for job in github.jobs(run["id"]) if job["status"] != "completed"]
+        return "ending" if left and all(job["name"] == AFTER for job in left) else "running"
+    if run["conclusion"] == "success":
+        return "green"
+    bad = [job for job in github.jobs(run["id"]) if job["conclusion"] not in ("success", "skipped", "neutral")]
+    if bad and all(any(NO_MACHINE in text for text in github.annotations(job["id"])) for job in bad):
+        return "no machine"
+    return "cancelled" if run["conclusion"] == "cancelled" else "red"
+
+
+def look(github: GitHub, sha: str) -> tuple[list[tuple[dict[str, Any], str]], list[dict[str, Any]]]:
+    """The test runs of the commit with their states, once none is just ending; and all its runs."""
+    for turn in range(60):
+        time.sleep(3 if turn else 0)
+        everything = github.runs(sha)
+        tests = [(run, state(github, run)) for run in everything if workflow_of(run) in WORKFLOWS]
+        if not any(found == "ending" for _, found in tests):
+            return tests, everything
+    raise SystemExit("a run does not come to its end")
+
+
+def states(tests: list[tuple[dict[str, Any], str]]) -> dict[Part, str]:
+    """Of each part the newest run. One that was cancelled has told nothing."""
+    found = dict.fromkeys(FULL, "missing")
+    for run, how in sorted(tests, key=lambda each: each[0]["id"]):
+        part = Part(workflow_of(run), run["display_title"].removeprefix("Anki "))
+        if part in found and how != "cancelled":
+            found[part] = how
+    return found
+
+
+def missing(found: dict[Part, str]) -> list[Part]:
+    """What to start for the full set: first what each push runs, and the rest only once that is green."""
+    first = [part for part in PUSH if found[part] == "missing"]
+    if first or any(found[part] != "green" for part in PUSH):
+        return first
+    return [part for part in FULL if found[part] == "missing"]
+
+
+def next_steps(github: GitHub, sha: str) -> tuple[list[str], bool]:
+    """Does them; what it did, and whether all is well."""
+    said: list[str] = []
+    well = True
+    tests, everything = look(github, sha)
+    for run, how in tests:
+        if how != "no machine":
+            continue
+        name = f"{workflow_of(run)} ({run['display_title']})"
+        if run["run_attempt"] < TRIES:
+            github.restart(run["id"])
+            said.append(f"{name}: GitHub had no machine, started again (try {run['run_attempt'] + 1})")
+        else:
+            well = False
+            said.append(f"{name}: GitHub had no machine {TRIES} times")
+
+    found = states(tests)
+    tags = github.tags(sha)
+    asked = any(workflow_of(run) == "pipeline" and run["display_title"] == "full set" for run in everything)
+    if not (tags or asked):
+        return said, well
+    said += [f"{part}: {how}" for part, how in found.items()]
+    if start := missing(found):
+        if not tags and github.tip("main") != sha:
+            return [*said, "main has gone on: no full set for this commit"], well
+        for part in start:
+            inputs = {} if part.workflow == "linux" else {"anki": part.anki}
+            github.start(part.workflow, tags[0] if tags else "main", **inputs)
+            said.append(f"{part}: started")
+        _until_listed(github, sha, start)
+    elif tags and all(how == "green" for how in found.values()):
+        if github.released(tags[0]):
+            said.append(f"{tags[0]} is published")
+        elif any(workflow_of(run) == "release" for run in everything):
+            said.append("the release has been started already")
+        else:
+            github.start("release", tags[0])
+            said.append(f"all green: {tags[0]} is being published")
+    return said, well
+
+
+def _until_listed(github: GitHub, sha: str, started: list[Part]) -> None:
+    """GitHub lists a run some seconds after it was asked for; the next call would start it again."""
+    for _ in range(20):
+        titles = {(workflow_of(run), run["display_title"]) for run in github.runs(sha)}
+        if all((part.workflow, part.title) in titles for part in started):
+            return
+        time.sleep(3)
+
+
+def packs(github: GitHub, sha: str) -> list[int]:
+    """The runs whose engines were tested, one for each system; an error if the full set is not green."""
+    tests, _ = look(github, sha)
+    if bad := {part: how for part, how in states(tests).items() if how != "green"}:
+        raise SystemExit("not green: " + ", ".join(f"{part}: {how}" for part, how in bad.items()))
+    green = sorted((run for run, how in tests if how == "green"), key=lambda run: run["id"])
+    newest = {Part(workflow_of(run), run["display_title"].removeprefix("Anki ")): run["id"] for run in green}
+    return [newest[part] for part in PUSH]
+
+
+def main() -> None:
+    parser = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
+    parser.add_argument("what", choices=["next", "packs"])
+    parser.add_argument("sha")
+    args = parser.parse_args()
+    github = RealGitHub(os.environ["GITHUB_REPOSITORY"])
+    if args.what == "packs":
+        print(*packs(github, args.sha))
+        return
+    said, well = next_steps(github, args.sha)
+    text = "\n".join(f"- {line}" for line in said) or "- nothing to do"
+    print(text)
+    if summary := os.environ.get("GITHUB_STEP_SUMMARY"):
+        with Path(summary).open("a", encoding="utf-8") as out:
+            out.write(text + "\n")
+    if not well:
+        raise SystemExit("::error::see above")
+
+
+if __name__ == "__main__":
+    main()

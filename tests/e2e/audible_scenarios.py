@@ -136,10 +136,10 @@ def expect_heard(
 
 
 def stalled(segments: list[dict[str, Any]]) -> bool:
-    """Whether the sound went on after a silence exactly where it had stopped, which is no pause of ours: GitHub's busy
-    Macs do that now and then."""
+    """Whether the sound went on after a gap exactly where it had stopped, which is no pause of ours: GitHub's busy
+    Macs do that now and then. The oracle calls a gap of about 10 ms a transition."""
     return any(
-        gap["kind"] == "silence"
+        gap["kind"] in ("silence", "transition")
         and before["kind"] == after["kind"] == "content"
         and before["source"] == after["source"]
         and abs(after["sourceStartMs"] - before["sourceEndMs"]) <= 30

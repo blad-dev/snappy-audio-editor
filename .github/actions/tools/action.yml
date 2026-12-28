@@ -1,0 +1,37 @@
+name: tools
+description: Python, Node, Anki and the built pages; on Linux also what Qt and Chromium need.
+
+inputs:
+  anki: { default: stable, description: "stable (as in requirements-dev.txt), beta, or a version of aqt on PyPI" }
+
+runs:
+  using: composite
+  steps:
+    - uses: actions/setup-python@v7
+      with:
+        python-version: "3.13"
+        cache: pip
+        cache-dependency-path: requirements-dev.txt
+    - uses: actions/setup-node@v7
+      with:
+        node-version: "22"
+        cache: npm
+        cache-dependency-path: ui/package-lock.json
+    - name: Qt's libraries and a display
+      if: runner.os == 'Linux'
+      shell: bash
+      run: bash .github/xvfb.sh
+    - name: Install Anki and tools
+      shell: bash
+      env:
+        ANKI: ${{ inputs.anki }}
+      run: |
+        python -m pip install -q -r requirements-dev.txt
+        case "$ANKI" in
+          stable) ;; # requirements-dev.txt has it
+          beta) python -m pip install -q --upgrade --pre "aqt[qt6]" ;;
+          *) python -m pip install -q "aqt[qt6]==$ANKI" ;;
+        esac
+        python -m pip list | grep -iE "^(aqt|pyqt6)"
+        npm ci --prefix ui --no-audit --no-fund
+        (cd ui && node build.mjs)

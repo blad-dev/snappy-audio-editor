@@ -166,6 +166,12 @@ def _on_operation(changes: Any, initiator: Any) -> None:
         new_editor.on_operation(changes)
 
 
+def _on_undo(_changes: Any) -> None:
+    from . import new_editor
+
+    new_editor.on_undo()
+
+
 def _on_main_window_did_init() -> None:
     from . import runtime
 
@@ -251,6 +257,7 @@ def _register() -> None:
         (gui_hooks.editor_did_fire_typing_timer, "editor_typing", _on_editor_field_changed, lambda *_: None),
         (gui_hooks.add_cards_did_add_note, "note_added", _on_note_added, lambda *_: None),
         (gui_hooks.operation_did_execute, "operation", _on_operation, lambda *_: None),
+        (gui_hooks.state_did_undo, "undo", _on_undo, lambda *_: None),
         (gui_hooks.browser_did_change_row, "browser_row", _on_browser_did_change_row, lambda *_: None),
         (gui_hooks.previewer_did_init, "previewer", _on_previewer_did_init, lambda *_: None),
         (gui_hooks.browser_menus_did_init, "browser_menus", _on_browser_menus_did_init, lambda *_: None),

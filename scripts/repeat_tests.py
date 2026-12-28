@@ -1,0 +1,126 @@
+"""Scenarios many times in one real Anki (`dev.py test-new`, and `dev.py test-e2e` on GitHub after a failure).
+
+One failure in a long run says little: here a test says whether it fails always, now and then, or did so once. Its page
+writes down meanwhile what happened in it (tests/e2e/event_log.js)."""
+
+from __future__ import annotations
+
+import ast
+import os
+import re
+import subprocess
+from collections import Counter
+from pathlib import Path
+
+ROOT = Path(__file__).resolve().parents[1]
+TESTS = "tests/e2e"
+OUT = ROOT / "e2e-artifacts"
+MOST = 20  # tests at a time: more is no new test, but a change to all
+MINUTES = 15
+
+
+def _git(*args: str) -> str:
+    found = subprocess.run(["git", *args], cwd=ROOT, capture_output=True, text=True, check=False, encoding="utf-8")
+    return found.stdout if found.returncode == 0 else ""
+
+
+def changed_lines(diff: str) -> dict[str, set[int]]:
+    """Of each file the lines, as they are now, that ``git diff -U0`` tells of."""
+    found: dict[str, set[int]] = {}
+    lines: set[int] = set()
+    for line in diff.splitlines():
+        if line.startswith("+++ "):
+            lines = found.setdefault(line.removeprefix("+++ b/"), set())
+        elif hunk := re.match(r"@@ -\S+ \+(\d+)(?:,(\d+))? @@", line):
+            first, count = int(hunk[1]), int(hunk[2] or 1)
+            lines |= set(range(first, first + max(count, 1)))
+    return found
+
+
+def tests_at(source: str, lines: set[int]) -> list[str]:
+    """The tests with one of these lines, their decorators included."""
+    found = []
+    for node in ast.parse(source).body:
+        if isinstance(node, ast.FunctionDef) and node.name.startswith("test_"):
+            first = min([node.lineno, *(each.lineno for each in node.decorator_list)])
+            if lines & set(range(first, (node.end_lineno or node.lineno) + 1)):
+                found.append(node.name)
+    return found
+
+
+def changed_since(commit: str) -> list[str]:
+    if not _git("rev-parse", "--verify", "-q", f"{commit}^{{commit}}"):
+        print(f"{commit} is not known here: a new branch, or its history was rewritten")
+        return []
+    diff = _git("diff", "-U0", "--diff-filter=d", commit, "HEAD", "--", f"{TESTS}/test_*.py")
+    return [
+        f"{name}::{test}"
+        for name, lines in sorted(changed_lines(diff).items())
+        for test in tests_at((ROOT / name).read_text(encoding="utf-8"), lines)
+    ]
+
+
+def _results() -> list[tuple[str, str]]:
+    path = OUT / "results.txt"
+    lines = path.read_text(encoding="utf-8").splitlines() if path.exists() else []
+    return [(how, name) for how, _, name in (line.partition("\t") for line in lines)]
+
+
+def failed() -> list[str]:
+    """The tests that failed in the last run; if it died, the one it died in."""
+    names = list(dict.fromkeys(name for how, name in _results() if how == "failed"))
+    order = OUT / "order.txt"
+    if not names and order.exists():
+        names = [line for line in order.read_text(encoding="utf-8").splitlines() if line.startswith(TESTS)][-1:]
+    return [name for name in names if name.startswith(TESTS)]
+
+
+def verdict(results: list[tuple[str, str]], times: int) -> tuple[list[str], bool]:
+    """A line for each test, and whether none failed."""
+    ran: Counter[str] = Counter()
+    bad: Counter[str] = Counter()
+    seen: set[str] = set()
+    for how, name in results:
+        test = name.partition("#")[0]
+        if name not in seen:
+            ran[test] += 1
+        seen.add(name)
+        bad[test] += how == "failed"
+    lines = []
+    for test, count in ran.items():
+        red = min(bad[test], count)
+        word = "not once" if not red else "always" if red == count else "sometimes"
+        short = "" if count >= times else f", stopped before {times}"
+        lines.append(f"{test}: failed {word} ({red} of {count}{short})")
+    return lines, not any(bad.values())
+
+
+def again(tests: list[str], times: int, python: list[str], env: dict[str, str]) -> bool:
+    """Runs them; True when all passed each time."""
+    if len(tests) > MOST:
+        print(f"{len(tests)} tests: only the first {MOST} are repeated")
+        tests = tests[:MOST]
+    if not tests:
+        return True
+    order = OUT / "order.txt"
+    if order.exists():  # of the run before, for the crash report
+        order.replace(OUT / "order-before.txt")
+    print(f"+ {len(tests)} tests, {times} times each", flush=True)
+    command = [*python, "-m", "pytest", "-q", "-p", "no:cacheprovider", "-rf", "--tb=short", f"--times={times}", *tests]
+    ended = True
+    try:
+        code = subprocess.run(
+            command, cwd=ROOT, env={**env, "SNAPPY_EVENT_LOG": "1"}, timeout=MINUTES * 60, check=False
+        ).returncode
+    except subprocess.TimeoutExpired:
+        code, ended = 0, False  # no fault of the tests: what ran counts
+    lines, well = verdict(_results(), times)
+    if code not in (0, 1):
+        lines.append(f"the run ended with {code}")
+    if not ended:
+        lines.append(f"stopped after {MINUTES} minutes")
+    print("\n".join(["", "=== again and again ===", *lines]), flush=True)
+    if "GITHUB_ACTIONS" in os.environ:
+        for line in lines:
+            print(f"::notice title=Repeated::{line}")
+    return well and code in (0, 1)

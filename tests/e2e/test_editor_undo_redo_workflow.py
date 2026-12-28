@@ -225,7 +225,8 @@ def test_history_resets_when_the_field_gets_other_audio_outside_the_toolbar(anki
         click_and_wait_for_new_file(editor, note, media_dir, "faster", source.name)
         wait_for_status(editor, "Increased speed to x1.5.")
 
-        editor.note.fields[0] = f"Typed [sound:{other.name}]"  # as Anki stores what the user typed
+        type_into_field(editor, f"Typed [sound:{other.name}]")
+        wait_for_condition(lambda: other.name in note.fields[0], timeout=8.0, message="Anki did not store the typing")
         generated = click_and_wait_for_new_file(editor, note, media_dir, "faster", other.name)
         wait_for_status(editor, "Increased speed to x1.5.")
         assert generated.startswith("editor_reset_other__aqe_")
