@@ -453,9 +453,10 @@ class SplitMenus implements Menus {
   showSounds = showSounds;
 
   // The page stops decoding where a file's sound changes or is damaged (SPEC C59), the engine does not: its graph goes
-  // on. The clip's length would not do, for some files only let one guess it.
+  // on. The clip's length would not do, for some files only let one guess it. An edited clip plays before its graph is
+  // there: until then the field has the one of the clip before.
   async seekable(url: string, field: FieldControls): Promise<Sound | null> {
-    const { track } = field;
+    const track = field.track?.filename === field.filename ? field.track : null;
     const sound = await seekableCopy(url);
     const missing = sound && track ? track.times_ms[track.times_ms.length - 1] - sound.lengthMs : 0;
     if (missing > MISSING_MS && field.track === track && field.status.dataset.kind !== "processing") {

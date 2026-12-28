@@ -921,6 +921,17 @@ describe("Playback (F-PLY-01..03, F-TB-06)", () => {
       }
     });
 
+    it("does not say so of an edited clip, shorter than the one before, whose graph is still to come", async () => {
+      await graph("a.ogg", 4000, 3990);
+      await copied();
+      const text = "Deleted selection 1000-3000 ms.";
+      button(0, "faster").click();
+      runtime.receive({ type: "field", note: "n1", ord: 0, file: 0, filename: "a__aqe_1.ogg", html: "[sound:a__aqe_1.ogg]", text });
+      expect(field.copy?.filename).toBe("a__aqe_1.ogg"); // it plays at once, from its copy
+      await copied();
+      expect(field.status.textContent).toBe(text);
+    });
+
     it("does not say so over what is running", async () => {
       await graph("a.mp3", 4000, 3990);
       select(500, 900);
