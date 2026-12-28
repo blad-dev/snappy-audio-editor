@@ -13,7 +13,9 @@ from math import sqrt
 from pathlib import Path
 
 from tests.e2e.audible_capture import finish_audible_capture, install_audible_capture
-from tests.e2e.helpers import run_js, wait_for_js_condition
+from tests.e2e.conftest import ffmpeg_tool
+from tests.e2e.editor_helpers import button_selector
+from tests.e2e.helpers import run_js, trusted_pointer_to_selector, wait_for_js_condition
 
 PER_MS = 48
 RATE = PER_MS * 1000
@@ -46,13 +48,29 @@ def _vorbis_length(file: Path) -> int | None:
         return None
     last, rate = data.rindex(b"OggS"), int.from_bytes(data[40:44], "little")
     if data.count(b"OggS") > 3:  # FFmpeg lets such a file start a little after 0, and knows it when it reads it
-        command = ["ffmpeg", "-v", "error", "-i", str(file), "-f", "s16le", "-ac", "1", "-"]
-        return round(len(subprocess.run(command, capture_output=True, check=True).stdout) / 2 * RATE / rate)
+        command = [
+            str(ffmpeg_tool("ffmpeg")),
+            "-v",
+            "error",
+            "-i",
+            str(file),
+            "-ac",
+            "1",
+            "-bitexact",
+            "-f",
+            "wav",
+            "-",
+        ]
+        wav = subprocess.run(command, capture_output=True, check=True).stdout
+        return round((len(wav) - wav.index(b"data") - 8) / 2 * RATE / rate)
     return round(int.from_bytes(data[last + 6 : last + 14], "little") * RATE / rate)
 
 
 def recorded(editor, play: Callable[[], object], ended: Callable[[], object], ms: int) -> list[float]:
     """What the field sends out from ``play`` until a moment after ``ended``, at most ``ms`` of it."""
+    # The page makes its <audio> when the pointer reaches the toolbar. Where a display puts the pointer is chance.
+    trusted_pointer_to_selector(editor.web, button_selector("play"), click=False)
+    wait_for_js_condition(editor.web, "!!document.querySelector('.sae-controls audio')", bool, timeout=5.0)
     install_audible_capture(editor, max_duration_ms=ms, sample_rate=RATE)
     play()
     ended()

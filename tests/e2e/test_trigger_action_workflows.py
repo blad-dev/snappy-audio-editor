@@ -335,6 +335,7 @@ def test_a_rule_for_edits_leaves_what_the_toolbar_made_in_the_add_window(anki_mw
     media = Path(anki_mw.col.media.dir())
     source = media / "trigger-adding.wav"
     generate_tone(source, 0.5)
+    before = set(media.iterdir())
     faster = rule(anki_mw, "e2e-faster", "edit", operation="faster", parameters={"speed_step": 1.5})
     configure(anki_mw, audio_trigger_rules=[faster])
     made: list[str] = []
@@ -349,7 +350,7 @@ def test_a_rule_for_edits_leaves_what_the_toolbar_made_in_the_add_window(anki_mw
         message="the rule does not know the sound",
     )
     assert sound_filename(anki_mw.col.get_note(note_id)["Front"]) == made[0]
-    assert len(list(media.glob("trigger-adding_*"))) == 1, "the rule made a file"
+    assert {file.name for file in set(media.iterdir()) - before} == {made[0]}, "the rule made a file"
 
 
 CONVERT_MENU = '.sae-controls[data-sae-ord="0"] [data-sae-menu="convert"]'

@@ -449,6 +449,20 @@ def _fail_on_unexpected_error_channels(request):
     )
 
 
+class SilentPlayer:
+    """In place of Anki's own: every sound is over at once. Without mpv and mplayer, as on GitHub's machines, Anki asks
+    for one in a dialog, and since the tests refuse that, the sound would play for ever in all that follow."""
+
+    def rank_for_tag(self, _tag) -> int:
+        return 999
+
+    def play(self, _tag, on_done) -> None:
+        on_done()
+
+    def stop(self) -> None:
+        pass
+
+
 @pytest.fixture(autouse=True)
 def _guard_unfaked_native_playback(monkeypatch, request):
     """Editor playback is HTML <audio> (F-PLY-01, F-PLY-06): the add-on never drives Anki's native player.
@@ -463,6 +477,7 @@ def _guard_unfaked_native_playback(monkeypatch, request):
     """
     from aqt.sound import av_player
 
+    monkeypatch.setattr(av_player, "players", [SilentPlayer()])
     marker = request.node.get_closest_marker("allow_native_playback")
     reviewer = marker is not None and bool(marker.kwargs.get("reviewer"))
     stops = marker is not None and bool(marker.kwargs.get("stops"))
