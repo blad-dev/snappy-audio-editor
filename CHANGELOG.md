@@ -2,6 +2,10 @@
 
 What is new for you in each version. The newest one is on top.
 
+## Next version
+
+- Drag a zoomed graph sideways with the right mouse button. With Shift, the right button moves the selected part instead, at the same length.
+
 ## 1.0.0 beta 1 (December 2026)
 
 This is a beta: everything is there and tested by programs, but few people have used it so far. If something goes wrong or could be better, please [tell us](https://github.com/blad-dev/snappy-audio-editor/issues).

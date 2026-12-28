@@ -357,6 +357,7 @@
  "Remove again": "Убрать",
  "Remove this attempt: its file goes to the trash of Anki's media": "Удалить эту попытку: файл попадёт в корзину медиафайлов Anki",
  "Right-click the selected region for a menu of what you can do with it.": "Щёлкните выделенную область правой кнопкой мыши, чтобы открыть меню доступных действий.",
+ "When the graph is zoomed in, drag it sideways with the right mouse button, or turn the wheel with Shift. With Shift, the right button moves the selected region instead.": "Увеличенный график можно перетаскивать в стороны правой кнопкой мыши или прокручивать колесом с Shift. С Shift правая кнопка вместо этого двигает выделенную область.",
  "Raw": "Без сглаживания",
  "Record": "Записать",
  "Record / Play yours": "Запись / Моя запись",

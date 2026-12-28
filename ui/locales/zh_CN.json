@@ -357,6 +357,7 @@
  "Remove again": "撤销复制",
  "Remove this attempt: its file goes to the trash of Anki's media": "移除此次尝试：文件将移至 Anki 的媒体回收站",
  "Right-click the selected region for a menu of what you can do with it.": "右键单击所选区域可打开操作菜单。",
+ "When the graph is zoomed in, drag it sideways with the right mouse button, or turn the wheel with Shift. With Shift, the right button moves the selected region instead.": "图表放大后，可以用鼠标右键左右拖动，或按住 Shift 滚动滚轮。按住 Shift 时，右键拖动的是所选区域。",
  "Raw": "原始",
  "Record": "录制",
  "Record / Play yours": "录制和播放自己的录音",

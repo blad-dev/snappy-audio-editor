@@ -357,6 +357,7 @@
  "Remove again": "取り消して削除",
  "Remove this attempt: its file goes to the trash of Anki's media": "この録音を削除：ファイルは Anki のメディアのゴミ箱に移動します",
  "Right-click the selected region for a menu of what you can do with it.": "選択範囲を右クリックすると、できることのメニューが開きます。",
+ "When the graph is zoomed in, drag it sideways with the right mouse button, or turn the wheel with Shift. With Shift, the right button moves the selected region instead.": "グラフを拡大しているときは、マウスの右ボタンで横にドラッグするか、Shift を押しながらホイールを回して動かせます。Shift を押しながら右ボタンでドラッグすると、代わりに選択範囲が動きます。",
  "Raw": "生",
  "Record": "録音",
  "Record / Play yours": "録音 / 自分の録音を再生",
