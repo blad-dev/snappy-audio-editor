@@ -274,8 +274,9 @@ def analysis_source(fs: FieldSession) -> Path:
     return media_dir() / fs.current_filename
 
 
-def send_error(editor: Any, token: str, ord_: int, text: str, code: str) -> None:
-    if (session := SESSIONS.get(editor)) is not None:
+def send_error(editor: Any, token: str, ord_: int, text: str, code: str, *, edit: bool = True) -> None:
+    """``edit``: whether Add, waiting for an edit, stops waiting at it (SPEC C65)."""
+    if edit and (session := SESSIONS.get(editor)) is not None:
         session.failed = True
     send(editor, {"type": "status", "note": token, "ord": ord_, "kind": "error", "text": text, "code": code})
 

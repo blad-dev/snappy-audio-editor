@@ -70,11 +70,15 @@ def analyze(editor: Any, session: EditorSession, fs: FieldSession, requested: ob
     def done(editor: Any | None, error: dict[str, Any] | None) -> None:
         if editor is None or error is None or error.get("code") == CANCELLED:
             return
-        message = str(error.get("message") or GRAPH_FAILED)
-        send_error(editor, session.token, fs.ord, message, str(error.get("code") or AQE_GRAPH_ANALYSIS_FAILED))
+        graph_failed(editor, session, fs.ord, error)
 
     settings = graph_settings(config, requested)
     _request_series(editor, session, f"graph:{fs.ord}", analysis_source(fs), settings, (event, GRAPH_FIELDS), done)
+
+
+def graph_failed(editor: Any, session: EditorSession, ord_: int, error: dict[str, Any]) -> None:
+    text, code = str(error.get("message") or GRAPH_FAILED), str(error.get("code") or AQE_GRAPH_ANALYSIS_FAILED)
+    send_error(editor, session.token, ord_, text, code, edit=False)
 
 
 def _request_series(
@@ -212,7 +216,7 @@ def drop_recording(editor: Any, session: EditorSession, ord_: int) -> None:
 def _drop_take(editor: Any, session: EditorSession, take: Take, error: str) -> None:
     session.take = None
     take.recording.cancel()
-    send_error(editor, session.token, take.ord, error, AQE_RECORDING_FAILED)
+    send_error(editor, session.token, take.ord, error, AQE_RECORDING_FAILED, edit=False)
 
 
 def _analyze_take(editor: Any, session: EditorSession, take: Take, why: str) -> None:
@@ -232,7 +236,7 @@ def _analyze_take(editor: Any, session: EditorSession, take: Take, why: str) -> 
             # What was said stays, to be heard, without a line.
             none: dict[str, Any] = {"pitch_min_hz": None, "pitch_max_hz": None, "times_ms": [], "pitch_hz": []}
             send(editor, cast("TakeEvent", {**event, "duration_ms": length, **none}))
-            send_error(editor, session.token, take.ord, text, AQE_RECORDING_FAILED)
+            send_error(editor, session.token, take.ord, text, AQE_RECORDING_FAILED, edit=False)
         session.take = None
         session.takes.setdefault(take.ord, {})[path.name] = path
         if not session.recorded:  # closing the window leaves the note as well, and no hook of Anki's tells

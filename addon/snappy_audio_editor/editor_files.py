@@ -114,7 +114,8 @@ def share(editor: Any, session: EditorSession, fs: FieldSession, path: Path, tar
         except Exception as exc:  # the upload's failure is the user's status, whatever it was
             log.info("share failed: %s", exc)
             if current:
-                send_error(editor, session.token, fs.ord, tr("Share failed: {0}", exc), AQE_SHARE_FAILED)
+                text = tr("Share failed: {0}", exc)
+                send_error(editor, session.token, fs.ord, text, AQE_SHARE_FAILED, edit=False)
             return
         from aqt.qt import QApplication
 

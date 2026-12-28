@@ -458,14 +458,14 @@ class PersistentUndo:
         self._submit(lambda: self._settle(target))
 
     def _ask(self, read: Callable[[], list[Row] | None], done: Callable[[list[Row] | None], None]) -> None:
-        def run() -> None:
-            rows: list[Row] | None = None
-            try:
-                rows = read()
-            finally:  # the editor waits for an answer, also when the database fails
-                self._post(lambda: done(rows))
+        rows: list[Row] | None = None
 
-        self._submit(run)
+        def run() -> None:
+            nonlocal rows
+            rows = read()
+
+        # The editor waits for an answer, also when the database fails; one, also when it is asked again.
+        self._submit(run, lambda: self._post(lambda: done(rows)))
 
     def mark(self, ids: list[int], *, undone: bool) -> None:
         at_ms = int(time.time() * 1000) if undone else None
@@ -494,17 +494,25 @@ class PersistentUndo:
             self._thread.join()
             self._thread = None
 
-    def _submit(self, work: Callable[[], None]) -> None:
+    def _submit(self, work: Callable[[], None], then: Callable[[], None] = lambda: None) -> None:
+        """``work`` on the thread, and once it has ended or failed, ``then``."""
+
+        def whole() -> None:
+            try:
+                self._do(work)
+            finally:
+                then()
+
         if self._thread is None:
             self._thread = threading.Thread(target=self._run, name="snappy-persistent-undo", daemon=True)
             self._thread.start()
-        self._queue.put(work)
+        self._queue.put(whole)
 
     def _run(self) -> None:
         try:
             while (work := self._queue.get()) is not None:
                 try:
-                    self._do(work)
+                    work()
                 except Exception:
                     log.exception("persistent undo failed")
         finally:

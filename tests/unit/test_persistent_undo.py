@@ -755,6 +755,30 @@ def test_a_damaged_journal_is_put_aside_for_a_new_one(service: Service, media: P
     assert path.with_suffix(".damaged").read_bytes().startswith(b"this is no database")
 
 
+def test_a_question_that_finds_the_journal_damaged_is_answered_once(
+    service: Service, media: Path, tmp_path: Path
+) -> None:
+    """The user read that Undo is not supported here, and after it that there is nothing to undo."""
+    path = tmp_path / "addon" / "user_files" / "persistent_undo.sqlite3"
+    path.parent.mkdir(parents=True, exist_ok=True)
+    path.write_bytes(b"this is no database" * 100)
+    answers: list[object] = []
+    service.undo.chain(Target(media, 7, 0, _html("c.mp3")), 100, answers.append)
+    service.run()
+    assert answers == [[]]
+
+
+def test_a_question_that_fails_is_answered_too(service: Service, media: Path, monkeypatch) -> None:
+    def fail(*_: object) -> None:
+        raise OSError("no disk")
+
+    monkeypatch.setattr(service.undo, "_chain", fail)
+    answers: list[object] = []
+    service.undo.chain(Target(media, 7, 0, _html("c.mp3")), 100, answers.append)
+    service.run()
+    assert answers == [None]
+
+
 def test_a_journal_damaged_inside_is_put_aside_too(service: Service, media: Path, tmp_path: Path) -> None:
     """It opens well then, and each reading and writing fails."""
     _three_edits(service, media)

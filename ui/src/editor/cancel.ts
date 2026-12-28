@@ -31,8 +31,10 @@ function put(host: MenuHost, field: FieldControls, step: { at: HistoryDirection;
 export function cancelSelection(host: MenuHost, field: FieldControls): boolean {
   const range = host.partial(field);
   if (!range || host.busy) return false;
+  const resume = host.suspend(field); // what plays now ends where the selection did
   host.moved(field, { selection: null }, false);
   host.mark(field).selection = { startMs: 0, endMs: field.track!.duration_ms };
+  if (resume) host.resume(field);
   put(host, field, { at: "undo", range });
   return true;
 }

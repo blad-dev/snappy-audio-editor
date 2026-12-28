@@ -139,3 +139,15 @@ def test_nothing_is_added_when(window: Window, slow_edits, why: str) -> None:
     assert window.added == 0
     window.add()
     assert "[sound:add_waits.wav]" in window.wait_for_note()
+
+
+def test_what_goes_wrong_beside_the_edit_does_not_hold_the_note_back(window: Window) -> None:
+    """A graph that fails meanwhile is no reason: the edit the user waits for succeeds."""
+    graph = import_runtime_addon_module(".editor_graph")
+    window.edit()
+    window.add()
+    a_moment(0.2)
+    editor = import_runtime_addon_module(".new_editor").of(window.editor) if window.new else window.editor
+    session = import_runtime_addon_module(".editor_session").session_of(editor)
+    graph.graph_failed(editor, session, 1, {"message": "No graph."})
+    assert "__aqe_" in window.wait_for_note()

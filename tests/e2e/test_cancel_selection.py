@@ -10,11 +10,11 @@ import pytest
 from PyQt6.QtCore import Qt
 from PyQt6.QtTest import QTest
 
-from tests.e2e.cursor_helpers import is_range, real_clip, shift_drag, wait_for_graph
+from tests.e2e.cursor_helpers import audio_ms_js, is_range, real_clip, shift_drag, wait_for_graph
 from tests.e2e.editor_helpers import activate, button_selector, wait_for_single_controls
 from tests.e2e.graph_helpers import click_graph_and_wait
 from tests.e2e.helpers import run_js, wait_for_condition, wait_for_js_condition
-from tests.e2e.playback_helpers import configure, trusted_click
+from tests.e2e.playback_helpers import configure, set_repeat, trusted_click
 from tests.e2e.test_new_editor_workflow import FIELDS, a_moment, focused, put_in
 
 NEW = pytest.param("new", marks=pytest.mark.skipif(not hasattr(aqt.addcards, "NewAddCards"), reason="no such"))
@@ -69,6 +69,19 @@ def test_the_x_cancels_it_and_undo_brings_it_back(window) -> None:
     is_part(editor)
     trusted_click(editor, button_selector("redo"))
     is_whole(editor)
+
+
+@pytest.mark.parametrize("repeat", [False, True])
+def test_a_clip_that_plays_is_heard_to_its_end(window, repeat: bool) -> None:
+    """A part plays from a copy that ends where the part does: with the selection gone it ended there all the same."""
+    editor = window.editor
+    set_repeat(editor, repeat)
+    trusted_click(editor, ".sae-selection-toolbar [data-sae-command=play]")
+    duration = wait_for_graph(editor, lambda state: True)["durationMs"] / 1000
+    wait_for_js_condition(editor.web, audio_ms_js(), lambda ms: ms > duration * 400)
+    trusted_click(editor, CROSS)
+    # In one go: with Repeat it began again from the start, which takes three times as long.
+    wait_for_js_condition(editor.web, audio_ms_js(), lambda ms: ms > duration * 850, timeout=duration * 0.45 + 1)
 
 
 def test_escape_cancels_it_once_and_closes_the_window_as_ever(window, monkeypatch) -> None:

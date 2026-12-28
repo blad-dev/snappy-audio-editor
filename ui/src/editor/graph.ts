@@ -873,7 +873,7 @@ export class FieldGraph {
   /** The right button drags the zoomed view, and with Shift the selection at its length (SPEC C66). Without a movement
    * it is a click, whose menu opens at the release: a drag begins with the same press. */
   private rightGesture(first: PointerEvent): void {
-    const { view, selection } = this;
+    const { view, selection, track } = this;
     const moved = first.shiftKey && this.host.partial(this.field) ? selection : null;
     if (!moved && !canPan(view)) return;
     const perPx = spanOf(view) / (this.plotBox().width || 1);
@@ -889,6 +889,7 @@ export class FieldGraph {
     this.drag(
       {
         move: (event) => {
+          if (this.track !== track) return; // an edit's graph has come: the drag was on the one before
           if (!dragged && Math.abs(event.clientX - first.clientX) < DRAG_THRESHOLD_PX) return;
           if (!dragged && moved) resume = this.host.suspend(this.field);
           dragged = true;
@@ -905,14 +906,15 @@ export class FieldGraph {
           if (!dragged || !moved) return;
           this.setDraft(null);
           const range = rangeAt(event);
-          this.commit(range, clampToRange(this.anchorMs + range.startMs - moved.startMs, range), resume);
+          if (this.track === track) this.commit(range, clampToRange(this.anchorMs + range.startMs - moved.startMs, range), resume);
+          else if (resume) this.host.resume(this.field);
         },
         cancel: () => {
           this.plot.classList.remove("sae-grabbed");
           this.menu = dragged && this.menu === "waits" ? "dropped" : null;
           if (!dragged) return;
           if (moved) this.setDraft(null);
-          else this.setView(view);
+          else if (this.track === track) this.setView(view);
           if (resume) this.host.resume(this.field);
         },
       },

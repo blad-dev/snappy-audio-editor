@@ -844,9 +844,16 @@ describe("the graph's zoom", () => {
         const runtime = await selected();
         const { fields } = runtime as unknown as { fields: Map<number, FieldControls> };
         control('.sae-selection-toolbar [data-sae-command="play"]').click();
-        expect(fields.get(0)!.windowEnd).toBe(3000);
+        const field = fields.get(0)!;
+        expect(field.windowEnd).toBe(3000);
+        // A part plays from a copy that ends where it does.
+        const sound = { url: "part", endMs: 3000, upTo: (end: number) => Object.assign(sound, end < Infinity ? { url: "part", endMs: end } : { url: "whole", endMs: end }).url };
+        field.copy = { filename: "a.wav", made: null, sound } as unknown as FieldControls["copy"];
+        field.audio!.src = "part";
+        field.sourceEnd = 3000;
         id("cancel-selection").click();
-        expect(fields.get(0)!.windowEnd).toBe(Infinity);
+        expect(field).toMatchObject({ windowEnd: Infinity, sourceEnd: Infinity, state: "playing", held: false });
+        expect(field.audio!.getAttribute("src")).toBe("whole");
       });
     });
 
@@ -921,6 +928,23 @@ describe("the graph's zoom", () => {
         pointer("pointerup", 2, shift);
         expect(state().selection).toEqual({ startMs: 3000, endMs: 4000 });
         expect(menu()).toBeNull();
+      });
+
+      it("ends when the graph of another file arrives, whose view and selection stay as they come", async () => {
+        const runtime = await drawn();
+        for (const [name, init] of [["b.wav", right], ["c.wav", shift]] as const) {
+          runtime.receive(track("a.wav", { duration_ms: 4000 }));
+          select(0.25, 0.5);
+          api().setViewport(0, 500, 3500);
+          pointer("pointerdown", 0.3, init);
+          pointer("pointermove", 0.4, init);
+          runtime.receive({ type: "field", note: "n1", ord: 0, file: 0, filename: name } as never);
+          runtime.receive(track(name, { duration_ms: 1000 }));
+          const { selection } = state();
+          pointer("pointermove", 0.6, init);
+          pointer("pointerup", 0.6, init);
+          expect([view(), state().selection, state().draft]).toEqual([[0, 1000], selection, null]);
+        }
       });
 
       it("ends with Escape as it began", async () => {
