@@ -434,7 +434,12 @@ Older engine versions are deleted after a new one passes `health`.
 | Systems | ubuntu-24.04, windows-latest, macos-15 (arm64; GitHub no longer has macos-14), macos-15-intel (x86_64) |
 | Anki versions (§8.4 #14) | 25.09 (the minimum), latest stable, latest beta; installed with pip as `aqt[qt6]` |
 
-The full matrix runs nightly (`nightly.yml`) and before a release (`release.yml`). Pushes run Linux on all Anki versions, plus the other systems on latest stable.
+Pushes run Linux on all Anki versions, plus the other systems on latest stable. The full matrix runs at night (`nightly.yml`) and before a release, once the push's own runs are green, and only what of it that commit has not run yet.
+
+- **One run for each system** (`linux.yml`, `windows.yml`, `mac-intel.yml`, `mac-apple.yml`), and one for each Mac job: none waits for another. After each run, `pipeline.yml` (`scripts/pipeline.py`) does what comes next: it starts a run again that got no machine from GitHub (never one that really failed), starts the full matrix, or the release.
+- **The engine is built once** for the same sources (`.github/engine-key.sh`) and kept only when its tests passed; `weekly.yml` builds each one anew.
+- **A release tests nothing again:** `release.yml` publishes the engines that the green runs of the tagged commit have built.
+- **Scenarios that are new or changed** run ten times on Linux and on the Intel Mac (`dev.py test-new`). One that fails runs ten times more in the same job, with a log of the page's events; the job stays red, but says whether it fails always, sometimes, or did so once.
 
 ### 8.3 Differential testing against the original
 
@@ -585,7 +590,7 @@ contracts/             JSON Schemas and code generators
 tests/                 unit/, e2e/ (real Anki), perf/, corpus/, diff/, upgrade/
 scripts/dev.py         the one task runner: setup, build, check, test-e2e, perf, diff, fuzz, acceptance-status, pack-engine, pack-addon
 docs/spec/             this specification
-.github/workflows/     ci.yml (push), nightly.yml, weekly.yml, release.yml
+.github/workflows/     linux.yml, windows.yml, mac-*.yml (push), pipeline.yml (what comes next), nightly.yml, weekly.yml, release.yml
 ```
 
 - **Local Anki for e2e:** `.venv-tests/venv`, with Anki 26.11 and Qt 6.11. CI installs each Anki version with pip.

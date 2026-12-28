@@ -1,0 +1,200 @@
+name: engine-windows
+
+# The Windows engine (SPEC M9): the one that was built from the same sources (.github/engine-key.sh) and passed its
+# tests, or a new one: each library in a job of its own, then the engine with them.
+
+on:
+  workflow_call: # windows.yml
+    inputs:
+      fresh: { type: boolean, default: false }
+
+permissions:
+  contents: read
+
+env:
+  PYTHONUTF8: "1"
+
+jobs:
+  find:
+    runs-on: ubuntu-24.04
+    outputs:
+      key: ${{ steps.key.outputs.key }}
+      found: ${{ steps.engine.outputs.cache-hit }}
+    steps:
+      - uses: actions/checkout@v7
+      - id: key
+        run: bash .github/engine-key.sh x86_64-win32 .github/workflows/engine-windows.yml
+      - uses: actions/cache/restore@v6
+        id: engine
+        if: ${{ !inputs.fresh }}
+        with:
+          path: |
+            dist/*.zip
+            engine/target/release/snappy-engine.exe
+            engine/third_party/build/x86_64-windows/prefix/bin/*.exe
+            engine/third_party/build/x86_64-windows/*/lib/*.dll
+          key: ${{ steps.key.outputs.key }}
+          enableCrossOsArchive: true
+          lookup-only: true
+
+  libraries:
+    needs: find
+    if: needs.find.outputs.found != 'true'
+    name: ${{ matrix.library }}
+    runs-on: windows-latest
+    timeout-minutes: 90
+    strategy:
+      fail-fast: false
+      matrix:
+        library: [ffmpeg, praat, litert, sherpa]
+    steps:
+      - run: git config --global core.autocrlf false
+      - uses: actions/checkout@v7
+      - name: Cache
+        id: cache
+        if: ${{ !inputs.fresh }}
+        uses: actions/cache@v6
+        with:
+          path: |
+            engine/third_party/build/x86_64-windows
+            !engine/third_party/build/x86_64-windows/cmake
+          key: windows-${{ matrix.library }}-${{ hashFiles('engine/third_party/sources.lock', 'engine/third_party/common.sh', 'engine/third_party/windows/common.sh', format('engine/third_party/windows/{0}.sh', matrix.library), format('engine/third_party/{0}/*', matrix.library)) }}
+      - name: MSVC's environment
+        shell: pwsh
+        run: |
+          $vs = & "${env:ProgramFiles(x86)}\Microsoft Visual Studio\Installer\vswhere.exe" -latest -property installationPath
+          cmd /c "`"$vs\VC\Auxiliary\Build\vcvars64.bat`" >nul && set" |
+            Where-Object { $_ -match '^(PATH|INCLUDE|LIB|LIBPATH|VCToolsInstallDir)=' } |
+            Out-File -Append -Encoding utf8 $env:GITHUB_ENV
+      - uses: msys2/setup-msys2@v2
+        with:
+          msystem: MINGW64
+          path-type: inherit
+          update: false
+          install: >-
+            make diffutils tar xz bzip2 curl git
+            mingw-w64-x86_64-nasm mingw-w64-x86_64-pkgconf mingw-w64-x86_64-cmake mingw-w64-x86_64-ninja
+      - name: Build
+        if: steps.cache.outputs.cache-hit != 'true'
+        shell: msys2 {0}
+        run: bash engine/third_party/windows/${{ matrix.library }}.sh
+      - name: Of the sources, keep the license texts for the pack
+        if: steps.cache.outputs.cache-hit != 'true'
+        shell: msys2 {0}
+        run: |
+          cd engine/third_party/build/x86_64-windows; mkdir -p src
+          find src -type f ! -iname 'LICEN[SC]E*' ! -iname 'COPYING*' \
+            ! -iname 'NOTICE*' ! -iname 'UNLICENSE*' -delete
+      - name: What failed
+        if: failure()
+        shell: msys2 {0}
+        run: find engine/third_party/build/x86_64-windows -name '*.log' -exec grep -nE 'error|Error|FAILED' {} + | grep -v 'cmTC_' | cut -c1-300 | head -n 150
+      - uses: actions/upload-artifact@v7
+        with:
+          name: windows-${{ matrix.library }}
+          path: |
+            engine/third_party/build/x86_64-windows
+            !engine/third_party/build/x86_64-windows/cmake
+
+  engine:
+    needs: [find, libraries]
+    if: ${{ !cancelled() && needs.find.result == 'success' && (needs.find.outputs.found == 'true' || needs.libraries.result == 'success') }}
+    runs-on: windows-latest
+    steps:
+      - run: git config --global core.autocrlf false
+      - uses: actions/checkout@v7
+      - uses: actions/cache/restore@v6
+        if: needs.find.outputs.found == 'true'
+        with:
+          path: |
+            dist/*.zip
+            engine/target/release/snappy-engine.exe
+            engine/third_party/build/x86_64-windows/prefix/bin/*.exe
+            engine/third_party/build/x86_64-windows/*/lib/*.dll
+          key: ${{ needs.find.outputs.key }}
+          enableCrossOsArchive: true
+          fail-on-cache-miss: true
+      - uses: actions/download-artifact@v8
+        if: needs.find.outputs.found != 'true'
+        with:
+          pattern: windows-*
+          merge-multiple: true
+          path: engine/third_party/build/x86_64-windows
+      - uses: actions/setup-python@v7
+        if: needs.find.outputs.found != 'true'
+        with:
+          python-version: "3.13"
+      - name: Build
+        if: needs.find.outputs.found != 'true'
+        shell: bash
+        working-directory: engine
+        run: |
+          rustup toolchain install
+          cargo build --release --locked -p snappy-engine
+          ls -l target/release/*.exe third_party/build/x86_64-windows/*/lib
+          cd .. && python scripts/dev.py pack-engine
+      - uses: actions/upload-artifact@v7
+        with:
+          name: engine-pack-x86_64-win32
+          path: dist/*.zip
+          compression-level: 0
+          if-no-files-found: error
+      - uses: actions/upload-artifact@v7
+        with:
+          name: engine-x86_64-win32
+          path: |
+            engine/target/release/snappy-engine.exe
+            engine/third_party/build/x86_64-windows/prefix/bin/*.exe
+            engine/third_party/build/x86_64-windows/*/lib/*.dll
+          if-no-files-found: error
+      - name: P9 and P11 of the release build (30 MB idle, ready in 30 ms)
+        if: needs.find.outputs.found != 'true'
+        shell: pwsh
+        working-directory: engine
+        run: |
+          $build = "$env:GITHUB_WORKSPACE/engine/third_party/build/x86_64-windows"
+          $env:PATH = "$build/litert/lib;$build/sherpa/lib;$env:PATH"
+          $start = [System.Diagnostics.ProcessStartInfo]::new("$PWD/target/release/snappy-engine.exe")
+          $start.RedirectStandardInput = $start.RedirectStandardOutput = $true
+          $times = @(); $most = 0
+          foreach ($i in 1..5) {
+            $clock = [System.Diagnostics.Stopwatch]::StartNew()
+            $engine = [System.Diagnostics.Process]::Start($start)
+            $null = $engine.StandardOutput.ReadLine()
+            $ready = $clock.ElapsedMilliseconds
+            Start-Sleep 1
+            $engine.Refresh()
+            "ready after $ready ms; working set {0:n1} MB, private {1:n1} MB" -f ($engine.WorkingSet64 / 1MB), ($engine.PrivateMemorySize64 / 1MB)
+            $times += $ready
+            $most = [Math]::Max($most, [Math]::Max($engine.WorkingSet64, $engine.PrivateMemorySize64) / 1MB)
+            $engine.StandardInput.Close()
+            $null = $engine.WaitForExit(5000)
+          }
+          $median = ($times | Sort-Object)[2]
+          if ($median -gt 30 -or $most -gt 30) { throw "over the limit: ready after $median ms, $most MB" }
+      - name: Praat goldens from this platform's parselmouth
+        if: needs.find.outputs.found != 'true'
+        shell: bash
+        run: |
+          python -m pip install -q praat-parselmouth==0.4.7
+          python engine/crates/praat/tests/make_goldens.py --out "$RUNNER_TEMP/praat-goldens"
+      - name: Engine tests
+        if: needs.find.outputs.found != 'true'
+        shell: bash
+        working-directory: engine
+        env:
+          SNAPPY_PRAAT_GOLDENS: ${{ runner.temp }}/praat-goldens
+        run: |
+          build="$GITHUB_WORKSPACE/engine/third_party/build/x86_64-windows"
+          export PATH="$(cygpath "$build")/litert/lib:$(cygpath "$build")/sherpa/lib:$PATH"
+          cargo test --locked --no-fail-fast
+      - uses: actions/cache/save@v6
+        if: ${{ needs.find.outputs.found != 'true' && !inputs.fresh }} # and all of its tests passed
+        with:
+          path: |
+            dist/*.zip
+            engine/target/release/snappy-engine.exe
+            engine/third_party/build/x86_64-windows/prefix/bin/*.exe
+            engine/third_party/build/x86_64-windows/*/lib/*.dll
+          key: ${{ needs.find.outputs.key }}
+          enableCrossOsArchive: true

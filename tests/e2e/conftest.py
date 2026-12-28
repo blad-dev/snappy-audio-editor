@@ -25,6 +25,7 @@ import pytest
 
 ROOT = Path(__file__).resolve().parents[2]
 ORDER = ROOT / "e2e-artifacts" / "order.txt"
+RESULTS = ROOT / "e2e-artifacts" / "results.txt"
 ADDON_DIR = ROOT / "addon" / "snappy_audio_editor"
 ADDON_NUMERIC_ID = "1000000003"
 EXE = ".exe" if sys.platform == "win32" else ""
@@ -54,7 +55,32 @@ def ffmpeg_tool(name: str) -> Path:
 @pytest.hookimpl(hookwrapper=True)
 def pytest_runtest_makereport(item, call):
     outcome = yield
-    setattr(item, f"rep_{call.when}", outcome.get_result())
+    report = outcome.get_result()
+    setattr(item, f"rep_{call.when}", report)
+    if report.failed or call.when == "call":
+        with RESULTS.open("a", encoding="utf-8") as results:  # read by scripts/repeat_tests.py
+            results.write(f"{report.outcome}\t{item.nodeid}\n")
+
+
+def pytest_addoption(parser) -> None:
+    parser.addoption("--times", type=int, default=1, help="run each chosen test so many times")
+
+
+@pytest.hookimpl(tryfirst=True)
+def pytest_collection_modifyitems(config, items) -> None:
+    if (times := config.getoption("times")) > 1:
+        items += [
+            pytest.Function.from_parent(
+                item.parent,
+                name=f"{item.name}#{turn}",
+                callspec=getattr(item, "callspec", None),
+                callobj=item.obj,
+                fixtureinfo=item._fixtureinfo,
+                originalname=item.originalname,
+            )
+            for item in list(items)
+            for turn in range(2, times + 1)
+        ]
 
 
 def import_runtime_addon_module(module_suffix: str = ""):
@@ -207,6 +233,24 @@ def _target() -> str:
     return f"{machine}-{sys.platform}"
 
 
+def _log_page_events() -> None:
+    """Every page of Anki's prints what happens in it, from its first moment on (event_log.js)."""
+    from aqt.webview import AnkiWebPage
+    from PyQt6.QtWebEngineCore import QWebEngineScript
+
+    original = AnkiWebPage.__init__
+
+    def with_log(self, *args, **kwargs) -> None:
+        original(self, *args, **kwargs)
+        script = QWebEngineScript()
+        script.setSourceCode((Path(__file__).parent / "event_log.js").read_text(encoding="utf-8"))
+        script.setInjectionPoint(QWebEngineScript.InjectionPoint.DocumentCreation)
+        script.setWorldId(QWebEngineScript.ScriptWorldId.MainWorld)
+        self.scripts().insert(script)
+
+    AnkiWebPage.__init__ = with_log
+
+
 @pytest.fixture(scope="session")
 def qapp(anki_base):
     from PyQt6.QtCore import QEvent
@@ -219,6 +263,8 @@ def qapp(anki_base):
             return True
         return original_event(self, event)
 
+    if os.environ.get("SNAPPY_EVENT_LOG"):
+        _log_page_events()
     with patch.object(aqt.AnkiApp, "event", _event_without_file_open):
         app = QApplication.instance()
         if app is None or not isinstance(app, aqt.AnkiApp):
@@ -455,7 +501,9 @@ def _no_modal_dialogs(monkeypatch):
 
 
 def pytest_sessionstart() -> None:
-    ORDER.unlink(missing_ok=True)
+    RESULTS.parent.mkdir(exist_ok=True)
+    for path in (ORDER, RESULTS):
+        path.unlink(missing_ok=True)
 
 
 def pytest_runtest_logstart(nodeid: str) -> None:

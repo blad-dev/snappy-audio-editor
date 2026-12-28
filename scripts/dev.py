@@ -15,6 +15,7 @@ Run it with the Python of `.venv` (made by `setup`). Commands:
   test               Python unit tests, cargo tests, vitest
   try                an Anki of its own (dist/try) with the add-on as it is now, to use by hand
   test-e2e           acceptance scenarios in real Anki (pytest args pass through)
+  test-new COMMIT    the scenarios written or changed since then, ten times each
   perf               speed limits P1-P12 in real Anki; --slack N multiplies every limit
   readme-pictures    take the pictures of README.md again, into docs/images/
   screenshots        suite #7: pictures of the UI's states beside the approved ones; --approve takes them as approved
@@ -189,17 +190,34 @@ def _unheard(env: dict[str, str]) -> dict[str, str]:
 
 def test_e2e(args: argparse.Namespace) -> None:
     env = _offscreen_env(args.desktop)
-    run(
-        anki_python(),
-        "-m",
-        "pytest",
-        "-q",
-        "-p",
-        "no:cacheprovider",
-        *([] if any(part.startswith("tests/") for part in args.rest) else ["tests/e2e"]),
-        *args.rest,
-        env=env,
-    )
+    try:
+        run(
+            anki_python(),
+            "-m",
+            "pytest",
+            "-q",
+            "-p",
+            "no:cacheprovider",
+            *([] if any(part.startswith("tests/") for part in args.rest) else ["tests/e2e"]),
+            *args.rest,
+            env=env,
+        )
+    except (SystemExit, subprocess.CalledProcessError):
+        if "CI" in env:  # the run stays red, but says whether the test fails always, sometimes, or did so once
+            import repeat_tests
+
+            repeat_tests.again(repeat_tests.failed(), 10, [anki_python()], env)
+        raise
+
+
+def test_new(args: argparse.Namespace) -> None:
+    """What was written or changed since a commit runs many times: a test that fails now and then is found at once."""
+    import repeat_tests
+
+    wanted = repeat_tests.changed_since(args.since)
+    print(f"{len(wanted)} new or changed scenarios since {args.since}")
+    if wanted and not repeat_tests.again(wanted, args.times, [anki_python()], _offscreen_env(args.desktop)):
+        raise SystemExit(1)
 
 
 def perf(args: argparse.Namespace) -> None:
@@ -378,6 +396,11 @@ def main() -> None:
     sub.add_argument("--desktop", action="store_true", help="real windows on this display, not offscreen")
     sub.add_argument("rest", nargs=argparse.REMAINDER)
     sub.set_defaults(func=test_e2e)
+    sub = commands.add_parser("test-new")
+    sub.add_argument("since", help="the commit before the changes")
+    sub.add_argument("--times", type=int, default=10)
+    sub.add_argument("--desktop", action="store_true", help="real windows on this display, not offscreen")
+    sub.set_defaults(func=test_new)
     sub = commands.add_parser("perf")
     sub.add_argument("--slack", type=float, default=1.0, help="multiply every limit (CI uses 3)")
     sub.add_argument("--desktop", action="store_true", help="real windows on this display, not offscreen")

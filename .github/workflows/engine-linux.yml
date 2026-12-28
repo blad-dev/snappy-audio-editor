@@ -1,0 +1,110 @@
+name: engine-linux
+
+# The Linux engine: the one that was built from the same sources (.github/engine-key.sh) and passed its tests, or a new
+# one. weekly.yml has it built anew all the same.
+
+on:
+  workflow_call: # linux.yml
+    inputs:
+      fresh: { type: boolean, default: false }
+
+permissions:
+  contents: read
+
+env:
+  PYTHONUTF8: "1"
+
+jobs:
+  engine:
+    name: engine (manylinux_2_28)
+    runs-on: ubuntu-24.04
+    container: quay.io/pypa/manylinux_2_28_x86_64
+    steps:
+      - uses: actions/checkout@v7
+      - id: key
+        run: bash .github/engine-key.sh x86_64-linux .github/workflows/engine-linux.yml
+      - uses: actions/cache/restore@v6
+        id: engine
+        if: ${{ !inputs.fresh }}
+        with:
+          path: |
+            dist/*.zip
+            engine/target/release/snappy-engine
+            engine/third_party/build/x86_64-linux/prefix/bin/ffmpeg
+            engine/third_party/build/x86_64-linux/prefix/bin/ffprobe
+          key: ${{ steps.key.outputs.key }}
+      # Each build script keeps a stamp of its own inputs, so a partial hit rebuilds only
+      # the library whose inputs changed.
+      - name: Cache third-party builds
+        if: ${{ steps.engine.outputs.cache-hit != 'true' && !inputs.fresh }}
+        uses: actions/cache@v6
+        with:
+          path: engine/third_party/build
+          key: third-party-x86_64-linux-manylinux_2_28-${{ hashFiles('engine/third_party/sources.lock', 'engine/third_party/*.sh', 'engine/third_party/praat/*', 'engine/third_party/litert/*', 'engine/third_party/sherpa/*') }}
+          restore-keys: |
+            third-party-x86_64-linux-manylinux_2_28-
+            ffmpeg-x86_64-linux-manylinux_2_28-
+      - name: Build static FFmpeg 8.1.4
+        if: steps.engine.outputs.cache-hit != 'true'
+        run: bash engine/third_party/build_ffmpeg.sh
+      - name: Build static Praat 6.1.38, unpack RNNoise 0.2
+        if: steps.engine.outputs.cache-hit != 'true'
+        run: |
+          command -v cmake >/dev/null || pipx install cmake
+          bash engine/third_party/build_praat.sh
+          bash engine/third_party/build_rnnoise.sh
+      - name: Build static LiteRT 2.1.5
+        if: steps.engine.outputs.cache-hit != 'true'
+        run: |
+          command -v ninja >/dev/null || pipx install ninja
+          bash engine/third_party/build_litert.sh
+      - name: Unpack static sherpa-onnx 1.13.2, Silero VAD and Spleeter
+        if: steps.engine.outputs.cache-hit != 'true'
+        run: bash engine/third_party/build_sherpa.sh
+      - name: Install Rust
+        if: steps.engine.outputs.cache-hit != 'true'
+        run: |
+          curl -sSf https://sh.rustup.rs | sh -s -- -y -q --default-toolchain none --profile minimal
+          echo "$HOME/.cargo/bin" >> "$GITHUB_PATH"
+      - name: Clippy
+        if: steps.engine.outputs.cache-hit != 'true'
+        working-directory: engine
+        run: |
+          rustup toolchain install
+          cargo clippy --locked --all-targets -- -D warnings
+      - name: Engine tests (units and stdio)
+        if: steps.engine.outputs.cache-hit != 'true'
+        working-directory: engine
+        run: cargo test --locked
+      - name: Release build
+        if: steps.engine.outputs.cache-hit != 'true'
+        working-directory: engine
+        run: cargo build --release --locked -p snappy-engine && ls -l target/release/snappy-engine
+      - name: Engine pack, with every license
+        if: steps.engine.outputs.cache-hit != 'true'
+        run: |
+          git config --global --add safe.directory "$GITHUB_WORKSPACE"
+          /opt/python/cp313-cp313/bin/python scripts/dev.py pack-engine
+      - uses: actions/cache/save@v6
+        if: ${{ steps.engine.outputs.cache-hit != 'true' && !inputs.fresh }} # and all of its tests passed
+        with:
+          path: |
+            dist/*.zip
+            engine/target/release/snappy-engine
+            engine/third_party/build/x86_64-linux/prefix/bin/ffmpeg
+            engine/third_party/build/x86_64-linux/prefix/bin/ffprobe
+          key: ${{ steps.key.outputs.key }}
+      - uses: actions/upload-artifact@v7
+        with:
+          name: engine-pack-x86_64-linux
+          path: dist/*.zip
+          compression-level: 0
+          if-no-files-found: error
+      - uses: actions/upload-artifact@v7
+        with:
+          name: engine-x86_64-linux
+          path: |
+            engine/target/release/snappy-engine
+            engine/third_party/build/x86_64-linux/prefix/bin/ffmpeg
+            engine/third_party/build/x86_64-linux/prefix/bin/ffprobe
+          if-no-files-found: error

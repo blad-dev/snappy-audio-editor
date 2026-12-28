@@ -1,0 +1,138 @@
+name: linux
+run-name: Anki all${{ inputs.what && inputs.what != 'tests' && format(', {0}', inputs.what) || '' }}
+
+# SPEC §8.1, §8.2. Each system tests in a run of its own: linux.yml, windows.yml, mac-intel.yml, mac-apple.yml. A push
+# runs Linux with each supported Anki, the others with the latest stable one; scripts/pipeline.py starts the rest before a
+# release and at night. Here also the corpus beside the original, and the speed limits with 3x slack.
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+    branches: [main]
+  workflow_dispatch:
+    inputs:
+      what: { type: choice, options: [tests, fresh, random], default: tests, description: "fresh: build the engine anew; random: only random users" }
+
+concurrency:
+  group: ${{ github.workflow }}-${{ github.ref }}-${{ github.event_name }}-${{ inputs.what }}
+  cancel-in-progress: true
+
+permissions:
+  contents: read
+
+env:
+  PYTHONUTF8: "1"
+
+jobs:
+  checks:
+    name: static checks and unit tests
+    if: inputs.what != 'random'
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@v7
+      - uses: ./.github/actions/tools
+      # The Rust crates link the static FFmpeg, which only the engine job builds.
+      - run: cd engine && rustup toolchain install
+      - run: python scripts/dev.py check --no-rust-build
+      - run: python scripts/dev.py test --no-rust-build
+        if: ${{ !cancelled() }}
+
+  engine:
+    uses: ./.github/workflows/engine-linux.yml
+    with:
+      fresh: ${{ inputs.what == 'fresh' }}
+
+  e2e:
+    name: Anki ${{ matrix.anki }}
+    needs: engine
+    if: ${{ !cancelled() && needs.engine.result == 'success' }} # also when some of its own jobs were left out
+    runs-on: ubuntu-24.04
+    timeout-minutes: 90
+    strategy:
+      fail-fast: false
+      matrix:
+        anki: ["25.9", stable, beta]
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          fetch-depth: 0 # which tests are new
+      - uses: ./.github/actions/tools
+        with:
+          anki: ${{ matrix.anki }}
+      - uses: actions/download-artifact@v8
+        with:
+          name: engine-x86_64-linux
+          path: engine
+      - uses: ./.github/actions/e2e
+        with:
+          target: x86_64-linux
+          anki: ${{ matrix.anki }}
+          what: ${{ inputs.what }}
+          new-since: ${{ matrix.anki == 'stable' && (github.event.before || github.event.pull_request.base.sha) || '' }}
+
+  corpus:
+    name: corpus beside the original
+    needs: engine
+    if: inputs.what != 'random'
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-python@v7
+        with:
+          python-version: "3.13"
+          cache: pip
+          cache-dependency-path: requirements-dev.txt
+      - run: python -m pip install -q -r requirements-dev.txt
+      - uses: actions/download-artifact@v8
+        with:
+          name: engine-x86_64-linux
+          path: engine
+      - run: chmod +x engine/target/release/snappy-engine engine/third_party/build/x86_64-linux/prefix/bin/*
+      - run: python scripts/dev.py diff -rfEs --tb=short
+
+  perf:
+    name: speed limits (3x slack)
+    needs: engine
+    if: inputs.what != 'random'
+    runs-on: ubuntu-24.04
+    env:
+      QT_QPA_PLATFORM: xcb
+      QTWEBENGINE_CHROMIUM_FLAGS: --disable-audio-output # see actions/e2e
+    steps:
+      - uses: actions/checkout@v7
+      - uses: ./.github/actions/tools
+      - uses: actions/download-artifact@v8
+        with:
+          name: engine-x86_64-linux
+          path: engine
+      - name: Place the engine and the test-only ffmpeg
+        run: |
+          chmod +x engine/target/release/snappy-engine engine/third_party/build/x86_64-linux/prefix/bin/*
+          engine/target/release/snappy-engine </dev/null | head -c 200; echo
+      - name: Speed limits (3x slack)
+        timeout-minutes: 40
+        env:
+          SNAPPY_ANKI_PYTHON: python
+        run: bash .github/on_a_display.sh python scripts/dev.py perf --slack 3 -v -rfEs --tb=short
+      - name: Acceptance status
+        if: always()
+        run: python scripts/dev.py acceptance-status
+      - uses: actions/upload-artifact@v7
+        if: always()
+        with:
+          name: perf-artifacts
+          path: e2e-artifacts
+          if-no-files-found: ignore
+
+  # What comes next: scripts/pipeline.py.
+  after:
+    needs: [checks, engine, e2e, corpus, perf]
+    if: ${{ !cancelled() && github.event_name != 'pull_request' }}
+    runs-on: ubuntu-24.04
+    permissions:
+      actions: write
+    steps:
+      - run: gh workflow run pipeline.yml -R "$GITHUB_REPOSITORY" --ref "$GITHUB_REF_NAME" -f sha="$GITHUB_SHA"
+        env:
+          GH_TOKEN: ${{ github.token }}

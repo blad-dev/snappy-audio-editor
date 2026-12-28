@@ -1,6 +1,6 @@
 """What a release consists of (SPEC §7): the engine pack of a system, engine.lock.json and the `.ankiaddon`.
 
-`dev.py pack-engine` and `dev.py pack-addon` run this; .github/workflows/release.yml calls them on a tag."""
+`dev.py pack-engine` and `dev.py pack-addon` run this; the engine workflows and release.yml call them."""
 
 from __future__ import annotations
 

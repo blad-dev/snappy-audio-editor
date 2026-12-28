@@ -1,12 +1,11 @@
 name: release
 
-# SPEC §7, D15: a tag v<version> (runtime.py's VERSION) builds and tests everything, then publishes the `.ankiaddon` on
-# GitHub Releases, plus the engine packs if there is no release of this engine version yet. AnkiWeb is done by hand.
-# "Run workflow" without a tag makes the same files as artifacts and publishes nothing.
+# SPEC §7, D15: publishes the `.ankiaddon` on GitHub Releases, plus the engine packs if there is no release of this engine
+# version yet. It tests nothing: it takes the engines that the commit's own runs have built and tested, and only once all
+# of the full set is green. pipeline.yml starts it for a tag v<version> (runtime.py's VERSION). AnkiWeb is done by hand.
+# Started on a branch it makes the same files as artifacts and publishes nothing.
 
 on:
-  push:
-    tags: ["v*"]
   workflow_dispatch:
 
 permissions:
@@ -16,47 +15,28 @@ env:
   PYTHONUTF8: "1"
 
 jobs:
-  version:
+  publish:
     runs-on: ubuntu-24.04
-    outputs:
-      engine: ${{ steps.engine.outputs.engine }}
-      released: ${{ steps.engine.outputs.released }}
+    permissions:
+      contents: write
+      actions: read
+      checks: read
+    env:
+      GH_TOKEN: ${{ github.token }}
     steps:
       - uses: actions/checkout@v7
         with:
           fetch-depth: 0
-      - name: The tag is the version that the code has
-        if: github.ref_type == 'tag'
-        run: python3 scripts/dev.py release-version | grep -qxF "$GITHUB_REF_NAME"
-      - name: An engine that is released already must be the same one
-        id: engine
-        env:
-          GH_TOKEN: ${{ github.token }}
+      - name: The version
+        id: version
         run: |
-          engine="$(python3 scripts/dev.py release-version --engine)"
-          echo "engine=$engine" >> "$GITHUB_OUTPUT"
-          if gh release view "$engine" >/dev/null 2>&1; then
-            git diff --stat --exit-code "$engine" HEAD -- engine ":!engine/**/tests" ":!*.md" \
-              || { echo "::error::the engine changed since $engine: raise its version"; exit 1; }
-            echo "released=true" >> "$GITHUB_OUTPUT"
-          fi
-
-  ci:
-    needs: version
-    uses: ./.github/workflows/ci.yml
-    with:
-      everywhere: true
-
-  publish:
-    needs: [version, ci]
-    runs-on: ubuntu-24.04
-    permissions:
-      contents: write
-    env:
-      GH_TOKEN: ${{ github.token }}
-      ENGINE: ${{ needs.version.outputs.engine }}
-    steps:
-      - uses: actions/checkout@v7
+          bash .github/version.sh
+          grep '^engine=' "$GITHUB_OUTPUT" | sed 's/^engine=/ENGINE=/' >> "$GITHUB_ENV"
+      - name: The engines, tested
+        run: |
+          runs="$(python3 scripts/pipeline.py packs "$GITHUB_SHA")"
+          for run in $runs; do gh run download "$run" --pattern "engine-pack-*" --dir packs; done
+          mkdir -p dist && find packs -name '*.zip' -exec mv {} dist/ \; && ls -l dist
       - uses: actions/setup-python@v7
         with:
           python-version: "3.13"
@@ -67,30 +47,24 @@ jobs:
           cache-dependency-path: ui/package-lock.json
       - name: Build the pages
         run: npm ci --prefix ui --no-audit --no-fund && node ui/build.mjs
-      - uses: actions/download-artifact@v8
-        if: needs.version.outputs.released != 'true'
-        with:
-          pattern: engine-pack-*
-          merge-multiple: true
-          path: dist
       - name: Make the add-on
         run: |
           tag=(); [ "$GITHUB_REF_TYPE" = tag ] && tag=(--tag "$GITHUB_REF_NAME")
-          if [ "${{ needs.version.outputs.released }}" = true ]; then
+          if [ "${{ steps.version.outputs.released }}" = true ]; then
             gh release download "$ENGINE" --pattern engine.lock.json --dir released
             python scripts/dev.py pack-addon --lock released/engine.lock.json "${tag[@]}"
           else
             python scripts/dev.py pack-addon "${tag[@]}"
           fi
       - name: The libraries' sources, which their licenses ask for
-        if: needs.version.outputs.released != 'true'
+        if: steps.version.outputs.released != 'true'
         run: bash engine/third_party/pack_sources.sh "dist/${ENGINE}-sources.tar"
       - uses: actions/upload-artifact@v7
         with:
           name: release
           path: dist
       - name: Publish the engine
-        if: github.ref_type == 'tag' && needs.version.outputs.released != 'true'
+        if: github.ref_type == 'tag' && steps.version.outputs.released != 'true'
         run: |
           { echo "The audio engine of Snappy Audio Editor. The add-on downloads it by itself."; echo; echo '```'
             (cd dist && sha256sum snappy-engine-*.zip); echo '```'; } > engine.md
