@@ -5,6 +5,7 @@ import type {
   BridgeCommand,
   ConvertFormat,
   Copied,
+  DeclickAlgorithm,
   DenoiseAlgorithm,
   NeuralModel,
   PauseAggressiveness,
@@ -29,7 +30,6 @@ import { showSounds } from "./caret";
 import { seekableCopy } from "./seekable";
 import { FieldGraph } from "./graph";
 import { DROPOUTS, GRAPH_CHOICES, GRAPH_TEXT, clampDropouts } from "./graph-options";
-import { helpBody } from "./help";
 import { icon } from "./icons";
 import { VIDEOS } from "./links";
 import { button, h, link, placePopover, slider, syncPin } from "./popover";
@@ -37,6 +37,8 @@ import {
   named,
   ADVANCED,
   ALL_PAUSE_KEYS,
+  CLICK_LEVELS,
+  CLICK_NUMBERS,
   CAP_TEXT,
   CHANNELS,
   COMPRESS_KEYS,
@@ -44,6 +46,7 @@ import {
   DETECTORS,
   LIMIT,
   LIMITS,
+  clickLevel,
   PREPROCESS,
   type PauseNumberKey,
   type PreprocessKey,
@@ -68,6 +71,7 @@ import {
   type QuickKind,
   type RegionOp,
   type TakeCommand,
+  CLICK_KEYS,
   PAUSE_KEYS,
   TITLES,
   isChoice,
@@ -75,10 +79,14 @@ import {
   levelLabel,
   needsEngine,
 } from "./shared";
-import { BUTTON_TITLES, HUM_TITLE, PAUSES_TITLE, SHARE_TITLE, addTitles, compressTitle, convertTitle, denoiseTitle, syncTitles } from "./titles";
+import { BUTTON_TITLES, CLICK_TITLE, HUM_TITLE, PAUSES_TITLE, SHARE_TITLE, addTitles, compressTitle, convertTitle, denoiseTitle, syncTitles } from "./titles";
 import { keyText } from "../shared/keys";
 import { t } from "../shared/t";
 import { TEXT, SAVED_MS, GRAPH_KEYS, CHOICES, NumberKind, NUMBERS, COUNTDOWN, numberKey, COMPARE, STOPPABLE_MS, ADVANCE, AFTER, PACE, PACES, QUICK, clampNumber, isNumberKind, STYLE, OpenMenu, SourceInfo, LISTS, pageConfig } from "./menu-specs";
+
+const win = window as Window & { __snappyLazy?: MenusFactory; __snappyHelp?: (ord: number) => HTMLElement };
+// editor-help.js sits beside this file.
+const HELP_URL = ((document.currentScript as HTMLScriptElement | null)?.src ?? "").replace("editor-lazy.js", "editor-help.js");
 
 class SplitMenus implements Menus {
   readonly commands: Commands;
@@ -157,10 +165,25 @@ class SplitMenus implements Menus {
   }
 
   help(field: FieldControls, toggle: HTMLElement): void {
-    const open = toggle.getAttribute("aria-expanded") === "true";
-    toggle.setAttribute("aria-expanded", String(!open));
-    if (open) field.root.querySelector(".sae-help-body")?.remove();
-    else toggle.after(helpBody(field.ord));
+    const isOpen = (): boolean => toggle.getAttribute("aria-expanded") === "true";
+    if (isOpen()) {
+      toggle.setAttribute("aria-expanded", "false");
+      field.root.querySelector(".sae-help-body")?.remove();
+      return;
+    }
+    const { note } = this.host;
+    const show = (): void => {
+      const body = win.__snappyHelp;
+      if (!body || isOpen() || this.host.note !== note || !this.host.shows(field)) return;
+      toggle.setAttribute("aria-expanded", "true");
+      toggle.after(body(field.ord));
+    };
+    if (win.__snappyHelp) return show();
+    const script = document.createElement("script");
+    script.src = HELP_URL;
+    script.onload = show;
+    script.onerror = () => script.remove(); // the next press tries again
+    document.head.appendChild(script);
   }
 
   isOpen(): boolean {
@@ -263,6 +286,8 @@ class SplitMenus implements Menus {
         const preset = pausePreset(detector, choice as PauseAggressiveness);
         this.setPauses(field.ord, { pause_aggressiveness: choice as PauseAggressiveness, ...Object.fromEntries(keys.map((key, index) => [key, preset[index]])) });
         if (preset[3] && !cleaned) this.warm(menu);
+      } else if (menu.kind === "declick") {
+        this.setClicks(field.ord, { declick_algorithm: choice as DeclickAlgorithm });
       } else {
         host.setLocal(field.ord, CHOICES[menu.kind].key, choice as never);
         this.warm(menu);
@@ -278,6 +303,10 @@ class SplitMenus implements Menus {
       this.syncChoice(menu);
       this.warm(menu);
       this.place();
+    } else if (button.dataset.saeClickLevel !== undefined) {
+      const [, , numbers] = CLICK_LEVELS.find(([level]) => level === button.dataset.saeClickLevel)!;
+      this.setClicks(field.ord, Object.fromEntries(CLICK_KEYS.map((key, index) => [key, numbers[index]])));
+      this.syncChoice(menu);
     } else if (button.dataset.saeLimit !== undefined) {
       host.setLocal(field.ord, LIMIT, Number(button.dataset.saeLimit) as never);
       this.syncChoice(menu);
@@ -826,7 +855,9 @@ class SplitMenus implements Menus {
           ? [this.limits(menu)]
           : kind === "remove-pauses"
             ? [this.detectors(menu), this.pauseNumbers(menu)]
-            : []),
+            : kind === "declick"
+              ? this.clicks(menu)
+              : []),
       h("div", { class: "sae-pop-runs" }, this.run(menu, kind, spec.run)),
     );
     this.syncChoice(menu);
@@ -856,6 +887,21 @@ class SplitMenus implements Menus {
     const row = this.options(title, "data-sae-limit", options);
     row.dataset.testid = id;
     return h("section", { class: "sae-pop-group sae-pop-field sae-pop-extra" }, h("h4", {}, title), row);
+  }
+
+  // Mouth De-click's levels for speech, and its three numbers (SPEC C69).
+  private clicks(menu: OpenMenu): HTMLElement[] {
+    const id = (name: string): string => `sae-split-${menu.field.ord}-declick-${name}`;
+    const levels = this.options(t`Preset`, "data-sae-click-level", CLICK_LEVELS.map(([level, label]) => [level, label, "", id(`preset-${level}`)] as const));
+    const sliders = CLICK_NUMBERS.map(({ key, label, help, range, step }) => {
+      const input = h("input", { type: "range", min: String(range[0]), max: String(range[1]), step: String(step), "aria-label": label, title: help, "data-sae-click": key, "data-testid": id(key.slice(8)) });
+      return h("section", { class: "sae-pop-group" }, h("h4", { title: help }, label), slider(input));
+    });
+    return [h("section", { class: "sae-pop-group sae-pop-field sae-pop-extra" }, h("h4", {}, t`Preset`), levels), ...sliders];
+  }
+
+  private setClicks(ord: number, values: Partial<Pick<QuickSettings, "declick_algorithm" | (typeof CLICK_KEYS)[number]>>): void {
+    for (const key of ["declick_algorithm", ...CLICK_KEYS] as const) this.host.setLocal(ord, key, (values[key] ?? this.host.quickValue(ord, key)) as never);
   }
 
   private detectors(menu: OpenMenu): HTMLElement {
@@ -1029,7 +1075,7 @@ class SplitMenus implements Menus {
       return { repeat_playback_by_default: field.repeat, repeat_pause_seconds: field.pause, [ADVANCE]: advance, [AFTER]: this.host.quickValue(field.ord, AFTER), [PACE]: this.host.quickValue(field.ord, PACE) };
     }
     const keys: readonly QuickKey[] =
-      kind === "reduce-size" ? COMPRESS_KEYS : kind === "graph" ? GRAPH_KEYS : kind === "denoise" ? ["denoise_algorithm", LIMIT] : kind === "record-voice" ? [COUNTDOWN, COMPARE] : kind === "remove-pauses" ? ["pause_aggressiveness", "pause_detection_algorithm", ...PAUSE_KEYS[this.host.quickValue(field.ord, "pause_detection_algorithm")]] : [isChoice(kind) ? CHOICES[kind].key : numberKey(kind as QuickKind)];
+      kind === "reduce-size" ? COMPRESS_KEYS : kind === "graph" ? GRAPH_KEYS : kind === "denoise" ? ["denoise_algorithm", LIMIT] : kind === "declick" ? ["declick_algorithm", ...CLICK_KEYS] : kind === "record-voice" ? [COUNTDOWN, COMPARE] : kind === "remove-pauses" ? ["pause_aggressiveness", "pause_detection_algorithm", ...PAUSE_KEYS[this.host.quickValue(field.ord, "pause_detection_algorithm")]] : [isChoice(kind) ? CHOICES[kind].key : numberKey(kind as QuickKind)];
     return Object.fromEntries(keys.map((key) => [key, this.host.quickValue(field.ord, key)]));
   }
 
@@ -1065,9 +1111,19 @@ class SplitMenus implements Menus {
     menu.node.querySelectorAll<HTMLElement>("[data-sae-detector]").forEach((node) => {
       node.setAttribute("aria-checked", String(node.dataset.saeDetector === this.detector(menu.field.ord)));
     });
+    if (kind === "declick") {
+      const values = Object.fromEntries(CLICK_KEYS.map((key) => [key, this.host.quickValue(menu.field.ord, key)])) as Pick<QuickSettings, (typeof CLICK_KEYS)[number]>;
+      CLICK_NUMBERS.forEach(({ key, unit }) => {
+        const input = menu.node.querySelector<HTMLInputElement>(`[data-sae-click="${key}"]`)!;
+        input.value = String(values[key]);
+        syncPin(input, `${values[key]}${unit === "%" ? "" : " "}${unit}`);
+      });
+      const level = clickLevel(values);
+      menu.node.querySelectorAll<HTMLElement>("[data-sae-click-level]").forEach((node) => node.setAttribute("aria-checked", String(node.dataset.saeClickLevel === level)));
+    }
     const extra = menu.node.querySelector<HTMLElement>(".sae-pop-extra");
     if (extra) {
-      extra.hidden = value !== "dpdfnet";
+      extra.hidden = value !== "dpdfnet" && value !== "speech";
       const limit = this.host.quickValue(menu.field.ord, LIMIT);
       extra.querySelectorAll<HTMLElement>("[data-sae-limit]").forEach((node) => {
         node.setAttribute("aria-checked", String(Number(node.dataset.saeLimit) === limit));
@@ -1079,7 +1135,7 @@ class SplitMenus implements Menus {
     if (kind === "convert") run.title = convertTitle(value as ConvertFormat);
     else if (kind === "reduce-size") run.title = compressTitle(value as SizeReductionMode);
     else if (kind === "denoise") run.title = denoiseTitle(value as DenoiseAlgorithm);
-    else run.title = kind === "remove-pauses" ? PAUSES_TITLE : kind === "pitch-hum" ? HUM_TITLE : SHARE_TITLE;
+    else run.title = kind === "remove-pauses" ? PAUSES_TITLE : kind === "declick" ? CLICK_TITLE : kind === "pitch-hum" ? HUM_TITLE : SHARE_TITLE;
   }
 
   private numberOf(menu: OpenMenu): number {
@@ -1114,6 +1170,11 @@ class SplitMenus implements Menus {
     if (input?.dataset.saeGraphSlider !== undefined && menu?.node.contains(input)) {
       this.host.setLocal(menu.field.ord, DROPOUTS.key, clampDropouts(Number(input.value)));
       this.syncGraph(menu);
+      return;
+    }
+    if (input?.dataset.saeClick !== undefined && menu?.node.contains(input)) {
+      this.setClicks(menu.field.ord, { [input.dataset.saeClick]: Number(input.value) });
+      this.syncChoice(menu);
       return;
     }
     if (input?.dataset.saePace !== undefined && menu?.node.contains(input)) {
@@ -1204,4 +1265,4 @@ class SplitMenus implements Menus {
 }
 
 const createMenus: MenusFactory = (host) => new SplitMenus(host);
-(window as Window & { __snappyLazy?: MenusFactory }).__snappyLazy = createMenus;
+win.__snappyLazy = createMenus;

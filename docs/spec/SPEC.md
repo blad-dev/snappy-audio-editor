@@ -302,7 +302,8 @@ Each module hides a lot behind a small interface.
 - **Tooling.** TypeScript compiled with esbuild for Chromium 90, the engine of Qt 6.2, the oldest Qt that Anki accepts. No framework.
 - **Bundles:**
   - `editor-core.js`: mounting, toolbar, status and playback.
-  - `editor-lazy.js`: graph, popovers, tooltips, recording, chorusing and help.
+  - `editor-lazy.js`: graph, popovers, tooltips, recording and chorusing.
+  - `editor-help.js`: the Help panel, fetched when it is first opened.
   - `editor-review.js`: only in the reviewer, before the others. It gives our styles more weight than any card's own CSS and opens the template filter's button.
   - `editor-test.js`: `window.__snappyTest` for the test suites; sent to the page only in test mode.
   - `dialogs.js`: the Settings, Batch and Export views.

@@ -1051,7 +1051,10 @@ fn declick_takes_the_clicks_out_and_keeps_the_rest() {
     }
     let mut wrong = declick(&clicked, &dir, "wrong", "speech");
     wrong["steps"][0]["sensitivity"] = json!(101);
-    assert_eq!(engine.call(40, "render", wrong)["error"]["code"], json!("AQE-ENGINE-PROTOCOL"));
+    assert_eq!(
+        engine.call(40, "render", wrong)["error"]["code"],
+        json!("AQE-ENGINE-PROTOCOL")
+    );
     let surround = dir.join("surround.wav");
     ffmpeg(&["-i", clicked.to_str().unwrap(), "-ac", "6", surround.to_str().unwrap()]);
     let reply = engine.call(41, "render", declick(&surround, &dir, "wrong", "speech"));

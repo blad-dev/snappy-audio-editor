@@ -2,6 +2,7 @@
 import type {
   PauseDetector,
   PauseAggressiveness,
+  DeclickAlgorithm,
   DenoiseAlgorithm,
   SizeReductionMode,
   ConvertFormat,
@@ -19,7 +20,7 @@ import {
   PAUSE_SECONDS_RANGE,
 } from "../shared/contracts";
 import { h } from "./popover";
-import { PAUSE_KEYS, DENOISE_NAMES } from "./shared";
+import { CLICK_KEYS, PAUSE_KEYS, DENOISE_NAMES, levelLabel } from "./shared";
 import { t } from "../shared/t";
 
 // The Convert popover's formats (F-TB-11): the original's labels and descriptions; "source" is the Settings-only
@@ -162,6 +163,25 @@ export const SHARE_TARGETS: ReadonlyArray<readonly [ShareTarget, string, string]
   ["catbox", t`Catbox`, t`Permanent public upload while the Catbox service keeps it available.\nUse this when you want a link that should last.`],
   ["litterbox", t`Litterbox (3 days)`, t`Temporary public upload that expires after about 3 days.\nUse this for quick sharing when the link does not need to last.`],
 ];
+// Mouth De-click (SPEC C69): the original's filters, its three levels for speech, and what each number does.
+export const CLICK_FILTERS: ReadonlyArray<readonly [DeclickAlgorithm, string, string]> = [
+  ["speech", t`Speech / Mouth Click`, t`Start with Dialogue for isolated mouth clicks. Try Gentle if words sound clipped.`],
+  ["decrackle", "Airwindows DeCrackle", t`Airwindows DeCrackle softens sharp crackles in speech.`],
+  ["declicker", "Paradigm E Declicker", t`Paradigm E Declicker softens sharp ticks by smoothing sudden changes in high frequencies.`],
+];
+export const CLICK_LEVELS: ReadonlyArray<readonly [string, string, readonly [number, number, number]]> = [
+  ["gentle", levelLabel("gentle"), [30, 65, 2]],
+  ["dialogue", t`Dialogue`, [50, 100, 5]],
+  ["strong", t`Strong`, [80, 100, 5]],
+];
+export const CLICK_NUMBERS: ReadonlyArray<{ key: (typeof CLICK_KEYS)[number]; label: string; help: string; range: readonly [number, number]; step: number; unit: string }> = [
+  { key: "declick_sensitivity", label: t`Sensitivity`, help: t`Raise this to catch quieter clicks. Lower it if the filter affects consonants.`, range: [0, 100], step: 1, unit: "%" },
+  { key: "declick_strength", label: t`Strength`, help: t`0% keeps the original sound. 100% uses only the filtered sound.`, range: [0, 100], step: 1, unit: "%" },
+  { key: "declick_max_click_ms", label: t`Max click length`, help: t`Set the longest click to remove. Lower this to leave longer sounds alone.`, range: [0.1, 5], step: 0.1, unit: "ms" },
+];
+/** The level whose numbers these are, if one has them. */
+export const clickLevel = (values: Pick<QuickSettings, (typeof CLICK_KEYS)[number]>): string | undefined =>
+  CLICK_LEVELS.find(([, , numbers]) => numbers.every((number, index) => number === values[CLICK_KEYS[index]]))?.[0];
 export const HUM_MODES: ReadonlyArray<readonly [PitchHumMode, string, string]> = [
   ["direct", t`Pitch-to-hum`, t`Fast mode that follows detected pitch directly.`],
   ["pitch_tier", t`PitchTier`, t`Uses Praat PitchTier resynthesis when available. More controlled, but slower.`],

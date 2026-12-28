@@ -2,9 +2,9 @@
 // They write into the ``quick`` they are given.
 import type { PauseAggressiveness, QuickSettings, SizeReductionMode } from "../shared/contracts";
 import { SIZE_REDUCTION_BITRATE_KBPS_RANGE, SIZE_REDUCTION_LEVELS, SIZE_REDUCTION_SAMPLE_RATE_HZ_VALUES } from "../shared/contracts";
-import { ADVANCED, CAP_TEXT, CHANNELS, DETECTORS, LEVELS, LIMIT, LIMITS, PAUSE_LEVELS, PREPROCESS, SUPPRESSORS, clampCap, pauseNumber, pauseNumbersOf, pausePreset } from "../editor/options";
+import { ADVANCED, CAP_TEXT, CHANNELS, CLICK_FILTERS, CLICK_LEVELS, CLICK_NUMBERS, DETECTORS, LEVELS, LIMIT, LIMITS, PAUSE_LEVELS, PREPROCESS, SUPPRESSORS, clampCap, clickLevel, pauseNumber, pauseNumbersOf, pausePreset } from "../editor/options";
 import { h } from "../editor/popover";
-import { PAUSE_KEYS, levelLabel } from "../editor/shared";
+import { CLICK_KEYS, PAUSE_KEYS, levelLabel } from "../editor/shared";
 import { advanced, advancedCheck, choices, number, select, type Option } from "./form";
 import { t } from "../shared/t";
 
@@ -23,6 +23,43 @@ export function denoiseFields(quick: QuickSettings, ids: Ids, name: string, chos
     }),
     limit: choices(t`Cleaning strength`, `${ids.choice}dpdfnet-attn-limit-db`, limits, quick[LIMIT], (value) => (quick[LIMIT] = value)),
   };
+}
+
+type ClickSettings = Pick<QuickSettings, "declick_algorithm" | (typeof CLICK_KEYS)[number]>;
+
+/** Mouth De-click's filter, the levels of the one for speech, and its numbers (SPEC C69); ``set`` gets what changed. */
+export function clickFields(quick: ClickSettings, id: string, set: (own: Partial<ClickSettings>) => void): HTMLElement {
+  let now = quick;
+  const change = (own: Partial<ClickSettings>): void => {
+    now = { ...now, ...own };
+    set(own);
+  };
+  const again = (own: Partial<ClickSettings>): void => {
+    change(own);
+    fill();
+  };
+  const levels = (): HTMLElement =>
+    choices<string>(t`Preset`, `${id}-preset`, CLICK_LEVELS.map(([level, label]) => [level, label, ""] as const), clickLevel(now) ?? "", (level) => {
+      const numbers = CLICK_LEVELS.find(([name]) => name === level)![2];
+      again(Object.fromEntries(CLICK_KEYS.map((key, index) => [key, numbers[index]])));
+    });
+  const amount = ({ key, label, help, range, step, unit }: (typeof CLICK_NUMBERS)[number]): HTMLElement => {
+    const testId = `${id}-${key.slice(8).replaceAll("_", "-")}`;
+    const input = number(now[key], { range, step, unit, testId, whole: step === 1 }, (value) => {
+      change({ [key]: value });
+      if (now.declick_algorithm === "speech") box.children[1].replaceWith(levels());
+    });
+    return advanced(label, help, input, testId);
+  };
+  const box = h("div", { class: "sae-clicks" });
+  const fill = (): void =>
+    box.replaceChildren(
+      choices(t`Engine`, `${id}-engine`, CLICK_FILTERS, now.declick_algorithm, (value) => again({ declick_algorithm: value })),
+      ...(now.declick_algorithm === "speech" ? [levels()] : []),
+      ...CLICK_NUMBERS.map(amount),
+    );
+  fill();
+  return box;
 }
 
 export function compressFields(quick: QuickSettings, ids: Ids): { level: HTMLElement; details: HTMLDetailsElement } {

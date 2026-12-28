@@ -5,7 +5,7 @@ import { h } from "../editor/popover";
 import { formatLabel } from "../editor/shared";
 import { field, number, select, type Option } from "./form";
 import { OPERATIONS, SPEED, operationLabel, stepParameters } from "./operations";
-import { compressFields, denoiseFields, pauseFields } from "./quick-fields";
+import { clickFields, compressFields, denoiseFields, pauseFields } from "./quick-fields";
 import type { RunForm, RunTexts } from "./run";
 import { t } from "../shared/t";
 
@@ -147,6 +147,8 @@ export class BatchForm implements RunForm {
       }
       case "denoise":
         return this.denoise();
+      case "declick":
+        return [clickFields(quick, "batch-declick", (own) => Object.assign(quick, own))];
       case "reduce_size":
         return this.compress();
       case "remove_pauses":

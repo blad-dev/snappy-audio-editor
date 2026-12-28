@@ -6,7 +6,7 @@ import { closeness } from "./closeness";
 import type { Commands } from "./commands";
 import type { FieldGraph } from "./graph";
 import { pitchRuns } from "./graph-model";
-import { TRASH } from "./help";
+import { TRASH } from "./help-style";
 import { icon, svgIcon } from "./icons";
 import { button, h } from "./popover";
 import { JUST_STARTED_MS, type FieldControls, type MenuHost, type PlayState, type TakeCommand, type TakeState, mediaUrl } from "./shared";

@@ -38,6 +38,7 @@ NEEDED = (
     "locales/de.json",
     "web/editor-core.js",
     "web/editor-lazy.js",
+    "web/editor-help.js",
     "web/dialogs.js",
     "web/de/editor-core.js",
 )
