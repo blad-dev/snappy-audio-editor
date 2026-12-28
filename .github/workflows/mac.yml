@@ -8,6 +8,7 @@ on:
       os: { type: string, required: true }
       target: { type: string, required: true }
       anki: { type: string, required: true }
+      part: { type: string, default: "", description: "of the scenarios, as 1/3; the first has the checks too" }
       what: { type: string, required: true }
       new-since: { type: string, default: "", description: "tests changed since this commit run ten times" }
 
@@ -30,12 +31,12 @@ jobs:
         with:
           anki: ${{ inputs.anki }}
       - name: Static checks
-        if: ${{ inputs.anki == 'stable' && inputs.what != 'random' }}
+        if: ${{ inputs.anki == 'stable' && inputs.what != 'random' && (inputs.part == '' || startsWith(inputs.part, '1/')) }}
         run: |
           (cd engine && rustup toolchain install)
           python scripts/dev.py check --no-rust-build
       - name: The pages' unit tests
-        if: ${{ !cancelled() && inputs.anki == 'stable' && inputs.what != 'random' }}
+        if: ${{ !cancelled() && inputs.anki == 'stable' && inputs.what != 'random' && (inputs.part == '' || startsWith(inputs.part, '1/')) }}
         run: cd ui && node node_modules/vitest/vitest.mjs run
       - uses: ./.github/actions/engine-mac
         if: ${{ !cancelled() }} # one run tells all
@@ -47,5 +48,6 @@ jobs:
         with:
           target: ${{ inputs.target }}
           anki: ${{ inputs.anki }}
+          part: ${{ inputs.part }}
           what: ${{ inputs.what }}
           new-since: ${{ inputs.new-since }}

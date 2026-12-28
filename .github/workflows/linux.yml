@@ -44,7 +44,7 @@ jobs:
       fresh: ${{ inputs.what == 'fresh' }}
 
   e2e:
-    name: Anki ${{ matrix.anki }}
+    name: Anki ${{ matrix.anki }}, part ${{ matrix.part }}
     needs: engine
     if: ${{ !cancelled() && needs.engine.result == 'success' }} # also when some of its own jobs were left out
     runs-on: ubuntu-24.04
@@ -53,6 +53,7 @@ jobs:
       fail-fast: false
       matrix:
         anki: ["25.9", stable, beta]
+        part: ${{ fromJSON(inputs.what == 'random' && '["1/1"]' || '["1/2", "2/2"]') }}
     steps:
       - uses: actions/checkout@v7
         with:
@@ -68,6 +69,7 @@ jobs:
         with:
           target: x86_64-linux
           anki: ${{ matrix.anki }}
+          part: ${{ matrix.part }}
           what: ${{ inputs.what }}
           new-since: ${{ matrix.anki == 'stable' && (github.event.before || github.event.pull_request.base.sha) || '' }}
 

@@ -42,10 +42,14 @@ jobs:
       fresh: ${{ inputs.what == 'fresh' }}
 
   e2e:
-    name: Anki ${{ inputs.anki || 'stable' }}
+    name: Anki ${{ inputs.anki || 'stable' }}, part ${{ matrix.part }}
     needs: engine
     if: ${{ !cancelled() && needs.engine.result == 'success' }} # also when some of its own jobs were left out
     runs-on: windows-latest
+    strategy:
+      fail-fast: false
+      matrix:
+        part: ${{ fromJSON(inputs.what == 'random' && '["1/1"]' || '["1/3", "2/3", "3/3"]') }}
     timeout-minutes: 90 # a runner took three times as long as others (2026-12-26), and a cancelled run tells no reasons
     steps:
       - run: git config --global core.autocrlf false
@@ -61,6 +65,7 @@ jobs:
         with:
           target: x86_64-win32
           anki: ${{ inputs.anki || 'stable' }}
+          part: ${{ matrix.part }}
           what: ${{ inputs.what }}
 
   # What comes next: scripts/pipeline.py.

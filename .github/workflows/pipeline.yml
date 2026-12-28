@@ -1,11 +1,12 @@
 name: pipeline
-run-name: ${{ (inputs.full || github.event_name == 'push') && 'full set' || 'next step' }}
+run-name: ${{ (inputs.full || github.event_name == 'push' && github.ref_type == 'tag') && 'full set' || 'next step' }}
 
-# What comes next for a commit: scripts/pipeline.py. Each test run calls it at its end; a tag v* asks for a release, and
-# nightly.yml for the full set.
+# What comes next for a commit: scripts/pipeline.py. A push has it start the Intel Macs, each test run calls it at its
+# end; a tag v* asks for a release, and nightly.yml for the full set.
 
 on:
   push:
+    branches: [main]
     tags: ["v*"]
   workflow_dispatch:
     inputs:
@@ -33,7 +34,7 @@ jobs:
         with:
           fetch-depth: 0
       - name: The version
-        if: github.event_name == 'push'
+        if: github.event_name == 'push' && github.ref_type == 'tag'
         run: bash .github/version.sh
       - run: python3 scripts/pipeline.py next "$SHA"
         env:

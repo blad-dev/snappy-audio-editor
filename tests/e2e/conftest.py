@@ -11,6 +11,7 @@ import atexit
 import compileall
 import copy
 import importlib
+import json
 import logging
 import os
 import platform
@@ -64,10 +65,17 @@ def pytest_runtest_makereport(item, call):
 
 def pytest_addoption(parser) -> None:
     parser.addoption("--times", type=int, default=1, help="run each chosen test so many times")
+    parser.addoption("--part", default="", help="only this part of the chosen tests, as 1/3 (scripts/split_tests.py)")
 
 
 @pytest.hookimpl(tryfirst=True)
 def pytest_collection_modifyitems(config, items) -> None:
+    if part := config.getoption("part"):
+        split = importlib.import_module("split_tests")
+        times = json.loads(split.TIMES.read_text(encoding="utf-8"))
+        chosen = split.part([item.nodeid for item in items], part, times)
+        config.hook.pytest_deselected(items=[item for item in items if item.nodeid not in chosen])
+        items[:] = [item for item in items if item.nodeid in chosen]
     if (times := config.getoption("times")) > 1:
         items += [
             pytest.Function.from_parent(

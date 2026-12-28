@@ -1,13 +1,9 @@
 name: mac-apple
 run-name: Anki ${{ inputs.anki || 'stable' }}${{ inputs.what && inputs.what != 'tests' && format(', {0}', inputs.what) || '' }}
 
-# See linux.yml, and mac.yml for the work. One job a run: when GitHub has no Mac, pipeline.yml starts it again at once.
+# See linux.yml, and mac.yml for the work. Not at a push: GitHub has too few of these Macs. One job a run: when GitHub has no Mac, pipeline.yml starts it again at once.
 
 on:
-  push:
-    branches: [main]
-  pull_request:
-    branches: [main]
   workflow_dispatch:
     inputs:
       anki: { type: choice, options: ["25.9", stable, beta], default: stable }
