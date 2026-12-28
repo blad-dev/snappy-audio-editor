@@ -873,6 +873,7 @@ class Runtime extends Playback implements MenuHost {
   }
 
   sendHistory(field: FieldControls, direction: HistoryDirection, steps: number): void {
+    if (this.menus?.recall(field, direction) && !--steps) return;
     this.lock(field);
     this.send({ cmd: "history", note: this.note, ord: field.ord, file: field.file, direction, steps });
   }
@@ -1000,7 +1001,7 @@ class Runtime extends Playback implements MenuHost {
     this.menus?.syncButtons(field);
   }
 
-  private updateHistoryButtons(field: FieldControls): void {
+  updateHistoryButtons(field: FieldControls): void {
     for (const direction of ["undo", "redo"] as const) {
       const node = field.root.querySelector<HTMLButtonElement>(`[data-sae-command="${direction}"]`);
       if (!node) continue;

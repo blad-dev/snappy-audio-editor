@@ -145,7 +145,17 @@ def test_a_right_click_on_the_selection_copies_it_into_another_field(anki_mw) ->
         wait_for_js_condition(
             editor.web,
             items,
-            lambda v: v == ["Play selection", "Copy Region", "Copy to field...", "Delete Region", "Delete the rest"],
+            lambda v: (
+                v
+                == [
+                    "Play selection",
+                    "Copy Region",
+                    "Copy to field...",
+                    "Delete Region",
+                    "Delete the rest",
+                    "Cancel selection",
+                ]
+            ),
         )
         trusted_click(editor, ".sae-menu [role^=menuitem]:nth-of-type(3)")
         trusted_click(editor, BACK)

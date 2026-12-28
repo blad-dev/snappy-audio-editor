@@ -7,6 +7,7 @@ What is new for you in each version. The newest one is on top.
 - Redo also works after you left the note or closed Anki, and after Undo went back to edits of an earlier day.
 - After Ctrl+Z in the browser, which can take back several sound edits at once, the Redo button makes them again one by one. Before, both Undo and Redo were off then.
 - With several sounds in a field, Undo of one also works after another one was removed.
+- Cancel a selection in the graph with the X at the end of its small toolbar, with Esc, or in its right-click menu. Undo brings it back.
 - Undo has a new key on Linux and Windows, Ctrl+Shift+B: Ctrl+Shift+Z is Redo for text and in Anki, and does that again. On a Mac nothing changes, and keys you chose yourself in Settings stay.
 
 ## 1.0.0 beta 1 (December 2026)

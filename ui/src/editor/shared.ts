@@ -133,6 +133,7 @@ export interface MenuHost {
   send(command: BridgeCommand): void;
   startEdit(field: FieldControls, op: EditOp): void;
   sendHistory(field: FieldControls, direction: HistoryDirection, steps: number): void;
+  updateHistoryButtons(field: FieldControls): void;
   pickFile(field: FieldControls, index: number): void;
   /** The picked file's cursor and selection; made on first use. */
   mark(field: FieldControls): Mark;
@@ -189,6 +190,8 @@ export interface Menus {
   /** New defaults (F-SPL-06): an open popover shows the field's values again. */
   refresh(): void;
   historyChanged(field: FieldControls): void;
+  /** The next step that way is a cancelled selection: it was taken (SPEC C67). */
+  recall(field: FieldControls, direction: HistoryDirection): boolean;
   sourceInfo(field: FieldControls, event: SourceInfoEvent): void;
   /** Builds the field's graph area out of the page, for ``graph`` to show. */
   prepareGraph(field: FieldControls): void;
