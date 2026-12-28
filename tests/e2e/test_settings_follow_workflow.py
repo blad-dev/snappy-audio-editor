@@ -65,16 +65,15 @@ def test_apply_saves_and_leaves_the_window_open(anki_mw) -> None:
 
 
 def test_every_open_editor_shows_a_button_as_soon_as_it_is_switched_on(anki_mw) -> None:
-    with (
-        _editor_with_tone(anki_mw, "follow_one.wav") as (one, _),
-        _editor_with_tone(anki_mw, "follow_two.wav") as (two, _note),
-    ):
-        assert wait_for_js(one.web, _there(RECORD)) is False
-        dialog = open_settings_dialog(anki_mw)
-        _click(dialog, "button-settings-record-play-yours-visibility-show")
-        save_settings(dialog)
-        for editor in (one, two):
-            wait_for_js_condition(editor.web, _there(RECORD), bool, timeout=3.0)
+    with _editor_with_tone(anki_mw, "follow_one.wav") as (one, _):
+        with _editor_with_tone(anki_mw, "follow_two.wav") as (two, _note):
+            assert wait_for_js(one.web, _there(RECORD)) is False
+            dialog = open_settings_dialog(anki_mw)
+            _click(dialog, "button-settings-record-play-yours-visibility-show")
+            save_settings(dialog)
+            for editor in (one, two):
+                wait_for_js_condition(editor.web, _there(RECORD), bool, timeout=3.0)
+        QTest.qWait(300)  # Qt 6.11 aborts when two windows with a page each close in the same moment
 
 
 def test_the_graph_the_attempts_and_the_sound_stay(anki_mw, microphone) -> None:  # noqa: F811
