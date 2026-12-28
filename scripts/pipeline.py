@@ -202,7 +202,7 @@ def next_steps(github: GitHub, sha: str) -> tuple[list[str], bool]:
     elif tags and all(how == "green" for how in found.values()):
         if github.released(tags[0]):
             said.append(f"{tags[0]} is published")
-        elif any(workflow_of(run) == "release" for run in everything):
+        elif any(workflow_of(run) == "release" and run["head_branch"] == tags[0] for run in everything):
             said.append("the release has been started already")
         else:
             github.start("release", tags[0])

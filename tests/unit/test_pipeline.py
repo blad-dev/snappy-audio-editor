@@ -29,7 +29,9 @@ class FakeGitHub:
         self.restarted: list[int] = []
         self.started: list[tuple[str, str, dict[str, str]]] = []
 
-    def add(self, workflow: str, title: str, how: str = "success", *, attempt: int = 1, why: str = "") -> int:
+    def add(
+        self, workflow: str, title: str, how: str = "success", *, attempt: int = 1, why: str = "", ref: str = "main"
+    ) -> int:
         run = len(self.listed) + 1
         done = how != "running"
         self.listed.append(
@@ -37,6 +39,7 @@ class FakeGitHub:
                 "id": run,
                 "path": f".github/workflows/{workflow}.yml",
                 "display_title": title,
+                "head_branch": ref,
                 "status": "completed" if done else "in_progress",
                 "conclusion": how if done else None,
                 "run_attempt": attempt,
@@ -76,7 +79,8 @@ class FakeGitHub:
     def start(self, workflow: str, ref: str, **inputs: str) -> None:
         self.started.append((workflow, ref, inputs))
         part = f", part {inputs['part']}" if "part" in inputs else ""
-        self.add(workflow, f"Anki {inputs.get('anki', 'all')}{part}" if workflow != "release" else "release", "running")
+        title = f"Anki {inputs.get('anki', 'all')}{part}" if workflow != "release" else "release"
+        self.add(workflow, title, "running", ref=ref)
 
 
 NO_MAC = "The job was not acquired by Runner of type hosted even after multiple attempts"
@@ -210,6 +214,15 @@ def test_all_green_with_a_tag_is_published_once() -> None:
     github = FakeGitHub(tags=("v1",))
     github.all(FULL)
     pipeline.next_steps(github, SHA)
+    pipeline.next_steps(github, SHA)
+    assert github.started == [("release", "v1", {})]
+
+
+def test_a_trial_release_on_main_does_not_stand_in_for_the_real_one() -> None:
+    """At beta 1 the tag came after a trial of the same commit, and nothing was published."""
+    github = FakeGitHub(tags=("v1",))
+    github.all(FULL)
+    github.add("release", "release")
     pipeline.next_steps(github, SHA)
     assert github.started == [("release", "v1", {})]
 
