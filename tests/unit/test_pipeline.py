@@ -12,7 +12,7 @@ import pytest
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[2] / "scripts"))
 import pipeline
-from pipeline import FULL, PUSH, Part
+from pipeline import FULL, INTEL, PUSH, Part
 
 ROOT = Path(__file__).resolve().parents[2]
 SHA = "a" * 40
@@ -75,7 +75,8 @@ class FakeGitHub:
 
     def start(self, workflow: str, ref: str, **inputs: str) -> None:
         self.started.append((workflow, ref, inputs))
-        self.add(workflow, f"Anki {inputs.get('anki', 'all')}" if workflow != "release" else "release", "running")
+        part = f", part {inputs['part']}" if "part" in inputs else ""
+        self.add(workflow, f"Anki {inputs.get('anki', 'all')}{part}" if workflow != "release" else "release", "running")
 
 
 NO_MAC = "The job was not acquired by Runner of type hosted even after multiple attempts"
@@ -89,10 +90,26 @@ def _no_waiting(monkeypatch) -> None:
 @pytest.mark.parametrize("how", ["failure", "cancelled"])
 def test_a_run_without_a_machine_is_started_again(how: str) -> None:
     github = FakeGitHub()
+    github.all(PUSH)
     run = github.add("mac-apple", "Anki stable", how, why=NO_MAC)
     pipeline.next_steps(github, SHA)
     assert github.restarted == [run]
     assert not github.started  # a push asks for no more than its own runs
+
+
+def test_a_push_starts_the_intel_macs_each_in_a_run_of_its_own() -> None:
+    github = FakeGitHub()
+    github.all(PUSH[:2], "running")
+    for _ in range(2):
+        pipeline.next_steps(github, SHA)
+    assert github.started == [("mac-intel", "main", {"anki": "stable", "part": f"{turn}/3"}) for turn in (1, 2, 3)]
+
+
+def test_a_push_that_a_newer_one_has_overtaken_starts_nothing() -> None:
+    github = FakeGitHub(tip="b" * 40)
+    github.all(INTEL, "cancelled")
+    pipeline.next_steps(github, SHA)
+    assert not github.started
 
 
 def test_a_run_of_random_users_without_a_machine_is_started_again_too() -> None:
@@ -155,14 +172,15 @@ def test_it_waits_for_a_run_that_is_only_calling_it() -> None:
 
 def test_the_full_set_waits_for_the_push_and_runs_only_what_is_missing() -> None:
     github = FakeGitHub(tags=("v1",))
-    github.all(PUSH[:3])
-    slow = github.add("mac-apple", "Anki stable", "running")
+    github.all(PUSH[:-1])
+    slow = github.add("mac-intel", "Anki stable, part 3/3", "running")
     pipeline.next_steps(github, SHA)
     assert not github.started
     github.listed[slow - 1] |= {"status": "completed", "conclusion": "success"}
     github.add("windows", "Anki beta")
     pipeline.next_steps(github, SHA)
     wanted = [(part.workflow, "v1", {"anki": part.anki}) for part in REST if part != Part("windows", "beta")]
+    assert ("mac-apple", "v1", {"anki": "stable"}) in wanted
     assert github.started == wanted
     pipeline.next_steps(github, SHA)
     assert github.started == wanted  # nothing twice
@@ -173,7 +191,8 @@ def test_a_tag_on_an_untested_commit_starts_with_what_a_push_runs() -> None:
     pipeline.next_steps(github, SHA)
     assert github.started == [
         ("linux", "v1", {}),
-        *((part.workflow, "v1", {"anki": "stable"}) for part in PUSH[1:]),
+        ("windows", "v1", {"anki": "stable"}),
+        *(("mac-intel", "v1", {"anki": "stable", "part": f"{turn}/3"}) for turn in (1, 2, 3)),
     ]
 
 
@@ -219,7 +238,16 @@ def test_the_engines_come_from_the_runs_that_tested_them() -> None:
     github = FakeGitHub()
     github.all(FULL)
     github.add("mac-intel", "Anki stable, fresh")
-    assert pipeline.packs(github, SHA) == [1, 2, 3, 4]
+    titles = [
+        (pipeline.workflow_of(github.listed[run - 1]), github.listed[run - 1]["display_title"])
+        for run in pipeline.packs(github, SHA)
+    ]
+    assert titles == [
+        ("linux", "Anki all"),
+        ("windows", "Anki stable"),
+        ("mac-intel", "Anki stable, part 1/3"),
+        ("mac-apple", "Anki stable"),
+    ]
 
 
 def test_the_workflows_are_named_as_the_script_expects() -> None:

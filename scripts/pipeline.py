@@ -28,19 +28,34 @@ AFTER = "after"  # the job of each run that calls pipeline.yml, and so is not do
 class Part:
     workflow: str
     anki: str
+    piece: str = ""  # of the scenarios, as "1/3"
 
     @property
     def title(self) -> str:
         """What the workflow's run-name makes of it."""
-        return f"Anki {self.anki}"
+        return f"Anki {self.anki}" + (f", part {self.piece}" if self.piece else "")
+
+    @property
+    def inputs(self) -> dict[str, str]:
+        if self.workflow == "linux":
+            return {}  # all of them, always
+        return {"anki": self.anki} | ({"part": self.piece} if self.piece else {})
 
     def __str__(self) -> str:
         return f"{self.workflow} ({self.title})"
 
 
-PUSH = (Part("linux", "all"), Part("windows", "stable"), Part("mac-intel", "stable"), Part("mac-apple", "stable"))
-FULL = PUSH + tuple(Part(system, anki) for system in ("windows", "mac-intel", "mac-apple") for anki in ("25.9", "beta"))
+# Intel Macs are the slowest, and GitHub has enough of them. Apple's are scarce: they test only in the full set.
+INTEL = tuple(Part("mac-intel", "stable", piece) for piece in ("1/3", "2/3", "3/3"))
+PUSH = (Part("linux", "all"), Part("windows", "stable"), *INTEL)
+FULL = (
+    *PUSH,
+    *(Part(system, anki) for system in ("windows", "mac-intel") for anki in ("25.9", "beta")),
+    *(Part("mac-apple", anki) for anki in ("stable", "25.9", "beta")),
+)
+ENGINES = (PUSH[0], PUSH[1], INTEL[0], Part("mac-apple", "stable"))
 WORKFLOWS = {part.workflow for part in FULL}
+PARTS = {(part.workflow, part.title): part for part in FULL}
 
 
 class GitHub(Protocol):
@@ -139,8 +154,8 @@ def states(tests: list[tuple[dict[str, Any], str]]) -> dict[Part, str]:
     """Of each part the newest run. One that was cancelled has told nothing."""
     found = dict.fromkeys(FULL, "missing")
     for run, how in sorted(tests, key=lambda each: each[0]["id"]):
-        part = Part(workflow_of(run), run["display_title"].removeprefix("Anki "))
-        if part in found and how != "cancelled":
+        part = PARTS.get((workflow_of(run), run["display_title"]))
+        if part and how != "cancelled":
             found[part] = how
     return found
 
@@ -172,15 +187,16 @@ def next_steps(github: GitHub, sha: str) -> tuple[list[str], bool]:
     found = states(tests)
     tags = github.tags(sha)
     asked = any(workflow_of(run) == "pipeline" and run["display_title"] == "full set" for run in everything)
-    if not (tags or asked):
-        return said, well
-    said += [f"{part}: {how}" for part, how in found.items()]
-    if start := missing(found):
+    start = missing(found)
+    if tags or asked:
+        said += [f"{part}: {how}" for part, how in found.items()]
+    else:
+        start = [part for part in INTEL if found[part] == "missing"]  # the others start by themselves at a push
+    if start:
         if not tags and github.tip("main") != sha:
-            return [*said, "main has gone on: no full set for this commit"], well
+            return [*said, "main has gone on: nothing more for this commit"], well
         for part in start:
-            inputs = {} if part.workflow == "linux" else {"anki": part.anki}
-            github.start(part.workflow, tags[0] if tags else "main", **inputs)
+            github.start(part.workflow, tags[0] if tags else "main", **part.inputs)
             said.append(f"{part}: started")
         _until_listed(github, sha, start)
     elif tags and all(how == "green" for how in found.values()):
@@ -209,8 +225,8 @@ def packs(github: GitHub, sha: str) -> list[int]:
     if bad := {part: how for part, how in states(tests).items() if how != "green"}:
         raise SystemExit("not green: " + ", ".join(f"{part}: {how}" for part, how in bad.items()))
     green = sorted((run for run, how in tests if how == "green"), key=lambda run: run["id"])
-    newest = {Part(workflow_of(run), run["display_title"].removeprefix("Anki ")): run["id"] for run in green}
-    return [newest[part] for part in PUSH]
+    newest = {PARTS.get((workflow_of(run), run["display_title"])): run["id"] for run in green}
+    return [newest[part] for part in ENGINES]
 
 
 def main() -> None:

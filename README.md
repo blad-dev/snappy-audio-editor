@@ -6,8 +6,8 @@
 
 [![Linux](https://github.com/blad-dev/snappy-audio-editor/actions/workflows/linux.yml/badge.svg?branch=main&event=push)](https://github.com/blad-dev/snappy-audio-editor/actions/workflows/linux.yml)
 [![Windows](https://github.com/blad-dev/snappy-audio-editor/actions/workflows/windows.yml/badge.svg?branch=main&event=push)](https://github.com/blad-dev/snappy-audio-editor/actions/workflows/windows.yml)
-[![Intel Mac](https://github.com/blad-dev/snappy-audio-editor/actions/workflows/mac-intel.yml/badge.svg?branch=main&event=push)](https://github.com/blad-dev/snappy-audio-editor/actions/workflows/mac-intel.yml)
-[![Apple Mac](https://github.com/blad-dev/snappy-audio-editor/actions/workflows/mac-apple.yml/badge.svg?branch=main&event=push)](https://github.com/blad-dev/snappy-audio-editor/actions/workflows/mac-apple.yml)
+[![Intel Mac](https://github.com/blad-dev/snappy-audio-editor/actions/workflows/mac-intel.yml/badge.svg?branch=main)](https://github.com/blad-dev/snappy-audio-editor/actions/workflows/mac-intel.yml)
+[![Apple Mac](https://github.com/blad-dev/snappy-audio-editor/actions/workflows/mac-apple.yml/badge.svg?branch=main)](https://github.com/blad-dev/snappy-audio-editor/actions/workflows/mac-apple.yml)
 [![Anki 25.09+](https://img.shields.io/badge/Anki-25.09%2B-2f6fdb)](https://apps.ankiweb.net)
 ![Linux, Windows, macOS](https://img.shields.io/badge/Linux%20%C2%B7%20Windows%20%C2%B7%20macOS-555)
 [![License: AGPL-3.0](https://img.shields.io/badge/License-AGPL--3.0-3da639)](LICENSE)
