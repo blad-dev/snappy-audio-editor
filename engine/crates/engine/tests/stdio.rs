@@ -147,7 +147,12 @@ impl Engine {
     }
 
     fn next(&mut self) -> Value {
-        self.lines.recv_timeout(Duration::from_secs(20)).expect("engine reply")
+        loop {
+            let message = self.lines.recv_timeout(Duration::from_secs(20)).expect("engine reply");
+            if message["event"] != "alive" {
+                return message;
+            }
+        }
     }
 
     /// The next reply, skipping progress messages.
@@ -202,6 +207,70 @@ fn engine_announces_protocol_one_and_its_methods() {
         capabilities,
         ["probe", "render", "analyze", "svg", "export", "warm", "stats", "health"]
     );
+}
+
+/// How often the engine says that it is alive in ``time``, and what else it says.
+fn signs_of_life(engine: &mut Engine, time: Duration) -> (usize, Vec<Value>) {
+    let (until, mut signs, mut others) = (Instant::now() + time, 0, Vec::new());
+    while let Ok(message) = engine
+        .lines
+        .recv_timeout(until.saturating_duration_since(Instant::now()))
+    {
+        match message["event"] == "alive" {
+            true => signs += 1,
+            false => others.push(message),
+        }
+    }
+    (signs, others)
+}
+
+#[test]
+fn an_engine_says_that_it_is_alive_while_it_works_and_only_then() {
+    let dir = temp_dir("alive");
+    let source = tone(&dir, "long.wav", 600.0, &[]);
+    let mut engine = Engine::start_with(&[("SNAPPY_ALIVE_MS", "50")]);
+    assert_eq!(signs_of_life(&mut engine, Duration::from_millis(400)), (0, vec![]));
+    let steps = json!([{"op": "speed", "speed": 1.5}]);
+    let params = json!({"source": source, "steps": steps, "output_dir": dir, "output_stem": "out", "format": "wav"});
+    engine.send(json!({"id": 1, "method": "render", "params": params, "lane": "interactive"}));
+    let started = Instant::now();
+    let mut signs = 0;
+    loop {
+        let message = engine.lines.recv_timeout(Duration::from_secs(60)).unwrap();
+        signs += usize::from(message["event"] == "alive");
+        if message["id"] == 1 && message.get("progress").is_none() {
+            assert!(message.get("ok").is_some(), "{message}");
+            break;
+        }
+    }
+    let time = started.elapsed().as_millis() as usize;
+    assert!(time > 200 && signs >= time / 50 / 4, "{signs} in {time} ms");
+    signs_of_life(&mut engine, Duration::from_millis(100)); // the last one may be on its way
+    assert_eq!(signs_of_life(&mut engine, Duration::from_millis(400)), (0, vec![]));
+}
+
+/// It waits for ever and does nothing: the add-on is to notice.
+#[test]
+#[cfg(unix)]
+fn a_job_that_hangs_gives_no_sign_of_life() {
+    let dir = temp_dir("hangs");
+    let source = tone(&dir, "short.wav", 0.5, &[]);
+    // Whoever opens it to write waits for a reader, and nobody comes.
+    assert!(Command::new("mkfifo")
+        .arg(dir.join("out.wav"))
+        .status()
+        .unwrap()
+        .success());
+    let mut engine = Engine::start_with(&[("SNAPPY_ALIVE_MS", "50")]);
+    let steps = json!([{"op": "speed", "speed": 1.5}]);
+    let params = json!({"source": source, "steps": steps, "output_dir": dir, "output_stem": "out", "format": "wav"});
+    engine.send(json!({"id": 1, "method": "render", "params": params, "lane": "interactive"}));
+    let (_, begun) = signs_of_life(&mut engine, Duration::from_millis(300)); // it works until it gets there
+    assert!(
+        begun.iter().all(|message| message.get("progress").is_some()),
+        "{begun:?}"
+    );
+    assert_eq!(signs_of_life(&mut engine, Duration::from_secs(1)), (0, vec![]));
 }
 
 #[test]

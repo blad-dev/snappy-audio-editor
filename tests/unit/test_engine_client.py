@@ -305,17 +305,102 @@ def test_restarts_back_off_and_give_up_after_five_in_a_minute(main_thread, tmp_p
 
 
 def test_an_engine_that_hangs_is_replaced(main_thread) -> None:
-    subject = client(main_thread, "echo", hang_seconds=0.4, backoff=(0.05,))
+    subject = client(main_thread, "echo", silent_seconds=0.4, backoff=(0.05,))
     try:
         replies = []
         subject.request("sleep", {"ms": 60_000}, callback=replies.append)
         main_thread.run_until(lambda: replies)
         assert replies[0]["error"]["code"] == "AQE-RUNTIME-004"
+        assert "did not respond" in replies[0]["error"]["message"]
         wait_for(lambda: subject.state == "ready")
         assert subject.call("probe", {"a": 1})["ok"]["params"] == {"a": 1}
         replaced = subject.process
         time.sleep(0.8)  # nothing asked: that is no hang
         assert subject.process is replaced and subject.state == "ready"
+    finally:
+        subject.stop()
+
+
+def test_an_engine_that_says_it_is_alive_may_take_its_time_but_not_for_ever(main_thread) -> None:
+    subject = client(main_thread, "echo", silent_seconds=0.3, hang_seconds=2.0, backoff=(0.05,))
+    try:
+        assert "ok" in subject.call("busy", {"ms": 1200})
+        replies = []
+        started = time.monotonic()
+        subject.request("busy", {"ms": 60_000}, callback=replies.append)
+        main_thread.run_until(lambda: replies)
+        assert "error" in replies[0]
+        assert time.monotonic() - started > 1.9
+    finally:
+        subject.stop()
+
+
+def test_an_engine_that_never_starts_is_replaced(main_thread) -> None:
+    subject = client(main_thread, "mute", silent_seconds=0.1, start_seconds=0.8, backoff=(0.05,))
+    try:
+        replies = []
+        started = time.monotonic()
+        subject.request("probe", {}, callback=replies.append)
+        main_thread.run_until(lambda: replies)
+        assert "error" in replies[0]
+        assert time.monotonic() - started > 0.7  # a virus scanner may take long over a new program
+    finally:
+        subject.stop()
+
+
+def test_an_engine_that_reads_nothing_keeps_nobody_waiting(main_thread) -> None:
+    """Its pipe is full after a few requests, on Windows after 4 KB: the main thread, which asks, stood still then."""
+    subject = client(main_thread, "deaf", silent_seconds=1.0, backoff=(0.05,))
+    try:
+        wait_for(lambda: subject.state == "ready")
+        replies = []
+        started = time.monotonic()
+        for _ in range(40):
+            subject.request("probe", {"text": "x" * 10_000}, callback=replies.append)
+        assert time.monotonic() - started < 0.5
+        main_thread.run_until(lambda: len(replies) == 40)
+        assert all("error" in reply for reply in replies)
+        started = time.monotonic()
+    finally:
+        subject.stop()
+    assert time.monotonic() - started < 3
+
+
+def test_a_computer_that_slept_does_not_end_the_engine(main_thread, monkeypatch) -> None:
+    """On Windows the clock goes on meanwhile: the engine had no chance to say anything."""
+    subject = client(main_thread, "echo", silent_seconds=2.0, backoff=(0.05,))
+    try:
+        wait_for(lambda: subject.state == "ready")
+        first, replies = subject.process, []
+        subject.request("sleep", {"ms": 1500}, callback=replies.append)
+        time.sleep(0.2)
+        real, asleep = time.monotonic, 0.0
+        monkeypatch.setattr(engine_client.time, "monotonic", lambda: real() + asleep)
+        asleep = 3600.0
+        main_thread.run_until(lambda: replies)
+        assert "ok" in replies[0]
+        assert subject.process is first
+    finally:
+        monkeypatch.undo()
+        subject.stop()
+
+
+def test_slow_work_with_a_reply_is_not_the_engines_silence(main_thread) -> None:
+    subject = client(main_thread, "echo", silent_seconds=0.3, backoff=(0.05,))
+    try:
+        wait_for(lambda: subject.state == "ready")
+        first = subject.process
+
+        def slowly(reply):
+            time.sleep(1.0)  # a slow disk
+            return reply
+
+        replies = []
+        subject.request("probe", {}, callback=replies.append, on_reply=slowly)
+        subject.request("probe", {}, callback=replies.append)
+        main_thread.run_until(lambda: len(replies) == 2)
+        assert all("ok" in reply for reply in replies)
+        assert subject.process is first
     finally:
         subject.stop()
 

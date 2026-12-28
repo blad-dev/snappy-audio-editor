@@ -151,6 +151,7 @@
  "The audio engine is stopped.": "Аудиодвижок остановлен.",
  "The audio engine stopped repeatedly. Try again in a minute.": "Аудиодвижок неоднократно останавливался. Повторите попытку через минуту.",
  "The audio engine stopped unexpectedly.": "Аудиодвижок неожиданно остановился.",
+ "The audio engine did not respond and was started again. Please try once more.": "Аудиодвижок не отвечал и был запущен заново. Попробуйте ещё раз.",
  "The downloaded audio engine is damaged.": "Загруженный аудиодвижок поврежден.",
  "The referenced audio file was not found in Anki's media folder.": "Указанный аудиофайл не найден в папке медиа Anki.",
  "The selected cards do not expose any note fields.": "Выбранные карточки не содержат доступных полей заметок.",

@@ -5,6 +5,7 @@
 //! older one. Background jobs run one at a time on their own thread. The process exits when
 //! stdin closes, on `shutdown`, and (Linux) when its parent dies.
 
+mod alive;
 mod analysis;
 mod denoise;
 mod early_cut;

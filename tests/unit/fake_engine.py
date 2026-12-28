@@ -2,7 +2,10 @@
 
 Behaviour is chosen by argv[1]:
   echo          replies ok with the request's params (method "sleep" waits params.ms first;
-                method "progress" first sends a progress message carrying params.progress)
+                method "progress" first sends a progress message carrying params.progress;
+                method "busy" says every 50 ms for params.ms that it is alive)
+  mute          never says that it is ready
+  deaf          says that it is ready, and reads nothing
   crash         sends ready, then exits on the first request (or at once with "crash-now")
   protocol2     announces protocol 2
   fail          answers every request with an error: its method's name, or what "cancelled" and "unchanged" say
@@ -21,12 +24,16 @@ if mode == "log":
     mode = sys.argv[3] if len(sys.argv) > 3 else "echo"
 if mode == "crash-now":
     sys.exit(3)
+if mode == "mute":
+    time.sleep(60)
 print(
     json.dumps(
         {"event": "ready", "protocol": 2 if mode == "protocol2" else 1, "engine": "fake", "capabilities": ["probe"]}
     ),
     flush=True,
 )
+if mode == "deaf":
+    time.sleep(60)
 controls = []
 for line in sys.stdin:
     message = json.loads(line)
@@ -54,6 +61,10 @@ for line in sys.stdin:
         continue
     if message["method"] == "sleep":
         time.sleep(message["params"]["ms"] / 1000)
+    if message["method"] == "busy":
+        for _ in range(message["params"]["ms"] // 50):
+            time.sleep(0.05)
+            print(json.dumps({"event": "alive"}), flush=True)
     if message["method"] == "progress":
         print(json.dumps({"id": message["id"], "progress": message["params"]["progress"]}), flush=True)
     print(

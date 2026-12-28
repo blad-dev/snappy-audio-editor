@@ -158,17 +158,19 @@ describe("mounting", () => {
       { command: "undo", mode: "icon" },
     ];
     runtime.mount({ note: "z", fields: [{ ord: 0, files: ["z.mp3"] }], toolbar } as MountData);
-    const fresh = controls()[0].outerHTML;
+    titleOf(button(0, "play")); // brings the tooltips, as the edit below does
+    const fresh = controls()[0].cloneNode(true) as HTMLElement;
+    fresh.querySelector("audio")!.remove(); // the pointer made it; the next note starts without
     runtime.mount({ note: "n1", fields: [{ ord: 0, files: ["a.mp3"] }], toolbar } as MountData);
     const kept = controls()[0];
     runtime.receive({ type: "history", note: "n1", ord: 0, file: 0, undo: ["x.mp3"], redo: [] });
     runtime.receive({ type: "status", note: "n1", ord: 0, kind: "error", text: "boom", code: "AQE-AUDIO-001", title: "t" });
     button(0, "faster").click();
     document.querySelector<HTMLButtonElement>('[data-sae-menu="undo"]')?.click();
-    expect(kept.outerHTML).not.toBe(fresh);
+    expect(kept.isEqualNode(fresh)).toBe(false);
     runtime.mount({ note: "z", fields: [{ ord: 0, files: ["z.mp3"] }], toolbar } as MountData);
     expect(controls()).toEqual([kept]);
-    expect(kept.outerHTML).toBe(fresh);
+    expect(kept.isEqualNode(fresh)).toBe(true); // in whatever order the attributes came
     button(0, "faster").click();
     expect(sent[sent.length - 1]).toContain('"note":"z"');
   });
@@ -2870,6 +2872,20 @@ describe("Stop (SPEC C32)", () => {
     button(0, "faster").click();
     vi.advanceTimersByTime(500);
     expect(stop()).toBeNull(); // the wait begins anew
+  });
+
+  it("comes also to an edit whose toolbar the pointer never reached (SPEC C68)", async () => {
+    const runtime = await loadRuntime(false);
+    runtime.mount({ note: "n1", fields: [{ ord: 0, files: ["a.mp3"] }], test: true } as MountData);
+    const script = () => document.head.querySelector<HTMLScriptElement>("script[src*=editor-lazy]");
+    expect(script()).toBeNull();
+    button(0, "faster").click(); // as a shortcut does
+    expect(script()).not.toBeNull();
+    await import("../src/editor/lazy");
+    vi.useFakeTimers({ toFake: ["setTimeout", "clearTimeout"] });
+    script()!.onload!(new Event("load"));
+    vi.advanceTimersByTime(1000);
+    expect(stop()!.textContent).toBe("Stop");
   });
 
   it("comes also while another field's graph is drawn by itself (F-GRA-09)", async () => {

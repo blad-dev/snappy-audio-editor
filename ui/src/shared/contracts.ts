@@ -111,7 +111,7 @@ export interface GraphSettings {
 
 export type PythonToEngine = Request | Control;
 
-export type EngineToPython = ReadyEvent | OkResponse | ErrorResponse | ProgressEvent;
+export type EngineToPython = ReadyEvent | AliveEvent | OkResponse | ErrorResponse | ProgressEvent;
 
 export type Lane = "interactive" | "background";
 
@@ -140,6 +140,11 @@ export interface ReadyEvent {
   protocol: 1;
   engine: string;
   capabilities: Array<string>;
+}
+
+/** While jobs run, every 5 s in which the engine has worked. An engine that is silent for 30 s is replaced. */
+export interface AliveEvent {
+  event: "alive";
 }
 
 export interface OkResponse {

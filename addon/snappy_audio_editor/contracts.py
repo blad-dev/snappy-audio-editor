@@ -140,7 +140,7 @@ if TYPE_CHECKING:
     PythonToEngine: TypeAlias = 'Request | Control'
 
 
-    EngineToPython: TypeAlias = 'ReadyEvent | OkResponse | ErrorResponse | ProgressEvent'
+    EngineToPython: TypeAlias = 'ReadyEvent | AliveEvent | OkResponse | ErrorResponse | ProgressEvent'
 
 
     Lane: TypeAlias = 'Literal["interactive", "background"]'
@@ -168,6 +168,12 @@ if TYPE_CHECKING:
         protocol: Literal[1]
         engine: str
         capabilities: list[str]
+
+
+    class AliveEvent(TypedDict):
+        """While jobs run, every 5 s in which the engine has worked. An engine that is silent for 30 s is replaced."""
+
+        event: Literal["alive"]
 
 
     class OkResponse(TypedDict):

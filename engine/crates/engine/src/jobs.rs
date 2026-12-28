@@ -3,7 +3,7 @@
 use std::collections::{HashMap, VecDeque};
 use std::path::{Path, PathBuf};
 use std::sync::atomic::{AtomicI32, AtomicU64, Ordering};
-use std::sync::{Arc, Condvar, Mutex};
+use std::sync::{Arc, Condvar, Mutex, OnceLock};
 use std::time::{Instant, SystemTime};
 
 use serde_json::{json, Value};
@@ -75,6 +75,7 @@ struct State {
 #[derive(Default)]
 pub(crate) struct Shared {
     running: AtomicU64,
+    alive: OnceLock<std::thread::Thread>, // says that the engine is, while jobs run
     pub(crate) probes: ProbeCache,
     pub(crate) analyses: Analyses,
     models: Models,
@@ -159,6 +160,9 @@ impl Scheduler {
             background: Arc::new(Queue::new()),
             shared: Arc::new(Shared::default()),
         };
+        let shared = Arc::clone(&scheduler.shared);
+        let alive = crate::alive::watch(move || shared.running.load(Ordering::SeqCst) > 0);
+        let _ = scheduler.shared.alive.set(alive);
         scheduler.set_workers(background_workers(std::env::var("SNAPPY_BACKGROUND_WORKERS").ok()));
         scheduler
     }
@@ -251,6 +255,9 @@ fn background_workers(asked: Option<String>) -> usize {
 
 fn run(state: &Mutex<State>, shared: &Shared, request: Request, cancel: Cancel) {
     shared.running.fetch_add(1, Ordering::SeqCst);
+    if let Some(alive) = shared.alive.get() {
+        alive.unpark();
+    }
     let id = request.id;
     let result = if cancel.load(Ordering::SeqCst) != 0 {
         Err(Failure::new(ErrorCode::Cancelled, "cancelled"))
