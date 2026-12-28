@@ -46,6 +46,7 @@ POPOVERS = (
     "reduce-size",
     "remove-pauses",
     "denoise",
+    "declick",
     "pitch-hum",
     "speed",
     "volume",

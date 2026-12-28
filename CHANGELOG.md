@@ -2,6 +2,10 @@
 
 What is new for you in each version. The newest one is on top.
 
+## Next version
+
+- Mouth De-click takes short mouth clicks out of speech, with the three filters of Anki Audio Quick Editor 2.0. It is a button of the toolbar, an operation in Batch and a step for presets.
+
 ## 1.0.0 beta 1 (December 2026)
 
 This is a beta: everything is there and tested by programs, but few people have used it so far. If something goes wrong or could be better, please [tell us](https://github.com/blad-dev/snappy-audio-editor/issues).

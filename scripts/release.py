@@ -116,6 +116,8 @@ def licenses(target: str) -> Files:
         ).encode(),
         "source/Cargo.lock": (ROOT / "engine" / "Cargo.lock").read_bytes(),
     }
+    declick = ROOT / "engine" / "crates" / "ops" / "src" / "declick" / "LICENSE.txt"
+    found["declick.txt"] = declick.read_bytes()  # the filters' code is written after these three projects
     for name in git("ls-files", str(THIRD_PARTY)).splitlines():
         found[f"source/{Path(name).relative_to('engine/third_party').as_posix()}"] = (ROOT / name).read_bytes()
     build = build_folder(target)
