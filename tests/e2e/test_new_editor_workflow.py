@@ -71,10 +71,17 @@ SLOW_NOTE = """(() => { const { fetch } = window; window.fetch = async (...asked
     return new Response(body, { status: answer.status, headers: answer.headers }); } })()"""
 
 # Anki 26.11 reads the note anew when it hears that something was stored, over what was typed and is not stored yet,
-# without us too. We wait for that; on a very slow computer it hears of it later still.
-READ_LATE = """{ const heard = anki.onOperationDidExecute; anki.onOperationDidExecute = (changes) => {
-    if (changes.noteText && __snappyN.unsaved && !Array.isArray(__snappyN.held)) console.info('Anki reads it late');
-    heard(changes); } }"""
+# or is typed while it reads, without us too. We wait for that; on a very slow computer it hears of it later still.
+# Once it has the note in its fields, it asks for "getMetaJson".
+READ_LATE = """{ let reading = false; const late = () => console.info('Anki reads it late');
+const heard = anki.onOperationDidExecute; const { fetch } = window;
+anki.onOperationDidExecute = (changes) => {
+    if (changes.noteText && !Array.isArray(__snappyN.held)) { reading = true; if (__snappyN.unsaved) late(); }
+    heard(changes); };
+window.fetch = (...asked) => {
+    if (String(asked[0].url ?? asked[0]).endsWith('getMetaJson')) reading = false;
+    return fetch(...asked); };
+addEventListener('input', () => reading && late(), true); }"""
 
 
 @pytest.fixture
@@ -1065,7 +1072,7 @@ def test_the_window_of_the_current_card_closes_with_the_edit_stored(anki_mw, cap
         wait_for_condition(all_there, timeout=5.0)
     if not all_there() and "Anki reads it late" in capsys.readouterr().out:
         pytest.skip("Anki's page has read the note over the letters")
-    assert all_there(), stored(anki_mw, note)
+    assert all_there(), (typed, stored(anki_mw, note))
 
 
 def test_keys_pressed_in_the_html_view_while_an_edit_is_stored_keep_their_order(anki_mw, new_editor) -> None:
