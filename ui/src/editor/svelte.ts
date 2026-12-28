@@ -292,6 +292,8 @@ export class NotePage {
       });
     if (runs) {
       this.go = go;
+      this.leaving += 1; // the edit does not wait for a pause or a typed tag any more: it would wait for ever
+      this.hurry();
       this.send({ cmd: "adding" });
     } else go();
     return true;
@@ -300,8 +302,10 @@ export class NotePage {
   /** Python's answer to "adding". Not ``on``: the edit has failed or was stopped, and nothing is added. */
   add(on: boolean): void {
     const { go } = this;
+    if (!go) return;
     this.go = null;
-    if (on) go?.();
+    this.leaving -= 1;
+    if (on) go();
     else this.ending = false;
   }
 

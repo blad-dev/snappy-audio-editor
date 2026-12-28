@@ -4,6 +4,7 @@ from __future__ import annotations
 
 import time
 from collections.abc import Callable, Iterator
+from pathlib import Path
 from typing import Any
 
 import aqt.addcards
@@ -88,7 +89,11 @@ def slow_edits(monkeypatch) -> dict[str, Any]:
     how: dict[str, Any] = {"seconds": 1.0, "reply": None}
 
     def slowly(reply: Any, *more: Any) -> Any:
-        time.sleep(how["seconds"])
+        until = time.monotonic() + how["seconds"]
+        while time.monotonic() < until and how["seconds"]:
+            time.sleep(0.02)
+        if how["reply"]:
+            Path(reply["ok"]["output"]).unlink()  # the next test looks for files left over
         return add_to_media(how["reply"] or reply, *more)
 
     monkeypatch.setattr(edits, "_add_to_media", slowly)
@@ -129,6 +134,7 @@ def test_nothing_is_added_when(window: Window, slow_edits, why: str) -> None:
     else:
         click_selector(window.editor.web, "[data-testid=sae-stop-0]", timeout=4.0)
         window.says("Stopped")
+        slow_edits["seconds"] = 0
     a_moment(1.5)
     assert window.added == 0
     window.add()
