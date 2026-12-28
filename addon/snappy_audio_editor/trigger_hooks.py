@@ -41,6 +41,8 @@ def on_operation(initiator: Any) -> None:
     assert mw is not None and mw.col is not None and mw.col.db is not None
     changed = list(_changed.values())
     _changed.clear()
+    if not runtime.config().get(KEY):
+        return  # without rules no question to the collection, which may be storing the next change just now (P7)
     times = "select mod from notes where id = ?"
     stored = [note for note in changed if mw.col.db.scalar(times, note.id) not in (None, note.mod)]
     if not stored and initiator.note is not None:

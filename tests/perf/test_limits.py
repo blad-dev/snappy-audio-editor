@@ -359,6 +359,7 @@ def _edit_ms(editor, note, command: str) -> float:
     click_at = next(c["at"] for c in reversed(perf["clicks"]) if c["cmd"] == command)
     set_at = next(c["at"] for c in perf["sets"] if new_name in c["args"])
     _settle(0.05)
+    print(f"{command}: {set_at - click_at:.1f} ms")  # a run that is over the limit shows whether all are, or a few
     return set_at - click_at
 
 
@@ -406,6 +407,7 @@ def test_p4_denoise_takes_the_models_own_time_and_little_more(
 
     def add(reply, *args):
         model_ms.append(reply["ok"]["model_ms"])
+        print(f"the model alone: {model_ms[-1]} ms")
         return add_to_media(reply, *args)
 
     monkeypatch.setattr(module, "_add_to_media", add)
@@ -920,9 +922,9 @@ def test_p7_no_main_thread_work_over_4_ms(anki_mw) -> None:
         over = sum(1 for item in items if item[1] > 4)
         record("P7", f"{name}: longest (gc {gc_ms:.1f}, cpu {cpu:.1f}), {over}/{len(items)} > 4 (info)", wall, 4e9)
     for name, items in sorted(by_name.items()):
-        slow = [(index, item[1]) for index, item in enumerate(items, 1) if item[1] > 4]
-        if slow:
-            which = ", ".join(f"#{index} {ms:.1f} ms" for index, ms in slow)
+        slow = [(index, item[1], item[3]) for index, item in enumerate(items, 1) if item[1] > 4]
+        if slow:  # much less CPU than time: it waited, for the disk or a lock for example
+            which = ", ".join(f"#{index} {ms:.1f} ms (cpu {cpu:.1f})" for index, ms, cpu in slow)
             record("P7", f"{name} over 4 ms: {which} of {len(items)} (info)", len(slow), 4e9, "")
     exempt = [item for item in work if item[0] in P7_EXCEPTIONS]
     if exempt:

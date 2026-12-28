@@ -1,7 +1,7 @@
 name: nightly
 
-# SPEC §8.2, §8.4: every system with every supported Anki version, and the suites too slow for a push. GitHub runs the
-# schedule on the default branch only.
+# SPEC §8.2, §8.4: every system with every supported Anki version, as far as this commit has not been tested so yet; and
+# each night other random users and other damaged media. GitHub runs the schedule on the default branch only.
 
 on:
   schedule:
@@ -15,15 +15,24 @@ env:
   PYTHONUTF8: "1"
 
 jobs:
-  ci:
-    uses: ./.github/workflows/ci.yml
-    with:
-      everywhere: true
+  start:
+    name: the full set, and random users
+    runs-on: ubuntu-24.04
+    permissions:
+      actions: write
+    env:
+      GH_TOKEN: ${{ github.token }}
+    steps:
+      - run: |
+          start() { gh workflow run "$1.yml" -R "$GITHUB_REPOSITORY" --ref "$GITHUB_REF_NAME" "${@:2}"; }
+          start pipeline -f sha="$GITHUB_SHA" -f full=true
+          start linux -f what=random
+          for system in windows mac-intel mac-apple; do
+            for anki in 25.9 stable beta; do start "$system" -f anki="$anki" -f what=random; done
+          done
 
   fuzz:
     name: fuzzing (10 minutes for each target)
-    needs: ci # its Linux engine job has filled the cache of the libraries
-    if: always()
     runs-on: ubuntu-24.04
     container: quay.io/pypa/manylinux_2_28_x86_64
     steps:

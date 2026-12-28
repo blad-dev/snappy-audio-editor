@@ -1,0 +1,234 @@
+"""What GitHub does next for a commit (scripts/pipeline.py): never a real failure again, never a release that is not
+green, and nothing twice."""
+
+from __future__ import annotations
+
+import re
+import sys
+from pathlib import Path
+from typing import Any
+
+import pytest
+
+sys.path.insert(0, str(Path(__file__).resolve().parents[2] / "scripts"))
+import pipeline
+from pipeline import FULL, PUSH, Part
+
+ROOT = Path(__file__).resolve().parents[2]
+SHA = "a" * 40
+REST = [part for part in FULL if part not in PUSH]
+
+
+class FakeGitHub:
+    def __init__(self, tags: tuple[str, ...] = (), tip: str = SHA) -> None:
+        self.listed: list[dict[str, Any]] = []
+        self.of: dict[int, list[dict[str, Any]]] = {}
+        self.said: dict[int, list[str]] = {}
+        self._tags, self._tip = list(tags), tip
+        self.published: list[str] = []
+        self.restarted: list[int] = []
+        self.started: list[tuple[str, str, dict[str, str]]] = []
+
+    def add(self, workflow: str, title: str, how: str = "success", *, attempt: int = 1, why: str = "") -> int:
+        run = len(self.listed) + 1
+        done = how != "running"
+        self.listed.append(
+            {
+                "id": run,
+                "path": f".github/workflows/{workflow}.yml",
+                "display_title": title,
+                "status": "completed" if done else "in_progress",
+                "conclusion": how if done else None,
+                "run_attempt": attempt,
+            }
+        )
+        job = {"id": run * 10, "name": "the tests", "status": "completed" if done else "in_progress", "conclusion": how}
+        self.of[run] = [job, {"id": run * 10 + 1, "name": "after", "status": "completed", "conclusion": "success"}]
+        self.said[run * 10] = [why] if why else []
+        return run
+
+    def all(self, parts, how: str = "success") -> None:
+        for part in parts:
+            self.add(part.workflow, part.title, how)
+
+    def runs(self, sha: str) -> list[dict[str, Any]]:
+        assert sha == SHA
+        return list(self.listed)
+
+    def jobs(self, run: int) -> list[dict[str, Any]]:
+        return self.of[run]
+
+    def annotations(self, job: int) -> list[str]:
+        return self.said.get(job, [])
+
+    def tags(self, sha: str) -> list[str]:
+        return self._tags
+
+    def tip(self, branch: str) -> str:
+        return self._tip
+
+    def released(self, tag: str) -> bool:
+        return tag in self.published
+
+    def restart(self, run: int) -> None:
+        self.restarted.append(run)
+
+    def start(self, workflow: str, ref: str, **inputs: str) -> None:
+        self.started.append((workflow, ref, inputs))
+        self.add(workflow, f"Anki {inputs.get('anki', 'all')}" if workflow != "release" else "release", "running")
+
+
+NO_MAC = "The job was not acquired by Runner of type hosted even after multiple attempts"
+
+
+@pytest.fixture(autouse=True)
+def _no_waiting(monkeypatch) -> None:
+    monkeypatch.setattr(pipeline.time, "sleep", lambda _seconds: None)
+
+
+@pytest.mark.parametrize("how", ["failure", "cancelled"])
+def test_a_run_without_a_machine_is_started_again(how: str) -> None:
+    github = FakeGitHub()
+    run = github.add("mac-apple", "Anki stable", how, why=NO_MAC)
+    pipeline.next_steps(github, SHA)
+    assert github.restarted == [run]
+    assert not github.started  # a push asks for no more than its own runs
+
+
+def test_a_run_of_random_users_without_a_machine_is_started_again_too() -> None:
+    github = FakeGitHub()
+    run = github.add("mac-apple", "Anki beta, random", "failure", why=NO_MAC)
+    pipeline.next_steps(github, SHA)
+    assert github.restarted == [run]
+
+
+@pytest.mark.parametrize("how", ["failure", "cancelled"])
+def test_a_real_failure_is_never_started_again(how: str) -> None:
+    github = FakeGitHub(tags=("v1",))
+    github.all(PUSH[1:])
+    github.add("linux", "Anki all", how, why="Process completed with exit code 1.")
+    pipeline.next_steps(github, SHA)
+    assert not github.restarted
+    assert [each[0] for each in github.started] == ([] if how == "failure" else ["linux"])
+
+
+def test_nor_one_beside_a_job_without_a_machine() -> None:
+    github = FakeGitHub()
+    run = github.add("mac-apple", "Anki stable", "failure", why=NO_MAC)
+    github.of[run].append({"id": 99, "name": "other tests", "status": "completed", "conclusion": "failure"})
+    pipeline.next_steps(github, SHA)
+    assert not github.restarted
+
+
+def test_it_gives_up_at_some_time_and_says_so() -> None:
+    github = FakeGitHub()
+    github.add("mac-apple", "Anki stable", "failure", why=NO_MAC, attempt=pipeline.TRIES)
+    said, well = pipeline.next_steps(github, SHA)
+    assert not github.restarted
+    assert not well
+    assert "no machine" in said[0]
+
+
+def test_it_waits_for_a_run_that_is_only_calling_it() -> None:
+    github = FakeGitHub()
+    run = github.add("mac-apple", "Anki stable", "running")
+    github.of[run] = [
+        {"id": 10, "name": "the tests", "status": "completed", "conclusion": "failure"},
+        {"id": 11, "name": "after", "status": "in_progress", "conclusion": None},
+    ]
+    github.said[10] = [NO_MAC]
+    looked = 0
+    runs = github.runs
+
+    def ends_after_a_moment(sha: str) -> list[dict[str, Any]]:
+        nonlocal looked
+        looked += 1
+        if looked == 3:
+            github.listed[0] |= {"status": "completed", "conclusion": "failure"}
+            github.of[run][1] |= {"status": "completed", "conclusion": "success"}
+        return runs(sha)
+
+    github.runs = ends_after_a_moment  # type: ignore[method-assign]
+    pipeline.next_steps(github, SHA)
+    assert github.restarted == [run]
+
+
+def test_the_full_set_waits_for_the_push_and_runs_only_what_is_missing() -> None:
+    github = FakeGitHub(tags=("v1",))
+    github.all(PUSH[:3])
+    slow = github.add("mac-apple", "Anki stable", "running")
+    pipeline.next_steps(github, SHA)
+    assert not github.started
+    github.listed[slow - 1] |= {"status": "completed", "conclusion": "success"}
+    github.add("windows", "Anki beta")
+    pipeline.next_steps(github, SHA)
+    wanted = [(part.workflow, "v1", {"anki": part.anki}) for part in REST if part != Part("windows", "beta")]
+    assert github.started == wanted
+    pipeline.next_steps(github, SHA)
+    assert github.started == wanted  # nothing twice
+
+
+def test_a_tag_on_an_untested_commit_starts_with_what_a_push_runs() -> None:
+    github = FakeGitHub(tags=("v1",))
+    pipeline.next_steps(github, SHA)
+    assert github.started == [
+        ("linux", "v1", {}),
+        *((part.workflow, "v1", {"anki": "stable"}) for part in PUSH[1:]),
+    ]
+
+
+def test_the_night_asks_for_the_full_set_of_the_newest_commit_only() -> None:
+    for tip, count in ((SHA, len(REST)), ("b" * 40, 0)):
+        github = FakeGitHub(tip=tip)
+        github.all(PUSH)
+        github.add("pipeline", "full set")
+        pipeline.next_steps(github, SHA)
+        assert len(github.started) == count
+        assert {each[1] for each in github.started} <= {"main"}
+
+
+def test_all_green_with_a_tag_is_published_once() -> None:
+    github = FakeGitHub(tags=("v1",))
+    github.all(FULL)
+    pipeline.next_steps(github, SHA)
+    pipeline.next_steps(github, SHA)
+    assert github.started == [("release", "v1", {})]
+
+
+@pytest.mark.parametrize("bad", ["failure", "running", "cancelled"])
+def test_nothing_is_published_while_one_part_is_not_green(bad: str) -> None:
+    for part in FULL:
+        github = FakeGitHub(tags=("v1",))
+        github.all(each for each in FULL if each != part)
+        github.add(part.workflow, part.title, bad)
+        pipeline.next_steps(github, SHA)
+        assert "release" not in [each[0] for each in github.started]
+        with pytest.raises(SystemExit, match="not green"):
+            pipeline.packs(github, SHA)
+
+
+def test_a_newer_red_run_counts_more_than_an_older_green_one() -> None:
+    github = FakeGitHub(tags=("v1",))
+    github.all(FULL)
+    github.add("linux", "Anki all", "failure")
+    pipeline.next_steps(github, SHA)
+    assert not github.started
+
+
+def test_the_engines_come_from_the_runs_that_tested_them() -> None:
+    github = FakeGitHub()
+    github.all(FULL)
+    github.add("mac-intel", "Anki stable, fresh")
+    assert pipeline.packs(github, SHA) == [1, 2, 3, 4]
+
+
+def test_the_workflows_are_named_as_the_script_expects() -> None:
+    folder = ROOT / ".github" / "workflows"
+    for workflow in pipeline.WORKFLOWS:
+        text = (folder / f"{workflow}.yml").read_text(encoding="utf-8")
+        title = re.search(r"^run-name: (.*)$", text, re.MULTILINE)
+        assert title and title[1].startswith("Anki "), workflow
+        assert f"\n  {pipeline.AFTER}:\n" in text, workflow
+        assert "workflow_dispatch:" in text, workflow
+    assert "'full set'" in (folder / "pipeline.yml").read_text(encoding="utf-8")
+    assert "workflow_dispatch:" in (folder / "release.yml").read_text(encoding="utf-8")

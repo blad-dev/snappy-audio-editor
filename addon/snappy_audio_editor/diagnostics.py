@@ -15,14 +15,17 @@ import threading
 import traceback
 import uuid
 from collections import deque
+from collections.abc import Callable
 from datetime import UTC, datetime
-from logging.handlers import RotatingFileHandler
+from logging.handlers import QueueHandler, RotatingFileHandler
 from pathlib import Path
+from queue import SimpleQueue
 from typing import Any
 
 EVENTS = 100
 DEBUG_EVENTS = 2000
 MAX_BYTES = 1024 * 1024
+FLUSH_SECONDS = 2.0  # a disk that hangs keeps nobody longer, above all not Anki when it closes
 FILE = "snappy_audio_editor"
 LINE = "%(asctime)s - %(name)s - %(levelname)s - %(message)s"
 
@@ -46,13 +49,20 @@ class Diagnostics:
         self._log.setFormatter(logging.Formatter(LINE))
         self._events = _File(folder / f"{FILE}_events.jsonl", 1)
         self._events.setFormatter(_JsonFormatter(self))
+        self._files: tuple[logging.Handler, ...] = ()  # besides the log; only the writer changes it
         self._recorder = _Recorder(self)
+        self._queue: SimpleQueue[Any] = SimpleQueue()
+        self._lines = QueueHandler(self._queue)
+        self._others = _Others(self._logger)
+        self._writer = threading.Thread(target=self._write, name="snappy-log", daemon=True)
 
     def start(self, *, debug: bool) -> None:
         self.unfinished = self._read_unfinished()
         self._write_session(ended=False)
-        for handler in (self._log, self._recorder):
+        self._writer.start()
+        for handler in (self._lines, self._recorder, self._others):
             self._logger.addHandler(handler)
+        self._logger.propagate = False  # `_others` passes on what is for all
         self.set_debug(debug)
         self._watch_uncaught()
         if self.unfinished is not None:
@@ -62,11 +72,14 @@ class Diagnostics:
         """With debug logging, details are logged too, more events are kept, and they also go into a file."""
         self._logger.setLevel(logging.DEBUG if debug else logging.INFO)
         self.recent = deque(self.recent, maxlen=DEBUG_EVENTS if debug else EVENTS)
-        if debug:
-            self._logger.addHandler(self._events)
-        else:
-            self._logger.removeHandler(self._events)
-            self._events.close()
+        self._queue.put(lambda: self._write_events(debug))  # in its turn: what was said before goes by the old setting
+
+    def flush(self) -> None:
+        """Wait until all that was said is in the files."""
+        done = threading.Event()
+        self._queue.put(done.set)
+        if self._writer.is_alive():
+            done.wait(FLUSH_SECONDS)
 
     def job_failed(self, method: str, params: dict[str, Any], error: dict[str, Any], commands: list[list[str]]) -> None:
         """The engine could not do a job; ``commands`` do by hand what it tried."""
@@ -84,16 +97,40 @@ class Diagnostics:
     def finish(self) -> None:
         """Anki ends as it should."""
         self._write_session(ended=True)
+        self.flush()
 
     def release_files(self) -> None:
         """Close the files, so that Windows can delete them; the next line opens them again."""
+        self.flush()
         self._log.close()
         self._events.close()
 
     def stop(self) -> None:
-        for handler in (self._log, self._events, self._recorder):
+        self._logger.propagate = True
+        for handler in (self._lines, self._recorder, self._others):
             self._logger.removeHandler(handler)
             handler.close()
+        self._queue.put(None)
+        if self._writer.is_alive():
+            self._writer.join(FLUSH_SECONDS)
+        for file in (self._log, self._events):
+            file.close()
+
+    def _write(self) -> None:
+        """The writer's thread. The disk can take 100 ms for a line, and whoever logs, often Anki's main thread, must
+        not wait for it (P7)."""
+        while (item := self._queue.get()) is not None:
+            if isinstance(item, logging.LogRecord):
+                for file in (self._log, *self._files):
+                    file.handle(item)
+            else:
+                work: Callable[[], object] = item
+                work()
+
+    def _write_events(self, wanted: bool) -> None:
+        self._files = (self._events,) if wanted else ()
+        if not wanted:
+            self._events.close()
 
     def _read_unfinished(self) -> Event | None:
         try:
@@ -138,6 +175,19 @@ class _File(RotatingFileHandler):
 
     def handleError(self, record: logging.LogRecord) -> None:  # noqa: N802
         pass
+
+
+class _Others(logging.Handler):
+    """Passes warnings and errors on to the loggers above ours. Anki writes what gets there to its own output, on the
+    thread that logs, so a line for each click would make it wait for the disk after all (P7)."""
+
+    def __init__(self, logger: logging.Logger) -> None:
+        super().__init__(logging.WARNING)
+        self._logger = logger
+
+    def emit(self, record: logging.LogRecord) -> None:
+        if self._logger.parent is not None:
+            self._logger.parent.callHandlers(record)
 
 
 class _Recorder(logging.Handler):

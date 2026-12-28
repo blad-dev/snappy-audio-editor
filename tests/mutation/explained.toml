@@ -22,7 +22,7 @@ like = '(ensure_ascii|strict_timestamps|quote)=⟦False → None⟧'
 why = "Both are false."
 
 [[python]]
-like = 'self\.\w+ = ⟦False → None⟧'
+like = 'self\.[\w.]+ = ⟦False → None⟧'
 why = "A flag that is only asked whether it is true."
 
 # --- Python: single places
@@ -495,3 +495,8 @@ why = "Of two equal numbers, either is the same."
 where = "crates/ops/src/hum.rs hum_of_sine"
 like = 'if peak >⟦ → =⟧ 0\.0'
 why = "0 / 0 is no number, which becomes a silent sample as well."
+
+[[python]]
+where = "diagnostics.Diagnostics.__init__"
+like = 'self\._files: .* = ⟦\(\) → None⟧'
+why = "start() says which files there are before the first line can come."

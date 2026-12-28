@@ -1,0 +1,40 @@
+name: pipeline
+run-name: ${{ (inputs.full || github.event_name == 'push') && 'full set' || 'next step' }}
+
+# What comes next for a commit: scripts/pipeline.py. Each test run calls it at its end; a tag v* asks for a release, and
+# nightly.yml for the full set.
+
+on:
+  push:
+    tags: ["v*"]
+  workflow_dispatch:
+    inputs:
+      sha: { type: string, required: true, description: "the commit" }
+      full: { type: boolean, default: false, description: "every Anki version on every system" }
+
+concurrency: # one after another; of those that wait, the newest is enough: it sees all there is
+  group: pipeline-${{ inputs.sha || github.sha }}
+
+permissions:
+  contents: read
+
+jobs:
+  next:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    permissions:
+      actions: write
+      checks: read
+      contents: read
+    env:
+      GH_TOKEN: ${{ github.token }}
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          fetch-depth: 0
+      - name: The version
+        if: github.event_name == 'push'
+        run: bash .github/version.sh
+      - run: python3 scripts/pipeline.py next "$SHA"
+        env:
+          SHA: ${{ inputs.sha || github.sha }}

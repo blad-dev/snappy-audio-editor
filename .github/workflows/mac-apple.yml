@@ -1,0 +1,43 @@
+name: mac-apple
+run-name: Anki ${{ inputs.anki || 'stable' }}${{ inputs.what && inputs.what != 'tests' && format(', {0}', inputs.what) || '' }}
+
+# See linux.yml, and mac.yml for the work. One job a run: when GitHub has no Mac, pipeline.yml starts it again at once.
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+    branches: [main]
+  workflow_dispatch:
+    inputs:
+      anki: { type: choice, options: ["25.9", stable, beta], default: stable }
+      what: { type: choice, options: [tests, fresh, random], default: tests, description: "fresh: build the engine anew; random: only random users" }
+
+concurrency:
+  group: ${{ github.workflow }}-${{ github.ref }}-${{ github.event_name }}-${{ inputs.anki }}-${{ inputs.what }}
+  cancel-in-progress: true
+
+permissions:
+  contents: read
+
+jobs:
+  apple:
+    uses: ./.github/workflows/mac.yml
+    with:
+      os: macos-15
+      target: aarch64-darwin
+      anki: ${{ inputs.anki || 'stable' }}
+      what: ${{ inputs.what || 'tests' }}
+      new-since: ${{ '' }}
+
+  # What comes next: scripts/pipeline.py.
+  after:
+    needs: [apple]
+    if: ${{ !cancelled() && github.event_name != 'pull_request' }}
+    runs-on: ubuntu-24.04
+    permissions:
+      actions: write
+    steps:
+      - run: gh workflow run pipeline.yml -R "$GITHUB_REPOSITORY" --ref "$GITHUB_REF_NAME" -f sha="$GITHUB_SHA"
+        env:
+          GH_TOKEN: ${{ github.token }}

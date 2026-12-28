@@ -1,0 +1,88 @@
+name: engine-mac
+description: >-
+  The engine of this Mac (SPEC M9): the one that was built from the same sources and passed its tests, or a new one.
+
+inputs:
+  target: { required: true, description: "aarch64-darwin or x86_64-darwin" }
+  fresh: { default: "false", description: "true: build everything anew" }
+
+runs:
+  using: composite
+  steps:
+    - id: key
+      shell: bash
+      run: bash .github/engine-key.sh ${{ inputs.target }} .github/actions/engine-mac/action.yml
+    - uses: actions/cache/restore@v6
+      id: engine
+      if: ${{ inputs.fresh != 'true' }}
+      with:
+        path: |
+          dist/*.zip
+          engine/target/release/snappy-engine
+          engine/third_party/build/*/prefix/bin/ffmpeg
+          engine/third_party/build/*/prefix/bin/ffprobe
+        key: ${{ steps.key.outputs.key }}
+    # Each build script keeps a stamp of its own inputs: a partial hit rebuilds only what changed.
+    - uses: actions/cache/restore@v6
+      id: libraries
+      if: ${{ steps.engine.outputs.cache-hit != 'true' && inputs.fresh != 'true' }}
+      with:
+        path: engine/third_party/build
+        key: third-party-${{ inputs.target }}-12.0-${{ hashFiles('engine/third_party/sources.lock', 'engine/third_party/*.sh', 'engine/third_party/praat/*', 'engine/third_party/litert/*', 'engine/third_party/sherpa/*') }}
+        restore-keys: third-party-${{ inputs.target }}-12.0-
+    - name: Build the libraries
+      if: steps.engine.outputs.cache-hit != 'true'
+      shell: bash
+      env: { MACOSX_DEPLOYMENT_TARGET: "12.0" } # what Anki 25.09 needs too
+      run: for name in ffmpeg praat rnnoise litert sherpa; do bash engine/third_party/build_$name.sh; done
+    - uses: actions/cache/save@v6
+      if: ${{ steps.engine.outputs.cache-hit != 'true' && inputs.fresh != 'true' && steps.libraries.outputs.cache-hit != 'true' }}
+      with:
+        path: engine/third_party/build
+        key: ${{ steps.libraries.outputs.cache-primary-key }}
+    - name: Release build and pack
+      if: steps.engine.outputs.cache-hit != 'true'
+      shell: bash
+      env: { MACOSX_DEPLOYMENT_TARGET: "12.0" }
+      run: |
+        (cd engine && rustup toolchain install && cargo build --release --locked -p snappy-engine)
+        otool -L engine/target/release/snappy-engine
+        python scripts/dev.py pack-engine
+    # The original's results depend on the platform (fused multiply-adds and NEON on Apple silicon), so the reference
+    # is the original's own code with parselmouth's wheel for this one, as it ran here.
+    - name: Goldens of this platform
+      if: steps.engine.outputs.cache-hit != 'true'
+      shell: bash
+      run: |
+        python -m venv "$RUNNER_TEMP/goldens-python" # beside Anki's
+        python="$RUNNER_TEMP/goldens-python/bin/python"
+        "$python" -m pip install -q praat-parselmouth==0.4.7
+        "$python" engine/crates/praat/tests/make_goldens.py --out "$RUNNER_TEMP/praat-goldens"
+        git fetch -q --depth 1 origin tag original-1.9 --no-tags
+        "$python" engine/crates/engine/tests/make_hum_goldens.py --out "$RUNNER_TEMP/goldens"
+        mkdir "$RUNNER_TEMP/rnnoise"
+        bash engine/crates/neural/tests/make_rnnoise_goldens.sh "$RUNNER_TEMP/rnnoise" "$RUNNER_TEMP/goldens"
+    - name: Engine tests
+      if: steps.engine.outputs.cache-hit != 'true'
+      shell: bash
+      working-directory: engine
+      env:
+        MACOSX_DEPLOYMENT_TARGET: "12.0"
+        SNAPPY_PRAAT_GOLDENS: ${{ runner.temp }}/praat-goldens
+        SNAPPY_PLATFORM_GOLDENS: ${{ runner.temp }}/goldens
+      run: cargo test --locked --no-fail-fast
+    - uses: actions/cache/save@v6
+      if: ${{ steps.engine.outputs.cache-hit != 'true' && inputs.fresh != 'true' }} # and all of its tests passed
+      with:
+        path: |
+          dist/*.zip
+          engine/target/release/snappy-engine
+          engine/third_party/build/*/prefix/bin/ffmpeg
+          engine/third_party/build/*/prefix/bin/ffprobe
+        key: ${{ steps.key.outputs.key }}
+    - uses: actions/upload-artifact@v7
+      with:
+        name: engine-pack-${{ inputs.target }}
+        path: dist/*.zip
+        compression-level: 0
+        if-no-files-found: error

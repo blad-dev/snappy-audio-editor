@@ -29,6 +29,7 @@ def report_text(
     diagnostics: Diagnostics, *, about: Mapping[str, str], engine: Any, crash_log: Path, profile: str = ""
 ) -> str:
     """``about`` says what is installed and ``engine`` how its health is; ``crash_log`` is Anki's."""
+    diagnostics.flush()
     lines = ["Snappy Audio Editor Support Report", f"Generated: {datetime.now(UTC).isoformat(timespec='seconds')}"]
     lines += [f"{name}: {value or 'n/a'}" for name, value in about.items()]
     sections: list[tuple[str, Iterable[str]]] = [("Audio engine", [json.dumps(engine, indent=2, ensure_ascii=False)])]

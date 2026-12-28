@@ -42,6 +42,11 @@ def start(made: list[Diagnostics], folder: Path, *, debug: bool = False) -> Diag
     return diagnostics
 
 
+def written(diagnostics: Diagnostics) -> str:
+    diagnostics.flush()
+    return diagnostics.log_path.read_text(encoding="utf-8")
+
+
 def events_file(folder: Path) -> list[dict[str, object]]:
     path = folder / "snappy_audio_editor_events.jsonl"
     return [json.loads(line) for line in path.read_text(encoding="utf-8").splitlines()] if path.exists() else []
@@ -51,9 +56,121 @@ def test_the_log_gets_what_every_module_says(made: list[Diagnostics], tmp_path: 
     diagnostics = start(made, tmp_path)
     logging.getLogger(f"{NAME}.editor").info("opened %s", "naïve.mp3")
     logging.getLogger(f"{NAME}.editor").debug("a detail")
-    text = diagnostics.log_path.read_text(encoding="utf-8")
+    text = written(diagnostics)
     assert "editor - INFO - opened naïve.mp3" in text
     assert "a detail" not in text
+
+
+class Stuck(logging.Handler):
+    """A disk that takes nothing until ``free``."""
+
+    def __init__(self) -> None:
+        super().__init__()
+        self.free, self.reached, self.lines = threading.Event(), threading.Event(), []
+
+    def emit(self, record: logging.LogRecord) -> None:
+        self.reached.set()
+        self.free.wait(20)
+        self.lines.append(record.getMessage())
+
+
+def test_a_slow_disk_holds_nobody_who_logs(
+    made: list[Diagnostics], tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    diagnostics = start(made, tmp_path, debug=True)
+    diagnostics.flush()
+    stuck = Stuck()
+    monkeypatch.setattr(diagnostics, "_log", stuck)
+    log = logging.getLogger(f"{NAME}.editor")
+    begun = time.monotonic()
+    words = ["as", "said"]
+    log.debug("first %s", words)
+    words.clear()  # what is written is what was said, not what became of it
+    assert stuck.reached.wait(5)
+    other = threading.Thread(target=lambda: log.debug("from another thread"))
+    other.start()
+    other.join(5)
+    log.debug("last")
+    diagnostics.set_debug(False)
+    diagnostics.set_debug(True)
+    assert time.monotonic() - begun < 2
+    assert stuck.lines == []
+    stuck.free.set()
+    diagnostics.flush()
+    assert stuck.lines == ["first ['as', 'said']", "from another thread", "last"]
+
+
+def test_a_disk_that_hangs_does_not_keep_anki_from_closing(
+    made: list[Diagnostics], tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    diagnostics = start(made, tmp_path)
+    diagnostics.flush()
+    stuck = Stuck()
+    monkeypatch.setattr(diagnostics, "_log", stuck)
+    logging.getLogger(NAME).info("never written")
+    assert stuck.reached.wait(5)
+    begun = time.monotonic()
+    diagnostics.finish()
+    diagnostics.stop()
+    assert time.monotonic() - begun < 8
+    stuck.free.set()
+
+
+def test_a_disk_that_hangs_does_not_keep_the_process_alive(made: list[Diagnostics], tmp_path: Path) -> None:
+    start(made, tmp_path)
+    writers = [thread for thread in threading.enumerate() if thread.name == "snappy-log"]
+    assert [thread.daemon for thread in writers] == [True]
+
+
+def test_details_stay_in_our_files_and_warnings_reach_everyone(made: list[Diagnostics], tmp_path: Path) -> None:
+    """Anki writes what reaches the root logger to its own output, on the thread that logs: again a slow disk (P7)."""
+
+    class Others(logging.Handler):
+        def __init__(self) -> None:
+            super().__init__()
+            self.heard: list[tuple[str, str]] = []
+
+        def emit(self, record: logging.LogRecord) -> None:
+            self.heard.append((record.levelname, record.getMessage()))
+
+    others, log = Others(), logging.getLogger(f"{NAME}.editor")
+    logging.getLogger().addHandler(others)
+    try:
+        diagnostics = start(made, tmp_path, debug=True)
+        log.debug("a click")
+        log.info("a version")
+        log.warning("careful: %s", "disk")
+        log.error("broken")
+        assert others.heard == [("WARNING", "careful: disk"), ("ERROR", "broken")]
+        assert all(said in written(diagnostics) for said in ("a click", "a version", "careful: disk", "broken"))
+        diagnostics.stop()
+        others.heard.clear()
+        logging.getLogger(NAME).warning("after the end")
+        assert others.heard == [("WARNING", "after the end")]
+    finally:
+        logging.getLogger().removeHandler(others)
+
+
+def test_what_was_said_last_is_in_the_file_when_anki_closes(made: list[Diagnostics], tmp_path: Path) -> None:
+    diagnostics = start(made, tmp_path)
+    for number in range(300):
+        logging.getLogger(NAME).info("line %s", number)
+    diagnostics.finish()
+    said = re.findall(r"line (\d+)", diagnostics.log_path.read_text(encoding="utf-8"))
+    assert said == [str(number) for number in range(300)]
+
+
+def test_a_stopped_log_leaves_no_thread_and_can_be_flushed(made: list[Diagnostics], tmp_path: Path) -> None:
+    before = set(threading.enumerate())
+    diagnostics = start(made, tmp_path)
+    logging.getLogger(NAME).info("last words")
+    diagnostics.stop()
+    assert set(threading.enumerate()) <= before
+    begun = time.monotonic()
+    diagnostics.flush()
+    diagnostics.release_files()
+    assert time.monotonic() - begun < 1
+    assert "last words" in diagnostics.log_path.read_text(encoding="utf-8")
 
 
 def test_debug_logging_adds_details_and_the_events_file(made: list[Diagnostics], tmp_path: Path) -> None:
@@ -67,6 +184,8 @@ def test_debug_logging_adds_details_and_the_events_file(made: list[Diagnostics],
     diagnostics.set_debug(False)
     log.debug("edit 2")
     log.info("after")
+    diagnostics.flush()
+    assert diagnostics._events.stream is None  # closed: Windows deletes no open file
     assert [(event["level"], event["source"], event["event"]) for event in events_file(tmp_path)] == [
         ("DEBUG", "editor", "edit 1"),
         ("DEBUG", "a.b", "naïve"),
@@ -94,9 +213,10 @@ def test_only_the_last_events_are_kept_and_more_of_them_when_debugging(made: lis
 
 
 def test_the_logs_are_kept_within_their_sizes(made: list[Diagnostics], tmp_path: Path) -> None:
-    start(made, tmp_path, debug=True)
+    diagnostics = start(made, tmp_path, debug=True)
     for _ in range(60):
         logging.getLogger(NAME).info("x" * 100_000)
+    diagnostics.flush()
     sizes = {path.name: path.stat().st_size for path in tmp_path.iterdir()}
     assert sorted(name for name in sizes if "events" not in name and ".log" in name) == [
         f"snappy_audio_editor.log{end}" for end in ("", ".1", ".2", ".3")
@@ -114,7 +234,7 @@ def test_a_session_that_did_not_end_is_noticed_by_the_next(made: list[Diagnostic
     assert second.unfinished is not None
     assert second.unfinished["session"] == first.session
     assert second.unfinished.keys() == {"session", "process", "time", "ended"}
-    assert f"WARNING - the session before did not end: {second.unfinished}\n" in second.log_path.read_text("utf-8")
+    assert f"WARNING - the session before did not end: {second.unfinished}\n" in written(second)
     second.finish()
     assert start(made, tmp_path).unfinished is None
 
@@ -140,7 +260,7 @@ def test_the_files_can_be_deleted_and_are_made_again(made: list[Diagnostics], tm
     for path in tmp_path.iterdir():
         path.unlink()
     logging.getLogger(NAME).info("new")
-    assert "new" in diagnostics.log_path.read_text(encoding="utf-8")
+    assert "new" in written(diagnostics)
 
 
 def raised_in(folder: Path) -> BaseException:
@@ -180,7 +300,7 @@ def test_uncaught_errors_of_ours_are_logged_and_everyones_go_on(
     assert diagnostics.latest_error is not None
     threading.excepthook(threading.ExceptHookArgs((ValueError, None, None, None)))
     assert passed_on == [(KeyError, theirs, None), (ValueError, ours, ours.__traceback__), ValueError, ValueError]
-    assert "ValueError: ours" in diagnostics.log_path.read_text(encoding="utf-8")
+    assert "ValueError: ours" in written(diagnostics)
 
 
 def test_failures_are_kept_by_what_failed(made: list[Diagnostics], tmp_path: Path) -> None:
@@ -196,7 +316,7 @@ def test_failures_are_kept_by_what_failed(made: list[Diagnostics], tmp_path: Pat
     assert diagnostics.failures["denoise"]["commands"] == ["ffmpeg -i 'a word.mp3'"]
     assert (diagnostics.failures["other"]["job"], diagnostics.failures["other"]["file"]) == ("analyze", "/media/b.mp3")
     assert diagnostics.failures["pauses"]["job"] == "shorten_pauses (silero_vad)"
-    log = diagnostics.log_path.read_text(encoding="utf-8")
+    log = written(diagnostics)
     assert "Invalid data" in log and "WARNING - denoise (rnnoise) failed: {" in log and "naïve.mp3" in log
     diagnostics.job_failed("analyze", {}, {}, [])
     assert (diagnostics.failures["other"]["file"], diagnostics.failures["other"]["message"]) == ("", ": ")
@@ -230,7 +350,7 @@ def test_the_report_has_all_a_developer_needs(made: list[Diagnostics], tmp_path:
         "Previous session ended cleanly: yes",
         "Fatal Python error: Segmentation fault",
         "Recent events",
-        f"Log (last {LOG_TAIL_LINES} lines)",
+        f"Log (last {LOG_TAIL_LINES} lines)\n2",  # and then its first line, which begins with the year
     ):
         assert part in text, part
     latest = text.split("Latest error\n")[1].splitlines()[0]

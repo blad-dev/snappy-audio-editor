@@ -31,7 +31,7 @@ if TYPE_CHECKING:
     from .engine_setup import EngineSetup
     from .persistent_undo import PersistentUndo
 
-VERSION = "2.0.0b1"
+VERSION = "1.0.0b1"
 ENGINE_VERSION = "0.1.0"  # and engine.lock.json's
 DIAGNOSTICS_DELAY_MS = 200
 ENGINE_START_DELAY_MS = 300
@@ -226,6 +226,12 @@ def _start_diagnostics() -> None:
 
 def log_path() -> Path:
     return diagnostics().log_path
+
+
+def written_log() -> Path:
+    """The log with all that was said until now; not on the main thread, for the disk may be slow."""
+    diagnostics().flush()
+    return log_path()
 
 
 def release_info() -> dict[str, str]:

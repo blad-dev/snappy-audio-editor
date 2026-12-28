@@ -48,6 +48,12 @@ from tests.e2e.test_editor_voice_recording_comparison_workflow import microphone
 pytestmark = pytest.mark.skipif(not hasattr(aqt.editor, "NewEditor"), reason="this Anki has only the classic editor")
 SOURCES = "Array.from(document.querySelectorAll('.sae-controls')).map((node) => node.dataset.saeSource)"
 FIELDS = "(() => { try { return getNoteInfo().fields } catch { return null } })()"
+# The keys are held until a test says that it has pressed them. Our script holds them while Anki's page reads the note,
+# in the Add window for 150 ms instead, and for 3 s at most: a slow machine needs longer for a few keys.
+HELD = """{ window.heldUntil = performance.now() + 15000; const { setTimeout } = window;
+    const over = (work) => performance.now() < heldUntil ? setTimeout(over, 10, work) : work();
+    window.setTimeout = (work, ms, ...more) => ms === 150 ? setTimeout(over, ms, work)
+        : setTimeout(work, ms === 3000 ? 20000 : ms, ...more); }"""
 # Every answer to "what is in this note?" comes 150 ms late.
 SLOW_NOTE = """(() => { const { fetch } = window; window.fetch = async (...asked) => {
     window.askedAt = performance.now();
@@ -58,9 +64,10 @@ SLOW_NOTE = """(() => { const { fetch } = window; window.fetch = async (...asked
     const answer = await fetch(...asked);
     if (!url.endsWith('/getNote')) return answer;
     const body = await answer.arrayBuffer();
-    await new Promise((done) => setTimeout(done, 150));
-    await keys();
-    (asked[1]?.signal ?? asked[0].signal)?.throwIfAborted();
+    const signal = asked[1]?.signal ?? asked[0].signal;
+    const ended = new Promise((_, stop) => signal?.addEventListener('abort', () => stop(signal.reason)));
+    signal?.throwIfAborted();
+    await Promise.race([ended, new Promise((done) => setTimeout(done, 150)).then(keys)]);
     return new Response(body, { status: answer.status, headers: answer.headers }); } })()"""
 
 
@@ -431,18 +438,27 @@ def test_nothing_is_analyzed_for_a_window_that_has_closed(anki_mw, new_editor, m
     assert asked == []
 
 
-def test_anki_undo_takes_the_edit_back_in_the_toolbar_too(anki_mw, new_editor) -> None:
+@pytest.mark.parametrize("at_once", [False, True])
+def test_anki_undo_takes_the_edit_back_in_the_toolbar_too(anki_mw, new_editor, at_once: bool) -> None:
+    """At once: our script still watches whether Anki's page has kept the edit, and must not put it in again."""
     name = tone(anki_mw, "new_editor_anki_undo.wav")
     note = basic_audio_note(anki_mw, name)
     configure(anki_mw)
     new_editor.set_note(note)
     wait_for_single_controls(new_editor, name, timeout=15.0)
+    if at_once:
+        a_moment(1.0)  # Anki's page is at rest
+        run_js(new_editor.web, SLOW_NOTE)
     wait_for_single_controls(new_editor, edit(anki_mw, new_editor, note, "volume-up"))
-    a_moment()
+    if not at_once:
+        all_is_written(new_editor)
     anki_mw.undo()
     wait_for_condition(lambda: name in stored(anki_mw, note)[0], timeout=5.0, message="Anki undid nothing")
+    all_is_written(new_editor)
     wait_for_single_controls(new_editor, name)
-    aqt.utils._tooltipLabel.hide()  # Anki says what it undid
+    assert name in stored(anki_mw, note)[0]
+    if aqt.utils._tooltipLabel:
+        aqt.utils._tooltipLabel.hide()  # Anki says what it undid
 
 
 def test_in_the_browser(anki_mw) -> None:
@@ -627,10 +643,10 @@ def open_html_view(editor, text: str, ord_: int = 1) -> None:
 
 
 def begin_exchange(editor, ms: int = 150, *, wait: bool = False) -> None:
-    """``wait``: it goes on only when ``they_were_held``, however slowly the keys come (we hold them for 3 s)."""
+    """``wait``: it goes on only when ``they_were_held``, however slowly the keys come."""
     run_js(editor.web, SLOW_NOTE.replace("150", str(ms)))
     if wait:
-        run_js(editor.web, "window.heldUntil = performance.now() + 2500")
+        run_js(editor.web, HELD)
     count = "{ const save = window.saveNow; window.saveNow = (...a) => (saving++, save(...a)); }"
     run_js(editor.web, f"window.saving = 0; {count}")
     run_js(editor.web, "document.querySelector('[data-sae-command=slower]').click()")
@@ -1102,15 +1118,31 @@ def test_a_click_into_another_field_while_an_edit_is_stored(anki_mw, new_editor)
     note, page = an_exchange(anki_mw, new_editor, "new_editor_click.wav", ms=700, wait=True)
     QTest.keyClicks(page, "abc")
     trusted_pointer_to_selector(new_editor.web, '.field-container[data-index="0"] .rich-text-input', click=True)
-    they_were_held(new_editor)
+    a_moment(0.1)
+    # Before the edit is in: the longer name takes several lines here, and Home goes to the beginning of the last.
     QTest.keyClick(page, Qt.Key.Key_Home)
     QTest.keyClicks(page, "Z")
+    they_were_held(new_editor)
     wait_for_condition(lambda: "__aqe_" in stored(anki_mw, note)[0], timeout=15.0, message="the edit is not stored")
     wait_for_condition(lambda: stored(anki_mw, note)[1] == "wordabc", timeout=5.0, message="not in its field")
     wait_for_condition(
-        lambda: stored(anki_mw, note)[0].startswith("ZPrompt "), timeout=5.0, message="not where clicked"
+        lambda: stored(anki_mw, note)[0].startswith("ZPrompt "), timeout=5.0, message="not where clicked, or gone"
     )
     assert "__aqe_" in stored(anki_mw, note)[0]
+
+
+def test_letters_stay_when_anki_hears_late_of_what_was_stored(anki_mw, new_editor) -> None:
+    """Its page reads the note once more then, which ends our reading: the keys wait for that one, too."""
+    note, page = an_exchange(anki_mw, new_editor, "new_editor_late_notice.wav", ms=400)
+    hear = "{ const { onOperationDidExecute: hear } = anki;"
+    run_js(new_editor.web, f"{hear} anki.onOperationDidExecute = (changes) => setTimeout(hear, 150, changes); }}")
+    writing = "[__snappyN.writes, Array.isArray(__snappyN.held)]"
+    wait_for_js_condition(new_editor.web, writing, lambda at: at == [1, True])
+    wait_for_condition(lambda: "__aqe_" in stored(anki_mw, note)[0], timeout=5.0, message="the edit is not stored")
+    QTest.keyClicks(page, "abc")
+    all_is_written(new_editor)
+    a_moment(1.0)
+    assert stored(anki_mw, note)[1] == "wordabc"
 
 
 @pytest.mark.parametrize("keys", ["", "abc"])
