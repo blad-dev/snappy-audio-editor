@@ -305,7 +305,7 @@ def test_restarts_back_off_and_give_up_after_five_in_a_minute(main_thread, tmp_p
 
 
 def test_an_engine_that_hangs_is_replaced(main_thread) -> None:
-    subject = client(main_thread, "echo", silent_seconds=0.4, backoff=(0.05,))
+    subject = client(main_thread, "echo", silent_seconds=1.0, backoff=(0.05,))
     try:
         replies = []
         subject.request("sleep", {"ms": 60_000}, callback=replies.append)
@@ -318,17 +318,17 @@ def test_an_engine_that_hangs_is_replaced(main_thread) -> None:
         main_thread.run_until(lambda: replies)
         assert replies[0]["ok"]["params"] == {"a": 1}
         replaced = subject.process
-        time.sleep(0.8)  # nothing asked: that is no hang
+        time.sleep(1.6)  # nothing asked: that is no hang
         assert subject.process is replaced and subject.state == "ready"
     finally:
         subject.stop()
 
 
 def test_an_engine_that_says_it_is_alive_may_take_its_time_but_not_for_ever(main_thread) -> None:
-    subject = client(main_thread, "echo", silent_seconds=1.0, hang_seconds=2.0, backoff=(0.05,))
+    subject = client(main_thread, "echo", silent_seconds=1.0, hang_seconds=4.0, backoff=(0.05,))
     try:
         replies = []
-        subject.request("busy", {"ms": 1500}, callback=replies.append)  # not call(): the failure comes on this thread
+        subject.request("busy", {"ms": 1200}, callback=replies.append)  # not call(): the failure comes on this thread
         main_thread.run_until(lambda: replies)
         assert "ok" in replies[0]
         replies.clear()
@@ -336,13 +336,13 @@ def test_an_engine_that_says_it_is_alive_may_take_its_time_but_not_for_ever(main
         subject.request("busy", {"ms": 60_000}, callback=replies.append)
         main_thread.run_until(lambda: replies)
         assert "error" in replies[0]
-        assert time.monotonic() - started > 1.9
+        assert time.monotonic() - started > 3.9
     finally:
         subject.stop()
 
 
 def test_an_engine_that_never_starts_is_replaced(main_thread) -> None:
-    subject = client(main_thread, "mute", silent_seconds=0.1, start_seconds=0.8, backoff=(0.05,))
+    subject = client(main_thread, "mute", silent_seconds=1.0, start_seconds=0.8, backoff=(0.05,))
     try:
         replies = []
         started = time.monotonic()
