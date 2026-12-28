@@ -2,6 +2,12 @@
 
 What is new for you in each version. The newest one is on top.
 
+## Next version
+
+- What you hear of a selection is exactly what the cut file holds, in every format. Before, the sound before the cut could start up to 30 ms beside the selection and end a little late.
+- The graph of an MP3 lies exactly on its sound. Before, it was drawn 14 to 66 ms beside it, so a border you set by eye was that far off. Pitch Hum of an MP3 now fits its sound, too.
+- Some files can't be played to their end in Anki, such as an MP3 joined from a mono and a stereo one. With a cursor or a selection in such a file, the editor now says so. Your edits use all of it.
+
 ## 1.0.0 beta 1 (December 2026)
 
 This is a beta: everything is there and tested by programs, but few people have used it so far. If something goes wrong or could be better, please [tell us](https://github.com/blad-dev/snappy-audio-editor/issues).

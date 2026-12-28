@@ -9,7 +9,8 @@ import { pitchRuns } from "./graph-model";
 import { TRASH } from "./help";
 import { icon, svgIcon } from "./icons";
 import { button, h } from "./popover";
-import { JUST_STARTED_MS, type FieldControls, type MenuHost, type PlayState, type TakeCommand, type TakeState, mediaUrl } from "./shared";
+import { seekableCopy } from "./seekable";
+import { JUST_STARTED_MS, type FieldControls, type MenuHost, type PlayState, type Sound, type TakeCommand, type TakeState, mediaUrl } from "./shared";
 import { t } from "../shared/t";
 
 const TEXT = {
@@ -65,9 +66,10 @@ interface Voice {
   frame: number;
   take: TakeEvent | null;
   audio: HTMLAudioElement | null;
+  copy: Promise<Sound | null> | null; // what a part of it is played from (seekable.ts)
   playback: PlayState;
   asked: number; // when its playback was last started
-  untilMs: number; // of the take: only a part is played beside a selected part of the clip
+  untilMs: number; // of the take: only a part is played beside a selected part of the clip; Infinity for a copy, which ends there itself
   partEndMs: number; // where the part of the clip ends that was selected when it was recorded
   rated: { track: FieldControls["track"]; startMs: number; score: number | null } | null; // the last closeness, and of what
 }
@@ -97,6 +99,7 @@ function free(voice: Voice): void {
   voice.audio?.pause();
   voice.audio?.removeAttribute("src"); // frees the media player now
   voice.audio?.load();
+  void voice.copy?.then((sound) => sound?.free());
 }
 
 export class Voices {
@@ -104,6 +107,7 @@ export class Voices {
   private readonly attempts = new Map<FieldControls, Voice[]>(); // all finished ones, with the chosen one (SPEC C24)
   private waiting: FieldControls | null = null; // Record was pressed there, and its graph is being drawn (SPEC C42)
   private comparing: FieldControls | null = null; // where the speaker and the attempt play in turn (SPEC C26)
+  private run: object | null = null; // the last Compare that waits for the copy of an attempt
 
   constructor(
     private readonly host: MenuHost,
@@ -156,7 +160,7 @@ export class Voices {
     host.showLock();
     const startMs = Math.min(field.track!.duration_ms, host.mark(field).cursorMs);
     const clipMs = field.track!.duration_ms;
-    const voice: Voice = { phase: "counting", attempt, startMs, clipMs, loudest: 0, since: 0, timer: 0, frame: 0, take: null, audio: null, playback: "stopped", asked: 0, untilMs: Infinity, partEndMs: host.partial(field)?.endMs ?? Infinity, rated: null };
+    const voice: Voice = { phase: "counting", attempt, startMs, clipMs, loudest: 0, since: 0, timer: 0, frame: 0, take: null, audio: null, copy: null, playback: "stopped", asked: 0, untilMs: Infinity, partEndMs: host.partial(field)?.endMs ?? Infinity, rated: null };
     this.voices.set(field, voice);
     const tick = (left: number): void => {
       const text = t`Recording starts in ${left}s`;
@@ -377,6 +381,8 @@ export class Voices {
       return;
     }
     this.stopTake(field);
+    const chosen = this.voices.get(field);
+    if (chosen?.take && this.host.partial(field)) this.copyOf(chosen); // ready when the speaker is done
     this.host.playOnce(field, () => {
       const voice = this.voices.get(field);
       if (voice?.phase !== "ready") return;
@@ -384,10 +390,26 @@ export class Voices {
       const length = voice.take!.duration_ms;
       const [from, to] = part ? [part.startMs - voice.startMs, part.endMs - voice.startMs] : [0, length];
       const heard = from < length && to > 0; // else the attempt has nothing there: all of it is played
-      this.playPause(field, voice, heard ? Math.max(0, from) : 0, heard && to < length ? to : Infinity);
+      const play = (untilMs: number, sound: Sound | null = null) => {
+        this.playPause(field, voice, heard ? Math.max(0, from) : 0, untilMs, sound);
+        this.compares(field);
+      };
+      if (!heard || to >= length) {
+        play(Infinity);
+        return;
+      }
       this.compares(field);
+      const run = (this.run = {});
+      void this.copyOf(voice).then((sound) => {
+        // Compare may have been stopped meanwhile, and started again.
+        if (this.run === run && this.comparing === field && field.state === "stopped" && voice.playback === "stopped" && this.voices.get(field) === voice) play(to, sound);
+      });
     });
     if (field.state === "playing") this.compares(field);
+  }
+
+  private copyOf(voice: Voice): Promise<Sound | null> {
+    return (voice.copy ??= seekableCopy(mediaUrl(voice.take!.filename)));
   }
 
   private compares(field: FieldControls): void {
@@ -395,7 +417,7 @@ export class Voices {
     this.sync(field);
   }
 
-  private playPause(field: FieldControls, voice: Voice, fromMs = 0, untilMs = Infinity): void {
+  private playPause(field: FieldControls, voice: Voice, fromMs = 0, untilMs = Infinity, sound: Sound | null = null): void {
     const audio = voice.audio!;
     if (voice.playback === "playing") {
       audio.pause();
@@ -406,8 +428,10 @@ export class Voices {
     }
     if (voice.playback === "stopped") {
       this.host.quiet();
+      const url = sound?.upTo(untilMs) ?? mediaUrl(voice.take!.filename);
+      if (audio.getAttribute("src") !== url) audio.setAttribute("src", url);
       if (audio.currentTime * 1000 !== fromMs) audio.currentTime = fromMs / 1000;
-      voice.untilMs = untilMs;
+      voice.untilMs = sound ? Infinity : untilMs;
     }
     voice.playback = "playing";
     voice.asked = performance.now();

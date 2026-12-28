@@ -9,7 +9,8 @@ import { playbackWindow, type Range } from "./region";
 import { JUST_STARTED_MS, type FieldControls, type Mark, type Menus, type PlayState } from "./shared";
 
 const TEXT = { play: BUTTONS.play[0], pause: t`Pause`, noAudio: t`No [sound:...] reference found in the current field.` };
-// The clips Qt WebEngine can't be trusted to seek in: they seek in a WAV copy (seekable.ts).
+// The clips Qt WebEngine plays wrong even as a whole: after a seek, and some at their first or last few ms. They play from
+// a WAV copy whenever there can be one; the others only from a cursor or to a selection's end (seekable.ts).
 export const NO_SEEK = /\.(ogg|oga|opus)$/i;
 
 export abstract class Playback {
@@ -21,6 +22,7 @@ export abstract class Playback {
   protected abstract prepare(field: FieldControls): HTMLAudioElement | null;
   protected abstract setSource(field: FieldControls, audio: HTMLAudioElement, url: string): void;
   protected abstract copyOf(field: FieldControls): string | null;
+  protected abstract makeCopy(field: FieldControls, part?: boolean): void;
   protected abstract explainError(field: FieldControls, audio: HTMLAudioElement): void;
 
   mark(field: FieldControls): Mark {
@@ -47,6 +49,13 @@ export abstract class Playback {
     return playbackWindow(fromRegionStart || mark?.fromStart ? 0 : (mark?.cursorMs ?? 0), selection, track.duration_ms);
   }
 
+  // The same, and where the sound has to end for it.
+  protected setWindow(field: FieldControls, fromRegionStart: boolean): Range | null {
+    const region = this.windowOf(field, fromRegionStart);
+    field.windowEnd = region && region.endMs < (field.track?.duration_ms ?? 0) ? region.endMs : Infinity;
+    return region;
+  }
+
   // Auto-advance holds from one start of playback to the next: a repeated selection of a drawn graph (F-CHO-04).
   private countPasses(field: FieldControls): void {
     const { ord } = field;
@@ -57,7 +66,7 @@ export abstract class Playback {
   suspend(field: FieldControls): boolean {
     this.menus?.stopTake(field);
     if (field.state !== "playing") return false;
-    field.due = field.wait !== null || field.ready !== null; // the next pass, or the first one's file, was on its way
+    field.due = field.wait !== null; // the next pass was on its way
     this.clearWait(field);
     field.held = true;
     field.audio?.pause();
@@ -76,10 +85,10 @@ export abstract class Playback {
         field.passes = null; // and no marker to advance to
       }
     }
+    if (mark.selection || mark.cursorMs > 0) this.makeCopy(field, true); // ready before Play is pressed
     const audio = field.audio;
     if (!audio) return;
-    const region = this.windowOf(field, false);
-    field.windowEnd = region && region.endMs < (field.track?.duration_ms ?? 0) ? region.endMs : Infinity;
+    const region = this.setWindow(field, false);
     const start = region?.startMs ?? mark.cursorMs;
     if (resume && field.state === "playing") {
       this.clearWait(field);
@@ -95,7 +104,9 @@ export abstract class Playback {
   resume(field: FieldControls): void {
     if (field.state !== "playing" || !field.audio) return;
     field.held = false;
-    if (field.due) this.playPass(field, field.audio);
+    if (field.awaited !== null) this.playFrom(field, field.audio, field.awaited, field.afterEdit);
+    else if (field.due) this.playPass(field, field.audio);
+    else if (field.sourceEnd < field.windowEnd) this.playFrom(field, field.audio, field.audio.currentTime * 1000, false); // no selection ends it now
     else this.playAudio(field, field.audio);
     this.tick(field);
   }
@@ -116,8 +127,10 @@ export abstract class Playback {
     field.frame = requestAnimationFrame(step);
   }
 
-  // The selection's end: the clip would play on, but not for us.
+  // The selection's end, for a clip without a copy: it would play on, but not for us. A copy ends there by itself, to the
+  // sample; looked at from here it would lose its last few ms.
   protected atWindowEnd(field: FieldControls, audio: HTMLAudioElement): boolean {
+    if (field.sourceEnd === field.windowEnd) return false;
     if (field.state !== "playing" || audio.paused || audio.currentTime * 1000 < field.windowEnd) return false;
     this.passEnded(field, audio);
     return true;
@@ -125,7 +138,7 @@ export abstract class Playback {
 
   // Without frames only the clip's own event says how far it is, every 250 ms: a timer sees an end before the next one.
   protected untilWindowEnd(field: FieldControls, audio: HTMLAudioElement): void {
-    if (this.atWindowEnd(field, audio) || field.state !== "playing" || audio.paused) return;
+    if (this.atWindowEnd(field, audio) || field.state !== "playing" || audio.paused || field.sourceEnd === field.windowEnd) return;
     const left = (field.windowEnd - audio.currentTime * 1000) / audio.playbackRate;
     if (left < 400) setTimeout(() => this.untilWindowEnd(field, audio), left);
   }
@@ -167,23 +180,27 @@ export abstract class Playback {
     field.moved = false;
     // The file may have come since, with a sync; else the error comes again, and is explained then.
     if (audio.error) this.setSource(field, audio, audio.getAttribute("src") ?? "");
-    const region = this.windowOf(field, atRegionStart);
-    field.windowEnd = region && region.endMs < (field.track?.duration_ms ?? 0) ? region.endMs : Infinity;
+    const region = this.setWindow(field, atRegionStart);
     this.setPlayState(field, "playing");
     if (fromStart) {
       this.countPasses(field);
       field.passStart = region?.startMs ?? 0;
       this.playFrom(field, audio, field.passStart, afterEdit);
-    } else this.playAudio(field, audio);
+    } else if (field.awaited !== null) this.playFrom(field, audio, field.awaited, false); // paused before it could start
+    else this.playAudio(field, audio);
     this.tick(field);
   }
 
-  // Plays from ``ms``. A clip that played to its end is loaded anew first; one still loading waits for its metadata
-  // before it seeks. An Ogg clip seeks in its copy, and waits for one being made; without a copy it is loaded anew,
-  // which mostly works.
+  // Plays from ``ms`` to the window's end. A part plays from the clip's copy, and waits for one being made; so does an
+  // edited Ogg clip. Without a copy an Ogg clip is loaded anew before a seek, which mostly works. A clip that played to
+  // its end is loaded anew first; one still loading waits for its metadata before it seeks.
   private playFrom(field: FieldControls, audio: HTMLAudioElement, ms: number, afterEdit: boolean): void {
-    if (ms > 0 && field.copy?.made && field.copy.filename === field.filename) {
+    const part = ms > 0 || field.windowEnd < Infinity || (afterEdit && NO_SEEK.test(field.filename ?? ""));
+    if (part) this.makeCopy(field, true);
+    if (part && field.copy?.made && field.copy.filename === field.filename) {
       let wanted = true;
+      audio.pause(); // not on with what played before
+      field.awaited = ms;
       field.ready = () => (wanted = false);
       void field.copy.made.then(() => {
         if (!wanted || field.audio !== audio || field.state !== "playing") return;
@@ -193,12 +210,10 @@ export abstract class Playback {
       return;
     }
     const copy = this.copyOf(field);
-    if (ms > 0 && copy !== null && audio.getAttribute("src") !== copy) this.setSource(field, audio, copy);
+    if (copy !== null && audio.getAttribute("src") !== copy) this.setSource(field, audio, copy);
     const seeks = audio.readyState >= HTMLMediaElement.HAVE_METADATA && Math.abs(audio.currentTime * 1000 - ms) > 1;
-    if (field.exhausted || (seeks && copy !== audio.getAttribute("src") && NO_SEEK.test(field.filename ?? ""))) {
-      field.exhausted = false;
-      audio.load?.();
-    }
+    if (copy !== audio.getAttribute("src") && (field.exhausted || (seeks && NO_SEEK.test(field.filename ?? "")))) audio.load?.();
+    field.exhausted = false;
     if (audio.readyState < HTMLMediaElement.HAVE_METADATA && (afterEdit || ms > 0)) {
       this.playWhenLoaded(field, audio, ms);
       return;
@@ -219,6 +234,7 @@ export abstract class Playback {
       this.playAudio(field, audio);
     };
     audio.addEventListener("loadedmetadata", loaded, { once: true });
+    field.awaited = ms;
     field.ready = () => audio.removeEventListener("loadedmetadata", loaded);
   }
 
@@ -226,6 +242,7 @@ export abstract class Playback {
   private playAudio(field: FieldControls, audio: HTMLAudioElement): void {
     audio.playbackRate = this.quickValue(field.ord, "playback_speed_percent") / 100;
     field.asked = performance.now();
+    field.awaited = null;
     void audio.play()?.catch((error: unknown) => {
       if ((error as Error | null)?.name === "NotAllowedError" && field.audio === audio) this.stopPlayback(field);
     });
@@ -315,7 +332,7 @@ export abstract class Playback {
   // Another pass: of the selection, or from where Play began.
   private playPass(field: FieldControls, audio: HTMLAudioElement): void {
     const part = this.partial(field);
-    field.windowEnd = part && part.endMs < (field.track?.duration_ms ?? 0) ? part.endMs : Infinity;
+    this.setWindow(field, false);
     this.playFrom(field, audio, part?.startMs ?? (this.mark(field).fromStart ? 0 : field.passStart), false);
   }
 }

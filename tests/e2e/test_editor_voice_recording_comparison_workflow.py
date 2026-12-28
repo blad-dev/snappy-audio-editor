@@ -425,8 +425,8 @@ def test_compare_plays_the_selected_part_of_the_speaker_and_then_of_the_attempt(
             window.__heard = [];
             const play = HTMLMediaElement.prototype.play;
             HTMLMediaElement.prototype.play = function () {
-              const at = [this.src.includes('__aqe_voice_'), this.currentTime * 1000];
-              const pause = () => { window.__heard.push([...at, this.currentTime * 1000]); };
+              const at = [!this.isConnected, this.currentTime * 1000]; // the attempt's is not in the page
+              const pause = () => { window.__heard.push([...at, this.ended && this.duration * 1000]); };
               this.addEventListener('pause', pause, { once: true });
               return play.call(this);
             };
@@ -437,8 +437,7 @@ def test_compare_plays_the_selected_part_of_the_speaker_and_then_of_the_attempt(
         assert [mine for mine, _from, _to in heard] == [False, True]
         for (_mine, begin, end), offset in zip(heard, (0, start), strict=True):
             assert begin + offset == pytest.approx(part["startMs"], abs=30)
-            # How exactly a part ends is what the audible tests hear; a slow Mac was 152 ms late, and the clip goes on.
-            assert part["endMs"] - 150 < end + offset < part["endMs"] + 400
+            assert end and end + offset == pytest.approx(part["endMs"], abs=0.1)  # by itself, to the sample (SPEC C59)
         wait_for_graph(editor, lambda s: not s["take"]["comparing"] and s["take"]["playback"] == "stopped")
     finally:
         editor.set_note(None)

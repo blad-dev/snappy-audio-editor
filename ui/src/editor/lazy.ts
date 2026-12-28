@@ -74,11 +74,14 @@ import {
   isEdit,
   levelLabel,
   needsEngine,
+  type Sound,
 } from "./shared";
 import { BUTTON_TITLES, HUM_TITLE, PAUSES_TITLE, SHARE_TITLE, addTitles, compressTitle, convertTitle, denoiseTitle, syncTitles } from "./titles";
 import { keyText } from "../shared/keys";
 import { t } from "../shared/t";
 import { TEXT, SAVED_MS, GRAPH_KEYS, CHOICES, NumberKind, NUMBERS, COUNTDOWN, numberKey, COMPARE, STOPPABLE_MS, ADVANCE, AFTER, PACE, PACES, QUICK, clampNumber, isNumberKind, STYLE, OpenMenu, SourceInfo, LISTS, pageConfig } from "./menu-specs";
+
+const MISSING_MS = 100; // at a clip's two ends decoders differ by less
 
 class SplitMenus implements Menus {
   readonly commands: Commands;
@@ -415,8 +418,16 @@ class SplitMenus implements Menus {
 
   showSounds = showSounds;
 
-  seekable(url: string): Promise<string | null> {
-    return seekableCopy(url);
+  // The page stops decoding where a file's sound changes or is damaged (SPEC C59), the engine does not: its graph goes
+  // on. The clip's length would not do, for some files only let one guess it.
+  async seekable(url: string, field: FieldControls): Promise<Sound | null> {
+    const { track } = field;
+    const sound = await seekableCopy(url);
+    const missing = sound && track ? track.times_ms[track.times_ms.length - 1] - sound.lengthMs : 0;
+    if (missing > MISSING_MS && field.track === track && field.status.dataset.kind !== "processing") {
+      this.host.setStatus(field, "info", t`Anki can play only part of this audio. Edits use all of it: to hear everything, convert it.`);
+    }
+    return sound;
   }
 
   countdown(field: FieldControls, seconds: number): void {

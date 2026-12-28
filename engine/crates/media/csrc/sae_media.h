@@ -33,6 +33,8 @@ typedef struct SaeRenderSpec {
     // Not NULL: gets every message of the chain's silencedetect filters, as ffmpeg prints them.
     void (*log)(void *log_opaque, const char *text);
     void *log_opaque;
+    // A cut: a Vorbis file in Ogg gives and gets every sample, as other players than FFmpeg count them (SPEC C59).
+    int32_t exact;
 } SaeRenderSpec;
 
 typedef struct SaeRenderOut {

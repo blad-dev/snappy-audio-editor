@@ -4,6 +4,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
 import { DEFAULT_QUICK, unnamed, withDefaults } from "./defaults";
 import type { MountData } from "../src/shared/contracts";
+import type { FieldControls, MenuHost } from "../src/editor/shared";
 
 type Runtime = { mount(data: MountData): void; receive(event: unknown): void };
 type Take = { phase: string; startMs: number; endMs: number; pitchPaths: number; playback: string; src: string | null };
@@ -486,6 +487,76 @@ describe("Recording (F-REC-01)", () => {
         expect(clip().slice(-1)).toEqual(["take1.wav"]);
         compare().click();
         expect(graph().take).toMatchObject({ comparing: false, playback: "stopped" });
+      });
+
+      it("beside a selected part, the attempt ends by itself where that part ends (SPEC C59)", async () => {
+        const made: number[] = [];
+        vi.stubGlobal("fetch", async () => ({ ok: true, arrayBuffer: async () => new ArrayBuffer(8) }));
+        vi.stubGlobal("OfflineAudioContext", class {
+          async decodeAudioData() {
+            return { numberOfChannels: 1, sampleRate: 48000, length: 76800, getChannelData: () => new Float32Array(76800) };
+          }
+        });
+        Object.assign(URL, { createObjectURL: (blob: Blob) => `blob:${made.push((blob.size - 44) / 96)}`, revokeObjectURL: () => undefined });
+        try {
+          again(1);
+          const fields = (runtime as unknown as { fields: Map<number, FieldControls> }).fields;
+          const { startMs } = graph().take as { startMs: number };
+          (runtime as unknown as MenuHost).moved(fields.get(0)!, { cursorMs: startMs, selection: { startMs, endMs: startMs + 50 } }, false);
+          compare().click();
+          await vi.waitFor(() => expect(clip()).toHaveLength(1));
+          ended();
+          expect(graph().take).toMatchObject({ comparing: true });
+          await vi.waitFor(() => expect(clip()).toHaveLength(2));
+          expect(made.slice(-1)).toEqual([50]);
+          expect(clip()[1]).toBe(`blob:${made.length}`);
+          const own = vi.mocked(window.HTMLMediaElement.prototype.play).mock.contexts[1] as HTMLAudioElement;
+          own.dispatchEvent(new Event("ended"));
+          expect(graph().take).toMatchObject({ comparing: false, playback: "stopped" });
+          button("play-recording").click(); // alone, all of it
+          expect(clip()[2]).toBe("take1.wav");
+        } finally {
+          vi.unstubAllGlobals();
+        }
+      });
+
+      it("stopped and started again while the attempt's copy is still made, it plays that once, as selected now (SPEC C59)", async () => {
+        const made: number[] = [];
+        let ready!: () => void;
+        const slow = new Promise<void>((resolve) => (ready = resolve));
+        vi.stubGlobal("fetch", async (url: string) => {
+          if (url.includes("take")) await slow;
+          return { ok: true, arrayBuffer: async () => new ArrayBuffer(8) };
+        });
+        vi.stubGlobal("OfflineAudioContext", class {
+          async decodeAudioData() {
+            return { numberOfChannels: 1, sampleRate: 48000, length: 76800, getChannelData: () => new Float32Array(76800) };
+          }
+        });
+        Object.assign(URL, { createObjectURL: (blob: Blob) => `blob:${made.push((blob.size - 44) / 96)}`, revokeObjectURL: () => undefined });
+        try {
+          again(1);
+          const field = (runtime as unknown as { fields: Map<number, FieldControls> }).fields.get(0)!;
+          const { startMs } = graph().take as { startMs: number };
+          const select = (ms: number) => (runtime as unknown as MenuHost).moved(field, { cursorMs: startMs, selection: { startMs, endMs: startMs + ms } }, false);
+          select(50);
+          compare().click();
+          await vi.waitFor(() => expect(clip()).toHaveLength(1));
+          ended();
+          compare().click();
+          select(80);
+          compare().click();
+          await vi.waitFor(() => expect(clip()).toHaveLength(2));
+          ended();
+          ready();
+          await vi.waitFor(() => expect(clip()).toHaveLength(3));
+          await new Promise((resolve) => setTimeout(resolve));
+          expect(graph().take).toMatchObject({ comparing: true, playback: "playing" });
+          expect(clip()).toHaveLength(3);
+          expect(made.slice(-1)).toEqual([80]);
+        } finally {
+          vi.unstubAllGlobals();
+        }
       });
 
       it("the toolbar's Play takes over", () => {

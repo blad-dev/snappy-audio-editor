@@ -16,6 +16,7 @@
  "Aggressive": "強め",
  "An edit that takes long can be stopped with Stop; the note then stays as it is.": "時間のかかる編集は「停止」で中止できます。ノートは元のままです。",
  "Analyzing...": "解析中...",
+ "Anki can play only part of this audio. Edits use all of it: to hear everything, convert it.": "Anki はこの音声の一部しか再生できません。編集では全体が使われます。すべて聞くには、変換してください。",
  "Ask": "確認する",
  "Ask during a long recording whether you are still using it": "長い録音中に、まだ使用中かどうかを確認する",
  "Ask for the first time after": "最初に確認するまでの時間",

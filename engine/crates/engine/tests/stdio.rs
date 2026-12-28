@@ -510,6 +510,7 @@ fn compress_refuses_audio_that_is_already_compact_and_writes_nothing() {
 #[test]
 fn region_edits_write_the_same_bytes_as_the_originals_command_line() {
     // F-OPS-21: the original named its input twice (-filter_complex); the engine splits it. Same samples, same file.
+    // A Vorbis file is another one since SPEC C59: see a_cut_holds_the_selected_samples_and_no_others_in_ogg_too.
     let dir = temp_dir("render-region");
     let sources = [
         tone(&dir, "clip.mp3", 3.0, &["-b:a", "64k"]),
@@ -517,7 +518,7 @@ fn region_edits_write_the_same_bytes_as_the_originals_command_line() {
         tone(&dir, "clip24.wav", 3.0, &["-c:a", "pcm_s24le"]),
         tone(&dir, "clip.flac", 3.0, &[]),
         tone(&dir, "clip.m4a", 3.0, &["-c:a", "aac"]),
-        tone(&dir, "clip.ogg", 3.0, &["-c:a", "libvorbis", "-b:a", "96k"]),
+        tone(&dir, "clip.opus", 3.0, &["-c:a", "libopus", "-b:a", "64k"]),
     ];
     let trim = |range: &str| format!("[0:a]atrim={range},asetpts=PTS-STARTPTS[out]");
     let cases = [
@@ -566,6 +567,73 @@ fn region_edits_write_the_same_bytes_as_the_originals_command_line() {
                     argv.join(" ")
                 );
             }
+        }
+    }
+}
+
+/// The clip mixed to mono, as the ffmpeg command line decodes it.
+fn heard(path: &Path) -> Vec<f64> {
+    let decoded = path.with_extension("decoded.wav");
+    let decoded = std::env::temp_dir().join(decoded.file_name().unwrap());
+    let names = [path.to_str().unwrap(), decoded.to_str().unwrap()];
+    ffmpeg(&["-i", names[0], "-ac", "1", "-c:a", "pcm_s16le", names[1]]);
+    let wav = std::fs::read(&decoded).unwrap();
+    std::fs::remove_file(&decoded).unwrap();
+    let data = wav.windows(4).position(|w| w == b"data").unwrap() + 8;
+    let sample = |pair: &[u8; 2]| f64::from(i16::from_le_bytes(*pair));
+    wav[data..].as_chunks::<2>().0.iter().map(sample).collect()
+}
+
+/// How far `got` is from `wanted`, as noise against sound: 0.1 is an encoder's work, 1 or more another sound.
+fn unlike(got: &[f64], wanted: &[f64]) -> f64 {
+    let noise: f64 = got.iter().zip(wanted).map(|(a, b)| (a - b).powi(2)).sum();
+    (noise / wanted.iter().map(|b| b * b).sum::<f64>()).sqrt()
+}
+
+#[test]
+fn a_cut_holds_the_selected_samples_and_no_others_in_ogg_too() {
+    // SPEC C59. This recording has all its sound on one Ogg page, as short clips have: FFmpeg takes the time of its
+    // first packet, which holds no sound, for sound. Cuts were 128 samples early, and lost as many at the end.
+    let ogg = repo_path("tests/e2e/fixtures/audio/forvo_Vertrag.ogg");
+    let dir = temp_dir("render-exact");
+    let (mut engine, _, _) = Engine::start();
+    let sound = heard(&ogg);
+    let whole = 107_136; // by the file's own last page; the command line gives 128 fewer
+    let at = |ms: usize| (ms * 441 + 5) / 10;
+    let cases = [
+        (true, 200, 600, at(600) - at(200)),
+        (true, 0, 300, at(300)),
+        (true, 900, 960, at(960) - at(900)),
+        (true, 1500, 2429, whole - at(1500)),
+        (false, 200, 600, whole - at(600) + at(200)),
+        (false, 0, 1000, whole - at(1000)),
+        (false, 1000, 2429, at(1000)),
+    ];
+    for (id, (keep, start, end, samples)) in (1..).zip(cases) {
+        let reply = engine.call(
+            id,
+            "render",
+            json!({"source": ogg, "output_dir": dir, "output_stem": format!("cut{id}"), "format": "source",
+                   "steps": [{"op": "region", "start_ms": start, "end_ms": end, "keep": keep}]}),
+        );
+        let made = heard(Path::new(reply["ok"]["output"].as_str().unwrap()));
+        let what = format!("{start}-{end} keep={keep}");
+        assert_eq!(made.len(), samples, "{what}");
+        let wanted = match keep {
+            true => sound[at(start)..at(end).min(sound.len())].to_vec(),
+            false => [&sound[..at(start)], &sound[at(end).min(sound.len())..]].concat(),
+        };
+        let edge = 441; // 10 ms
+        for part in [
+            edge..2 * edge,
+            wanted.len() / 2..wanted.len() / 2 + edge,
+            wanted.len() - 2 * edge..wanted.len() - edge,
+        ] {
+            if wanted[part.clone()].iter().all(|value| value.abs() < 300.0) {
+                continue; // the silence before and after the word is mostly the encoder's own noise
+            }
+            let noise = unlike(&made[part.clone()], &wanted[part.clone()]);
+            assert!(noise < 0.5, "{what}: another sound at {part:?} ({noise:.2})");
         }
     }
 }
@@ -923,7 +991,7 @@ fn pitch_hum_gives_what_the_original_gave() {
             "vertrag_16k_mono.wav",
             json!({ "smoothness": "very_smooth" }),
         ),
-        ("bass", "vertrag_44k_stereo.mp3", bass),
+        ("bass", "vertrag_22k_mono.flac", bass),
     ] {
         let source = repo_path("engine/crates/praat/tests/fixtures").join(file);
         for (mode, made) in [("direct", "pitch_hum.wav"), ("pitch_tier", "pitch_tier.wav")] {
@@ -1844,7 +1912,7 @@ fn series(ok: &Value) -> Value {
 }
 
 #[test]
-fn analyze_reads_wav_flac_and_mp3_with_praat_as_the_original_did() {
+fn analyze_reads_wav_and_flac_with_praat_as_the_original_did() {
     let (mut engine, _, _) = Engine::start();
     for (id, name, overrides) in [
         (1, "vertrag_16k_mono.wav", json!({})),
@@ -1855,7 +1923,7 @@ fn analyze_reads_wav_flac_and_mp3_with_praat_as_the_original_did() {
         ),
         (
             3,
-            "vertrag_44k_stereo.mp3",
+            "vertrag_22k_mono.flac",
             json!({"smoothness": "very_smooth", "voice_range": "bass"}),
         ),
     ] {
@@ -1887,6 +1955,91 @@ fn analyze_reads_wav_flac_and_mp3_with_praat_as_the_original_did() {
         let path = repo_path("engine/crates/praat/tests/fixtures/vertrag_16k_mono.wav");
         let reply = engine.call(4, "analyze", json!({"path": path, "settings": case["settings"]}));
         assert_eq!(series(&reply["ok"]), case["expected"]);
+    }
+}
+
+/// The clip as the page plays it, in a WAV that Praat reads as it is: FFmpeg's samples, as 32-bit floats.
+fn as_played(clip: &Path, wav: &Path) {
+    let pcm = snappy_media::decode(clip, &std::sync::atomic::AtomicI32::new(0)).unwrap();
+    let channels = pcm.channels.len() as u16;
+    let data: Vec<u8> = (0..pcm.channels[0].len())
+        .flat_map(|at| pcm.channels.iter().map(move |channel| channel[at] as f32))
+        .flat_map(f32::to_le_bytes)
+        .collect();
+    let mut bytes = b"RIFF".to_vec();
+    bytes.extend((data.len() as u32 + 36).to_le_bytes());
+    bytes.extend(b"WAVEfmt \x10\0\0\0\x03\0");
+    bytes.extend(channels.to_le_bytes());
+    bytes.extend(pcm.sample_rate.to_le_bytes());
+    bytes.extend((pcm.sample_rate * u32::from(channels) * 4).to_le_bytes());
+    bytes.extend((channels * 4).to_le_bytes());
+    bytes.extend(b"\x20\0data");
+    bytes.extend((data.len() as u32).to_le_bytes());
+    bytes.extend(data);
+    std::fs::write(wav, bytes).unwrap();
+}
+
+#[test]
+fn the_graph_and_the_hum_lie_where_the_sound_is_played_in_every_format() {
+    // SPEC C61: Praat's own reader drops 625 samples of every MP3, whatever its header says, which put the graph 14 to
+    // 66 ms beside the sound that the page plays. The page decodes with FFmpeg.
+    let dir = temp_dir("graph-place");
+    let speech = repo_path("tests/e2e/fixtures/audio/forvo_Vertrag.ogg");
+    let (mut engine, _, _) = Engine::start();
+    let settings = graph_settings(json!({}));
+    let bare: &[&str] = &["-ac", "1", "-ar", "24000", "-b:a", "48k", "-write_xing", "0"]; // as from text-to-speech
+    for (id, (name, args)) in [
+        ("lame_44k.mp3", &["-ac", "2", "-ar", "44100", "-b:a", "128k"][..]),
+        ("lame_16k.mp3", &["-ac", "1", "-ar", "16000", "-b:a", "32k"][..]),
+        ("variable.mp3", &["-ac", "1", "-ar", "44100", "-q:a", "4"][..]),
+        ("no_id3.mp3", &["-ac", "1", "-ar", "48000", "-id3v2_version", "0"][..]),
+        ("no_header.mp3", bare),
+        (
+            "no_header_no_id3.mp3",
+            &[bare, &["-id3v2_version", "0"][..]].concat()[..],
+        ),
+        ("a.wav", &["-c:a", "pcm_s16le"][..]),
+        ("a.flac", &["-c:a", "flac"][..]),
+        ("a.ogg", &["-c:a", "libvorbis"][..]),
+        ("a.oga", &["-c:a", "libvorbis"][..]),
+        ("a.opus", &["-c:a", "libopus"][..]),
+        ("opus.ogg", &["-c:a", "libopus"][..]),
+        ("opus.webm", &["-c:a", "libopus"][..]),
+        ("vorbis.webm", &["-c:a", "libvorbis"][..]),
+        ("a.m4a", &["-c:a", "aac"][..]),
+        ("a.aac", &["-c:a", "aac"][..]),
+    ]
+    .into_iter()
+    .enumerate()
+    {
+        let id = 10 * id as u64;
+        let clip = dir.join(name);
+        let wav = dir.join(format!("{name}.wav"));
+        ffmpeg(&[&["-i", speech.to_str().unwrap()][..], args, &[clip.to_str().unwrap()]].concat());
+        as_played(&clip, &wav);
+        let drawn = engine.call(id + 1, "analyze", json!({"path": clip, "settings": settings}));
+        let sound = engine.call(id + 2, "analyze", json!({"path": wav, "settings": settings}));
+        assert_eq!(sound["ok"]["decoder"], "praat", "{sound}");
+        assert!(
+            sound["ok"]["pitch_hz"].as_array().unwrap().iter().any(Value::is_number),
+            "{name}"
+        );
+        assert!(
+            series(&drawn["ok"]) == series(&sound["ok"]),
+            "{name}: the graph is not its sound's"
+        );
+        let [of_clip, of_wav] = [(3, &clip), (4, &wav)].map(|(n, source)| {
+            let mut params = pitch_hum(source, &dir, &format!("hum{n}{name}"), "direct", settings.clone());
+            params["format"] = json!("wav");
+            let reply = engine.call(id + n, "render", params);
+            decoded(Path::new(
+                reply["ok"]["output"]
+                    .as_str()
+                    .unwrap_or_else(|| panic!("{name}: {reply}")),
+            ))
+        });
+        assert!(of_wav.iter().any(|s| s.abs() > 0.05), "{name} is silent");
+        assert!(of_clip == of_wav, "{name}: the hum is not its sound's");
     }
 }
 

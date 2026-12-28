@@ -34,6 +34,7 @@ struct SaeRenderSpec {
     opaque: *mut c_void,
     log: Option<unsafe extern "C" fn(*mut c_void, *const c_char)>,
     log_opaque: *mut c_void,
+    exact: i32,
 }
 
 #[repr(C)]
@@ -126,6 +127,8 @@ pub struct RenderSpec<'a> {
     pub sample_rate: Option<u32>,
     pub channels: Option<u32>,
     pub compression_level: Option<i32>,
+    /// A cut: every sample counts, also where the command line loses some (Vorbis in Ogg, SPEC C59).
+    pub exact: bool,
 }
 
 /// Silences FFmpeg's own logging; the engine reports errors through the protocol.
@@ -231,6 +234,7 @@ pub fn detect_silence(
         sample_rate: None,
         channels: None,
         compression_level: None,
+        exact: false,
     };
     let mut print = print;
     render_input(&spec, reader.as_mut(), Some(&mut print), cancel).map(drop)
@@ -269,6 +273,7 @@ fn render_input(
         opaque: reader.map_or(std::ptr::null_mut(), |r| std::ptr::from_mut(r).cast()),
         log: log.is_some().then_some(print_line as _),
         log_opaque: log.map_or(std::ptr::null_mut(), |print| std::ptr::from_mut(print).cast()),
+        exact: spec.exact.into(),
     };
     let mut out = SaeRenderOut::default();
     let mut err = [0 as c_char; 512];

@@ -1171,6 +1171,7 @@ describe("Back, Forward and auto-advance (F-CHO-02..04)", () => {
     step("back").click();
     step("back").click();
     expect(state().cursorMs).toBe(1700);
+    await settled(); // the clip's copy, which this page can't make
     root().querySelector<HTMLButtonElement>('[data-sae-command="play"]')!.click();
     expect(audio().currentTime).toBe(1);
     step("back").click(); // while it plays, it goes on from the new start
