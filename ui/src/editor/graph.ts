@@ -906,7 +906,7 @@ export class FieldGraph {
           if (!dragged || !moved) return;
           this.setDraft(null);
           const range = rangeAt(event);
-          if (this.track === track) this.commit(range, clampToRange(this.anchorMs + range.startMs - moved.startMs, range), resume);
+          if (this.track === track && track?.filename === this.field.filename) this.commit(range, clampToRange(this.anchorMs + range.startMs - moved.startMs, range), resume);
           else if (resume) this.host.resume(this.field);
         },
         cancel: () => {

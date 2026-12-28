@@ -855,6 +855,17 @@ describe("the graph's zoom", () => {
         expect(field).toMatchObject({ windowEnd: Infinity, sourceEnd: Infinity, state: "playing", held: false });
         expect(field.audio!.getAttribute("src")).toBe("whole");
       });
+
+      it("while it is compared: the part ends as it began, and what is to follow it follows", async () => {
+        const runtime = await selected();
+        const field = (runtime as unknown as { fields: Map<number, FieldControls> }).fields.get(0)!;
+        const then = vi.fn();
+        (runtime as unknown as { playOnce(field: FieldControls, then: () => void): void }).playOnce(field, then);
+        id("cancel-selection").click();
+        expect(field).toMatchObject({ state: "playing", once: then });
+        field.audio!.dispatchEvent(new Event("ended"));
+        expect(then).toHaveBeenCalledOnce();
+      });
     });
 
     describe("a drag with the right button (SPEC C66)", () => {
@@ -945,6 +956,19 @@ describe("the graph's zoom", () => {
           pointer("pointerup", 0.6, init);
           expect([view(), state().selection, state().draft]).toEqual([[0, 1000], selection, null]);
         }
+      });
+
+      it("moves no selection of a file whose graph is not here yet", async () => {
+        const runtime = await drawn();
+        select(0.25, 0.5);
+        const { selection } = state();
+        pointer("pointerdown", 0.3, shift);
+        pointer("pointermove", 0.55, shift);
+        runtime.receive({ type: "field", note: "n1", ord: 0, file: 0, filename: "b.wav" } as never);
+        pointer("pointerup", 0.55, shift);
+        const moved = { startMs: 2000, endMs: 3000 };
+        expect(selection).not.toEqual(moved);
+        expect(state().selection).not.toEqual(moved);
       });
 
       it("ends with Escape as it began", async () => {

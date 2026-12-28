@@ -31,7 +31,8 @@ function put(host: MenuHost, field: FieldControls, step: { at: HistoryDirection;
 export function cancelSelection(host: MenuHost, field: FieldControls): boolean {
   const range = host.partial(field);
   if (!range || host.busy) return false;
-  const resume = host.suspend(field); // what plays now ends where the selection did
+  // What plays now ends where the selection did. In a comparison it may: the user's attempt follows it.
+  const resume = field.state === "playing" && !field.once && host.suspend(field);
   host.moved(field, { selection: null }, false);
   host.mark(field).selection = { startMs: 0, endMs: field.track!.duration_ms };
   if (resume) host.resume(field);
