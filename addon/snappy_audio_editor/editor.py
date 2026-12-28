@@ -423,6 +423,9 @@ def on_js_message(handled: tuple[bool, Any], message: str, context: Any) -> tupl
     if isinstance(command, dict) and command.get("cmd") == "note" and isinstance(context, new_editor.NewEditorNote):
         context.told(command)
         return (True, None)
+    if isinstance(command, dict) and command.get("cmd") == "adding" and isinstance(context, new_editor.NewEditorNote):
+        context.adds()
+        return (True, None)
     if session is None or not isinstance(command, dict) or command.get("note") != session.token:
         return (True, None)
     if command.get("cmd") == "typing":
@@ -543,6 +546,7 @@ def _stop(editor: Any, session: EditorSession, ord_: int) -> None:
     graph = f"graph:{ord_}"
     if not running and (session.busy or graph not in session.requests):
         return
+    session.failed = True
     for fs in running:
         fs.cancel()  # first: a result that comes just now is stale already
     for key in [fs.key for fs in running] or [graph]:
