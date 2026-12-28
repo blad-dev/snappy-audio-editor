@@ -5,7 +5,7 @@ inputs:
   target: { required: true, description: "x86_64-linux, x86_64-win32, aarch64-darwin or x86_64-darwin" }
   anki: { required: true, description: "as in actions/tools" }
   what: { default: tests, description: "tests, or random: only random users, others each night" }
-  new-since: { default: "", description: "tests changed since this commit run ten times" }
+  new-since: { default: "", description: "tests changed since this commit, or since the last green one of main, run ten times" }
 
 runs:
   using: composite
@@ -38,7 +38,13 @@ runs:
       shell: bash
       env:
         SINCE: ${{ inputs.new-since }}
-      run: bash .github/on_a_display.sh python scripts/dev.py test-new "$SINCE" --times 10
+        GH_TOKEN: ${{ github.token }}
+      # A push that was cancelled by the next one has not repeated its tests: they are still new.
+      run: |
+        path="repos/$GITHUB_REPOSITORY/actions/workflows/${GITHUB_WORKFLOW}.yml/runs?branch=main&event=push&status=success&per_page=1"
+        green="$(gh api "$path" --jq '.workflow_runs[0].head_sha // ""' || true)"
+        git merge-base --is-ancestor "${green:-none}" HEAD 2>/dev/null && SINCE="$green"
+        bash .github/on_a_display.sh python scripts/dev.py test-new "$SINCE" --times 10
     - name: Random users, others each night
       if: ${{ inputs.what == 'random' }}
       shell: bash
