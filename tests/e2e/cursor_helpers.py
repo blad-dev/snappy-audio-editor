@@ -59,9 +59,11 @@ def open_real_graph_editor(anki_mw, source: Path, **config: object):
 
 def pointer(editor, kind: str, ratio: float, *, shift: bool = False, target: str = "plot", ord_: int = 0) -> None:
     """One pointer event at ``ratio`` along the plot's drawn width; ``kind`` is down, move or up."""
-    run_js(
-        editor.web,
-        f"""
+    run_js(editor.web, pointer_js(kind, ratio, shift=shift, target=target, ord_=ord_))
+
+
+def pointer_js(kind: str, ratio: float, *, shift: bool = False, target: str = "plot", ord_: int = 0) -> str:
+    return f"""
         (() => {{
           const graph = window.__snappyTest.graph({ord_});
           const node = {json.dumps(target)} === "plot"
@@ -76,8 +78,7 @@ def pointer(editor, kind: str, ratio: float, *, shift: bool = False, target: str
           const down = {json.dumps(kind)} === "down";
           (down ? node : window).dispatchEvent(new PointerEvent("pointer{kind}", init));
         }})()
-        """,
-    )
+        """
 
 
 def drag_cursor(editor, ratio: float, ord_: int = 0) -> None:

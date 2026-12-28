@@ -22,7 +22,7 @@ from tests.e2e.audible_scenarios import (
     wait_for_audio,
     watch_for_a_stall,
 )
-from tests.e2e.cursor_helpers import shift_drag
+from tests.e2e.cursor_helpers import pointer_js
 from tests.e2e.editor_helpers import button_selector, wait_for_generated_file
 from tests.e2e.helpers import click_selector, run_js, wait_for_js
 from tests.e2e.playback_helpers import set_repeat, stop_audio, trusted_click
@@ -35,15 +35,21 @@ def test_audible_replacing_selection_during_repeat_cancels_the_old_region(anki_m
     with audible_editor(
         anki_mw, AUDIBLE_SOURCE_NAME, capture_ms=3000, selection=(0.2, 0.3), repeat=True, repeat_pause_seconds=0.15
     ) as (editor, _note):
-        trusted_click(editor, SELECTION_PLAY)
-        wait_for_audio(editor, lambda value: value["currentTimeMs"] >= 2500)
-        # A slow computer's page gets the drag late: the old sound has to end where it was let go, not where we asked.
+        # The page drags by itself: from here it came too late on a busy Mac, in the old selection's next pass. The old
+        # sound has to end where it was let go.
+        drag = "; ".join(pointer_js(*step, shift=True).strip() for step in (("down", 0.6), ("move", 0.7), ("up", 0.7)))
         run_js(
             editor.web,
-            f"addEventListener('pointerup', () => {{ window.__dropped = {audio_probe_js()} }},"
-            " { capture: true, once: true })",
+            f"""
+            const timer = setInterval(() => {{
+              if (!(window.__snappyTest.audio(0)?.currentTime >= 2.5)) return;
+              clearInterval(timer);
+              window.__dropped = {audio_probe_js()};
+              {drag};
+            }}, 10);
+            """,
         )
-        shift_drag(editor, 0.6, 0.7)
+        trusted_click(editor, SELECTION_PLAY)
         wait_for_audio(editor, lambda value: value["playCalls"] == 2 and value["currentTimeMs"] >= 6400)
         dropped = round(wait_for_js(editor.web, "__dropped")["currentTimeMs"])
         print(f"the drag ended at {dropped} ms")
