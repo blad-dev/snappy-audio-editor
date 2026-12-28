@@ -55,8 +55,10 @@ class EditorSession:
     """What the editor currently shows: one note load, identified by its token."""
 
     __slots__ = (
+        "adding",
         "behind",
         "copies",
+        "failed",
         "fields",
         "lost",
         "missed",
@@ -89,6 +91,8 @@ class EditorSession:
         # Each field's changes the page has not made yet: the files it had before, and the HTML it gets.
         self.unseen: dict[int, list[tuple[list[str], str]]] = {}
         self.behind = False  # a field was changed during an operation, and is followed after it
+        self.adding = False  # Add was pressed and waits for an edit (SPEC C65)
+        self.failed = False  # that edit has failed, or was stopped
         self.typed_at = float("-inf")  # when the page last said that the user types
 
     @property
@@ -271,6 +275,8 @@ def analysis_source(fs: FieldSession) -> Path:
 
 
 def send_error(editor: Any, token: str, ord_: int, text: str, code: str) -> None:
+    if (session := SESSIONS.get(editor)) is not None:
+        session.failed = True
     send(editor, {"type": "status", "note": token, "ord": ord_, "kind": "error", "text": text, "code": code})
 
 

@@ -104,6 +104,12 @@ def _on_anki_will_play(_tag: Any) -> None:
     editor.on_sound(None)
 
 
+def _on_add_cards_did_init(window: Any) -> None:
+    from . import add_waits
+
+    add_waits.on_window(window)
+
+
 def _on_browser_menus_did_init(browser: Any) -> None:
     from . import browser_menu
 
@@ -261,6 +267,7 @@ def _register() -> None:
         (gui_hooks.editor_did_init, "editor_did_init", _on_editor_did_init, lambda *_: None),
         (gui_hooks.webview_did_receive_js_message, "bridge", _on_js_message, lambda *_: (True, None)),
         (gui_hooks.editor_did_fire_typing_timer, "editor_typing", _on_editor_field_changed, lambda *_: None),
+        (gui_hooks.add_cards_did_init, "add_window", _on_add_cards_did_init, lambda *_: None),
         (gui_hooks.add_cards_did_add_note, "note_added", _on_note_added, lambda *_: None),
         (gui_hooks.operation_did_execute, "operation", _on_operation, lambda *_: None),
         (gui_hooks.state_did_undo, "undo", _on_undo, lambda *_: None),

@@ -104,6 +104,8 @@ export class NotePage {
   private again = false; // an edit came during one of them: it goes in, and Anki saves once more
   private patient = false; // but not for ever
   private ending = false; // Add was pressed, and waits for us
+  private go: (() => void) | null = null; // on with it, once Python says that no sound is being made any more
+  private asked = false; // it has said so
   private saving = false; // it is we who call saveNow
   private silent = false; // the next "saved" of Anki's page is about our save
   private late: ((fields: string[]) => boolean) | null = null; // Anki has put back what was there before our change
@@ -271,19 +273,40 @@ export class NotePage {
     const { key, ctrlKey, metaKey } = event as KeyboardEvent;
     const target = event.composedPath()[0] as HTMLElement;
     if (!(event.type === "click" ? target.closest?.(".action-button") : event.type === "keydown" && key === "Enter" && (ctrlKey || metaKey))) return false;
-    if (!this.waiting) return false;
+    // Something runs in the toolbar, perhaps an edit: the note is to have the new sound (SPEC C65).
+    const runs = !this.asked && this.shown?.id === NEW && !!(window as { __snappy?: { busy: unknown } }).__snappy?.busy;
+    if (!this.waiting && !runs && !this.ending) return false;
     event.preventDefault();
     event.stopImmediatePropagation();
     if (this.ending) return true;
     this.ending = true;
     const again = event.type === "click" ? null : new KeyboardEvent(event.type, event as KeyboardEvent);
-    void this.finish().then(() => {
-      this.ending = false;
-      // What had the keys may be gone by now, such as the input of a tag.
-      if (again) (target.isConnected ? target : (document.activeElement ?? document.body)).dispatchEvent(again);
-      else (target.closest("button") ?? target).click();
-    });
+    const go = () =>
+      void this.finish().then(() => {
+        this.ending = false;
+        this.asked = runs;
+        // What had the keys may be gone by now, such as the input of a tag.
+        if (again) (target.isConnected ? target : (document.activeElement ?? document.body)).dispatchEvent(again);
+        else (target.closest("button") ?? target).click();
+        this.asked = false;
+      });
+    if (runs) {
+      this.go = go;
+      this.leaving += 1; // the edit does not wait for a pause or a typed tag any more: it would wait for ever
+      this.hurry();
+      this.send({ cmd: "adding" });
+    } else go();
     return true;
+  }
+
+  /** Python's answer to "adding". Not ``on``: the edit has failed or was stopped, and nothing is added. */
+  add(on: boolean): void {
+    const { go } = this;
+    if (!go) return;
+    this.go = null;
+    this.leaving -= 1;
+    if (on) go();
+    else this.ending = false;
   }
 
   /** Anki goes on to another note, or closes, at the first "saved" from the page, whichever save it is about. So ours

@@ -76,6 +76,16 @@ class NewEditorNote(StandIn):
         said = ",".join((str(self._writes), str(self._load), names, json.dumps(changes), json.dumps(texts)))
         self.web.eval(f"__snappyN.write({said})")
 
+    def adds(self) -> None:
+        """Add was pressed on the page, where something runs: it asks whether to go on, and when."""
+        from .add_waits import once_made
+
+        def answer(go: bool) -> None:
+            if self.web is not None:
+                self.web.eval(f"__snappyN.add({json.dumps(go)})")
+
+        once_made(self, lambda: answer(True), lambda: answer(False))
+
     def told(self, said: dict[str, Any]) -> None:
         """The page has another note, other fields, or answers a question."""
         from . import editor as editor_glue

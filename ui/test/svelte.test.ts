@@ -61,6 +61,64 @@ beforeEach(() => {
 
 afterEach(() => vi.useRealTimers());
 
+describe("Add while something runs in the toolbar (SPEC C65)", () => {
+  const win = window as { __snappy?: { busy: unknown } };
+  let added: number;
+  let button: HTMLButtonElement;
+  const listen = (event: Event) => notes.other(event);
+
+  beforeEach(() => {
+    page.note = { id: "0", mid: "1", fields: ["[sound:a.mp3]", "back"] };
+    notes.look();
+    document.addEventListener("click", listen, true); // not start(), whose listeners stay for the other tests
+    said.length = added = 0;
+    document.body.innerHTML = '<button class="action-button">Add</button>';
+    button = document.querySelector("button")!;
+    button.addEventListener("click", () => (added += 1));
+    win.__snappy = { busy: {} };
+  });
+
+  afterEach(() => {
+    delete win.__snappy;
+    document.removeEventListener("click", listen, true);
+  });
+
+  it("asks Python once, and is pressed again when that says so, whatever else still runs", async () => {
+    button.click();
+    button.click();
+    await settled();
+    expect([said, added]).toEqual([[{ cmd: "adding" }], 0]);
+    notes.add(true);
+    await settled();
+    expect([said.length, added]).toEqual([1, 1]);
+  });
+
+  it("is forgotten when the edit has failed, and can be pressed again", async () => {
+    button.click();
+    notes.add(false);
+    await settled();
+    expect(added).toBe(0);
+    win.__snappy!.busy = null;
+    button.click();
+    expect([said.length, added]).toEqual([1, 1]);
+  });
+
+  it("still waits once Python has let go of the toolbar and its answer is on the way", () => {
+    button.click();
+    win.__snappy!.busy = null;
+    button.click();
+    expect(added).toBe(0);
+  });
+
+  it("is no matter of a note that is stored already", () => {
+    page.note = { id: "7", mid: "1", fields: ["[sound:a.mp3]", "back"] };
+    notes.look();
+    said.length = 0;
+    button.click();
+    expect([said, added]).toEqual([[], 1]);
+  });
+});
+
 describe("what Python is told", () => {
   it("nothing before there is a note, then the note, once", () => {
     const { note } = page;

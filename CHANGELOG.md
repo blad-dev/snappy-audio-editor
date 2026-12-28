@@ -15,6 +15,7 @@ What is new for you in each version. The newest one is on top.
 - Only one sound plays at a time, also with several windows open: the newest one, and the one before it stops. This includes the sounds of the card you review.
 - When you import from Anki Audio Quick Editor, a message names the presets and triggers that can't come along because they use functions this add-on does not have.
 - Edited files keep the letters of their name in every language: `日本語.wav` becomes `日本語__aqe_….wav`. Before, only a to z stayed, and it became `audio__aqe_….wav`.
+- When you press Add while a sound is still being made, Anki waits for it and adds the note with the new sound. Before, the note got the old one.
 
 ## 1.0.0 beta 1 (December 2026)
 
