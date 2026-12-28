@@ -446,6 +446,7 @@ def _guard_unfaked_native_playback(monkeypatch, request):
 
     Anki's own calls (it stops the player on every main-window state change) pass through. A test marked
     ``allow_native_playback(*operations)`` may use the player itself, and must use exactly those operations.
+    ``allow_native_playback(stops=True)``: the add-on may only stop it, as its own sound starts (SPEC C63).
     ``allow_native_playback(reviewer=True)``: Anki's reviewer autoplays card audio; those calls are swallowed
     (no sound in tests) and not counted, and the add-on still must not call the player. When the add-on has the
     reviewer show an answer again, the reviewer may give the player nothing to play, but no sound, except with
@@ -455,6 +456,7 @@ def _guard_unfaked_native_playback(monkeypatch, request):
 
     marker = request.node.get_closest_marker("allow_native_playback")
     reviewer = marker is not None and bool(marker.kwargs.get("reviewer"))
+    stops = marker is not None and bool(marker.kwargs.get("stops"))
     used: list[str] = []
     operations = {
         "start": "play_tags",
@@ -471,7 +473,9 @@ def _guard_unfaked_native_playback(monkeypatch, request):
             while frame is not None and addon_dir not in frame.f_code.co_filename:
                 frame = frame.f_back
             from_addon = frame is not None
-            if marker is not None and not reviewer:
+            if stops and operation == "stop":
+                return original(*args, **kwargs)
+            if marker is not None and not reviewer and not stops:
                 used.append(operation)
                 return None
             silent = reviewer and operation == "start" and (args == ([],) or marker.kwargs.get("drawn_anew"))

@@ -411,6 +411,7 @@ export class Voices {
     }
     voice.playback = "playing";
     voice.asked = performance.now();
+    this.host.send({ cmd: "playing", note: this.host.note });
     this.sync(field);
     void audio.play()?.catch((error: unknown) => {
       if ((error as Error | null)?.name === "AbortError" || voice.playback !== "playing") return; // our own pause

@@ -2,6 +2,10 @@
 
 What is new for you in each version. The newest one is on top.
 
+## Next version
+
+- Only one sound plays at a time, also with several windows open: the newest one, and the one before it stops. This includes the sounds of the card you review.
+
 ## 1.0.0 beta 1 (December 2026)
 
 This is a beta: everything is there and tested by programs, but few people have used it so far. If something goes wrong or could be better, please [tell us](https://github.com/blad-dev/snappy-audio-editor/issues).

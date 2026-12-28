@@ -118,6 +118,7 @@ _WATCHED: weakref.WeakSet[Any] = weakref.WeakSet()
 _PLAYS: weakref.WeakSet[Any] = weakref.WeakSet()  # the browsers whose editor may play without a click
 _CARDS: weakref.WeakKeyDictionary[Any, int | None] = weakref.WeakKeyDictionary()  # what each browser shows
 _COMING: weakref.WeakSet[Any] = weakref.WeakSet()  # editors whose page starts to load only now
+_SOUNDS: weakref.WeakSet[Any] = weakref.WeakSet()  # the editor whose page started the newest sound
 # The editors whose page knows that the engine cannot work yet.
 _TOLD: weakref.WeakSet[Any] = weakref.WeakSet()
 
@@ -402,6 +403,22 @@ def on_engine_note(note: str) -> None:
         _TOLD.clear()
 
 
+def on_sound(source: Any | None) -> None:
+    """The page of the editor ``source`` starts a sound, or with None Anki's own player does. Only one is heard at a
+    time, the newest, whichever windows they come from (SPEC C63)."""
+    from aqt.sound import av_player
+
+    before = next(iter(_SOUNDS), None)
+    if before is not None and before is not source and before.web is not None:
+        before.web.eval("window.__snappy&&__snappy.quiet()")
+    _SOUNDS.clear()
+    if source is None:
+        return
+    _SOUNDS.add(source)
+    if av_player.current_player is not None or not av_player.queue_is_empty():
+        av_player.stop_and_clear_queue()
+
+
 def on_js_message(handled: tuple[bool, Any], message: str, context: Any) -> tuple[bool, Any]:
     from aqt.editor import Editor
     from aqt.reviewer import Reviewer
@@ -427,6 +444,9 @@ def on_js_message(handled: tuple[bool, Any], message: str, context: Any) -> tupl
         return (True, None)
     if command.get("cmd") == "typing":
         session.typed_at = time.monotonic()
+        return (True, None)
+    if command.get("cmd") == "playing":
+        on_sound(context)
         return (True, None)
     log.debug("command: %s", message)
     once_saved(context, lambda: _on_command(context, command))

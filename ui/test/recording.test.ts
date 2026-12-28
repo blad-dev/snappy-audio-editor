@@ -327,6 +327,7 @@ describe("Recording (F-REC-01)", () => {
       again(2);
       button("play-recording").click();
       expect(graph().take).toMatchObject({ attempt: 2, playback: "playing" });
+      expect(commands("playing")).toEqual([{ cmd: "playing", note: "n1" }]); // for the other windows (SPEC C63)
       attempt(1).click();
       expect(graph().take).toMatchObject({ attempt: 1, playback: "playing" });
       attempt(2).click();

@@ -32,6 +32,7 @@
         { "$ref": "#/$defs/DenoiseCommand" },
         { "$ref": "#/$defs/WarmCommand" },
         { "$ref": "#/$defs/TypingCommand" },
+        { "$ref": "#/$defs/PlayingCommand" },
         { "$ref": "#/$defs/RemovePausesCommand" },
         { "$ref": "#/$defs/PitchHumCommand" },
         { "$ref": "#/$defs/PresetCommand" },
@@ -197,6 +198,16 @@
       "additionalProperties": false,
       "properties": {
         "cmd": { "const": "typing" },
+        "note": { "type": "string" }
+      }
+    },
+    "PlayingCommand": {
+      "type": "object",
+      "description": "The page starts a sound, a clip or an attempt: Python silences the other pages and Anki's own player (SPEC C63).",
+      "required": ["cmd", "note"],
+      "additionalProperties": false,
+      "properties": {
+        "cmd": { "const": "playing" },
         "note": { "type": "string" }
       }
     },
