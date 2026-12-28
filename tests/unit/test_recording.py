@@ -19,9 +19,9 @@ from addon.snappy_audio_editor.recording import Format, Patience, Recording, Rem
     ("source", "stem"),
     [
         ("forvo_Vertrag.ogg", "forvo_Vertrag"),
-        ("Straße & mehr.mp3", "Stra_e_mehr"),
-        ("音声.mp3", "recording"),
-        ("a" * 60 + ".wav", "a" * 48),
+        ("Straße & mehr.mp3", "Straße_mehr"),
+        ("音声.mp3", "音声"),
+        ("語" * 60 + ".wav", "語" * 26),
     ],
 )
 def test_a_take_is_named_after_its_clip(source: str, stem: str) -> None:

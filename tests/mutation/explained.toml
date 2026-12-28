@@ -243,7 +243,7 @@ like = 'or True⟧ else None'
 why = "Neither is an extension its callers know."
 
 [[python]]
-where = "operations._safe_filename_stem"
+where = "operations.safe_filename_stem"
 like = '"⟦_ → XX_XX⟧"'
 why = "What is not allowed becomes an underscore."
 

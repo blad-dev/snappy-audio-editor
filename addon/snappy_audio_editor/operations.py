@@ -8,6 +8,7 @@ from __future__ import annotations
 import math
 import os
 import shlex
+import unicodedata
 from datetime import UTC, datetime
 from pathlib import Path
 from typing import TYPE_CHECKING, Any
@@ -389,29 +390,31 @@ def output_extension(source_filename: str, output_format: object) -> str:
     return f".{extension}" if extension in _PRESERVABLE else ".mp3"
 
 
-def _safe_filename_stem(stem: str) -> str:
-    safe = "".join(ch if ch.isascii() and (ch.isalnum() or ch in {"-", "_"}) else "_" for ch in stem)
+def safe_filename_stem(stem: str, longest: int) -> str:
+    """``stem`` with the letters and digits of every script (SPEC C64), in at most ``longest`` bytes, as Anki counts."""
+    safe = ""
+    for ch in unicodedata.normalize("NFC", stem):
+        mark = unicodedata.category(ch).startswith("M") and safe[-1:] not in {"", "_"}  # such as a vowel in Thai
+        safe += ch if ch.isalnum() or ch == "-" or mark else "_"
     safe = "_".join(part for part in safe.split("_") if part)
-    return safe or "audio"
+    return safe.encode()[: max(1, longest)].decode(errors="ignore") or "audio"
 
 
 def make_output_stem(
     source_filename: str, output_format: object, *, now: datetime | None = None, token: str | None = None
 ) -> str:
-    """`<ascii-safe-stem>__aqe_<YYYYmmdd_HHMMSS_ffffff>_<8hex>`; with the extension ≤ 120 chars (F-OPS-01)."""
+    """`<safe-stem>__aqe_<YYYYmmdd_HHMMSS_ffffff>_<8hex>`; with the extension ≤ 120 bytes (F-OPS-01)."""
     now = now or datetime.now()
     token = token or os.urandom(4).hex()
-    safe_stem = _safe_filename_stem(Path(source_filename).stem)
     suffix = f"__aqe_{now:%Y%m%d_%H%M%S_%f}_{token}"
-    max_stem = max(1, _MAX_NAME - len(suffix) - len(output_extension(source_filename, output_format)))
-    return f"{safe_stem[:max_stem]}{suffix}"
+    longest = _MAX_NAME - len(suffix) - len(output_extension(source_filename, output_format))
+    return safe_filename_stem(Path(source_filename).stem, longest) + suffix
 
 
 def make_visualization_stem(source_filename: str, now: datetime) -> str:
     """The graph image's name, without its .svg (F-BAT-04)."""
     suffix = f"__aqe_viz_{now:%Y%m%d_%H%M%S_%f}"
-    stem = _safe_filename_stem(Path(source_filename).stem)
-    return f"{stem[: max(1, _MAX_NAME - len(suffix) - len('.svg'))]}{suffix}"
+    return safe_filename_stem(Path(source_filename).stem, _MAX_NAME - len(suffix) - len(".svg")) + suffix
 
 
 def _speed_text(step: float) -> str:

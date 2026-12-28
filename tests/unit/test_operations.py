@@ -110,12 +110,41 @@ def test_output_names_follow_the_original_pattern() -> None:
     assert make_output_stem("clip.mp3", "source", now=NOW, token="abcdef12") == (
         "clip__aqe_20261217_200102_345678_abcdef12"
     )
-    assert make_output_stem("Даии_青山 voice.mp3", "source", now=NOW, token="0" * 8).startswith("voice__aqe_")
-    assert make_output_stem("日本.ogg", "source", now=NOW, token="0" * 8).startswith("audio__aqe_")
     long = make_output_stem("x" * 300 + ".flac", "source", now=NOW, token="0" * 8)
     assert len(long) + len(".flac") == 120
     assert len(make_output_stem("x" * 300 + ".mkv", "source", now=NOW, token="0" * 8)) + len(".mp3") == 120
     assert make_output_stem("a.b.mp3", "source", now=NOW, token="1" * 8).startswith("a_b__aqe_")
+
+
+@pytest.mark.parametrize(
+    ("name", "stem"),
+    [
+        ("Даии_青山 voice.mp3", "Даии_青山_voice"),
+        ("日本語・ビール.ogg", "日本語_ビール"),
+        ("Köln é (1).wav", "Köln_é_1"),
+        ("Ko\u0308ln.wav", "Köln"),  # as a Mac writes it; Anki stores one character
+        ("สวัสดีครับ.mp3", "สวัสดีครับ"),  # vowels and tones are marks on the letters
+        ("नमस्ते.mp3", "नमस्ते"),
+        ('a<b>:"c"|?*&%#.mp3', "a_b_c"),
+        ("❤\ufe0f.mp3", "audio"),  # a mark on nothing
+        ("？！.mp3", "audio"),
+    ],
+)
+def test_new_names_keep_the_letters_of_every_script(name: str, stem: str) -> None:
+    """The original kept only a to z (SPEC C64)."""
+    assert make_output_stem(name, "source", now=NOW, token="0" * 8).split("__aqe_")[0] == stem
+    assert make_visualization_stem(name, NOW).split("__aqe_")[0] == stem
+
+
+@pytest.mark.parametrize("letter", ["я", "語", "é", "𠮷", "ส"])
+def test_a_long_name_fits_ankis_limit_which_counts_bytes(letter: str) -> None:
+    for stem, extension in (
+        (make_output_stem(letter * 300 + ".flac", "source", now=NOW, token="0" * 8), ".flac"),
+        (make_visualization_stem(letter * 300 + ".mp3", NOW), ".svg"),
+    ):
+        size = len((stem + extension).encode())
+        assert 120 - len(letter.encode()) < size <= 120
+        assert set(stem.split("__aqe_")[0]) == {letter}
 
 
 def test_render_params_carry_the_accumulated_volume() -> None:

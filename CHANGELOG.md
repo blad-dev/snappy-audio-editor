@@ -2,6 +2,10 @@
 
 What is new for you in each version. The newest one is on top.
 
+## Next version
+
+- Edited files keep the letters of their name in every language: `日本語.wav` becomes `日本語__aqe_….wav`. Before, only a to z stayed, and it became `audio__aqe_….wav`.
+
 ## 1.0.0 beta 1 (December 2026)
 
 This is a beta: everything is there and tested by programs, but few people have used it so far. If something goes wrong or could be better, please [tell us](https://github.com/blad-dev/snappy-audio-editor/issues).
