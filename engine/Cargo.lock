@@ -1438,6 +1438,7 @@ dependencies = [
 name = "snappy-ops"
 version = "0.1.0"
 dependencies = [
+ "realfft",
  "serde_json",
  "snappy-protocol",
 ]
