@@ -8,7 +8,7 @@ from pathlib import Path
 from typing import TYPE_CHECKING, Any
 
 from aqt import mw
-from aqt.qt import QMessageBox, QWidget
+from aqt.qt import QMessageBox, Qt, QWidget
 
 from . import original_import, runtime, trigger_hooks
 from .l10n import tr
@@ -29,6 +29,7 @@ TURN_OFF = (
     + "\n\n"
     + tr("This takes effect when Anki is started again. You can turn it on again in Tools → Add-ons.")
 )
+NOT_IMPORTED = tr("These were not imported, as they use functions that Snappy Audio Editor does not have:")
 logger = logging.getLogger(__name__)
 _asking = False
 
@@ -90,9 +91,24 @@ def import_original(original: Path) -> None:
             original_import.import_trigger_state(original, runtime.USER_FILES, config)
         except Exception:
             logger.exception("the triggers' state is not imported")
-        runtime.run_on_main(lambda: _offer_to_turn_off(original))
+        runtime.run_on_main(lambda: _name_what_stays(theirs, lambda: _offer_to_turn_off(original)))
 
     trigger_hooks.change_record(bring_what_rules_did)
+
+
+def _name_what_stays(theirs: dict[str, Any], then: Callable[[], object]) -> None:
+    """The presets and triggers that cannot work here, if there are any (SPEC C51)."""
+    presets, rules = original_import.left_out(theirs)
+    names = [tr("Preset: {0}", name) for name in presets] + [tr("Trigger: {0}", name) for name in rules]
+    if not names:
+        then()
+        return
+    text = NOT_IMPORTED + "\n\n" + "\n".join(names)
+    box = QMessageBox(QMessageBox.Icon.Information, TITLE, text, QMessageBox.StandardButton.Ok, mw)
+    box.setTextFormat(Qt.TextFormat.PlainText)  # the names are the user's
+    box.finished.connect(lambda _result: then())
+    box.finished.connect(box.deleteLater)
+    box.open()
 
 
 def _offer_to_turn_off(original: Path) -> None:

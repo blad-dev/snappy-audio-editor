@@ -74,9 +74,23 @@ def merged_config(
     return config
 
 
+def left_out(theirs: dict[str, Any]) -> tuple[list[str], list[str]]:
+    """The names of the presets and of the rules that stay there."""
+    presets, rules = _what_only_it_can(theirs)
+    return [str(preset.get("name")) for preset in presets], [str(rule.get("name")) for rule in rules]
+
+
 def _leave_what_only_it_can(theirs: dict[str, Any]) -> None:
-    """Without the presets and rules that use a function this add-on does not have: De-reverb, which the original got
-    in 1.9.0rc4. One such preset would hide all the others, and one such rule would keep Settings from being saved."""
+    """One such preset would hide all the others, and one such rule would keep Settings from being saved."""
+    for key, left in zip((PRESETS, RULES), _what_only_it_can(theirs), strict=True):
+        if left:
+            logger.warning("not imported, unknown functions: %s", [item.get("name") for item in left])
+            theirs[key] = [item for item in theirs[key] if item not in left]
+
+
+def _what_only_it_can(theirs: dict[str, Any]) -> tuple[list[dict[str, Any]], list[dict[str, Any]]]:
+    """The presets and rules that use a function this add-on does not have: De-reverb, which the original got in
+    1.9.0rc4, and others since."""
 
     def lacks(operation: object, known: Collection[str]) -> bool:
         return isinstance(operation, str) and operation not in known
@@ -96,10 +110,7 @@ def _leave_what_only_it_can(theirs: dict[str, Any]) -> None:
         if (rule.get("action_type") == "operation" and lacks(rule.get("operation"), OPERATIONS))
         or (rule.get("action_type") == "preset" and rule.get("preset_id") in ids)
     ]
-    for key, left in ((PRESETS, presets), (RULES, rules)):
-        if left:
-            logger.warning("not imported, unknown functions: %s", [item.get("name") for item in left])
-            theirs[key] = [item for item in theirs[key] if item not in left]
+    return presets, rules
 
 
 def _beside(theirs: list[Any], ours: list[Any], defaults: list[Any]) -> list[Any]:

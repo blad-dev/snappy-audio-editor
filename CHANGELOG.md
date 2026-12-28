@@ -13,6 +13,7 @@ What is new for you in each version. The newest one is on top.
 - Cancel a selection in the graph with the X at the end of its small toolbar, with Esc, or in its right-click menu. Undo brings it back.
 - Undo has a new key on Linux and Windows, Ctrl+Shift+B: Ctrl+Shift+Z is Redo for text and in Anki, and does that again. On a Mac nothing changes, and keys you chose yourself in Settings stay.
 - Only one sound plays at a time, also with several windows open: the newest one, and the one before it stops. This includes the sounds of the card you review.
+- When you import from Anki Audio Quick Editor, a message names the presets and triggers that can't come along because they use functions this add-on does not have.
 
 ## 1.0.0 beta 1 (December 2026)
 

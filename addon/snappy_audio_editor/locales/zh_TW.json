@@ -180,5 +180,8 @@
  "Your recordings on the last note: {0}. Move them to Anki's trash?": "您在上一則筆記中的錄音：{0}。要移到 Anki 的垃圾桶嗎？",
  "{0} brings them back.": "可透過「{0}」還原。",
  "{0} note {1}{2}: {3}": "{0} 筆記 {1}{2}: {3}",
- "“{0}” will be uploaded to {1}. Everyone who has the link can hear it.": "「{0}」將上傳到 {1}。任何擁有連結的人都可以收聽。"
+ "“{0}” will be uploaded to {1}. Everyone who has the link can hear it.": "「{0}」將上傳到 {1}。任何擁有連結的人都可以收聽。",
+ "These were not imported, as they use functions that Snappy Audio Editor does not have:": "以下內容未匯入，因為它們使用了 Snappy Audio Editor 沒有的功能：",
+ "Preset: {0}": "預設集：{0}",
+ "Trigger: {0}": "觸發器：{0}"
 }

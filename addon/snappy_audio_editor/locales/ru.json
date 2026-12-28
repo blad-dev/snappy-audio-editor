@@ -180,5 +180,8 @@
  "Your recordings on the last note: {0}. Move them to Anki's trash?": "Ваши записи к последней заметке: {0}. Переместить их в корзину Anki?",
  "{0} brings them back.": "Вернуть их можно через {0}.",
  "{0} note {1}{2}: {3}": "{0} заметка {1}{2}: {3}",
- "“{0}” will be uploaded to {1}. Everyone who has the link can hear it.": "Файл «{0}» будет загружен на {1}. Его сможет послушать каждый, у кого есть ссылка."
+ "“{0}” will be uploaded to {1}. Everyone who has the link can hear it.": "Файл «{0}» будет загружен на {1}. Его сможет послушать каждый, у кого есть ссылка.",
+ "These were not imported, as they use functions that Snappy Audio Editor does not have:": "Это не импортировано, потому что использует функции, которых нет в Snappy Audio Editor:",
+ "Preset: {0}": "Пресет: {0}",
+ "Trigger: {0}": "Триггер: {0}"
 }
