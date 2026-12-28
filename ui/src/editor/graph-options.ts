@@ -217,7 +217,7 @@ export const GRAPH_STYLE =
   ".sae-time-scrollbar-scroll{height:14px;max-width:100%;overflow-x:auto;overflow-y:hidden;scrollbar-width:thin}" +
   ".sae-time-scrollbar-spacer{height:1px}" +
   // Under .sae-graph, so that Anki's own style of every button does not win.
-  ".sae-graph .sae-on-voice{cursor:ew-resize}" +
+  ".sae-graph .sae-on-voice{cursor:ew-resize}.sae-graph .sae-grabbed,.sae-graph .sae-grabbed *{cursor:grabbing}" +
   ".sae-graph .sae-graph-play{width:58px;height:58px;display:grid;place-items:center;border:1px solid #2563eb;border-radius:8px;background:transparent;color:#2563eb;cursor:pointer}" +
   ".sae-graph .sae-graph-play:is(:hover,:focus-visible):not(:disabled){background:#1d4ed8;border-color:#1d4ed8;color:#fff}" +
   ".sae-graph-play:disabled{opacity:.45;cursor:not-allowed}.sae-graph-play>svg{width:34px;height:34px}" +

@@ -850,6 +850,101 @@ describe("the graph's zoom", () => {
       });
     });
 
+    describe("a drag with the right button (SPEC C66)", () => {
+      const right = { button: 2 };
+      const shift = { button: 2, shiftKey: true };
+      const contextmenu = (ratio: number): boolean => {
+        const event = new MouseEvent("contextmenu", { bubbles: true, cancelable: true, clientX: at(ratio), button: 2 });
+        plot().dispatchEvent(event);
+        return event.defaultPrevented;
+      };
+      const menu = () => document.querySelector(".sae-graph-plot .sae-menu-anchor");
+      const select = (from: number, to: number) => {
+        pointer("pointerdown", from, { shiftKey: true });
+        pointer("pointermove", to, { shiftKey: true });
+        pointer("pointerup", to, { shiftKey: true });
+      };
+
+      it("moves the zoomed view with the pointer, as far as the clip goes, and opens no menu", async () => {
+        await drawn();
+        api().setViewport(0, 1000, 3000);
+        pointer("pointerdown", 0.5, right);
+        expect(contextmenu(0.5)).toBe(true); // Linux and a Mac send it with the press
+        pointer("pointermove", 0.25, right);
+        expect(view()).toEqual([1500, 3500]);
+        pointer("pointermove", 0.75, right);
+        expect(view()).toEqual([500, 2500]);
+        pointer("pointermove", 3, right);
+        expect(view()).toEqual([0, 2000]);
+        pointer("pointerup", 3, right);
+        expect(menu()).toBeNull();
+        expect(state()).toMatchObject({ selection: { startMs: 0, endMs: 4000 }, cursorMs: 0 });
+      });
+
+      it("opens no menu either where that comes after the release, as on Windows; the next click does", async () => {
+        await drawn();
+        api().setViewport(0, 1000, 3000);
+        pointer("pointerdown", 0.5, right);
+        pointer("pointermove", 0.25, right);
+        pointer("pointerup", 0.25, right);
+        expect(contextmenu(0.25)).toBe(true);
+        expect(menu()).toBeNull();
+        pointer("pointerdown", 0.5, right);
+        pointer("pointerup", 0.5, right);
+        contextmenu(0.5);
+        expect(menu()).not.toBeNull();
+      });
+
+      it("without a movement is a click: the menu opens on the release", async () => {
+        await drawn();
+        api().setViewport(0, 1000, 3000);
+        pointer("pointerdown", 0.5, right);
+        contextmenu(0.5);
+        pointer("pointermove", 0.503, right); // two pixels
+        expect(menu()).toBeNull();
+        pointer("pointerup", 0.503, right);
+        expect(menu()).not.toBeNull();
+        expect(view()).toEqual([1000, 3000]);
+      });
+
+      it("with Shift moves the selection at its length, as far as the clip goes, and the cursor with it", async () => {
+        await drawn();
+        select(0.25, 0.5);
+        pointer("pointerdown", 0.3, shift);
+        contextmenu(0.3);
+        pointer("pointermove", 0.55, shift);
+        expect(state()).toMatchObject({ draft: { startMs: 2000, endMs: 3000 }, selection: { startMs: 1000, endMs: 2000 } });
+        pointer("pointerup", 0.55, shift);
+        expect(state()).toMatchObject({ draft: null, selection: { startMs: 2000, endMs: 3000 }, cursorMs: 2000 });
+        pointer("pointerdown", 0.6, shift);
+        pointer("pointermove", 2, shift);
+        pointer("pointerup", 2, shift);
+        expect(state().selection).toEqual({ startMs: 3000, endMs: 4000 });
+        expect(menu()).toBeNull();
+      });
+
+      it("ends with Escape as it began", async () => {
+        await drawn();
+        select(0.25, 0.5);
+        pointer("pointerdown", 0.3, shift);
+        pointer("pointermove", 0.55, shift);
+        window.dispatchEvent(new KeyboardEvent("keydown", { key: "Escape" }));
+        expect(state()).toMatchObject({ draft: null, selection: { startMs: 1000, endMs: 2000 }, cursorMs: 1000 });
+        api().setViewport(0, 1000, 3000);
+        pointer("pointerdown", 0.5, right);
+        pointer("pointermove", 0.25, right);
+        window.dispatchEvent(new KeyboardEvent("keydown", { key: "Escape" }));
+        expect(view()).toEqual([1000, 3000]);
+      });
+
+      it("where nothing can move the click is as ever", async () => {
+        await drawn();
+        pointer("pointerdown", 0.5, right);
+        contextmenu(0.5);
+        expect(menu()).not.toBeNull();
+      });
+    });
+
     it("Escape drops a draft and a Shift-click clears the selection", async () => {
       await drawn();
       pointer("pointerdown", 0.25, { shiftKey: true });

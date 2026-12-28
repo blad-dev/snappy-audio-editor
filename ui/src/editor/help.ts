@@ -12,6 +12,7 @@ const LISTS = [
   t`Play uses the selected region when one is active; Repeat loops the selected region, or the full graph otherwise.`,
   t`Delete Region removes the selected region; Delete the rest keeps only the selected region. Backspace deletes the selected region when the graph is focused.`,
   t`Right-click the selected region for a menu of what you can do with it.`,
+  t`When the graph is zoomed in, drag it sideways with the right mouse button, or turn the wheel with Shift. With Shift, the right button moves the selected region instead.`,
   t`In the editor, Space plays and pauses after a click on the graph.`,
   t`In the graph, grey is loudness and lines are pitch of the voice.`,
   t`If the pitch line has holes or jumps, say in the menu beside Graph who speaks and how noisy the recording is.`,

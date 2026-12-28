@@ -16,6 +16,7 @@ What is new for you in each version. The newest one is on top.
 - When you import from Anki Audio Quick Editor, a message names the presets and triggers that can't come along because they use functions this add-on does not have.
 - Edited files keep the letters of their name in every language: `日本語.wav` becomes `日本語__aqe_….wav`. Before, only a to z stayed, and it became `audio__aqe_….wav`.
 - When you press Add while a sound is still being made, Anki waits for it and adds the note with the new sound. Before, the note got the old one.
+- Drag a zoomed graph sideways with the right mouse button. With Shift, the right button moves the selected part instead, at the same length.
 
 ## 1.0.0 beta 1 (December 2026)
 

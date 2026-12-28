@@ -8,7 +8,7 @@ import type {
 import { cancelSelection, settleSelection } from "./cancel";
 import { icon } from "./icons";
 import { clampedStart, distanceTo } from "./align";
-import { clampToRange, expandRange, isClick, normalizeRange, type Range, resizeRange, stepStart } from "./region";
+import { clampToRange, DRAG_THRESHOLD_PX, expandRange, isClick, normalizeRange, type Range, resizeRange, stepStart } from "./region";
 import type { FieldControls, GraphState, MenuHost } from "./shared";
 import { boxOf, sizeNow } from "./size";
 import {
@@ -79,6 +79,7 @@ export class FieldGraph {
   // here to be one paint.
   private view: Viewport = fullViewport(0);
   private draft: Range | null = null;
+  private menu: "waits" | "dropped" | MouseEvent | null = null; // the right-click menu's event, while a drag may come of it
   private readonly band: HTMLElement;
   private readonly shades: HTMLElement[];
   private readonly handles: { start: HTMLElement; end: HTMLElement };
@@ -144,6 +145,7 @@ export class FieldGraph {
       if (this.recorded && !this.gesture) plot.classList.toggle("sae-on-voice", this.onVoice(event));
     });
     plot.addEventListener("blur", () => plot.classList.remove("sae-clicked"));
+    plot.addEventListener("contextmenu", (event) => this.onContextMenu(event));
     plot.addEventListener("wheel", (event) => this.onWheel(event), { passive: false });
     plot.addEventListener("keydown", (event) => this.onKey(event));
     const zoom = (this.zoom = this.zoomButtons());
@@ -782,6 +784,8 @@ export class FieldGraph {
   }
 
   private onPointerDown(event: PointerEvent): void {
+    this.menu = null;
+    if (event.button === 2 && this.track && !this.gesture) this.rightGesture(event);
     if (!this.track || event.button !== 0 || this.gesture) return;
     event.preventDefault();
     this.plot.focus({ preventScroll: true });
@@ -864,6 +868,64 @@ export class FieldGraph {
       },
       first,
     );
+  }
+
+  /** The right button drags the zoomed view, and with Shift the selection at its length (SPEC C66). Without a movement
+   * it is a click, whose menu opens at the release: a drag begins with the same press. */
+  private rightGesture(first: PointerEvent): void {
+    const { view, selection } = this;
+    const moved = first.shiftKey && this.host.partial(this.field) ? selection : null;
+    if (!moved && !canPan(view)) return;
+    const perPx = spanOf(view) / (this.plotBox().width || 1);
+    const by = (event: PointerEvent): number => (event.clientX - first.clientX) * perPx;
+    const rangeAt = (event: PointerEvent): Range => {
+      const { startMs, endMs } = moved!;
+      const start = Math.round(Math.max(0, Math.min(this.track!.duration_ms - (endMs - startMs), startMs + by(event))));
+      return { startMs: start, endMs: start + endMs - startMs };
+    };
+    let dragged = false;
+    let resume = false;
+    this.menu = "waits";
+    this.drag(
+      {
+        move: (event) => {
+          if (!dragged && Math.abs(event.clientX - first.clientX) < DRAG_THRESHOLD_PX) return;
+          if (!dragged && moved) resume = this.host.suspend(this.field);
+          dragged = true;
+          this.plot.classList.add("sae-grabbed");
+          if (moved) this.setDraft(rangeAt(event));
+          else this.setView(panViewport(view, -by(event)));
+        },
+        end: (event) => {
+          this.plot.classList.remove("sae-grabbed");
+          const { menu } = this;
+          // Windows sends it only now, by itself; after a drag it is to open nothing.
+          this.menu = dragged && menu === "waits" ? "dropped" : null;
+          if (!dragged && menu instanceof MouseEvent) menu.target!.dispatchEvent(new MouseEvent("contextmenu", menu));
+          if (!dragged || !moved) return;
+          this.setDraft(null);
+          const range = rangeAt(event);
+          this.commit(range, clampToRange(this.anchorMs + range.startMs - moved.startMs, range), resume);
+        },
+        cancel: () => {
+          this.plot.classList.remove("sae-grabbed");
+          this.menu = dragged && this.menu === "waits" ? "dropped" : null;
+          if (!dragged) return;
+          if (moved) this.setDraft(null);
+          else this.setView(view);
+          if (resume) this.host.resume(this.field);
+        },
+      },
+      first,
+    );
+  }
+
+  // Linux and a Mac send it with the press, Windows after the release.
+  private onContextMenu(event: MouseEvent): void {
+    if (!this.menu) return;
+    event.preventDefault();
+    event.stopPropagation();
+    this.menu = this.menu === "dropped" ? null : event;
   }
 
   /** Dragging a handle moves that edge; a start edge takes the cursor along. */
