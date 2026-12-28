@@ -17,7 +17,7 @@ from tests.e2e.audible_capture import enable_audible_worklet
 from tests.e2e.audible_scenarios import SELECTION_PLAY
 from tests.e2e.cursor_helpers import SPEECH, ffmpeg_convert, open_real_graph_editor, shift_drag, wait_for_graph
 from tests.e2e.editor_helpers import button_selector, wait_for_generated_file
-from tests.e2e.exact_sound import PER_MS, QUIET, decoded, passes, place, recorded, same
+from tests.e2e.exact_sound import PER_MS, QUIET, decoded, left_out, passes, place, recorded, same
 from tests.e2e.graph_helpers import wait_for_track
 from tests.e2e.helpers import run_js, wait_for_condition, wait_for_js_condition
 from tests.e2e.playback_helpers import set_repeat, stop_audio, trusted_click, wait_for_playback
@@ -87,11 +87,12 @@ def piece(sound: list[float], start: int, end: int, duration: int) -> list[float
     return sound[start * PER_MS : end * PER_MS if end < duration else None]
 
 
-def encoded(made: list[float], wanted: list[float]) -> bool:
-    """``made`` begins and ends where ``wanted`` does, but for one sample: at 44.1 kHz a ms is no whole number."""
+def encoded(made: list[float], wanted: list[float], missing: int = 0) -> bool:
+    """``made`` begins and ends where ``wanted`` does, but for one sample: at 44.1 kHz a ms is no whole number. The end
+    of ``wanted`` lacks ``missing`` samples."""
     start, end = place(made, wanted)
     print(f"starts {start} and ends {end} samples off")
-    return abs(start) <= 1 and abs(end) <= 1
+    return abs(start) <= 1 and abs(end - missing) <= 1
 
 
 @every_clip
@@ -114,7 +115,8 @@ def test_the_file_that_keeps_a_selection_sounds_as_the_selection_did(anki_mw, cl
     with clip_editor(anki_mw, clip) as (editor, source):
         sound = decoded(editor, source.name)
         duration = wait_for_track(editor)["durationMs"]
-        wanted = piece(sound, *select(editor, part), duration)
+        start, end = select(editor, part)
+        wanted = piece(sound, start, end, duration)
         assert same(hear(editor, SELECTION_PLAY), wanted) == ""
         made = decoded(editor, cut(editor, "delete-rest", source.name))
         # This whole file is played as it is. At 24 kHz the page does so with another resampler than the one that
@@ -123,7 +125,7 @@ def test_the_file_that_keeps_a_selection_sounds_as_the_selection_did(anki_mw, cl
         if clip in LOSSLESS:
             assert same(made, wanted) == ""
         else:
-            assert encoded(made, wanted)
+            assert encoded(made, wanted, left_out(source, sound) if end == duration else 0)
 
 
 @every_clip
@@ -137,11 +139,14 @@ def test_copying_and_deleting_a_selection_use_the_borders_that_were_heard(anki_m
         word = decoded(editor, names()[1])
         rest = decoded(editor, cut(editor, "delete-selection", source.name))
         wanted_rest = sound[: start * PER_MS] + sound[end * PER_MS :]
-        for made, wanted in ((word, sound[start * PER_MS : end * PER_MS]), (rest, wanted_rest)):
+        for made, wanted, missing in (
+            (word, sound[start * PER_MS : end * PER_MS], 0),
+            (rest, wanted_rest, left_out(source, sound)),
+        ):
             if clip in LOSSLESS:
                 assert same(made, wanted) == ""
             else:
-                assert encoded(made, wanted)
+                assert encoded(made, wanted, missing)
 
 
 @pytest.mark.parametrize("clip", ["clip.mp3", "clip.ogg"])
@@ -173,8 +178,9 @@ def test_play_pause_play_before_the_copy_is_made_plays_the_selection(anki_mw, cl
     with clip_editor(anki_mw, clip) as (editor, source):
         sound = decoded(editor, source.name)
         duration = wait_for_track(editor)["durationMs"]
-        late = "async (...args) => { await new Promise((then) => setTimeout(then, 1500)); return get(...args); }"
-        run_js(editor.web, f"{{ const get = window.fetch; window.fetch = {late}; }}")
+        late = "async (...args) => { await open; return get(...args); }"
+        gate = "const open = new Promise((then) => { window.__open = then; })"
+        run_js(editor.web, f"{{ const get = window.fetch; {gate}; window.fetch = {late}; }}")
         start, end = select(editor, WORD)
 
         def play() -> None:
@@ -183,6 +189,8 @@ def test_play_pause_play_before_the_copy_is_made_plays_the_selection(anki_mw, cl
             trusted_click(editor, SELECTION_PLAY)
             wait_for_playback(editor, lambda state: state["state"] == "paused")
             trusted_click(editor, SELECTION_PLAY)
+            wait_for_playback(editor, lambda state: state["state"] == "playing")
+            run_js(editor.web, "__open()")
 
         assert same(recorded(editor, play, stopped(editor), 5000), piece(sound, start, end, duration)) == ""
 

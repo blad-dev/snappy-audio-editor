@@ -42,6 +42,12 @@ def decoded(editor, name: str) -> list[float]:
     return sound[: _vorbis_length(Path(editor.mw.col.media.dir()) / name)]
 
 
+def left_out(file: Path, sound: Sequence[float]) -> int:
+    """How many samples at the end of ``file`` the page left out of ``sound``: since Qt 6.12 it takes the first, silent
+    block of an Ogg clip for a part of its sound, and one with all of its sound on one Ogg page ends too early."""
+    return max(0, (_vorbis_length(file) or 0) - len(sound))
+
+
 def _vorbis_length(file: Path) -> int | None:
     data = file.read_bytes()
     if data[28:35] != b"\x01vorbis":
