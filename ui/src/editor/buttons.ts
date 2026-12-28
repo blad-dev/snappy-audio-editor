@@ -14,7 +14,7 @@ export const BUTTONS: Readonly<Record<RowCommand, readonly [string, IconName]>> 
   "copy-file": [t`Copy to field`, "copy"],
   preset: [t`Preset`, "refresh-cw"],
   denoise: [t`Denoise`, "sparkles"],
-  declick: [t`Mouth De-click`, "audio-waveform"],
+  declick: [t`Mouth De-click`, "mouth"],
   "remove-pauses": [t`Shorten Pauses`, "timer-reset"],
   slower: [t`Slower`, "snail"],
   faster: [t`Faster`, "hare"],

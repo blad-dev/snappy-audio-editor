@@ -46,7 +46,7 @@ const BUTTONS: ReadonlyArray<readonly [IconName, string, string, string?]> = [
   ["minimize-2", t`Compress Audio`, t`Creates a compressed MP3 by lowering safe audio parameters.`],
   ["timer-reset", t`Shorten Pauses`, t`Creates a new file with shorter pauses between sentences.`, VIDEOS.pauses],
   ["waves", t`Pitch Hum`, t`Creates a new pitch-preserving hum file for intonation practice.`, VIDEOS.hum],
-  ["audio-waveform", t`Mouth De-click`, BUTTON_TITLES.declick],
+  ["mouth", t`Mouth De-click`, BUTTON_TITLES.declick],
   ["sparkles", t`Denoise`, t`Creates a new file with noise or music reduced.`, VIDEOS.denoise],
   ["snail", t`Slower`, t`Creates a new file with slower audio.`, VIDEOS.speed],
   ["hare", t`Faster`, t`Creates a new file with faster audio.`, VIDEOS.speed],
