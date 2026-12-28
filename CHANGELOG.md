@@ -2,24 +2,43 @@
 
 What is new for you in each version. The newest one is on top.
 
-## Next version
+## 1.0.0 beta 2 (December 2026)
+
+This is a beta: please [tell us](https://github.com/blad-dev/snappy-audio-editor/issues) what goes wrong or could be better. After the update the add-on downloads its new audio engine once, about 80 MB.
+
+**New**
+
+- Mouth De-click takes short mouth clicks out of speech, with the three filters of Anki Audio Quick Editor 2.0. It is a button of the toolbar, an operation in Batch, and a step for presets and triggers.
+- Drag a zoomed graph sideways with the right mouse button. With Shift, the right button moves the selected part instead, at the same length, and the graph goes along at its edge.
+- Cancel a selection in the graph with the X at the end of its small toolbar, with Esc, or in its right-click menu. Undo brings it back.
+
+**Cutting and the graph are exact**
 
 - What you hear of a selection is exactly what the cut file holds, in every format. Before, the sound before the cut could start up to 30 ms beside the selection and end a little late.
 - The graph of an MP3 lies exactly on its sound. Before, it was drawn 14 to 66 ms beside it, so a border you set by eye was that far off. Pitch Hum of an MP3 now fits its sound, too.
 - Some files can't be played to their end in Anki, such as an MP3 joined from a mono and a stereo one. With a cursor or a selection in such a file, the editor now says so. Your edits use all of it.
-- Redo also works after you left a note of your collection or closed Anki, and after Undo went back to edits of an earlier day.
+
+**Undo and Redo**
+
 - After Ctrl+Z in the browser, which can take back several sound edits at once, the Redo button makes them again one by one. Before, both Undo and Redo were off then.
+- Redo also works after you left a note of your collection or closed Anki, and after Undo went back to edits of an earlier day.
 - With several sounds in a field, Undo of one also works after another one was removed.
-- Cancel a selection in the graph with the X at the end of its small toolbar, with Esc, or in its right-click menu. Undo brings it back.
-- Undo has a new key on Linux and Windows, Ctrl+Shift+B: Ctrl+Shift+Z is Redo for text and in Anki, and does that again. On a Mac nothing changes, and keys you chose yourself in Settings stay.
+- **Undo has a new key on Linux and Windows, Ctrl+Shift+B**: Ctrl+Shift+Z is Redo for text and in Anki, and does that again. On a Mac nothing changes, and keys you chose yourself in Settings stay.
+
+**Playing, adding and files**
+
 - Only one sound plays at a time, also with several windows open: the newest one, and the one before it stops. This includes the sounds of the card you review.
-- When you import from Anki Audio Quick Editor, a message names the presets and triggers that can't come along because they use functions this add-on does not have.
-- Edited files keep the letters of their name in every language: `日本語.wav` becomes `日本語__aqe_….wav`. Before, only a to z stayed, and it became `audio__aqe_….wav`.
 - When you press Add while a sound is still being made, Anki waits for it and adds the note with the new sound. Before, the note got the old one.
-- Drag a zoomed graph sideways with the right mouse button. With Shift, the right button moves the selected part instead, at the same length, and the graph goes along at its edge.
+- Edited files keep the letters of their name in every language: `日本語.wav` becomes `日本語__aqe_….wav`. Before, only a to z stayed, and it became `audio__aqe_….wav`.
+- When you import from Anki Audio Quick Editor, a message names the presets and triggers that can't come along because they use functions this add-on does not have.
 - If the audio engine ever hangs, Anki stays usable, and after 30 seconds the engine is started again and a message says so. Before, that took 20 minutes.
 - Stop also appears for a long edit that you started with a keyboard shortcut.
-- Mouth De-click takes short mouth clicks out of speech, with the three filters of Anki Audio Quick Editor 2.0. It is a button of the toolbar, an operation in Batch and a step for presets.
+
+**Known so far**
+
+- De-reverb and Denoise → Dialogue of Anki Audio Quick Editor 2.0 are not in it yet.
+- Edits you make in the Add window can't be undone once the note is added.
+- In the new editor that Anki 26 offers to try, Anki itself can lose a letter on a very slow computer when you type right after something was saved.
 
 ## 1.0.0 beta 1 (December 2026)
 

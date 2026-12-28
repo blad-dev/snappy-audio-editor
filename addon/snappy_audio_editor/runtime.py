@@ -31,7 +31,7 @@ if TYPE_CHECKING:
     from .engine_setup import EngineSetup
     from .persistent_undo import PersistentUndo
 
-VERSION = "1.0.0b1"
+VERSION = "1.0.0b2"
 ENGINE_VERSION = "0.2.0"  # and engine.lock.json's
 DIAGNOSTICS_DELAY_MS = 200
 ENGINE_START_DELAY_MS = 300

@@ -44,7 +44,7 @@ Play the word, select a part of it, and copy that part beside it:
 | **Cut** | Delete the selected region, or everything else. |
 | **Copy** | Put the selected region, or the whole file, beside the clip or into another field: the word and its sentence on one card. |
 | **Tempo and volume** | Slower, Faster, Volume − and +, or **Same Loudness**, so that no card is louder than the next. |
-| **Clean up** | Remove noise and background music, shorten pauses. |
+| **Clean up** | Remove noise, background music and mouth clicks, shorten pauses. |
 | **Files** | Convert, compress, share a link, show the file in its folder. |
 
 Each edit makes a new file, and Undo brings the old one back:
@@ -150,7 +150,7 @@ Get your system's engine pack (`snappy-engine-….zip`) from the newest `engine-
 <details>
 <summary>You use Anki Audio Quick Editor</summary>
 
-The first start offers to take over its settings, presets, triggers and undo history, and to turn it off. Later, Settings → Import old settings… does the same. Presets and triggers that use De-reverb, Mouth De-click or Normalize volume, which that add-on got later, are left out, and a message names them: this add-on does not have those functions (Same Loudness does what Normalize volume does).
+The first start offers to take over its settings, presets, triggers and undo history, and to turn it off. Later, Settings → Import old settings… does the same. Presets and triggers that use De-reverb or Normalize volume, which that add-on got later, are left out, and a message names them: this add-on does not have those functions (Same Loudness does what Normalize volume does).
 </details>
 
 ## Privacy
