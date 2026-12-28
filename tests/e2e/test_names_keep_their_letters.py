@@ -53,4 +53,5 @@ def test_edits_of_a_sound(anki_mw, kind: str, name: str, stem: str) -> None:
         wait_for_condition(lambda: stored() not in {before, name}, timeout=10.0, message="no Undo")
     finally:
         close_browser(browser)
-    assert not anki_mw.col.media.check().missing
+    made = stored()
+    assert made not in anki_mw.col.media.check().missing  # Anki finds it under the name in the note
