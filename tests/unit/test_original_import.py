@@ -62,7 +62,7 @@ def test_settings_come_over_and_the_rest_keeps_its_defaults() -> None:
     assert config.keys() == OURS.keys()
     assert config["_config_version"] == OURS["_config_version"]
     assert config["speed_step"] == 1.2
-    assert config["visible_editor_buttons"] == ["aqe:play", "aqe:copy-file", "aqe:loudness"]
+    assert config["visible_editor_buttons"] == ["aqe:play", "aqe:copy-file", "aqe:loudness", "aqe:declick"]
     assert config["editor_button_modes"] == {**OURS["editor_button_modes"], "aqe:play": "text"}
     assert config["audio_processing_presets"] == []
     assert config["volume_step_db"] == OURS["volume_step_db"]
@@ -85,7 +85,7 @@ def test_a_setting_of_another_kind_is_passed_on_for_its_reader_to_judge() -> Non
 COPY = "aqe:copy-selection"
 
 
-NEW = ["aqe:copy-file", "aqe:loudness"]  # SPEC C17, C18
+NEW = ["aqe:copy-file", "aqe:loudness", "aqe:declick"]
 
 
 def test_the_buttons_the_original_does_not_have_come_along() -> None:
@@ -97,6 +97,13 @@ def test_the_buttons_the_original_does_not_have_come_along() -> None:
     assert buttons("aqe:delete-selection") == ["aqe:delete-selection", COPY, *NEW]
     assert buttons("aqe:play") == ["aqe:play", *NEW]
     assert buttons() == [], "its user wants no toolbar"
+
+
+def test_a_hidden_mouth_de_click_stays_hidden() -> None:
+    theirs = {"_config_version": 5, "visible_editor_buttons": ["aqe:play"], "declick_strength": 65}
+    config = imports.merged_config(theirs, OURS)
+    assert "aqe:declick" not in config["visible_editor_buttons"]
+    assert config["declick_strength"] == 65
 
 
 @pytest.mark.parametrize("version", [None, 1])

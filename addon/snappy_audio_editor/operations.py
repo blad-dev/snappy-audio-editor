@@ -242,6 +242,33 @@ def denoise_summary(algorithm: str, limit_db: int) -> str:
     return tr("Cleaned audio: {0}.", label)
 
 
+# The makers' names of the two general filters stay as they are.
+DECLICK_LABELS = {
+    "speech": tr("Speech / Mouth Click"),
+    "decrackle": "Airwindows DeCrackle",
+    "declicker": "Paradigm E Declicker",
+}
+
+
+def declick_params(
+    source_path: str, output_dir: str, output_stem: str, settings: Mapping[str, Any], output_format: object
+) -> dict[str, Any]:
+    """The engine `render` params that take the mouth clicks out of a file (SPEC C69); ``settings`` are the quick
+    ones."""
+    names = ("algorithm", "sensitivity", "strength", "max_click_ms")
+    return {
+        "source": source_path,
+        "output_dir": output_dir,
+        "output_stem": output_stem,
+        "steps": [{"op": "declick", **{name: settings[f"declick_{name}"] for name in names}}],
+        "format": output_format if output_format in OUTPUT_FORMAT_VALUES else "source",
+    }
+
+
+def declick_summary(algorithm: str) -> str:
+    return tr("Reduced mouth clicks with {0}.", DECLICK_LABELS[algorithm])
+
+
 def loudness_params(source_path: str, output_dir: str, output_stem: str, output_format: object) -> dict[str, Any]:
     """The engine `render` params that make a file as loud as every other one (SPEC C17)."""
     return {

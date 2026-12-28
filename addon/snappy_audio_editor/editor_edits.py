@@ -30,6 +30,8 @@ from .operations import (
     compress_summary,
     convert_params,
     convert_summary,
+    declick_params,
+    declick_summary,
     denoise_label,
     denoise_params,
     denoise_summary,
@@ -236,6 +238,23 @@ def denoise(editor: Any, session: EditorSession, fs: FieldSession, algorithm: ob
     model_keeper().used()
     summary, label = denoise_summary(chosen, limit_db), denoise_label(chosen)
     _render(editor, session, fs, fs.begin_edit(EditState(), new_base=True), params, summary, label)
+
+
+def declick(editor: Any, session: EditorSession, fs: FieldSession, command: dict[str, Any]) -> None:
+    """Take the mouth clicks out of the current file; the result is the new base (SPEC C69). A value that is none falls
+    back to the saved one."""
+    config = _edit_config(editor, fs)
+    names = ("algorithm", "sensitivity", "strength", "max_click_ms")
+    asked = {f"declick_{name}": quick_value(f"declick_{name}", command.get(name)) for name in names}
+    settings = quick_settings({**config, **{key: value for key, value in asked.items() if value is not None}})
+    output_format = config.get("output_format", "source")
+    stem = make_output_stem(fs.current_filename, output_format)
+    source = str(media_dir() / fs.current_filename)
+    params = declick_params(source, str(runtime.output_dir()), stem, settings, output_format)
+    summary = declick_summary(settings["declick_algorithm"])
+    _render(
+        editor, session, fs, fs.begin_edit(EditState(), new_base=True), params, summary, tr("Removing mouth clicks")
+    )
 
 
 def shorten_pauses(editor: Any, session: EditorSession, fs: FieldSession, command: dict[str, Any]) -> None:

@@ -214,6 +214,14 @@ def test_loudness_is_always_made_among_other_steps_and_only_when_needed_alone(tm
     assert next(run.steps)["steps"] == [{"op": "loudness", "always": True}]
 
 
+def test_mouth_de_click_runs_with_the_steps_own_numbers_beside_the_saved_ones(tmp_path: Path) -> None:
+    step = {"op": "declick", "algorithm": "speech", "sensitivity": 50, "strength": 100, "max_click_ms": 5.0}
+    assert next(Run(tmp_path, preset(("declick", {}))).steps)["steps"] == [step]
+    own = {"declick_algorithm": "decrackle", "declick_strength": 0, "declick_max_click_ms": "short"}
+    run = Run(tmp_path, preset(("declick", own), ("faster", {})))
+    assert next(run.steps)["steps"] == [{**step, "algorithm": "decrackle", "strength": 0, "always": True}]
+
+
 def test_a_run_closed_early_leaves_nothing(tmp_path: Path) -> None:
     run = Run(tmp_path, preset(("faster", {}), ("faster", {}), ("faster", {})))
     run.steps.send(run.make(next(run.steps), "mp3"))

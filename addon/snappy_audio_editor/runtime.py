@@ -167,7 +167,19 @@ def _on_engine_note(note: str) -> None:
 
 def config() -> dict[str, Any]:
     assert mw is not None
-    return mw.addonManager.getConfig(__name__) or {}
+    return with_new_buttons(mw.addonManager.getConfig(__name__) or {})
+
+
+def with_new_buttons(saved: dict[str, Any]) -> dict[str, Any]:
+    """A button that came after the user chose theirs is shown until they hide it (SPEC C69). Whoever hid all of them
+    wants no toolbar."""
+    version, buttons = saved.get("_config_version"), saved.get("visible_editor_buttons")
+    if not isinstance(version, int) or version >= 4:
+        return saved
+    new = {**saved, "_config_version": 4}
+    if isinstance(buttons, list) and buttons and "aqe:declick" not in buttons:
+        new["visible_editor_buttons"] = [*buttons, "aqe:declick"]
+    return new
 
 
 def save_config(new: dict[str, Any]) -> None:

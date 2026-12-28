@@ -19,6 +19,7 @@ from .operations import (
     already_in_format,
     compress_params,
     convert_params,
+    declick_params,
     denoise_params,
     loudness_params,
     make_output_stem,
@@ -35,6 +36,7 @@ TRANSFORMS = (
     "convert",
     "reduce_size",
     "denoise",
+    "declick",
     "remove_pauses",
     "slower",
     "faster",
@@ -60,6 +62,9 @@ def with_parameters(operation: str, config: Mapping[str, Any], parameters: Mappi
             level = SIZE_REDUCTION_LEVELS[mode["size_reduction_mode"]]
             caps = {key: level[key.removeprefix("size_reduction_")] for key in SIZE_REDUCTION_CAPS}
         return {**config, **mode, **caps}
+    if operation == "declick":
+        keys = ("declick_algorithm", "declick_sensitivity", "declick_strength", "declick_max_click_ms")
+        return {**config, **{name: value for key in keys for name, value in given(key).items()}}
     result = {**config, **given("speed_step"), **given("volume_step_db"), **given("denoise_algorithm"), **given(LIMIT)}
     if operation == "remove_pauses":
         chosen = {**config, **given("pause_aggressiveness"), **given("pause_detection_algorithm")}
@@ -125,6 +130,8 @@ def job(
             datetime.now(),
             limit_db=quick[LIMIT],
         )
+    if operation == "declick":
+        return declick_params(*where, stem, quick, output_format)
     if operation == "loudness":
         return loudness_params(*where, stem, output_format)
     if operation not in TRANSFORMS:

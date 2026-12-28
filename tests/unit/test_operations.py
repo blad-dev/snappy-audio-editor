@@ -17,6 +17,8 @@ from snappy_audio_editor.operations import (
     compress_summary,
     convert_params,
     convert_summary,
+    declick_params,
+    declick_summary,
     denoise_label,
     denoise_params,
     denoise_summary,
@@ -406,6 +408,21 @@ def test_new_files_keep_hyphens_and_get_a_name_of_their_own() -> None:
     assert names[0] != names[1]
     assert re.fullmatch(r"a-b_c__aqe_\d{8}_\d{6}_\d{6}_[0-9a-f]{8}", names[0])
     assert len(make_visualization_stem("x" * 300 + ".mp3", NOW) + ".svg") == 120
+
+
+def test_mouth_de_click_renders_the_current_file_with_the_quick_settings() -> None:
+    settings = {"declick_algorithm": "declicker", "declick_sensitivity": 0, "declick_strength": 65}
+    settings |= {"declick_max_click_ms": 0.1, "speed_step": 1.5}
+    assert declick_params("/m/clip.ogg", "/out", "x", settings, "flac") == {
+        "source": "/m/clip.ogg",
+        "output_dir": "/out",
+        "output_stem": "x",
+        "steps": [{"op": "declick", "algorithm": "declicker", "sensitivity": 0, "strength": 65, "max_click_ms": 0.1}],
+        "format": "flac",
+    }
+    assert declick_params("/m/clip.ogg", "/out", "x", settings, None)["format"] == "source"
+    assert declick_summary("speech") == "Reduced mouth clicks with Speech / Mouth Click."
+    assert declick_summary("decrackle") == "Reduced mouth clicks with Airwindows DeCrackle."
 
 
 @pytest.mark.parametrize(("chosen", "made"), [("mp3", "mp3"), ("wma", "source"), (None, "source")])

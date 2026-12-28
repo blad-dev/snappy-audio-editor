@@ -100,6 +100,7 @@ COMMANDS = frozenset(
         "loudness",
         "copy-file",
         "remove-copy",
+        "declick",
         "denoise",
         "remove-pauses",
         "pitch-hum",
@@ -520,6 +521,8 @@ def _run_command(editor: Any, session: EditorSession, ord_: int, command: dict[s
         once_saved(editor, lambda: session_of(editor) is session and copy_file(editor, session, fs, to, take))
     elif command["cmd"] == "region":
         editor_edits.delete_region(editor, session, fs, command)
+    elif command["cmd"] == "declick":
+        editor_edits.declick(editor, session, fs, command)
     elif command["cmd"] == "denoise":
         editor_edits.denoise(editor, session, fs, command.get("algorithm"), command.get("limit_db"))
     elif command["cmd"] == "remove-pauses":
