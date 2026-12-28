@@ -1404,7 +1404,7 @@ checksum = "3244542535d5de959d90ec55d1b5ff0fd2bb7b1310223907d5f11932847f7b59"
 
 [[package]]
 name = "snappy-engine"
-version = "0.1.0"
+version = "0.2.0"
 dependencies = [
  "libc",
  "serde",
@@ -1419,14 +1419,14 @@ dependencies = [
 
 [[package]]
 name = "snappy-media"
-version = "0.1.0"
+version = "0.2.0"
 dependencies = [
  "cc",
 ]
 
 [[package]]
 name = "snappy-neural"
-version = "0.1.0"
+version = "0.2.0"
 dependencies = [
  "cc",
  "deep_filter",
@@ -1436,7 +1436,7 @@ dependencies = [
 
 [[package]]
 name = "snappy-ops"
-version = "0.1.0"
+version = "0.2.0"
 dependencies = [
  "realfft",
  "serde_json",
@@ -1445,7 +1445,7 @@ dependencies = [
 
 [[package]]
 name = "snappy-praat"
-version = "0.1.0"
+version = "0.2.0"
 dependencies = [
  "cc",
  "serde_json",
@@ -1453,7 +1453,7 @@ dependencies = [
 
 [[package]]
 name = "snappy-protocol"
-version = "0.1.0"
+version = "0.2.0"
 dependencies = [
  "jsonschema",
  "serde",
