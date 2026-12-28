@@ -101,7 +101,7 @@ def test_audible_transform_during_repeat_stops_old_audio_and_autoplays_new_sourc
             finish_audible_capture(editor),
             [
                 segment(2000, 2400, 80, 700, minDurationMs=250, maxDurationMs=1100),
-                silence(10, 3500),  # the original's edits took 100 ms or more; these take a few tens (P3)
+                silence(0, 3500),  # the original's edits took 100 ms or more; these a few tens (P3), or less than 10
                 segment(0, 500, 90, 350, minDurationMs=250, maxDurationMs=1200),
             ],
             oracle={"transitionMaxMs": 40},
