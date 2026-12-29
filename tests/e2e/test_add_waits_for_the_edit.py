@@ -9,6 +9,7 @@ from typing import Any
 
 import aqt.addcards
 import pytest
+from aqt.utils import closeTooltip
 from PyQt6.QtCore import Qt
 from PyQt6.QtTest import QTest
 
@@ -38,7 +39,12 @@ class Window:
             self.window.load_new_note(notetype_id=anki_mw.col.models.by_name("Basic")["id"])
             self.editor = self.window.editor
             wait_for_js_condition(self.editor.web, FIELDS, lambda fields: fields == ["", ""], timeout=15.0)
-            put_in(self.editor, 0, f"word [sound:{name}]")
+            # Anki may tell late of a change of the test before: its page reads the note anew, without what is put in.
+            for _attempt in range(3):
+                put_in(self.editor, 0, f"word [sound:{name}]")
+                a_moment(1.0)
+                if name in str(wait_for_js_condition(self.editor.web, FIELDS)):
+                    break
         else:
             self.window = aqt.addcards.AddCards(anki_mw)
             note = anki_mw.col.new_note(anki_mw.col.models.by_name("Basic"))
@@ -107,6 +113,7 @@ def window(anki_mw, request, slow_edits) -> Iterator[Window]:
     yield opened
     if not opened.new:
         opened.editor.set_note(None)
+    closeTooltip()  # Anki's "Added"
     opened.window._close()
 
 
