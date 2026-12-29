@@ -18,6 +18,7 @@ import time
 import wave
 from contextlib import suppress
 from pathlib import Path
+from typing import Any
 from unittest.mock import patch
 
 BY_HAND = """
@@ -42,7 +43,7 @@ EDIT_SECONDS = 60
 def installed(package: Path, addons: Path) -> Path:
     from aqt.addons import AddonManager
 
-    manager = object.__new__(AddonManager)
+    manager: Any = object.__new__(AddonManager)
     profiles = type("Profiles", (), {"addonFolder": lambda _self: str(addons)})()
     manager.mw, manager.dirty = type("Window", (), {"pm": profiles})(), False
     addons.mkdir(parents=True)
@@ -73,7 +74,7 @@ def main() -> None:
     from aqt.profiles import ProfileManager
     from PyQt6.QtCore import QTimer
 
-    def first_start(self: ProfileManager, _index: int) -> None:
+    def first_start(self: Any, _index: int) -> None:
         self.meta["defaultLang"], self.meta["check_for_updates"] = "en_US", False
 
     def end(well: bool, told: str) -> None:
@@ -89,14 +90,14 @@ def main() -> None:
     def begin() -> None:
         from aqt.addcards import AddCards
 
-        window = aqt.mw
+        window: Any = aqt.mw
         media = Path(window.col.media.dir())
         with wave.open(str(media / "a.wav"), "wb") as sound:
             sound.setparams((1, 2, 16000, 16000, "NONE", ""))
             sound.writeframes(b"\1\0" * 16000)
         note = window.col.new_note(window.col.models.by_name("Basic"))
         note["Front"], note["Back"] = "[sound:a.wav]", "text"
-        add = AddCards(window)
+        add: Any = AddCards(window)
         add.show()
         add.editor.set_note(note)
         started = time.monotonic()
