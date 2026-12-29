@@ -17,7 +17,7 @@ from tests.e2e.audible_capture import enable_audible_worklet
 from tests.e2e.audible_scenarios import SELECTION_PLAY
 from tests.e2e.cursor_helpers import SPEECH, ffmpeg_convert, open_real_graph_editor, shift_drag, wait_for_graph
 from tests.e2e.editor_helpers import button_selector, wait_for_generated_file
-from tests.e2e.exact_sound import PER_MS, QUIET, decoded, left_out, passes, place, recorded, same
+from tests.e2e.exact_sound import PER_MS, QUIET, decoded, left_out, passes, place, recorded, same, sounds_as
 from tests.e2e.graph_helpers import wait_for_track
 from tests.e2e.helpers import run_js, wait_for_condition, wait_for_js_condition
 from tests.e2e.playback_helpers import set_repeat, stop_audio, trusted_click, wait_for_playback
@@ -111,7 +111,7 @@ def test_a_selection_is_heard_exactly_to_its_borders(anki_mw, clip) -> None:
         for part in (WORD, SHORT, SOFT, START, END):
             start, end = select(editor, part)
             heard = hear(editor, SELECTION_PLAY)
-            wrong[start, end] = same(heard, piece(sound, start, end, duration))
+            wrong[start, end] = sounds_as(heard, piece(sound, start, end, duration))
         assert not any(wrong.values()), wrong
         wait_for_js_condition(editor.web, STATUS, lambda text: text == "")  # all of the clip can be played
 
@@ -124,11 +124,11 @@ def test_the_file_that_keeps_a_selection_sounds_as_the_selection_did(anki_mw, cl
         duration = wait_for_track(editor)["durationMs"]
         start, end = select(editor, part)
         wanted = piece(sound, start, end, duration)
-        assert same(hear(editor, SELECTION_PLAY), wanted) == ""
+        assert sounds_as(hear(editor, SELECTION_PLAY), wanted) == ""
         made = decoded(editor, cut(editor, "delete-rest", source.name))
         # This whole file is played as it is. At 24 kHz the page does so with another resampler than the one that
         # decodes it, which rings a little at a border in a loud place.
-        assert same(hear(editor, button_selector("play")), made, 0.015 if clip == "plain.mp3" else QUIET) == ""
+        assert sounds_as(hear(editor, button_selector("play")), made, 0.015 if clip == "plain.mp3" else QUIET) == ""
         if clip in LOSSLESS:
             assert same(made, wanted) == ""
         else:
@@ -176,7 +176,7 @@ def test_at_another_speed_a_selection_sounds_as_its_file_does(anki_mw, percent) 
         select(editor, WORD)
         before = hear(editor, SELECTION_PLAY)
         cut(editor, "delete-rest", source.name)
-        assert same(hear(editor, button_selector("play")), before) == ""
+        assert sounds_as(hear(editor, button_selector("play")), before) == ""
 
 
 @pytest.mark.parametrize("clip", ["clip.mp3", "clip.wav"])  # an Ogg clip has its copy with the graph
@@ -199,7 +199,7 @@ def test_play_pause_play_before_the_copy_is_made_plays_the_selection(anki_mw, cl
             wait_for_playback(editor, lambda state: state["state"] == "playing")
             run_js(editor.web, "__open()")
 
-        assert same(recorded(editor, play, stopped(editor), 5000), piece(sound, start, end, duration)) == ""
+        assert sounds_as(recorded(editor, play, stopped(editor), 5000), piece(sound, start, end, duration)) == ""
 
 
 def _joined(source: Path, *second: str) -> None:
