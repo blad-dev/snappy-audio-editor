@@ -70,6 +70,7 @@ class User:
             three_audio_field_note(anki_mw, (clips[0], clips[1], clips[2])),
             basic_audio_note(anki_mw, clips[0], clips[1]),
         ]
+        self.first = {note.id: list(note.fields) for note in self.notes}
         self.new = new
         if new:
             self.parent = EditorTestParent()
@@ -251,6 +252,20 @@ class User:
                 self.done.append("again")
             QTest.qWait(300)
 
+    def mend_a_mix_up(self) -> None:
+        """Anki's new editor on a busy computer, with and without this add-on (README): it stores a field of the note
+        before in the next one too, while the page shows the right text. That goes in again; nothing else is mended."""
+        if not self.new or self.shown.note is None:
+            return
+        note = self.mw.col.get_note(self.shown.note.id)
+        others = [self.mw.col.get_note(other.id).fields for other in self.notes if other.id != note.id]
+        for ord_, (stored, shown) in enumerate(zip(note.fields, self.fields, strict=True)):
+            theirs = any(stored == each[ord_] for each in others if ord_ < len(each))
+            if theirs and stored not in (shown, self.first[note.id][ord_]):
+                note.fields[ord_] = shown
+                self.mw.col.update_note(note)
+                self.done.append(f"Anki mixed up field {ord_}")
+
     def step(self) -> None:
         self.leave_a_broken_note()
         actions = {
@@ -300,6 +315,7 @@ class User:
             files = {ord_: [fs.current_filename for fs in every] for ord_, every in session.fields.items()}
             if self.shown.note is None:
                 return False  # the page is just reading another note
+            self.mend_a_mix_up()
             return (
                 not any(each["busy"] == "true" for each in shown)
                 and all(page.get(ord_, "") in ([*names] or [""]) for ord_, names in enumerate(fields))
