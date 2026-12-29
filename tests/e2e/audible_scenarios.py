@@ -23,6 +23,7 @@ from tests.e2e.helpers import run_js, trusted_pointer_to_selector, wait_for_js, 
 from tests.e2e.playback_helpers import audio_probe_js, install_audio_probe, set_repeat, stop_audio
 
 BUSY_MAC = sys.platform == "darwin" and bool(os.environ.get("CI"))  # GitHub's: it runs us late now and then
+BUSY_WINDOWS = sys.platform == "win32" and bool(os.environ.get("CI"))  # GitHub's, too
 SELECTION_PLAY = '[data-testid="sae-selection-toolbar-0"] [data-sae-command="play"]'
 
 
