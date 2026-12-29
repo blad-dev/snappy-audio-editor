@@ -34,6 +34,13 @@ This is a beta: please [tell us](https://github.com/blad-dev/snappy-audio-editor
 - If the audio engine ever hangs, Anki stays usable, and after 30 seconds the engine is started again and a message says so. Before, that took 20 minutes.
 - Stop also appears for a long edit that you started with a keyboard shortcut.
 
+**Repaired**
+
+- In the new editor of Anki 26.11, a tag is no longer lost when you click an edit button right after typing in a field and then adding the tag.
+- In Anki's new editor, a number typed in one of our menus while the note is being saved no longer lands in the note itself, even in the middle of a sound's name.
+- The buttons no longer stay locked at "Still processing" when one field's graph fails while an edit starts and you press a button of another field.
+- The graph no longer reports "The input has no audio stream" for a sound that is fine, when a newer graph had just taken its place.
+
 **Known so far**
 
 - De-reverb and Denoise → Dialogue of Anki Audio Quick Editor 2.0 are not in it yet.
