@@ -341,8 +341,8 @@ def pack_addon(args: argparse.Namespace) -> None:
     if engine_lock is None:
         engine_lock = DIST / "engine.lock.json"
         packs = list(DIST.glob(f"snappy-engine-{release.constant('ENGINE_VERSION')}-*.zip"))
-        engine_lock.write_text(release.lock(packs), encoding="utf-8")
-    made = release.pack_addon(engine_lock, DIST, args.tag)
+        engine_lock.write_text(release.lock(packs, args.experimental), encoding="utf-8")
+    made = release.pack_addon(engine_lock, DIST, args.tag, args.experimental)
     print(made, made.stat().st_size, "bytes")
 
 
@@ -388,6 +388,7 @@ def main() -> None:
     sub = commands.add_parser("pack-addon")
     sub.add_argument("--lock", type=Path, help="the engine.lock.json to put in, when dist/ has no packs of its own")
     sub.add_argument("--tag", default="", help="what is being released: must be the version the code has")
+    sub.add_argument("--experimental", default="", metavar="VERSION", help="for testers (scripts/experimental.py)")
     sub.set_defaults(func=pack_addon)
     sub = commands.add_parser("release-version")
     sub.add_argument("--engine", action="store_true")

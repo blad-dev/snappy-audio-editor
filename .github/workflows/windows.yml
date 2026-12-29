@@ -6,6 +6,7 @@ run-name: Anki ${{ inputs.anki || 'stable' }}${{ inputs.what && inputs.what != '
 on:
   push:
     branches: [main]
+    paths-ignore: ["**.md", "docs/**"] # documentation.yml
   pull_request:
     branches: [main]
   workflow_dispatch:
@@ -29,6 +30,7 @@ jobs:
     if: ${{ inputs.what != 'random' && (inputs.anki || 'stable') == 'stable' }}
     runs-on: windows-latest
     steps:
+      - run: git config --global core.autocrlf false # the same files as elsewhere: the caches' keys are made of them
       - uses: actions/checkout@v7
       - uses: ./.github/actions/tools
       - run: cd engine && rustup toolchain install
@@ -41,6 +43,72 @@ jobs:
     with:
       fresh: ${{ inputs.what == 'fresh' }}
 
+  # As in linux.yml.
+  engine-tests:
+    name: the engine's own tests
+    needs: engine
+    if: needs.engine.outputs.found != 'true'
+    runs-on: windows-latest
+    timeout-minutes: 90
+    steps:
+      - run: git config --global core.autocrlf false
+      - uses: actions/checkout@v7
+      - uses: actions/setup-python@v7
+        with:
+          python-version: "3.13"
+      - uses: actions/download-artifact@v8 # of engine-windows.yml, in this run
+        with:
+          pattern: windows-*
+          merge-multiple: true
+          path: engine/third_party/build/x86_64-windows
+      - uses: actions/cache/restore@v6
+        id: crates
+        if: inputs.what != 'fresh'
+        with:
+          path: |
+            ~/.cargo/registry/index
+            ~/.cargo/registry/cache
+            engine/target
+          key: crates-x86_64-win32-tests-${{ hashFiles('engine/Cargo.lock', 'engine/Cargo.toml', 'engine/rust-toolchain.toml') }}
+      - name: The tests
+        shell: bash
+        run: |
+          (cd engine && rustup toolchain install)
+          bash .github/engine-tests.sh
+      - name: Of what Rust built, keep the libraries
+        id: keep
+        if: ${{ inputs.what != 'fresh' && steps.crates.outputs.cache-hit != 'true' && github.ref == 'refs/heads/main' }}
+        shell: bash
+        run: bash .github/cargo-keep.sh
+      - uses: actions/cache/save@v6
+        if: steps.keep.outcome == 'success'
+        with:
+          path: |
+            ~/.cargo/registry/index
+            ~/.cargo/registry/cache
+            engine/target
+          key: ${{ steps.crates.outputs.cache-primary-key }}
+      - uses: actions/download-artifact@v8
+        if: inputs.what != 'fresh'
+        with:
+          name: engine-x86_64-win32
+          path: engine
+      - uses: actions/download-artifact@v8
+        if: inputs.what != 'fresh'
+        with:
+          name: engine-pack-x86_64-win32
+          path: dist
+      - uses: actions/cache/save@v6
+        if: inputs.what != 'fresh'
+        with: # as in engine-windows.yml
+          path: |
+            dist/*.zip
+            engine/target/release/snappy-engine.exe
+            engine/third_party/build/x86_64-windows/prefix/bin/*.exe
+            engine/third_party/build/x86_64-windows/*/lib/*.dll
+          key: ${{ needs.engine.outputs.key }}
+          enableCrossOsArchive: true
+
   e2e:
     name: Anki ${{ inputs.anki || 'stable' }}, part ${{ matrix.part }}
     needs: engine
@@ -49,7 +117,7 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        part: ${{ fromJSON(inputs.what == 'random' && '["1/1"]' || '["1/3", "2/3", "3/3"]') }}
+        part: ${{ fromJSON(inputs.what == 'random' && '["1/1"]' || '["1/4", "2/4", "3/4", "4/4"]') }}
     timeout-minutes: 90 # a runner took three times as long as others (2026-12-26), and a cancelled run tells no reasons
     steps:
       - run: git config --global core.autocrlf false
@@ -67,10 +135,11 @@ jobs:
           anki: ${{ inputs.anki || 'stable' }}
           part: ${{ matrix.part }}
           what: ${{ inputs.what }}
+          unit-tests: ${{ (inputs.anki || 'stable') != 'stable' }} # `checks` has them
 
   # What comes next: scripts/pipeline.py.
   after:
-    needs: [checks, engine, e2e]
+    needs: [checks, engine, engine-tests, e2e]
     if: ${{ !cancelled() && github.event_name != 'pull_request' }}
     runs-on: ubuntu-24.04
     permissions:

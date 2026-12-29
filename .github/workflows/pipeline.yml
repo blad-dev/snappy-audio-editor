@@ -8,6 +8,7 @@ on:
   push:
     branches: [main]
     tags: ["v*"]
+    paths-ignore: ["**.md", "docs/**"] # documentation.yml; GitHub does not ask this of a tag
   workflow_dispatch:
     inputs:
       sha: { type: string, required: true, description: "the commit" }

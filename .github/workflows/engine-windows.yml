@@ -1,12 +1,15 @@
 name: engine-windows
 
 # The Windows engine (SPEC M9): the one that was built from the same sources (.github/engine-key.sh) and passed its
-# tests, or a new one: each library in a job of its own, then the engine with them.
+# tests, or a new one: each library in a job of its own, then the engine with them. windows.yml tests and keeps it.
 
 on:
   workflow_call: # windows.yml
     inputs:
       fresh: { type: boolean, default: false }
+    outputs:
+      key: { value: "${{ jobs.find.outputs.key }}" }
+      found: { value: "${{ jobs.find.outputs.found }}", description: "true: it is tested already" }
 
 permissions:
   contents: read
@@ -23,7 +26,7 @@ jobs:
     steps:
       - uses: actions/checkout@v7
       - id: key
-        run: bash .github/engine-key.sh x86_64-win32 .github/workflows/engine-windows.yml
+        run: bash .github/engine-key.sh x86_64-win32 .github/workflows/engine-windows.yml .github/engine-tests.sh
       - uses: actions/cache/restore@v6
         id: engine
         if: ${{ !inputs.fresh }}
@@ -60,6 +63,7 @@ jobs:
             !engine/third_party/build/x86_64-windows/cmake
           key: windows-${{ matrix.library }}-${{ hashFiles('engine/third_party/sources.lock', 'engine/third_party/common.sh', 'engine/third_party/windows/common.sh', format('engine/third_party/windows/{0}.sh', matrix.library), format('engine/third_party/{0}/*', matrix.library)) }}
       - name: MSVC's environment
+        if: steps.cache.outputs.cache-hit != 'true'
         shell: pwsh
         run: |
           $vs = & "${env:ProgramFiles(x86)}\Microsoft Visual Studio\Installer\vswhere.exe" -latest -property installationPath
@@ -67,6 +71,7 @@ jobs:
             Where-Object { $_ -match '^(PATH|INCLUDE|LIB|LIBPATH|VCToolsInstallDir)=' } |
             Out-File -Append -Encoding utf8 $env:GITHUB_ENV
       - uses: msys2/setup-msys2@v2
+        if: steps.cache.outputs.cache-hit != 'true'
         with:
           msystem: MINGW64
           path-type: inherit
@@ -86,7 +91,7 @@ jobs:
           find src -type f ! -iname 'LICEN[SC]E*' ! -iname 'COPYING*' \
             ! -iname 'NOTICE*' ! -iname 'UNLICENSE*' -delete
       - name: What failed
-        if: failure()
+        if: ${{ failure() && steps.cache.outputs.cache-hit != 'true' }}
         shell: msys2 {0}
         run: find engine/third_party/build/x86_64-windows -name '*.log' -exec grep -nE 'error|Error|FAILED' {} + | grep -v 'cmTC_' | cut -c1-300 | head -n 150
       - uses: actions/upload-artifact@v7
@@ -124,6 +129,15 @@ jobs:
         if: needs.find.outputs.found != 'true'
         with:
           python-version: "3.13"
+      - uses: actions/cache/restore@v6
+        id: crates
+        if: ${{ needs.find.outputs.found != 'true' && !inputs.fresh }}
+        with:
+          path: |
+            ~/.cargo/registry/index
+            ~/.cargo/registry/cache
+            engine/target
+          key: crates-x86_64-win32-build-${{ hashFiles('engine/Cargo.lock', 'engine/Cargo.toml', 'engine/rust-toolchain.toml') }}
       - name: Build
         if: needs.find.outputs.found != 'true'
         shell: bash
@@ -172,29 +186,16 @@ jobs:
           }
           $median = ($times | Sort-Object)[2]
           if ($median -gt 30 -or $most -gt 30) { throw "over the limit: ready after $median ms, $most MB" }
-      - name: Praat goldens from this platform's parselmouth
-        if: needs.find.outputs.found != 'true'
+      - name: Of what Rust built, keep the libraries
+        id: keep
+        if: ${{ needs.find.outputs.found != 'true' && !inputs.fresh && steps.crates.outputs.cache-hit != 'true' && github.ref == 'refs/heads/main' }}
         shell: bash
-        run: |
-          python -m pip install -q praat-parselmouth==0.4.7
-          python engine/crates/praat/tests/make_goldens.py --out "$RUNNER_TEMP/praat-goldens"
-      - name: Engine tests
-        if: needs.find.outputs.found != 'true'
-        shell: bash
-        working-directory: engine
-        env:
-          SNAPPY_PRAAT_GOLDENS: ${{ runner.temp }}/praat-goldens
-        run: |
-          build="$GITHUB_WORKSPACE/engine/third_party/build/x86_64-windows"
-          export PATH="$(cygpath "$build")/litert/lib:$(cygpath "$build")/sherpa/lib:$PATH"
-          cargo test --locked --no-fail-fast
+        run: bash .github/cargo-keep.sh
       - uses: actions/cache/save@v6
-        if: ${{ needs.find.outputs.found != 'true' && !inputs.fresh }} # and all of its tests passed
+        if: steps.keep.outcome == 'success'
         with:
           path: |
-            dist/*.zip
-            engine/target/release/snappy-engine.exe
-            engine/third_party/build/x86_64-windows/prefix/bin/*.exe
-            engine/third_party/build/x86_64-windows/*/lib/*.dll
-          key: ${{ needs.find.outputs.key }}
-          enableCrossOsArchive: true
+            ~/.cargo/registry/index
+            ~/.cargo/registry/cache
+            engine/target
+          key: ${{ steps.crates.outputs.cache-primary-key }}

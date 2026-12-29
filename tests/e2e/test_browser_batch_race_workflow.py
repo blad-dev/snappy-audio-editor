@@ -24,17 +24,25 @@ def test_batch_dialog_running_controls_explain_disabled_tooltip(anki_mw, monkeyp
         level = test_id("batch-pause-aggressiveness-aggressive")
         wait_for_js_condition(dialog, f"document.querySelector('{level}').disabled", lambda v: v is True, timeout=5.0)
         dialog.browser.hide()  # the test's pointer moves on the screen, and there it may be on top
-        trusted_pointer_to_selector(dialog.web, level, click=False, disabled=True)
-        wait_for_js_condition(
-            dialog,
-            "document.querySelector('.sae-tooltip:not([hidden])')?.textContent ?? ''",
-            lambda text: (
-                text.startswith("Aggressive\n")
-                and "150 ms" in text
-                and text.endswith("\n\nDisabled while the batch is running.")
-            ),
-            timeout=5.0,
-        )
+        # The dialog scrolls a little when the batch starts. Told only after the pointer has come, that closes the
+        # tooltip, and the next movement opens it again: a user's pointer goes on.
+        for last in (False, False, True):
+            trusted_pointer_to_selector(dialog.web, level, click=False, disabled=True)
+            try:
+                wait_for_js_condition(
+                    dialog,
+                    "document.querySelector('.sae-tooltip:not([hidden])')?.textContent ?? ''",
+                    lambda text: (
+                        text.startswith("Aggressive\n")
+                        and "150 ms" in text
+                        and text.endswith("\n\nDisabled while the batch is running.")
+                    ),
+                    timeout=5.0 if last else 1.5,
+                )
+                break
+            except TimeoutError:
+                if last:
+                    raise
 
 
 def test_batch_dialog_emits_saved_dpdfnet_aggressiveness(anki_mw, monkeypatch) -> None:

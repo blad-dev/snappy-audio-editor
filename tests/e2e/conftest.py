@@ -28,6 +28,7 @@ ROOT = Path(__file__).resolve().parents[2]
 ORDER = ROOT / "e2e-artifacts" / "order.txt"
 RESULTS = ROOT / "e2e-artifacts" / "results.txt"
 FAILURES = ROOT / "e2e-artifacts" / "failures.txt"
+HISTORY = ROOT / "e2e-artifacts" / "history.txt"
 ADDON_DIR = ROOT / "addon" / "snappy_audio_editor"
 ADDON_NUMERIC_ID = "1000000003"
 EXE = ".exe" if sys.platform == "win32" else ""
@@ -62,6 +63,11 @@ def pytest_runtest_makereport(item, call):
     if report.failed or call.when == "call":
         with RESULTS.open("a", encoding="utf-8") as results:  # read by scripts/repeat_tests.py
             results.write(f"{report.outcome}\t{item.nodeid}\n")
+    item.took = getattr(item, "took", 0.0) + report.duration
+    item.failed_once = getattr(item, "failed_once", False) or report.failed
+    if call.when == "teardown" and "GITHUB_ACTIONS" in os.environ:  # read by scripts/test_history.py
+        with HISTORY.open("a", encoding="utf-8") as history:
+            history.write(f"{'failed' if item.failed_once else 'passed'}\t{item.took:.2f}\t{item.nodeid}\n")
     if report.failed:  # pytest tells why at its end, which a run that stands still never reaches
         with FAILURES.open("a", encoding="utf-8") as failures:
             failures.write(f"== {item.nodeid} ({report.when})\n{report.longreprtext}\n")
@@ -69,11 +75,16 @@ def pytest_runtest_makereport(item, call):
 
 def pytest_addoption(parser) -> None:
     parser.addoption("--times", type=int, default=1, help="run each chosen test so many times")
+    parser.addoption("--data-safety", action="store_true", help="only the scenarios of data-safety.txt")
     parser.addoption("--part", default="", help="only this part of the chosen tests, as 1/3 (scripts/split_tests.py)")
 
 
 @pytest.hookimpl(tryfirst=True)
 def pytest_collection_modifyitems(config, items) -> None:
+    if config.getoption("data_safety"):
+        names = set(importlib.import_module("experimental").guards())
+        config.hook.pytest_deselected(items=[item for item in items if item.path.name not in names])
+        items[:] = [item for item in items if item.path.name in names]
     if part := config.getoption("part"):
         split = importlib.import_module("split_tests")
         times = json.loads(split.TIMES.read_text(encoding="utf-8"))

@@ -450,10 +450,15 @@ Older engine versions are deleted after a new one passes `health`.
 
 Pushes run Linux on all Anki versions, plus the other systems on latest stable. The full matrix runs at night (`nightly.yml`) and before a release, once the push's own runs are green, and only what of it that commit has not run yet.
 
-- **One run for each system** (`linux.yml`, `windows.yml`, `mac-intel.yml`, `mac-apple.yml`), and one for each Mac job: none waits for another. After each run, `pipeline.yml` (`scripts/pipeline.py`) does what comes next: it starts a run again that got no machine from GitHub (never one that really failed), starts the full matrix, or the release.
-- **The engine is built once** for the same sources (`.github/engine-key.sh`) and kept only when its tests passed; `weekly.yml` builds each one anew.
+- **One run for each system** (`linux.yml`, `windows.yml`, `mac-intel.yml`, `mac-apple.yml`), and one for each Mac job: none waits for another. The scenarios are shared out by their measured time (`--part`): three jobs on Linux, four on Windows, three on the Intel Mac. After each run, `pipeline.yml` (`scripts/pipeline.py`) does what comes next: it starts a run again that got no machine from GitHub (never one that really failed), starts the full matrix, or the release.
+- **The engine is built once** for the same sources (`.github/engine-key.sh`) and kept only when its tests passed; `weekly.yml` builds each one anew. Its own tests run beside the scenarios, not before them. When it has to be built, the Rust libraries come from a cache that only main writes.
+- **What a job installs is kept, too** (`.github/actions/tools`): Python with Anki, the pages' tools, and Linux's display packages, for a week at most, so that a new Anki is not missed.
+- **A change of documentation only** starts nothing but `documentation.yml`.
+- **`weekly.yml` lists the slow and the weak scenarios** of the last runs (`scripts/test_history.py`): each job writes down how long every scenario took and whether it failed.
 - **A release tests nothing again:** `release.yml` publishes the engines that the green runs of the tagged commit have built.
 - **Scenarios that are new or changed** run ten times on Linux and on the Intel Mac (`dev.py test-new`). One that fails runs ten times more in the same job, with a log of the page's events; the job stays red, but says whether it fails always, sometimes, or did so once.
+
+**Experimental releases** (`experimental.yml`, by hand, only from main) are for developers and testers who want a change before the next beta. They wait only for the checks, the unit tests, a real installation, and every scenario that guards notes, cards and sound files (`tests/e2e/data-safety.txt`), on Linux and Windows. All other tests start afterwards. Each has a number of its own (`1.0.0b3.dev1`), an engine of its own, a warning at the top, and the list of all changes since the last version, with the new ones marked; without that list there is no release. Nobody is offered one by an update.
 
 ### 8.3 Differential testing against the original
 

@@ -1,0 +1,66 @@
+"""The workflows of GitHub fit together: a cache that is stored under other paths than it is looked for is never found,
+and nothing says so."""
+
+from __future__ import annotations
+
+import re
+from pathlib import Path
+
+GITHUB = Path(__file__).resolve().parents[2] / ".github"
+CRATES = "hashFiles('engine/Cargo.lock', 'engine/Cargo.toml', 'engine/rust-toolchain.toml')"
+
+
+def text(name: str) -> str:
+    return (GITHUB / name).read_text(encoding="utf-8")
+
+
+def cached(*names: str) -> list[tuple[str, ...]]:
+    """The paths of every cache of an engine in these files."""
+    found = re.findall(r"path: \|\n((?: +\S[^\n]*\n)+?) +key:", "".join(text(name) for name in names))
+    lists = [tuple(line.strip() for line in each.splitlines()) for each in found]
+    return [each for each in lists if "dist/*.zip" in each]
+
+
+def test_a_tested_engine_is_stored_as_it_is_looked_for() -> None:
+    for names in (
+        ("workflows/engine-linux.yml", "workflows/linux.yml"),
+        ("workflows/engine-windows.yml", "workflows/windows.yml"),
+        ("actions/engine-mac/action.yml",),
+    ):
+        lists = cached(*names)
+        assert len(lists) >= 2, names
+        assert len(set(lists)) == 1, names
+
+
+def test_a_new_engine_is_kept_only_after_its_tests() -> None:
+    for name, tests in (
+        ("workflows/linux.yml", ".github/engine-tests.sh"),
+        ("workflows/windows.yml", ".github/engine-tests.sh"),
+        ("actions/engine-mac/action.yml", "cargo test --locked"),
+    ):
+        whole = text(name)
+        saved = [each.start() for each in re.finditer(r"path: \|\n +dist/\*\.zip", whole)]
+        assert whole.index(tests) < saved[-1], name
+    for name in ("workflows/engine-linux.yml", "workflows/engine-windows.yml"):
+        assert not re.search(r"cache/save@\S+\n(?: +[^\n]*\n){1,4} +dist/\*\.zip", text(name)), name
+
+
+def test_the_rust_libraries_have_the_same_key_everywhere() -> None:
+    for name in ("engine-linux", "linux", "engine-windows", "windows"):
+        assert CRATES in text(f"workflows/{name}.yml"), name
+    assert CRATES in text("actions/engine-mac/action.yml")
+
+
+def test_a_push_of_documentation_has_its_own_workflow_and_no_other() -> None:
+    kinds = '["**.md", "docs/**"]'
+    assert f"paths: {kinds}" in text("workflows/documentation.yml")
+    for name in ("linux", "windows", "pipeline"):
+        assert f"paths-ignore: {kinds}" in text(f"workflows/{name}.yml"), name
+
+
+def test_whatever_a_run_does_the_next_step_waits_for_it() -> None:
+    for name in ("linux", "windows"):
+        jobs = re.findall(r"^  ([\w-]+):$", text(f"workflows/{name}.yml").partition("\njobs:\n")[2], re.MULTILINE)
+        needed = re.search(r"\n  after:\n    needs: \[(.*)\]", text(f"workflows/{name}.yml"))
+        assert needed
+        assert {*needed[1].split(", "), "after"} == set(jobs), name

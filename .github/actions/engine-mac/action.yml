@@ -5,6 +5,7 @@ description: >-
 inputs:
   target: { required: true, description: "aarch64-darwin or x86_64-darwin" }
   fresh: { default: "false", description: "true: build everything anew" }
+  tests: { default: "true", description: "false: another run tests and keeps a new engine; this one only builds it" }
 
 runs:
   using: composite
@@ -40,6 +41,15 @@ runs:
       with:
         path: engine/third_party/build
         key: ${{ steps.libraries.outputs.cache-primary-key }}
+    - uses: actions/cache/restore@v6
+      id: crates
+      if: ${{ steps.engine.outputs.cache-hit != 'true' && inputs.fresh != 'true' }}
+      with:
+        path: |
+          ~/.cargo/registry/index
+          ~/.cargo/registry/cache
+          engine/target
+        key: crates-${{ inputs.target }}-${{ hashFiles('engine/Cargo.lock', 'engine/Cargo.toml', 'engine/rust-toolchain.toml') }}
     - name: Release build and pack
       if: steps.engine.outputs.cache-hit != 'true'
       shell: bash
@@ -51,7 +61,7 @@ runs:
     # The original's results depend on the platform (fused multiply-adds and NEON on Apple silicon), so the reference
     # is the original's own code with parselmouth's wheel for this one, as it ran here.
     - name: Goldens of this platform
-      if: steps.engine.outputs.cache-hit != 'true'
+      if: ${{ steps.engine.outputs.cache-hit != 'true' && inputs.tests == 'true' }}
       shell: bash
       run: |
         python -m venv "$RUNNER_TEMP/goldens-python" # beside Anki's
@@ -63,7 +73,7 @@ runs:
         mkdir "$RUNNER_TEMP/rnnoise"
         bash engine/crates/neural/tests/make_rnnoise_goldens.sh "$RUNNER_TEMP/rnnoise" "$RUNNER_TEMP/goldens"
     - name: Engine tests
-      if: steps.engine.outputs.cache-hit != 'true'
+      if: ${{ steps.engine.outputs.cache-hit != 'true' && inputs.tests == 'true' }}
       shell: bash
       working-directory: engine
       env:
@@ -71,8 +81,21 @@ runs:
         SNAPPY_PRAAT_GOLDENS: ${{ runner.temp }}/praat-goldens
         SNAPPY_PLATFORM_GOLDENS: ${{ runner.temp }}/goldens
       run: cargo test --locked --no-fail-fast
+    - name: Of what Rust built, keep the libraries
+      id: keep
+      if: ${{ steps.engine.outputs.cache-hit != 'true' && inputs.tests == 'true' && inputs.fresh != 'true' && steps.crates.outputs.cache-hit != 'true' && github.ref == 'refs/heads/main' }}
+      shell: bash
+      run: bash .github/cargo-keep.sh
     - uses: actions/cache/save@v6
-      if: ${{ steps.engine.outputs.cache-hit != 'true' && inputs.fresh != 'true' }} # and all of its tests passed
+      if: steps.keep.outcome == 'success'
+      with:
+        path: |
+          ~/.cargo/registry/index
+          ~/.cargo/registry/cache
+          engine/target
+        key: ${{ steps.crates.outputs.cache-primary-key }}
+    - uses: actions/cache/save@v6
+      if: ${{ steps.engine.outputs.cache-hit != 'true' && inputs.tests == 'true' && inputs.fresh != 'true' }} # and all of its tests passed
       with:
         path: |
           dist/*.zip

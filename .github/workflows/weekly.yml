@@ -2,7 +2,7 @@ name: weekly
 
 # SPEC §8.4, suite #13: mutation tests. A change to the code that no unit test notices fails the run: it needs a test, or
 # its reason in tests/mutation/explained.toml. And each system once with an engine built anew: the other runs take the
-# one that is there already. GitHub runs the schedule on the default branch only.
+# one that is there already. And a list of the slow and the weak scenarios (scripts/test_history.py). GitHub runs the schedule on the default branch only.
 
 on:
   schedule:
@@ -27,6 +27,24 @@ jobs:
     steps:
       - uses: actions/checkout@v7
       - run: python3 scripts/dev.py outdated
+
+  scenarios:
+    name: slow and weak scenarios
+    runs-on: ubuntu-24.04
+    timeout-minutes: 30
+    permissions:
+      actions: read
+      contents: read
+    steps:
+      - uses: actions/checkout@v7
+      - run: python3 scripts/test_history.py "$GITHUB_REPOSITORY" dist >> "$GITHUB_STEP_SUMMARY"
+        env:
+          GH_TOKEN: ${{ github.token }}
+      - uses: actions/upload-artifact@v7
+        with:
+          name: test-history
+          path: dist/test-history.json
+          if-no-files-found: error
 
   engines:
     name: every engine built anew

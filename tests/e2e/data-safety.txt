@@ -1,0 +1,35 @@
+# The scenarios that guard the user's notes, cards and sound files. They run before every release, an experimental one
+# too (.github/workflows/experimental.yml): never take one out to be faster. A new scenario about lost or wrong notes or
+# files belongs into one of these, or its file into this list.
+test_add_waits_for_the_edit.py
+test_browser_audio_export_workflow.py
+test_browser_batch_operations_workflow.py
+test_browser_batch_race_workflow.py
+test_browser_batch_workflow.py
+test_edit_current_filtered_deck_workflow.py
+test_editor_async_race_workflow.py
+test_editor_closed_during_work_workflow.py
+test_editor_convert_workflow.py
+test_editor_copy_and_loudness_workflow.py
+test_editor_engine_failure_workflow.py
+test_editor_hand_edited_source_workflow.py
+test_editor_late_save_workflow.py
+test_editor_multi_file_workflow.py
+test_editor_note_switch_workflow.py
+test_editor_persistent_history_workflow.py
+test_editor_persistent_undo_workflow.py
+test_editor_processing_workflow.py
+test_editor_region_delete_workflow.py
+test_editor_size_reduction_workflow.py
+test_editor_typing_workflow.py
+test_editor_undo_redo_workflow.py
+test_editor_voice_recording_comparison_workflow.py
+test_engine_failures.py
+test_first_start_import.py
+test_install_lifecycle.py
+test_names_keep_their_letters.py
+test_new_editor_workflow.py
+test_random_user.py
+test_settings_presets_and_triggers.py
+test_time_limits.py
+test_trigger_action_workflows.py

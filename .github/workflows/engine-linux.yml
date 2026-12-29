@@ -1,12 +1,15 @@
 name: engine-linux
 
 # The Linux engine: the one that was built from the same sources (.github/engine-key.sh) and passed its tests, or a new
-# one. weekly.yml has it built anew all the same.
+# one, which linux.yml tests and keeps. weekly.yml has it built anew all the same.
 
 on:
   workflow_call: # linux.yml
     inputs:
       fresh: { type: boolean, default: false }
+    outputs:
+      key: { value: "${{ jobs.engine.outputs.key }}" }
+      found: { value: "${{ jobs.engine.outputs.found }}", description: "true: it is tested already" }
 
 permissions:
   contents: read
@@ -19,10 +22,13 @@ jobs:
     name: engine (manylinux_2_28)
     runs-on: ubuntu-24.04
     container: quay.io/pypa/manylinux_2_28_x86_64
+    outputs:
+      key: ${{ steps.key.outputs.key }}
+      found: ${{ steps.engine.outputs.cache-hit }}
     steps:
       - uses: actions/checkout@v7
       - id: key
-        run: bash .github/engine-key.sh x86_64-linux .github/workflows/engine-linux.yml
+        run: bash .github/engine-key.sh x86_64-linux .github/workflows/engine-linux.yml .github/engine-tests.sh
       - uses: actions/cache/restore@v6
         id: engine
         if: ${{ !inputs.fresh }}
@@ -66,34 +72,36 @@ jobs:
         run: |
           curl -sSf https://sh.rustup.rs | sh -s -- -y -q --default-toolchain none --profile minimal
           echo "$HOME/.cargo/bin" >> "$GITHUB_PATH"
-      - name: Clippy
-        if: steps.engine.outputs.cache-hit != 'true'
-        working-directory: engine
-        run: |
-          rustup toolchain install
-          cargo clippy --locked --all-targets -- -D warnings
-      - name: Engine tests (units and stdio)
-        if: steps.engine.outputs.cache-hit != 'true'
-        working-directory: engine
-        run: cargo test --locked
+      - uses: actions/cache/restore@v6
+        id: crates
+        if: ${{ steps.engine.outputs.cache-hit != 'true' && !inputs.fresh }}
+        with:
+          path: |
+            ~/.cargo/registry/index
+            ~/.cargo/registry/cache
+            engine/target
+          key: crates-x86_64-linux-build-${{ hashFiles('engine/Cargo.lock', 'engine/Cargo.toml', 'engine/rust-toolchain.toml') }}
       - name: Release build
         if: steps.engine.outputs.cache-hit != 'true'
         working-directory: engine
-        run: cargo build --release --locked -p snappy-engine && ls -l target/release/snappy-engine
+        run: rustup toolchain install && cargo build --release --locked -p snappy-engine && ls -l target/release/snappy-engine
       - name: Engine pack, with every license
         if: steps.engine.outputs.cache-hit != 'true'
         run: |
           git config --global --add safe.directory "$GITHUB_WORKSPACE"
           /opt/python/cp313-cp313/bin/python scripts/dev.py pack-engine
+      - name: Of what Rust built, keep the libraries
+        if: ${{ steps.engine.outputs.cache-hit != 'true' && !inputs.fresh && steps.crates.outputs.cache-hit != 'true' && github.ref == 'refs/heads/main' }}
+        id: keep
+        run: bash .github/cargo-keep.sh
       - uses: actions/cache/save@v6
-        if: ${{ steps.engine.outputs.cache-hit != 'true' && !inputs.fresh }} # and all of its tests passed
+        if: steps.keep.outcome == 'success'
         with:
           path: |
-            dist/*.zip
-            engine/target/release/snappy-engine
-            engine/third_party/build/x86_64-linux/prefix/bin/ffmpeg
-            engine/third_party/build/x86_64-linux/prefix/bin/ffprobe
-          key: ${{ steps.key.outputs.key }}
+            ~/.cargo/registry/index
+            ~/.cargo/registry/cache
+            engine/target
+          key: ${{ steps.crates.outputs.cache-primary-key }}
       - uses: actions/upload-artifact@v7
         with:
           name: engine-pack-x86_64-linux

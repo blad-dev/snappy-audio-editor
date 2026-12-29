@@ -1,5 +1,5 @@
 name: tools
-description: Python, Node, Anki and the built pages; on Linux also what Qt and Chromium need.
+description: Python, Node, Anki and the built pages; on Linux also what Qt and Chromium need. All of it installed once a week, and kept.
 
 inputs:
   anki: { default: stable, description: "stable (as in requirements-dev.txt), beta, or a version of aqt on PyPI" }
@@ -8,30 +8,94 @@ runs:
   using: composite
   steps:
     - uses: actions/setup-python@v7
+      id: python
       with:
         python-version: "3.13"
-        cache: pip
-        cache-dependency-path: requirements-dev.txt
     - uses: actions/setup-node@v7
+      id: node
       with:
         node-version: "22"
-        cache: npm
-        cache-dependency-path: ui/package-lock.json
-    - name: Qt's libraries and a display
-      if: runner.os == 'Linux'
-      shell: bash
-      run: bash .github/xvfb.sh
-    - name: Install Anki and tools
+    # The week is in the keys: the newest Qt that fits, and the like, come at most seven days late.
+    - name: What is wanted
+      id: want
       shell: bash
       env:
         ANKI: ${{ inputs.anki }}
       run: |
-        python -m pip install -q -r requirements-dev.txt
+        case "$ANKI" in
+          beta) ANKI="$(python -m pip index versions --pre aqt 2>/dev/null | sed -n '1s/.*(\(.*\)).*/\1/p')"
+                [ -n "$ANKI" ] || { echo "::error::PyPI does not say which Anki is the newest"; exit 1; } ;;
+        esac
+        week="$(date -u +%G-%V)"
+        {
+          echo "python=env-${{ runner.os }}-${{ runner.arch }}-${{ steps.python.outputs.python-version }}-$ANKI-$week-${{ hashFiles('requirements-dev.txt', '.github/actions/tools/action.yml') }}"
+          echo "node=node-${{ runner.os }}-${{ runner.arch }}-${{ steps.node.outputs.node-version }}-${{ hashFiles('ui/package-lock.json') }}"
+          echo "debs=debs-$ImageOS-$ImageVersion-$week-${{ hashFiles('.github/xvfb.sh') }}"
+        } | tee -a "$GITHUB_OUTPUT"
+
+    - uses: actions/cache/restore@v6
+      id: debs
+      if: runner.os == 'Linux'
+      with:
+        path: .debs
+        key: ${{ steps.want.outputs.debs }}
+    - name: Qt's libraries and a display
+      if: runner.os == 'Linux'
+      shell: bash
+      run: bash .github/xvfb.sh
+    - uses: actions/cache/save@v6
+      if: runner.os == 'Linux' && steps.debs.outputs.cache-hit != 'true'
+      with:
+        path: .debs
+        key: ${{ steps.want.outputs.debs }}
+
+    - uses: actions/cache/restore@v6
+      id: env
+      with:
+        path: .venv
+        key: ${{ steps.want.outputs.python }}
+    - name: Install Anki and tools
+      if: steps.env.outputs.cache-hit != 'true'
+      shell: bash
+      env:
+        ANKI: ${{ inputs.anki }}
+      run: |
+        python -m venv --upgrade-deps .venv # an old pip breaks a server of the tests: Anki 25.9 takes its certificates from pip
+        for folder in bin Scripts; do [ ! -d ".venv/$folder" ] || PATH="$PWD/.venv/$folder:$PATH"; done
+        python -m pip install -q --no-cache-dir -r requirements-dev.txt
         case "$ANKI" in
           stable) ;; # requirements-dev.txt has it
-          beta) python -m pip install -q --upgrade --pre "aqt[qt6]" ;;
-          *) python -m pip install -q "aqt[qt6]==$ANKI" ;;
+          beta) python -m pip install -q --no-cache-dir --upgrade --pre "aqt[qt6]" ;;
+          *) python -m pip install -q --no-cache-dir "aqt[qt6]==$ANKI" ;;
         esac
-        python -m pip list | grep -iE "^(aqt|pyqt6)"
-        npm ci --prefix ui --no-audit --no-fund
-        (cd ui && node build.mjs)
+    - uses: actions/cache/save@v6
+      if: steps.env.outputs.cache-hit != 'true'
+      with:
+        path: .venv
+        key: ${{ steps.want.outputs.python }}
+    - name: From here on, python is Anki's
+      shell: bash
+      run: |
+        if [ "$RUNNER_OS" = Windows ]; then
+          cygpath -w "$PWD/.venv/Scripts" >> "$GITHUB_PATH"; .venv/Scripts/python -m pip list | grep -iE "^(aqt|pyqt6)"
+        else
+          echo "$PWD/.venv/bin" >> "$GITHUB_PATH"; .venv/bin/python -m pip list | grep -iE "^(aqt|pyqt6)"
+        fi
+
+    - uses: actions/cache/restore@v6
+      id: modules
+      with:
+        path: ui/node_modules
+        key: ${{ steps.want.outputs.node }}
+    - name: Install the pages' tools
+      if: steps.modules.outputs.cache-hit != 'true'
+      shell: bash
+      run: npm ci --prefix ui --no-audit --no-fund
+    - uses: actions/cache/save@v6
+      if: steps.modules.outputs.cache-hit != 'true'
+      with:
+        path: ui/node_modules
+        key: ${{ steps.want.outputs.node }}
+    - name: Build the pages
+      shell: bash
+      run: cd ui && node build.mjs
