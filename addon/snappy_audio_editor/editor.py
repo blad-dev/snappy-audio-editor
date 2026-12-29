@@ -513,7 +513,11 @@ def _run_command(editor: Any, session: EditorSession, ord_: int, command: dict[s
             editor_files.source_info(editor, session, fs)
         return
     if session.busy:
-        send_status(editor, session.token, ord_, "processing", STILL_PROCESSING)
+        # "processing" locks the page until this field's result. None comes when the work is another field's, whose end
+        # the page has seen in something else.
+        take = session.take
+        here = any(fs.busy for fs in session.fields[ord_]) or (take is not None and take.ord == ord_)
+        send_status(editor, session.token, ord_, "processing" if here else "info", STILL_PROCESSING)
         return
     count = len(session.fields[ord_])
     html = follow(editor, session, ord_)
