@@ -80,10 +80,11 @@ function markSoundStart(segments: AudioSegment[], from: number, maxMs: number): 
   }
 }
 
-/** The windows at a sound's end are part silence as well: what the matcher was unsure of there is a guess, too. */
+/** The windows at a sound's end are part silence as well, and a capture can end within one: what the matcher was unsure
+ *  of there is a guess, too. */
 function markSoundEnds(segments: AudioSegment[], maxMs: number): void {
-  segments.forEach((silence, index) => {
-    if (silence.kind !== "silence") return;
+  [...segments, undefined].forEach((silence, index) => {
+    if (silence && silence.kind !== "silence") return;
     let lasted = 0;
     for (let start = index - 1; start >= 0; start -= 1) {
       const before = segments[start];

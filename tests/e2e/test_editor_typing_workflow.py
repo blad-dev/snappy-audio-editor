@@ -185,3 +185,39 @@ def test_a_presets_graph_is_drawn_while_typing(anki_mw) -> None:
     finally:
         editor.set_note(None)
         parent.close()
+
+
+@pytest.mark.parametrize("sound", [False, True], ids=["text", "with-a-sound"])
+def test_a_change_from_elsewhere_survives_an_edit_right_after_it(anki_mw, sound: bool) -> None:
+    """Another program changes the field that the user is just leaving. Anki's page tells of the old text once more, and
+    puts the new one right 0.6 s later: an edit before that must not write the old text for good."""
+    media_dir = Path(anki_mw.col.media.dir())
+    source, other = f"editor_changed_elsewhere_{sound}.wav", "editor_changed_elsewhere_other.wav"
+    for name in (source, other):
+        generate_tone(media_dir / name, 1.0)
+    note = basic_audio_note(anki_mw, source)
+    if sound:
+        note["Back"] += f" [sound:{other}]"
+        anki_mw.col.update_note(note)
+    editor, parent = open_editor(anki_mw, note)
+    try:
+        wait_for_js_condition(editor.web, "document.querySelectorAll('.sae-controls').length", lambda n: n == 1 + sound)
+        wait_for_js_condition(editor.web, f"!!{_editable(1)}")
+        run_js(editor.web, _type(1, "old "))
+        _settle(editor)
+        _settle(editor)  # what was typed longer ago than TYPING_S is no reason to wait any more
+        assert "old" in anki_mw.col.get_note(note.id).fields[1]
+
+        editor.web.eval(f"{_editable(1)}.blur()")
+        changed = anki_mw.col.get_note(note.id)
+        changed.fields[1] = "changed elsewhere"
+        anki_mw.col.update_note(changed)
+        editor.set_note(changed, hide=False)
+        wait_for_js_condition(editor.web, f"{_editable(1)}.textContent === 'changed elsewhere'")
+        made = click_and_wait_for_new_file(editor, changed, media_dir, "faster", source)
+        _settle(editor)
+        stored = anki_mw.col.get_note(note.id)
+        assert (sound_filename(stored.fields[0]), stored.fields[1]) == (made, "changed elsewhere")
+    finally:
+        editor.set_note(None)
+        parent.close()
