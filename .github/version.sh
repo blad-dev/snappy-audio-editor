@@ -8,7 +8,7 @@ fi
 engine="$(python3 scripts/dev.py release-version --engine)"
 echo "engine=$engine" >> "$GITHUB_OUTPUT"
 if gh release view "$engine" >/dev/null 2>&1; then
-  git diff --stat --exit-code "$engine" HEAD -- engine ":!engine/**/tests" ":!*.md" \
+  git diff --stat --exit-code "$engine" HEAD -- engine ":!engine/**/tests/**" ":!*.md" \
     || { echo "::error::the engine changed since $engine: raise its version"; exit 1; }
   echo "released=true" >> "$GITHUB_OUTPUT"
 fi

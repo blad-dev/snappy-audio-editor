@@ -4,7 +4,9 @@ from __future__ import annotations
 
 import io
 import json
+import os
 import shutil
+import subprocess
 import sys
 import zipfile
 from email.message import Message
@@ -157,3 +159,46 @@ def test_a_page_that_is_gone_fails_at_once(monkeypatch: pytest.MonkeyPatch) -> N
     with pytest.raises(HTTPError):
         release.download("https://x")
     assert waits == []
+
+
+@pytest.mark.skipif(sys.platform == "win32", reason="a script of GitHub's Linux")
+@pytest.mark.parametrize(
+    ("changed", "accepted"),
+    [
+        ("engine/crates/engine/tests/stdio.rs", True),
+        ("engine/README.md", True),
+        ("engine/crates/engine/src/main.rs", False),
+        ("engine/Cargo.lock", False),
+    ],
+)
+def test_a_released_engine_may_differ_only_in_its_tests(tmp_path, changed: str, accepted: bool) -> None:
+    """The first experimental release stopped at a changed test (2026-12-29)."""
+
+    def git(*args: str) -> None:
+        subprocess.run(["git", "-c", "user.name=t", "-c", "user.email=t@example.com", *args], cwd=tmp_path, check=True)
+
+    def program(name: str, says: str) -> None:
+        (tmp_path / "bin").mkdir(exist_ok=True)
+        (tmp_path / "bin" / name).write_text(f"#!/bin/sh\n{says}\n", encoding="utf-8")
+        (tmp_path / "bin" / name).chmod(0o755)
+
+    program("python3", "echo engine-v1")
+    program("gh", "exit 0")  # it is released
+    file = tmp_path / changed
+    file.parent.mkdir(parents=True)
+    file.write_text("before", encoding="utf-8")
+    git("init", "-q")
+    git("add", "engine")
+    git("commit", "-qm", "released")
+    git("tag", "engine-v1")
+    file.write_text("after", encoding="utf-8")
+    git("commit", "-qam", "changed")
+    done = subprocess.run(
+        ["bash", str(release.ROOT / ".github" / "version.sh")],
+        cwd=tmp_path,
+        env={"PATH": f"{tmp_path / 'bin'}{os.pathsep}{os.environ['PATH']}", "GITHUB_OUTPUT": str(tmp_path / "out")},
+        capture_output=True,
+        text=True,
+        check=False,
+    )
+    assert (done.returncode == 0) is accepted, done.stdout + done.stderr
