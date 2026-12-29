@@ -110,7 +110,7 @@ def test_the_package_names_its_own_version_and_its_own_engine(tmp_path, monkeypa
         if name not in ("LICENSE", "COPYING", "release_info.json"):
             (folder / name).parent.mkdir(parents=True, exist_ok=True)
             (folder / name).write_text(name, encoding="utf-8")
-    (folder / "runtime.py").write_text('VERSION = "1.0.0b3"\nENGINE_VERSION = "0.3.0"  # and\n', encoding="utf-8")
+    (folder / "runtime.py").write_bytes(b'VERSION = "1.0.0b3"\nENGINE_VERSION = "0.3.0"  # and\n')
     monkeypatch.setattr(release, "ADDON", folder)
     pack = tmp_path / "snappy-engine-0.3.0-x86_64-linux.zip"
     pack.write_bytes(b"pack")
