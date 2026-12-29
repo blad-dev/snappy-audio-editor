@@ -19,7 +19,8 @@ runs:
         case "$RUNNER_OS" in Windows) platform=windows ;; macOS) platform=cocoa ;; *) platform=xcb ;; esac
         {
           echo "QT_QPA_PLATFORM=$platform"
-          echo "SNAPPY_ANKI_PYTHON=python"
+          # The whole path: Windows looks beside the program that starts it first, and there is the Python without Anki.
+          echo "SNAPPY_ANKI_PYTHON=$(python -c 'import sys; print(sys.executable)')"
           # The runners have no sound card, and Chromium may block a page for seconds while it looks for one.
           echo "QTWEBENGINE_CHROMIUM_FLAGS=--disable-audio-output"
         } >> "$GITHUB_ENV"

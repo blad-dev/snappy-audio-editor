@@ -30,6 +30,7 @@ jobs:
     if: ${{ inputs.what != 'random' && (inputs.anki || 'stable') == 'stable' }}
     runs-on: windows-latest
     steps:
+      - run: git config --global core.autocrlf false # the same files as elsewhere: the caches' keys are made of them
       - uses: actions/checkout@v7
       - uses: ./.github/actions/tools
       - run: cd engine && rustup toolchain install
