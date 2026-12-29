@@ -959,6 +959,9 @@ def test_a_tag_begun_while_an_edit_is_stored_stays_whole(
         QTest.keyClicks(new_editor.web.focusProxy(), letter)
         QTest.qWait(40)
     a_moment()
+    # On a slow computer our script still holds the letters, and would open the tag once more for them after the blur.
+    wait_for_js_condition(new_editor.web, "[!__snappyN.held]", lambda free: free == [True], timeout=15.0)
+    a_moment()
     run_js(new_editor.web, "document.activeElement.blur()")
     all_is_written(new_editor)
     a_moment(1.0)
