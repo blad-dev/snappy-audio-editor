@@ -79,6 +79,13 @@ def pytest_addoption(parser) -> None:
     parser.addoption("--part", default="", help="only this part of the chosen tests, as 1/3 (scripts/split_tests.py)")
 
 
+def pytest_configure() -> None:
+    """However the tests are started: the silent output is gone after each login, and a sound for an output that is not
+    there comes out of the owner's headphones."""
+    if os.environ.get("QT_QPA_PLATFORM") == "offscreen":
+        os.environ.update(importlib.import_module("dev")._unheard(dict(os.environ)))
+
+
 @pytest.hookimpl(tryfirst=True)
 def pytest_collection_modifyitems(config, items) -> None:
     if config.getoption("data_safety"):

@@ -169,7 +169,7 @@ def _unheard(env: dict[str, str]) -> dict[str, str]:
     """The tests really play their sounds, but on an output of their own that nobody hears: who works at the computer
     meanwhile is not disturbed. Only where PulseAudio or PipeWire runs; their own default output stays as it is."""
     pactl = shutil.which("pactl")
-    if pactl is None or "PULSE_SINK" in env:
+    if pactl is None or env.get("PULSE_SINK", SILENT) != SILENT:
         return env
 
     def ask(*args: str) -> str | None:
