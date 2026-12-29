@@ -75,6 +75,7 @@ from .editor_session import (
     trash,
     warm,
 )
+from .stand_in import StandIn
 
 _tokens = itertools.count(1)
 SPLIT_DEFAULTS_SAVED = tr("Saved quick settings as defaults.")
@@ -185,8 +186,9 @@ def on_will_load_note(js: str, note: Any, editor: Any) -> str:
 
 def _changed_elsewhere(editor: Any) -> None:
     """The shown note was loaded again. A field that the user just left may still tell Anki its old text, which Anki's
-    page puts right 0.6 s later: an edit lets the page save first, as after typing, or the old text would stay."""
-    if (session := SESSIONS.get(editor)) is not None:
+    page puts right 0.6 s later: an edit lets the page save first, as after typing, or the old text would stay. In
+    Anki's new editor our script writes what the page has by then."""
+    if not isinstance(editor, StandIn) and (session := SESSIONS.get(editor)) is not None:
         session.typed_at = time.monotonic()
 
 

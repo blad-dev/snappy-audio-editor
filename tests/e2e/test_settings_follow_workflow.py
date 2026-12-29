@@ -452,7 +452,10 @@ def test_a_card_shown_anew_says_that_it_ended_the_recording(anki_mw, microphone)
     run_js(reviewer.web, f"{record}.click()")
     status = "document.querySelector('.sae-status')?.textContent ?? ''"
     wait_for_js_condition(reviewer.web, status, lambda text: str(text).startswith("Recording"), timeout=15.0)
-    add_tags_to_notes(parent=anki_mw, note_ids=[note.id], space_separated_tags="x").run_in_background()
+    tagged: list[object] = []
+    add_tags = add_tags_to_notes(parent=anki_mw, note_ids=[note.id], space_separated_tags="x")
+    add_tags.success(tagged.append).run_in_background()
+    wait_for_condition(lambda: bool(tagged), timeout=10.0, message="Anki stored no tag")
     QTest.qWait(700)
     reviewer.refresh_if_needed()  # Anki does it when its main window has the focus
     ended = "The note was loaded again, and that ended the recording."
