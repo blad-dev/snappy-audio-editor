@@ -979,6 +979,42 @@ def test_a_click_on_our_buttons_ends_the_tag_as_any_other_click_does(anki_mw, ne
     assert sorted(anki_mw.col.get_note(note.id).tags) == ["abc", "verb"]
 
 
+def test_a_tag_ended_while_the_page_reads_the_note_is_not_overwritten(anki_mw, new_editor) -> None:
+    """Anki stores the tag, but what the page has read is from before it: our save must not put that over the tag."""
+    name = tone(anki_mw, "new_editor_tag_read.wav")
+    configure(anki_mw)
+    note = with_a_tag(anki_mw, new_editor, name)
+    # Every request takes a moment, as on a slow machine. The next reading of the note is over when the tag is sent.
+    late = """async (...args) => {
+        const moment = () => new Promise((then) => setTimeout(then, 100));
+        const what = String(args[0]?.url ?? args[0]);
+        const sent = new TextDecoder().decode(args[1]?.body ?? new Uint8Array());
+        if (what.endsWith("updateNotes") && sent.includes("abc")) window.__read?.();
+        await moment();
+        const answer = await get(...args);
+        if (what.endsWith("getNote") && !window.__reads) {
+            window.__reads = true;
+            await new Promise((then) => { window.__read = then; });
+        } else await moment();
+        return answer;
+    }"""
+    run_js(new_editor.web, f"{{ const get = window.fetch; window.fetch = {late}; }}")
+    type_into_field(new_editor, "front again", 1)
+    try:
+        wait_for_js_condition(new_editor.web, "!!window.__read", bool, timeout=5.0)
+    except TimeoutError:
+        pytest.skip("this Anki does not read the note again after typing (26.12)")
+    page = into_the_tags(new_editor)
+    QTest.keyClicks(page, "abc")
+    a_moment()
+    click_on(new_editor, "document.querySelector('[data-sae-command=slower]')")
+    wait_for_condition(lambda: "__aqe_" in stored(anki_mw, note)[0], timeout=15.0, message="the edit does not come")
+    all_is_written(new_editor)
+    a_moment(1.0)
+    assert sorted(anki_mw.col.get_note(note.id).tags) == ["abc", "verb"]
+    assert stored(anki_mw, note)[1] == "front again"
+
+
 @pytest.mark.parametrize("ours", [False, True])
 @pytest.mark.parametrize(
     ("keys", "tags"),

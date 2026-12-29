@@ -89,6 +89,7 @@ export class NotePage {
   private writes = 0;
   private unsaved = false; // the user has typed since Anki's page last stored something for us
   private touched = false; // the user has typed into this note
+  private tags = false; // the last thing typed was a tag: Anki stores it at once, but the page's note may lack it
   private typedAt = -Infinity;
   private held: (() => unknown)[] | null = null; // what the keys pressed while the page exchanges the note will do
   private typedNow = false; // among them is one that changes the text
@@ -148,6 +149,7 @@ export class NotePage {
       if (!typed) return this.look(answers);
       await this.tagged();
       await this.holding(async () => {
+        await this.retagged();
         await this.save();
         this.look(answers);
         await this.settle(this.load);
@@ -155,8 +157,9 @@ export class NotePage {
     });
   }
 
-  typed(): void {
+  typed(event?: Event): void {
     this.unsaved = this.touched = true;
+    this.tags = !!event && !!tagInput(event.composedPath()[0] as Element);
     this.typedAt = performance.now();
   }
 
@@ -435,6 +438,7 @@ export class NotePage {
    * ``texts``, what Python had there before and after, for a field that the user has typed into since. */
   write(writes: number, load: number, names: string[], changes: Record<number, string>, texts: Record<number, [string, string]> = {}): void {
     this.next(() => this.calm().then(() => this.holding(async () => {
+      await this.retagged();
       for (let left = TRIES; this.unsaved && left > 0; left -= 1) await this.save(); // setFields takes all fields
       this.look();
       this.writes = writes;
@@ -475,6 +479,19 @@ export class NotePage {
   private async settle(load: number): Promise<void> {
     if (this.shown?.id === NEW) return sleep(SETTLE_MS);
     if (this.unsaved) await this.save(); // what the user typed meanwhile
+    await this.reread(load);
+  }
+
+  /** A tag that was ended while Anki's page read the note is stored, but not in what the page then has, and our save
+   * would put that over it. So the page reads the note once more. What was typed in a field before is not lost: Anki
+   * stored it when the focus went to the tag. */
+  private async retagged(): Promise<void> {
+    if (!this.tags || this.shown?.id === NEW) return;
+    this.tags = this.unsaved = false;
+    await this.reread(this.load);
+  }
+
+  private async reread(load: number): Promise<void> {
     // Anki begins one after ours when it hears late of what was stored: once more, or it would take away what is typed next.
     for (let left = TRIES; left > 0 && load === this.load; left -= 1) {
       const { readings } = this;
@@ -542,7 +559,7 @@ export function start(page: AnkiPage & { __snappyN?: NotePage; bridgeCommand?: T
   const tell = page.bridgeCommand;
   if (tell) page.bridgeCommand = (message, ...more) => (notes.silences(message) ? undefined : tell(message, ...more));
   notes.look();
-  document.addEventListener("input", () => notes.typed(), true);
+  document.addEventListener("input", (event) => notes.typed(event), true);
   document.addEventListener("beforeinput", (event) => notes.input(event), true);
   for (const type of ["compositionstart", "compositionend"]) document.addEventListener(type, (event) => notes.composes(event), true);
   for (const type of ["keydown", "pointerdown", "pointerup", "click"]) document.addEventListener(type, (event) => notes.other(event), true);
