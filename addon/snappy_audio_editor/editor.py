@@ -324,7 +324,8 @@ def open_note(editor: Any, note: Any, found: list[MountField], *, hear: bool = F
         data["hear"] = True
     mount = bootstrap_js(data, runtime.web_url("editor-core.js"), page_config)
     if (note := runtime.engine_note()) and found:
-        mount += "\n" + events_script([{"type": "engine", "text": note}])
+        # Not in the script: Anki runs that once a new page is ready, perhaps after the word that the engine is there.
+        send(editor, {"type": "engine", "text": note})
         _TOLD.add(editor)
     if cut_short and found:
         ord_ = found[0]["ord"]

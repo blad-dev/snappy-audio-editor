@@ -104,6 +104,26 @@ def test_the_editor_waits_for_the_download_and_works_after_it(anki_mw, no_engine
         parent.close()
 
 
+def test_an_engine_that_is_there_while_the_editor_opens_unlocks_it(anki_mw, no_engine) -> None:
+    """Anki runs a new page's first script late: the "0%" in it came after "the engine is there", and stayed."""
+    runtime = import_runtime_addon_module(".runtime")
+    note = basic_audio_note(anki_mw, real_clip(anki_mw, name="opens.ogg").name)
+    runtime._start_engine()
+    QTest.qWait(50)  # its first word is on its way to the main thread
+    assert runtime.engine_note() == "Downloading audio engine… 0%"
+    editor, parent = open_editor(anki_mw, note)
+    try:
+        runtime._engine_setup.note = ""  # before the page has run anything
+        runtime._on_engine_note("")
+        off = f"document.querySelector('{button_selector('faster')}')?.disabled"
+        wait_for_js_condition(editor.web, off, lambda found: found is not None)
+        QTest.qWait(300)
+        assert wait_for_js_condition(editor.web, f"[{off}, {status_js()}]", lambda _found: True) == [False, ""]
+    finally:
+        editor.set_note(None)
+        parent.close()
+
+
 def test_the_graph_comes_by_itself_once_the_engine_is_there(anki_mw, no_engine) -> None:
     runtime = import_runtime_addon_module(".runtime")
     configure(anki_mw, show_graph_by_default=True)

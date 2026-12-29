@@ -13,6 +13,7 @@ This is a beta: please [tell us](https://github.com/blad-dev/snappy-audio-editor
 **Repaired**
 
 - The button no longer stays on Pause after a sound has ended, and Repeat no longer stops by itself. This happened very rarely, on busy computers, when the browser inside Anki did not report the end.
+- The editor's buttons no longer stay locked at "Downloading audio engine… 0%" when the engine arrives in the very second you open the editor.
 
 **Known so far**
 
@@ -65,6 +66,7 @@ This is a beta: please [tell us](https://github.com/blad-dev/snappy-audio-editor
 - Edits you make in the Add window can't be undone once the note is added.
 - In the new editor that Anki 26 offers to try, Anki itself can lose a letter on a very slow computer when you type right after something was saved.
 - Very rarely, on a busy computer, the button stays on Pause after a sound has ended, or Repeat stops by itself. Nothing is lost: press Pause, then Play. This will be repaired in beta 3.
+- Right after the installation or an update: if you open the editor in the very second the audio engine arrives, the buttons can stay locked at "Downloading audio engine… 0%". Close the window and open it again. This will be repaired in beta 3.
 
 ## 1.0.0 beta 1 (December 2026)
 
