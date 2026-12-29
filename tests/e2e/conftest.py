@@ -28,6 +28,7 @@ ROOT = Path(__file__).resolve().parents[2]
 ORDER = ROOT / "e2e-artifacts" / "order.txt"
 RESULTS = ROOT / "e2e-artifacts" / "results.txt"
 FAILURES = ROOT / "e2e-artifacts" / "failures.txt"
+HISTORY = ROOT / "e2e-artifacts" / "history.txt"
 ADDON_DIR = ROOT / "addon" / "snappy_audio_editor"
 ADDON_NUMERIC_ID = "1000000003"
 EXE = ".exe" if sys.platform == "win32" else ""
@@ -62,6 +63,11 @@ def pytest_runtest_makereport(item, call):
     if report.failed or call.when == "call":
         with RESULTS.open("a", encoding="utf-8") as results:  # read by scripts/repeat_tests.py
             results.write(f"{report.outcome}\t{item.nodeid}\n")
+    item.took = getattr(item, "took", 0.0) + report.duration
+    item.failed_once = getattr(item, "failed_once", False) or report.failed
+    if call.when == "teardown" and "GITHUB_ACTIONS" in os.environ:  # read by scripts/test_history.py
+        with HISTORY.open("a", encoding="utf-8") as history:
+            history.write(f"{'failed' if item.failed_once else 'passed'}\t{item.took:.2f}\t{item.nodeid}\n")
     if report.failed:  # pytest tells why at its end, which a run that stands still never reaches
         with FAILURES.open("a", encoding="utf-8") as failures:
             failures.write(f"== {item.nodeid} ({report.when})\n{report.longreprtext}\n")
