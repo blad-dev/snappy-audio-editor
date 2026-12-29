@@ -6,12 +6,14 @@ import { t } from "../shared/t";
 import { BUTTONS } from "./buttons";
 import { icon } from "./icons";
 import { playbackWindow, type Range } from "./region";
-import { JUST_STARTED_MS, type FieldControls, type Mark, type Menus, type PlayState } from "./shared";
+import { END_UNTOLD_MS, JUST_STARTED_MS, type FieldControls, type Mark, type Menus, type PlayState } from "./shared";
 
 const TEXT = { play: BUTTONS.play[0], pause: t`Pause`, noAudio: t`No [sound:...] reference found in the current field.` };
 // The clips Qt WebEngine plays wrong even as a whole: after a seek, and some at their first or last few ms. They play from
 // a WAV copy whenever there can be one; the others only from a cursor or to a selection's end (seekable.ts).
 export const NO_SEEK = /\.(ogg|oga|opus)$/i;
+
+const LOADED = 1; // HTMLMediaElement.HAVE_METADATA, which is 30 letters in the page's script (P12)
 
 export abstract class Playback {
   abstract note: string;
@@ -214,14 +216,14 @@ export abstract class Playback {
     }
     const copy = this.copyOf(field);
     if (copy !== null && audio.getAttribute("src") !== copy) this.setSource(field, audio, copy);
-    const seeks = audio.readyState >= HTMLMediaElement.HAVE_METADATA && Math.abs(audio.currentTime * 1000 - ms) > 1;
+    const seeks = audio.readyState >= LOADED && Math.abs(audio.currentTime * 1000 - ms) > 1;
     if (copy !== audio.getAttribute("src") && (field.exhausted || (seeks && NO_SEEK.test(field.filename ?? "")))) audio.load?.();
     field.exhausted = false;
-    if (audio.readyState < HTMLMediaElement.HAVE_METADATA && (afterEdit || ms > 0)) {
+    if (audio.readyState < LOADED && (afterEdit || ms > 0)) {
       this.playWhenLoaded(field, audio, ms);
       return;
     }
-    if (audio.readyState >= HTMLMediaElement.HAVE_METADATA && Math.abs(audio.currentTime * 1000 - ms) > 1) {
+    if (audio.readyState >= LOADED && Math.abs(audio.currentTime * 1000 - ms) > 1) {
       audio.currentTime = ms / 1000;
     }
     this.playAudio(field, audio);
@@ -286,9 +288,9 @@ export abstract class Playback {
   // The browser may pause by itself (another program takes the sound, a media key): the button says so, and plays on.
   // Rarely Chromium does so a few hundredths of a second after our own start: then it is started again, once.
   protected onPaused(field: FieldControls, audio: HTMLAudioElement): void {
-    const ours = field.held || field.wait !== null || field.ready !== null || audio.ended;
-    if (field.audio !== audio || field.state !== "playing" || !audio.paused || ours) return;
-    if (performance.now() - field.asked < JUST_STARTED_MS) {
+    if (field.audio !== audio || field.state !== "playing" || !audio.paused || field.held || field.wait !== null || field.ready) return;
+    if (audio.ended) setTimeout(() => audio.ended && !field.ready && this.onEnded(field, audio), END_UNTOLD_MS);
+    else if (performance.now() - field.asked < JUST_STARTED_MS) {
       this.playAudio(field, audio);
       field.asked = -JUST_STARTED_MS;
     } else this.setPlayState(field, "paused");

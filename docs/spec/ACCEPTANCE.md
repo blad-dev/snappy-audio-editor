@@ -80,6 +80,7 @@ Each line gives the milestone and the feature IDs from [FEATURES.md](FEATURES.md
   - [x] `test_drag_to_70_percent_play_starts_html_audio_at_cursor`
   - [x] `test_play_from_zero_uses_original_file_without_segment`
   - [x] `test_play_without_graph_shown_uses_html_pause_button_until_playback_ends`
+  - [x] `test_a_sound_whose_end_the_browser_does_not_tell_of_still_stops` (v2): the button goes back to Play although Chromium leaves out "ended"
   - [x] `test_play_after_field_changes_to_missing_media_shows_error`
   - [x] `test_drag_to_70_percent_plays_html_audio_70_to_100_without_backend_seek`
   - [x] `test_pause_drag_then_play_restarts_from_dragged_cursor`

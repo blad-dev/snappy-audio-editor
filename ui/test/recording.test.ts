@@ -895,6 +895,19 @@ describe("a pause that nobody asked for", () => {
     expect(graph().take?.playback).toBe("paused");
   });
 
+  it("at the end of the take ends it, also when the browser never says so", () => {
+    vi.useFakeTimers({ toFake: ["setTimeout", "clearTimeout"] });
+    try {
+      pass(1000);
+      Object.defineProperty(audios[audios.length - 1], "ended", { configurable: true, value: true });
+      pausedByTheBrowser();
+      vi.advanceTimersByTime(200);
+      expect(graph().take?.playback).toBe("stopped");
+    } finally {
+      vi.useRealTimers();
+    }
+  });
+
   it("later, as by a media key, shows in the button, which plays on", () => {
     pass(1000);
     pausedByTheBrowser();

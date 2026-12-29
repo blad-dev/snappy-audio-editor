@@ -21,7 +21,7 @@ from tests.e2e.cursor_helpers import (
 )
 from tests.e2e.editor_helpers import basic_audio_note, button_selector, open_editor, sound_filename, status_js
 from tests.e2e.graph_helpers import click_graph_and_wait
-from tests.e2e.helpers import generate_tone, wait_for_condition, wait_for_js_condition
+from tests.e2e.helpers import generate_tone, run_js, wait_for_condition, wait_for_js_condition
 from tests.e2e.playback_helpers import configure, stop_audio, trusted_click, wait_for_playback
 
 
@@ -48,6 +48,26 @@ def test_play_without_graph_shown_uses_html_pause_button_until_playback_ends(ank
         assert playing["label"] == "Pause"
         assert playing["src"] == source.name
         assert ended["label"] == "Play"
+    finally:
+        stop_audio(editor)
+        editor.set_note(None)
+        parent.close()
+
+
+def test_a_sound_whose_end_the_browser_does_not_tell_of_still_stops(anki_mw) -> None:
+    """On a busy Mac Chromium now and then leaves "ended" out: the button stayed on Pause (2026-12-29)."""
+    source = Path(anki_mw.col.media.dir()) / "editor_untold_end.wav"
+    generate_tone(source, 0.4)
+    configure(anki_mw, repeat_playback_by_default=False)
+    editor, parent = open_editor(anki_mw, basic_audio_note(anki_mw, source.name))
+    try:
+        run_js(editor.web, "document.addEventListener('ended', (event) => event.stopImmediatePropagation(), true)")
+        trusted_click(editor, button_selector("play"))
+        wait_for_playback(editor, lambda state: state["state"] == "playing")
+        wait_for_playback(editor, lambda state: state["state"] == "stopped" and state["label"] == "Play")
+        trusted_click(editor, button_selector("play"))  # and it plays again
+        wait_for_playback(editor, lambda state: state["state"] == "playing")
+        wait_for_playback(editor, lambda state: state["state"] == "stopped")
     finally:
         stop_audio(editor)
         editor.set_note(None)

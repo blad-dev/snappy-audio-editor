@@ -10,11 +10,14 @@ This is a beta: please [tell us](https://github.com/blad-dev/snappy-audio-editor
 
 - Edits you make in the Add window can be undone after the note is added, too: open the note in the browser and click Undo. Before, the history ended with Add.
 
+**Repaired**
+
+- The button no longer stays on Pause after a sound has ended, and Repeat no longer stops by itself. This happened very rarely, on busy computers, when the browser inside Anki did not report the end.
+
 **Known so far**
 
 - De-reverb and Denoise → Dialogue of Anki Audio Quick Editor 2.0 are not in it yet.
 - In the new editor that Anki 26 offers to try, Anki itself can lose a letter on a very slow computer when you type right after something was saved.
-- Very rarely, the button stays on Pause after an edit (seen once in our tests, on a Mac with an Apple chip). Your edited sound is saved: press Pause, then Play.
 
 ## 1.0.0 beta 2 (December 2026)
 
@@ -61,7 +64,7 @@ This is a beta: please [tell us](https://github.com/blad-dev/snappy-audio-editor
 - De-reverb and Denoise → Dialogue of Anki Audio Quick Editor 2.0 are not in it yet.
 - Edits you make in the Add window can't be undone once the note is added.
 - In the new editor that Anki 26 offers to try, Anki itself can lose a letter on a very slow computer when you type right after something was saved.
-- Very rarely, the button stays on Pause after an edit (seen once in our tests, on a Mac with an Apple chip). Your edited sound is saved: press Pause, then Play.
+- Very rarely, on a busy computer, the button stays on Pause after a sound has ended, or Repeat stops by itself. Nothing is lost: press Pause, then Play. This will be repaired in beta 3.
 
 ## 1.0.0 beta 1 (December 2026)
 

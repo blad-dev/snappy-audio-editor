@@ -10,7 +10,7 @@ import { TRASH } from "./help-style";
 import { icon, svgIcon } from "./icons";
 import { button, h } from "./popover";
 import { seekableCopy } from "./seekable";
-import { JUST_STARTED_MS, type FieldControls, type MenuHost, type PlayState, type Sound, type TakeCommand, type TakeState, mediaUrl } from "./shared";
+import { END_UNTOLD_MS, JUST_STARTED_MS, type FieldControls, type MenuHost, type PlayState, type Sound, type TakeCommand, type TakeState, mediaUrl } from "./shared";
 import { t } from "../shared/t";
 
 const TEXT = {
@@ -455,7 +455,13 @@ export class Voices {
 
   // The browser may pause by itself, as in the clip's playback (playback.ts).
   private onPaused(field: FieldControls, voice: Voice, audio: HTMLAudioElement): void {
-    if (voice.playback !== "playing" || !audio.paused || audio.ended) return;
+    if (voice.playback !== "playing" || !audio.paused) return;
+    if (audio.ended) {
+      setTimeout(() => {
+        if (audio.ended && voice.playback === "playing" && this.voices.get(field) === voice) this.stopTake(field);
+      }, END_UNTOLD_MS);
+      return;
+    }
     if (performance.now() - voice.asked < JUST_STARTED_MS) {
       voice.asked = -JUST_STARTED_MS;
       void audio.play()?.catch(() => this.onPaused(field, voice, audio));

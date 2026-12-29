@@ -342,6 +342,8 @@ export const levelLabel = (mode: SizeReductionMode): string => LEVEL_LABELS[mode
 
 // Chromium may pause a sound by itself this soon after our start: then it is started again, once.
 export const JUST_STARTED_MS = 300;
+// At its end a sound pauses, and then says "ended". Chromium on a busy Mac now and then leaves that out.
+export const END_UNTOLD_MS = 100;
 
 export function mediaUrl(filename: string): string {
   return encodeURIComponent(filename).replace(/%2F/g, "/");

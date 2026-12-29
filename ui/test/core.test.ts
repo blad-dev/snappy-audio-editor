@@ -1152,6 +1152,42 @@ describe("Playback (F-PLY-01..03, F-TB-06)", () => {
       expect(api().playback(0)).toMatchObject({ state: "playing", label: "Pause" });
     });
 
+    // Chromium on a busy Mac (2026-12-29): the sound is over and paused, and its own "ended" never comes.
+    const endedUntold = () => {
+      audio(0).pause();
+      Object.defineProperty(audio(0), "ended", { configurable: true, value: true });
+      audio(0).dispatchEvent(new Event("pause"));
+    };
+
+    it("an end that the browser does not tell of starts the next pass, too", () => {
+      const before = calls.length;
+      endedUntold();
+      vi.advanceTimersByTime(200);
+      Object.defineProperty(audio(0), "ended", { configurable: true, value: false });
+      expect(api().playback(0).state).toBe("playing");
+      vi.advanceTimersByTime(1500);
+      expect(calls.slice(before)).toEqual(["load a.mp3", "play a.mp3 at 0"]);
+      vi.advanceTimersByTime(5000);
+      expect(calls).toHaveLength(before + 2);
+    });
+
+    it("an end that the browser does not tell of ends the playback without Repeat", () => {
+      field.repeat = false;
+      endedUntold();
+      vi.advanceTimersByTime(200);
+      expect(api().playback(0)).toMatchObject({ state: "stopped", label: "Play" });
+    });
+
+    it("an end that is told a moment after the pause counts once", () => {
+      const before = calls.length;
+      endedUntold();
+      ended();
+      vi.advanceTimersByTime(200);
+      Object.defineProperty(audio(0), "ended", { configurable: true, value: false });
+      vi.advanceTimersByTime(5000);
+      expect(calls.slice(before)).toEqual(["load a.mp3", "play a.mp3 at 0"]);
+    });
+
     it("a pause that the browser makes right after our start is played over, once", () => {
       const pauseNow = () => {
         audio(0).pause();
