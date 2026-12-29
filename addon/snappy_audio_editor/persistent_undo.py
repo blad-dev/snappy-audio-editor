@@ -13,6 +13,7 @@ import logging
 import queue
 import threading
 import time
+from collections import deque
 from collections.abc import Callable, Iterable
 from pathlib import Path
 from typing import Any
@@ -25,6 +26,7 @@ DB_FILENAME = "persistent_undo.sqlite3"
 SCHEMA_VERSION = 1
 STANDARD_RENDER = "standard-render"
 MAX_RECENT = 100
+MAX_NOT_ADDED = 500  # edits of notes that are not in the collection yet
 
 log = logging.getLogger(__name__)
 
@@ -441,9 +443,14 @@ class PersistentUndo:
         self._post = post
         self._queue: queue.SimpleQueue[Callable[[], None] | None] = queue.SimpleQueue()
         self._thread: threading.Thread | None = None
+        self._not_added: deque[dict[str, Any]] = deque(maxlen=MAX_NOT_ADDED)  # rows without a note, oldest first
 
     def record(self, edit: Edit) -> None:
         self._submit(lambda: self._record(edit))
+
+    def added(self, media_dir: Path, note_id: int, fields: list[str]) -> None:
+        """Anki has added a note: the edits that led to its sounds are its history now (SPEC C70)."""
+        self._submit(lambda: self._added(media_dir, note_id, fields))
 
     def chain(self, target: Target, limit: int, done: Callable[[list[Row] | None], None]) -> None:
         """The undoable rows from ``target``'s field, newest first, or None without SQLite; ``done`` gets them."""
@@ -528,8 +535,6 @@ class PersistentUndo:
             work()
 
     def _record(self, edit: Edit) -> None:
-        if edit.note_id <= 0:
-            return  # a note that is not in the collection yet has no history to come back to
         old_path = _media_path(edit.media_dir, edit.old_filename)
         new_path = _media_path(edit.media_dir, edit.new_filename)
         if old_path is None or new_path is None:
@@ -544,26 +549,42 @@ class PersistentUndo:
         except FileNotFoundError as gone:
             log.info("an edit has no persistent undo: %s", gone)  # deleted since; there is nothing to go back to
             return
-        self._journal.append(
-            {
-                "collection_id": collection_id(edit.media_dir),
-                "note_id": edit.note_id,
-                "field_index": edit.ord,
-                "operation_type": STANDARD_RENDER,
-                "old_field_html": edit.old_html,
-                "new_field_html": edit.new_html,
-                "old_filename": edit.old_filename,
-                "new_filename": edit.new_filename,
-                "old_state_json": state_to_json(edit.old_base, edit.old_state),
-                "new_state_json": state_to_json(edit.new_base, edit.new_state),
-                "old_media_sha256": old_sha,
-                "old_media_size": old_size,
-                "new_media_sha256": new_sha,
-                "new_media_size": new_size,
-                "status_summary": edit.summary,
-                "created_at_ms": int(time.time() * 1000),
-            }
-        )
+        row = {
+            "collection_id": collection_id(edit.media_dir),
+            "note_id": edit.note_id,
+            "field_index": edit.ord,
+            "operation_type": STANDARD_RENDER,
+            "old_field_html": edit.old_html,
+            "new_field_html": edit.new_html,
+            "old_filename": edit.old_filename,
+            "new_filename": edit.new_filename,
+            "old_state_json": state_to_json(edit.old_base, edit.old_state),
+            "new_state_json": state_to_json(edit.new_base, edit.new_state),
+            "old_media_sha256": old_sha,
+            "old_media_size": old_size,
+            "new_media_sha256": new_sha,
+            "new_media_size": new_size,
+            "status_summary": edit.summary,
+            "created_at_ms": int(time.time() * 1000),
+        }
+        if edit.note_id > 0:
+            self._journal.append(row)
+        else:
+            self._not_added.append(row)  # it may be added yet
+
+    def _added(self, media_dir: Path, note_id: int, fields: list[str]) -> None:
+        if note_id <= 0 or not self._not_added:
+            return
+        collection = collection_id(media_dir)
+        for ord_, html in enumerate(fields):
+            names = {safe_media_basename(ref.filename) for ref in supported_sound_references(html)}
+            made: list[dict[str, Any]] = []
+            for row in reversed(self._not_added):
+                if row["collection_id"] == collection and row["new_filename"] in names:
+                    names.add(row["old_filename"])
+                    made.append(row)
+            for row in reversed(made):
+                self._journal.append({**row, "note_id": note_id, "field_index": ord_})
 
     def _settle(self, target: Target) -> None:
         try:

@@ -10,6 +10,7 @@ import sqlite3
 import sys
 import threading
 import time
+from collections import deque
 from collections.abc import Callable
 from contextlib import closing
 from pathlib import Path
@@ -670,6 +671,46 @@ def test_an_edit_that_could_not_be_undone_is_not_recorded(service: Service, medi
     with closing(sqlite3.connect(tmp_path / "addon" / "user_files" / "persistent_undo.sqlite3")) as connection:
         assert connection.execute("select count(*) from persistent_undo_operations").fetchone() == (0,)
     assert caplog.messages == []
+
+
+def test_the_edits_of_a_new_note_can_be_undone_once_it_is_added(service: Service, media: Path) -> None:
+    for name in ("x.mp3", "a.mp3", "b.mp3", "y.mp3", "c.mp3"):
+        _file(media, name)
+    for old, new in (("x.mp3", "a.mp3"), ("y.mp3", "c.mp3"), ("a.mp3", "b.mp3")):
+        service.undo.record(_edit(media, old, new, note_id=0))
+    service.undo.added(media, 9, ["no sound", _html("b.mp3")])
+    assert service.chain(Target(media, 9, 1, _html("b.mp3"))) == ["b.mp3", "a.mp3"]
+    assert service.chain(Target(media, 9, 0, _html("b.mp3"))) == []
+    # The sound stays in the window for the next note, too, which has the same history then.
+    service.undo.added(media, 10, [_html("b.mp3")])
+    assert service.chain(Target(media, 10, 0, _html("b.mp3"))) == ["b.mp3", "a.mp3"]
+
+
+def test_a_new_note_gets_only_the_edits_that_led_to_its_sound(service: Service, media: Path, tmp_path: Path) -> None:
+    """Not one that was undone before Add, nor another note's edit of the same file."""
+    for name in ("x.mp3", "a.mp3", "b.mp3", "other.mp3"):
+        _file(media, name)
+    for old, new in (("x.mp3", "other.mp3"), ("x.mp3", "a.mp3"), ("a.mp3", "b.mp3")):
+        service.undo.record(_edit(media, old, new, note_id=0))
+    service.undo.added(media, 9, [_html("a.mp3")])
+    service.undo.added(media, 10, [_html("x.mp3")])
+    service.undo.added(media, 0, [_html("other.mp3")])  # Anki did not add it
+    service.run()
+    with closing(sqlite3.connect(tmp_path / "addon" / "user_files" / "persistent_undo.sqlite3")) as connection:
+        rows = connection.execute(
+            "select note_id, field_index, new_filename from persistent_undo_operations"
+        ).fetchall()
+    assert rows == [(9, 0, "a.mp3")]
+
+
+def test_only_the_last_edits_of_new_notes_are_remembered(service: Service, media: Path, monkeypatch) -> None:
+    monkeypatch.setattr(service.undo, "_not_added", deque(maxlen=1))
+    for name in ("x.mp3", "a.mp3", "b.mp3"):
+        _file(media, name)
+    for old, new in (("x.mp3", "a.mp3"), ("a.mp3", "b.mp3")):
+        service.undo.record(_edit(media, old, new, note_id=0))
+    service.undo.added(media, 9, [_html("b.mp3")])
+    assert service.chain(Target(media, 9, 0, _html("b.mp3"))) == ["b.mp3"]
 
 
 def test_a_long_file_is_compared_whole(media: Path) -> None:

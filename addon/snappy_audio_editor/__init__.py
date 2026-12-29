@@ -161,8 +161,9 @@ def _on_card_layout(window: Any) -> None:
 
 
 def _on_note_added(note: Any) -> None:
-    from . import trigger_hooks
+    from . import runtime, trigger_hooks
 
+    runtime.on_note_added(note)
     trigger_hooks.on_note_added(note)
 
 

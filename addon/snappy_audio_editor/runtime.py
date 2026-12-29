@@ -302,6 +302,12 @@ def persistent_undo() -> PersistentUndo:
     return _persistent_undo
 
 
+def on_note_added(note: Any) -> None:
+    """Its edits in the Add window can be undone from now on, too (SPEC C70)."""
+    if _persistent_undo is not None and mw is not None and mw.col is not None:  # else nothing was edited yet
+        _persistent_undo.added(Path(mw.col.media.dir()), note.id, list(note.fields))
+
+
 def artifact_root() -> Path:
     """Where Shorten Pauses keeps its runs (F-OPS-11)."""
     from .pause_artifacts import FOLDER

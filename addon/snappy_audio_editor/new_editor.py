@@ -197,6 +197,7 @@ def _on_added(note_id: int) -> None:
         note = mw.col.get_note(NoteId(note_id))
     except NotFoundError:
         return
+    runtime.on_note_added(note)
     trigger_hooks.on_note_added(note)
 
 
