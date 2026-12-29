@@ -53,6 +53,7 @@ This is a beta: please [tell us](https://github.com/blad-dev/snappy-audio-editor
 - In Anki's new editor, a number typed in one of our menus while the note is being saved no longer lands in the note itself, even in the middle of a sound's name.
 - The buttons no longer stay locked at "Still processing" when one field's graph fails while an edit starts and you press a button of another field.
 - The graph no longer reports "The input has no audio stream" for a sound that is fine, when a newer graph had just taken its place.
+- When another program or window changes a field just as you leave it, an edit you make right afterwards no longer brings the old text back.
 
 **Known so far**
 

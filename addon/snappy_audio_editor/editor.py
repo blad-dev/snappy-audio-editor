@@ -171,13 +171,23 @@ def close(editor: Any) -> None:
 
 def on_will_load_note(js: str, note: Any, editor: Any) -> str:
     found = audio_fields(list(note.fields))
-    if _goes_on(editor, note, found):
-        return f"{js}\n{AGAIN_JS}"
     previous = SESSIONS.get(editor)
     opened = previous is None or not _same_note(previous.note, note)
+    if _goes_on(editor, note, found):
+        _changed_elsewhere(editor)
+        return f"{js}\n{AGAIN_JS}"
     hear = opened and bool(found) and _plays_by_itself(editor, getattr(note, "id", 0))
     _token, mount = open_note(editor, note, found, hear=hear)
+    if not opened:
+        _changed_elsewhere(editor)
     return f"{js}\n{mount}"
+
+
+def _changed_elsewhere(editor: Any) -> None:
+    """The shown note was loaded again. A field that the user just left may still tell Anki its old text, which Anki's
+    page puts right 0.6 s later: an edit lets the page save first, as after typing, or the old text would stay."""
+    if (session := SESSIONS.get(editor)) is not None:
+        session.typed_at = time.monotonic()
 
 
 def _plays_by_itself(editor: Any, note_id: int) -> bool:

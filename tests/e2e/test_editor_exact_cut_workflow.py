@@ -71,7 +71,14 @@ def stopped(editor):
 
 
 def hear(editor, selector: str) -> list[float]:
-    return recorded(editor, lambda: trusted_click(editor, selector), stopped(editor), 4000)
+    begun = "document.addEventListener('play', () => { window.__begun = true; }, { capture: true, once: true })"
+
+    def play() -> None:
+        run_js(editor.web, f"window.__begun = false; {begun}")
+        trusted_click(editor, selector)
+        wait_for_js_condition(editor.web, "window.__begun")  # a busy computer has not even begun: stopped as well
+
+    return recorded(editor, play, stopped(editor), 4000)
 
 
 def cut(editor, command: str, before: str) -> str:

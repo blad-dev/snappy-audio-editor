@@ -368,6 +368,16 @@ describe("the last windows of a sound before silence", () => {
     expect(kinds(heard(...end), 40)).toEqual(["content", "transition", "transition", "silence"]);
   });
 
+  it("are a transition too when the capture ends within them", () => {
+    const ended = (confidence: number) => {
+      const trace = heard(...sound, 780, 790);
+      trace.slice(-2).forEach((sample) => (sample.confidence = confidence));
+      return kinds(trace, 40);
+    };
+    expect(ended(0.32)).toEqual(["content", "transition"]); // GitHub's Windows, 2026-12-29
+    expect(ended(0.95)).toEqual(["content", "content"]); // heard clearly: a jump
+  });
+
   it("stay content when they last longer", () => {
     expect(kinds(heard(...sound, 4_770, 270, 280, 290, 300, null), 40)).toContain("content");
     expect(kinds(heard(...sound, 4_770, 270, 280, 290, 300, null), 40).slice(1)).toContain("content");
