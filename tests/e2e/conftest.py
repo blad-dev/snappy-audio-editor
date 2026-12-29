@@ -75,11 +75,16 @@ def pytest_runtest_makereport(item, call):
 
 def pytest_addoption(parser) -> None:
     parser.addoption("--times", type=int, default=1, help="run each chosen test so many times")
+    parser.addoption("--data-safety", action="store_true", help="only the scenarios of data-safety.txt")
     parser.addoption("--part", default="", help="only this part of the chosen tests, as 1/3 (scripts/split_tests.py)")
 
 
 @pytest.hookimpl(tryfirst=True)
 def pytest_collection_modifyitems(config, items) -> None:
+    if config.getoption("data_safety"):
+        names = set(importlib.import_module("experimental").guards())
+        config.hook.pytest_deselected(items=[item for item in items if item.path.name not in names])
+        items[:] = [item for item in items if item.path.name in names]
     if part := config.getoption("part"):
         split = importlib.import_module("split_tests")
         times = json.loads(split.TIMES.read_text(encoding="utf-8"))

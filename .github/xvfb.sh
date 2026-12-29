@@ -1,8 +1,8 @@
 #!/bin/bash
 # What Qt and Chromium need on GitHub's Ubuntu, and a display. The packages stay in .debs, which actions/tools caches.
 set -e
-if ls .debs/*.deb >/dev/null 2>&1 && sudo dpkg -i .debs/*.deb >/dev/null 2>"${RUNNER_TEMP:-/tmp}/dpkg.log"; then exit; fi
-cat "${RUNNER_TEMP:-/tmp}/dpkg.log" 2>/dev/null || true # they don't fit this machine: the usual way
+# apt, not dpkg: it finds the order in which they fit. If they don't, the usual way.
+if ls .debs/*.deb >/dev/null 2>&1 && sudo apt-get install -yq --no-install-recommends ./.debs/*.deb; then exit; fi
 mkdir -p .debs/partial && sudo apt-get update -q
 sudo apt-get install -yq --no-install-recommends -o Dir::Cache::archives="$PWD/.debs" xvfb xauth libegl1 libgl1 libopengl0 \
   libxkbcommon-x11-0 libxcb-cursor0 libxcb-icccm4 libxcb-image0 libxcb-keysyms1 libxcb-randr0 \

@@ -28,6 +28,7 @@ NOT_SHIPPED = ("__pycache__", "user_files", "aqe_artifacts", "meta.json", "edito
 WAITS = (5, 15, 30, 60)  # seconds before a download is tried again
 NEEDED = (
     "__init__.py",
+    "runtime.py",
     "manifest.json",
     "config.json",
     "engine.lock.json",
@@ -213,21 +214,37 @@ def _crates() -> Iterator[tuple[str, bytes]]:
 # --- the add-on ----------------------------------------------------------------------------------
 
 
-def lock(packs: list[Path]) -> str:
-    """engine.lock.json for ``packs``, as they will stand on the release page."""
+def lock(packs: list[Path], experimental: str = "") -> str:
+    """engine.lock.json for ``packs``, as they will stand on the release page: their own, or that of the experimental
+    release (1.0.0b3.dev1) they belong to."""
     version = constant("ENGINE_VERSION")
     prefix = f"snappy-engine-{version}-"
+    page = f"experimental-{experimental}" if experimental else f"engine-v{version}"
     entries = {}
     for path in sorted(packs):
         if not path.name.startswith(prefix):
             raise ReleaseError(f"{path.name} is not of engine {version}")
         data = path.read_bytes()
         entries[path.stem.removeprefix(prefix)] = {
-            "url": f"{REPOSITORY}/releases/download/engine-v{version}/{path.name}",
+            "url": f"{REPOSITORY}/releases/download/{page}/{path.name}",
             "size": len(data),
             "sha256": hashlib.sha256(data).hexdigest(),
         }
-    return json.dumps({"version": version, "packs": entries}, indent=2) + "\n"
+    return json.dumps({"version": engine_of(experimental) or version, "packs": entries}, indent=2) + "\n"
+
+
+def engine_of(experimental: str) -> str:
+    """The version of an engine that only an experimental release has. A later one, or the beta, may have another engine
+    with the same number, and the add-on would keep the one it has."""
+    return f"{constant('ENGINE_VERSION')}.dev{experimental.rpartition('.dev')[2]}" if experimental else ""
+
+
+def _stamped(source: bytes, name: str, value: str) -> bytes:
+    """runtime.py with another version in it."""
+    old, new = f'\n{name} = "{constant(name)}"'.encode(), f'\n{name} = "{value}"'.encode()
+    if (b"\n" + source).count(old) != 1:
+        raise ReleaseError(f"runtime.py does not say {name} once")
+    return (b"\n" + source).replace(old, new)[1:]
 
 
 def addon_files() -> dict[str, Path]:
@@ -236,13 +253,14 @@ def addon_files() -> dict[str, Path]:
     return {name.as_posix(): path for name, path in found.items() if not set(name.parts) & set(NOT_SHIPPED)}
 
 
-def pack_addon(engine_lock: Path, out: Path, tag: str = "") -> Path:
-    """The `.ankiaddon`. ``tag``: what is released, checked against the version the code has."""
-    version = constant("VERSION")
+def pack_addon(engine_lock: Path, out: Path, tag: str = "", experimental: str = "") -> Path:
+    """The `.ankiaddon`. ``tag``: what is released, checked against the version the code has. ``experimental``: the
+    version it gets instead, and with it its engine, unless that is released already."""
+    version = experimental or constant("VERSION")
     if tag and tag != f"v{version}":
         raise ReleaseError(f"the tag is {tag}, but runtime.py says {version}")
     locked = json.loads(engine_lock.read_text(encoding="utf-8"))
-    if locked["version"] != constant("ENGINE_VERSION") or not locked["packs"]:
+    if locked["version"] not in (constant("ENGINE_VERSION"), engine_of(experimental)) or not locked["packs"]:
         raise ReleaseError(f"{engine_lock} names no packs of engine {constant('ENGINE_VERSION')}")
     if tag and (without := [name for name in TARGETS if name not in locked["packs"]]):
         raise ReleaseError(f"no engine for {', '.join(without)}")
@@ -253,6 +271,9 @@ def pack_addon(engine_lock: Path, out: Path, tag: str = "") -> Path:
     files["release_info.json"] = json.dumps(
         {"commit_hash": commit, "commit_message": message.strip()}, indent=2, ensure_ascii=False
     ).encode()
+    if experimental:
+        files["runtime.py"] = _stamped(files["runtime.py"], "VERSION", version)
+        files["runtime.py"] = _stamped(files["runtime.py"], "ENGINE_VERSION", locked["version"])
     if missing := [name for name in NEEDED if name not in files]:
         raise ReleaseError(f"not there: {', '.join(missing)}; build the UI first")
     path = out / f"snappy-audio-editor-{version}.ankiaddon"

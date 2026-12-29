@@ -1,0 +1,216 @@
+name: experimental
+run-name: experimental release
+
+# For testers, before a beta (SPEC §8.2): started by hand on main, published on GitHub after quick tests. Quick means the
+# checks, the unit tests, the installation, and always every scenario that guards notes, cards and sound files
+# (tests/e2e/data-safety.txt), on Linux and Windows. Then the full set starts for the same commit: once it is green, a tag
+# v<version> on it makes the beta. The version and the change list: scripts/experimental.py. AnkiWeb never gets one.
+
+on:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency: # one after another, for their numbers
+  group: experimental
+
+env:
+  PYTHONUTF8: "1"
+
+jobs:
+  version:
+    runs-on: ubuntu-24.04
+    outputs:
+      version: ${{ steps.version.outputs.version }}
+      engine: ${{ steps.engine.outputs.engine }}
+      engine-released: ${{ steps.engine.outputs.released }}
+    steps:
+      - if: github.ref != 'refs/heads/main'
+        run: echo "::error::only from main"; exit 1
+      - uses: actions/checkout@v7
+        with:
+          fetch-depth: 0
+      - name: Its number, and is there a change list
+        id: version
+        run: |
+          version="$(python3 scripts/experimental.py version)"
+          echo "version=$version" | tee -a "$GITHUB_OUTPUT"
+      - name: The engine
+        id: engine
+        run: bash .github/version.sh
+        env:
+          GH_TOKEN: ${{ github.token }}
+
+  checks:
+    name: static checks and unit tests
+    needs: version
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@v7
+      - uses: ./.github/actions/tools
+      - run: cd engine && rustup toolchain install
+      - run: python scripts/dev.py check --no-rust-build
+      - run: python scripts/dev.py test --no-rust-build
+
+  engine-linux:
+    needs: version
+    uses: ./.github/workflows/engine-linux.yml
+
+  engine-windows:
+    needs: version
+    uses: ./.github/workflows/engine-windows.yml
+
+  data:
+    name: notes and files, ${{ matrix.system.os }}, part ${{ matrix.system.part }}
+    needs: [engine-linux, engine-windows]
+    runs-on: ${{ matrix.system.os }}
+    timeout-minutes: 60
+    strategy:
+      fail-fast: false
+      matrix:
+        system:
+          - { os: ubuntu-24.04, target: x86_64-linux, part: 1/2 }
+          - { os: ubuntu-24.04, target: x86_64-linux, part: 2/2 }
+          - { os: windows-latest, target: x86_64-win32, part: 1/3 }
+          - { os: windows-latest, target: x86_64-win32, part: 2/3 }
+          - { os: windows-latest, target: x86_64-win32, part: 3/3 }
+    steps:
+      - run: git config --global core.autocrlf false
+      - uses: actions/checkout@v7
+      - uses: ./.github/actions/tools
+      - uses: actions/download-artifact@v8
+        with:
+          name: engine-${{ matrix.system.target }}
+          path: engine
+      - uses: ./.github/actions/e2e
+        with:
+          target: ${{ matrix.system.target }}
+          anki: stable
+          part: ${{ matrix.system.part }}
+          what: data
+          unit-tests: "false" # `checks` has them
+
+  pack:
+    needs: [version, engine-linux, engine-windows]
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          fetch-depth: 0
+      - uses: actions/download-artifact@v8
+        if: needs.version.outputs.engine-released != 'true'
+        with:
+          pattern: engine-pack-*
+          merge-multiple: true
+          path: dist
+      # A Mac's engine only if there is one already: it was built from the same sources, and passed its own tests.
+      - name: The Macs' keys
+        id: macs
+        if: needs.version.outputs.engine-released != 'true'
+        run: |
+          for target in x86_64-darwin aarch64-darwin; do
+            GITHUB_OUTPUT=/dev/null bash .github/engine-key.sh $target .github/actions/engine-mac/action.yml \
+              | sed "s/^key=/$target=/" >> "$GITHUB_OUTPUT"
+          done
+      - uses: actions/cache/restore@v6
+        if: needs.version.outputs.engine-released != 'true'
+        with: # the same paths as in actions/engine-mac
+          path: |
+            dist/*.zip
+            engine/target/release/snappy-engine
+            engine/third_party/build/*/prefix/bin/ffmpeg
+            engine/third_party/build/*/prefix/bin/ffprobe
+          key: ${{ steps.macs.outputs.x86_64-darwin }}
+      - uses: actions/cache/restore@v6
+        if: needs.version.outputs.engine-released != 'true'
+        with:
+          path: |
+            dist/*.zip
+            engine/target/release/snappy-engine
+            engine/third_party/build/*/prefix/bin/ffmpeg
+            engine/third_party/build/*/prefix/bin/ffprobe
+          key: ${{ steps.macs.outputs.aarch64-darwin }}
+      - uses: ./.github/actions/tools
+      - name: Make the add-on
+        env:
+          VERSION: ${{ needs.version.outputs.version }}
+          ENGINE: ${{ needs.version.outputs.engine }}
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          if [ "${{ needs.version.outputs.engine-released }}" = true ]; then
+            gh release download "$ENGINE" --pattern engine.lock.json --dir released
+            python scripts/dev.py pack-addon --lock released/engine.lock.json --experimental "$VERSION"
+          else
+            python scripts/dev.py pack-addon --experimental "$VERSION"
+          fi
+          targets="$(python -c 'import json, sys; print(*json.load(open(sys.argv[1]))["packs"])' "$(ls released/engine.lock.json dist/engine.lock.json 2>/dev/null | head -n 1)")"
+          python scripts/experimental.py page $targets > dist/page.md && cat dist/page.md >> "$GITHUB_STEP_SUMMARY"
+          ls -l dist
+      - uses: actions/upload-artifact@v7
+        with:
+          name: experimental
+          path: dist
+
+  install:
+    name: installed in a new Anki, ${{ matrix.system.os }}
+    needs: [version, pack]
+    runs-on: ${{ matrix.system.os }}
+    timeout-minutes: 20
+    strategy:
+      fail-fast: false
+      matrix:
+        system: [{ os: ubuntu-24.04, target: x86_64-linux }, { os: windows-latest, target: x86_64-win32 }]
+    env:
+      QTWEBENGINE_CHROMIUM_FLAGS: --disable-audio-output # see actions/e2e
+    steps:
+      - uses: actions/checkout@v7
+      - uses: ./.github/actions/tools
+      - uses: actions/download-artifact@v8
+        with:
+          name: experimental
+          path: made
+      - shell: bash
+        run: |
+          engine=(); for pack in made/snappy-engine-*-${{ matrix.system.target }}.zip; do [ ! -f "$pack" ] || engine=(--engine "$pack"); done
+          bash .github/on_a_display.sh python scripts/fresh_install.py made/*.ankiaddon "${engine[@]}"
+
+  publish:
+    needs: [version, checks, data, pack, install]
+    runs-on: ubuntu-24.04
+    permissions:
+      contents: write
+      actions: write
+    env:
+      GH_TOKEN: ${{ github.token }}
+      TAG: experimental-${{ needs.version.outputs.version }}
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/download-artifact@v8
+        with:
+          name: experimental
+          path: dist
+      - name: Publish it
+        run: |
+          { cat dist/page.md; echo '```'; (cd dist && sha256sum *.ankiaddon); echo '```'; } > page.md
+          files=(dist/*.ankiaddon); for pack in dist/snappy-engine-*.zip; do [ ! -f "$pack" ] || files+=("$pack"); done
+          gh release create "$TAG" --target "$GITHUB_SHA" --prerelease --latest=false \
+            --title "Experimental ${TAG#experimental-}, only for testers" --notes-file page.md "${files[@]}"
+          echo "$GITHUB_SERVER_URL/$GITHUB_REPOSITORY/releases/tag/$TAG" >> "$GITHUB_STEP_SUMMARY"
+      - name: All the other tests, for the beta
+        run: gh workflow run pipeline.yml -R "$GITHUB_REPOSITORY" --ref main -f sha="$GITHUB_SHA" -f full=true
+
+  # As a tester gets it. It is out already: this only tells us.
+  download:
+    needs: [version, publish]
+    runs-on: ubuntu-24.04
+    timeout-minutes: 20
+    env:
+      GH_TOKEN: ${{ github.token }}
+      QTWEBENGINE_CHROMIUM_FLAGS: --disable-audio-output
+    steps:
+      - uses: actions/checkout@v7
+      - uses: ./.github/actions/tools
+      - run: |
+          gh release download "experimental-${{ needs.version.outputs.version }}" --pattern '*.ankiaddon' --dir made
+          bash .github/on_a_display.sh python scripts/fresh_install.py made/*.ankiaddon

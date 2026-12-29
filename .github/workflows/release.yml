@@ -30,6 +30,7 @@ jobs:
       - name: The version
         id: version
         run: |
+          python3 scripts/experimental.py changes # no release without the list of its changes
           bash .github/version.sh
           grep '^engine=' "$GITHUB_OUTPUT" | sed 's/^engine=/ENGINE=/' >> "$GITHUB_ENV"
       - name: The engines, tested
@@ -74,7 +75,7 @@ jobs:
         if: github.ref_type == 'tag'
         run: |
           { echo "Open the file with Anki to install it. It downloads the audio engine ($ENGINE) by itself."; echo
-            awk '/^## /{n++; next} n==1' CHANGELOG.md; echo; echo '```'
+            python3 scripts/experimental.py changes; echo; echo '```'
             (cd dist && sha256sum *.ankiaddon); echo '```'; } > addon.md
           kind=(); [[ "$GITHUB_REF_NAME" =~ (a|b|rc)[0-9]+$ ]] && kind=(--prerelease)
           gh release create "$GITHUB_REF_NAME" --verify-tag --title "Snappy Audio Editor ${GITHUB_REF_NAME#v}" \
