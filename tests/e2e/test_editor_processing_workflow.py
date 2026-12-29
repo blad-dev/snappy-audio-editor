@@ -164,7 +164,8 @@ def _start_status_observer(editor) -> None:
           const status = {STATUS};
           window.__saeObservedStatuses = [];
           const record = () => window.__saeObservedStatuses.push({{
-            text: status.textContent || '',
+            // Without the Stop that an edit gets after 0.8 s, as on a busy computer.
+            text: [...status.childNodes].map((node) => node.nodeName === 'BUTTON' ? '' : node.textContent).join(''),
             title: status.getAttribute('title') || '',
           }});
           record();
