@@ -10,10 +10,6 @@ This is a beta: please [tell us](https://github.com/blad-dev/snappy-audio-editor
 
 - Edits you make in the Add window can be undone after the note is added, too: open the note in the browser and click Undo. Before, the history ended with Add.
 
-**Repaired**
-
-- The graph no longer reports "The input has no audio stream" for a sound that is fine, when a newer graph had just taken its place.
-
 **Known so far**
 
 - De-reverb and Denoise → Dialogue of Anki Audio Quick Editor 2.0 are not in it yet.
@@ -56,12 +52,12 @@ This is a beta: please [tell us](https://github.com/blad-dev/snappy-audio-editor
 - In the new editor of Anki 26.11, a tag is no longer lost when you click an edit button right after typing in a field and then adding the tag.
 - In Anki's new editor, a number typed in one of our menus while the note is being saved no longer lands in the note itself, even in the middle of a sound's name.
 - The buttons no longer stay locked at "Still processing" when one field's graph fails while an edit starts and you press a button of another field.
+- The graph no longer reports "The input has no audio stream" for a sound that is fine, when a newer graph had just taken its place.
 
 **Known so far**
 
 - De-reverb and Denoise → Dialogue of Anki Audio Quick Editor 2.0 are not in it yet.
 - Edits you make in the Add window can't be undone once the note is added.
-- The graph can say "The input has no audio stream" for a moment, or until your next click, although the sound is fine, when a newer graph has just taken its place. This is rare; the graph and the sound are right.
 - In the new editor that Anki 26 offers to try, Anki itself can lose a letter on a very slow computer when you type right after something was saved.
 
 ## 1.0.0 beta 1 (December 2026)
