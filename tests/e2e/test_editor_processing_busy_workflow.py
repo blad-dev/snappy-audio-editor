@@ -11,6 +11,7 @@ from __future__ import annotations
 import json
 from pathlib import Path
 
+from tests.e2e.conftest import import_runtime_addon_module
 from tests.e2e.editor_helpers import (
     basic_audio_note,
     button_selector,
@@ -235,6 +236,38 @@ def test_still_processing_status_is_replaced_after_mid_render_undo_request(anki_
 
         assert held.completed.is_set()
         assert sound_filename(note.fields[0]) != source.name
+    finally:
+        held.allow_completion()
+        editor.set_note(None)
+        parent.close()
+
+
+def test_a_button_pressed_while_another_field_is_worked_on_does_not_lock_the_toolbars_for_good(
+    anki_mw, monkeypatch
+) -> None:
+    """The first field's graph failed after its edit was asked for: the page took that for the edit's end."""
+    names = ("editor_busy_one.wav", "editor_busy_two.wav", "editor_busy_three.wav")
+    for name in names:
+        generate_tone(Path(anki_mw.col.media.dir()) / name, 1.0)
+    note = three_audio_field_note(anki_mw, names)
+    editor, parent = open_editor(anki_mw, note)
+    held = HeldReplies(monkeypatch)
+    glue, session = import_runtime_addon_module(".editor_graph"), import_runtime_addon_module(".editor_session")
+    busy = "Array.from(document.querySelectorAll('.sae-controls')).map((node) => node.dataset.busy ?? '')"
+    try:
+        wait_for_selector(editor.web, button_selector("volume-up", 1), timeout=10.0)
+        click_selector(editor.web, button_selector("volume-up"), timeout=5.0)
+        held.wait_arrived()
+        glue.graph_failed(editor, session.session_of(editor), 0, {})
+        wait_for_js_condition(editor.web, busy, lambda now: now == ["", "", ""], timeout=5.0)
+        click_selector(editor.web, button_selector("volume-up", 1), timeout=5.0)
+        wait_for_js_condition(
+            editor.web, status_js(1), lambda text: text == "Still processing. Please wait.", timeout=5.0
+        )
+        held.allow_completion()
+        wait_for_js_condition(editor.web, status_js(), lambda text: text == "Increased volume by 15 dB.", timeout=10.0)
+        wait_for_js_condition(editor.web, busy, lambda now: now == ["", "", ""], timeout=5.0)
+        assert sound_filename(note.fields[1]) == names[1]
     finally:
         held.allow_completion()
         editor.set_note(None)

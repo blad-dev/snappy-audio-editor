@@ -73,6 +73,9 @@ export function rebased(before: string, after: string, now: string): string | nu
 const NEW = "0"; // the id of a note that is not added yet
 /** Where a tag is being typed: whenever Anki's page saves or reads the note anew, it closes that input. */
 const tagInput = (node = document.activeElement): HTMLInputElement | null => (node?.matches(".tag-input") ? (node as HTMLInputElement) : null);
+/** Has a box of its own the keys, such as a number's in our menus? Anki's page never exchanges its text, and it can go
+ * away meanwhile: its keys are not for later, or they would come into the note. */
+const inBox = (node = document.activeElement): boolean => !!node?.matches("input,textarea") && !tagInput(node) && !node.closest(".CodeMirror");
 /** Backspace or Delete; with Ctrl it takes a word. */
 function erase(selection: Selection | null, key: string, command: boolean, line: boolean): void {
   const [direction, way] = key === "Delete" ? (["forward", "forwardDelete"] as const) : (["backward", "delete"] as const);
@@ -353,7 +356,7 @@ export class NotePage {
 
   input(event: InputEvent): void {
     const command = KEYS[event.inputType];
-    if (!this.held || event.isComposing || !event.cancelable) return;
+    if (!this.held || event.isComposing || !event.cancelable || inBox()) return;
     if (command) this.hold(event, () => document.execCommand(command, false, event.data ?? ""), true);
     else this.pass(event);
   }
@@ -382,7 +385,7 @@ export class NotePage {
     const edits = /^(Enter|Backspace|Delete)$/.test(key);
     const html = target.closest?.(".CodeMirror");
     if (html && (edits || command)) this.typed(); // no "input" event tells of it
-    if (!this.held || !event.isTrusted) return;
+    if (!this.held || !event.isTrusted || (key && inBox())) return;
     const root = target.getRootNode() as Document;
     const selected = () => root.getSelection?.() ?? document.getSelection();
     if (html && (move || edits || (command && !/^[cxv]$/i.test(key)))) {

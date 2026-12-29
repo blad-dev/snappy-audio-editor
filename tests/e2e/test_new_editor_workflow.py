@@ -1183,6 +1183,39 @@ def test_a_click_into_another_field_while_an_edit_is_stored(anki_mw, new_editor)
     assert "__aqe_" in stored(anki_mw, note)[0]
 
 
+def test_a_number_typed_in_our_menu_while_the_note_is_stored_stays_out_of_the_note(anki_mw, new_editor) -> None:
+    """A button that needs the field as it is stores the note first: ``ask``. When the menu closed meanwhile, the number
+    from its box came into the note, into the middle of a sound's tag too."""
+    note = basic_audio_note(anki_mw, tone(anki_mw, "new_editor_box.wav"))
+    front = note["Front"]
+    configure(anki_mw)
+    new_editor.set_note(note)
+    wait_for_single_controls(new_editor, "new_editor_box.wav", timeout=15.0)
+    type_into_field(new_editor, "word", 1)
+    run_js(new_editor.web, SLOW_NOTE)
+    run_js(new_editor.web, HELD)
+    controls = "document.querySelector('.sae-controls[data-sae-ord=\"0\"]')"
+    run_js(new_editor.web, "__snappyN.ask(0, true)")
+    wait_for_js_condition(new_editor.web, "[Array.isArray(__snappyN.held)]", lambda held: held[0])
+    page = focused()
+    QTest.keyClicks(page, "abc")
+    run_js(new_editor.web, f"{controls}.querySelector('[data-sae-menu=reduce-size]').click()")
+    box = "document.querySelector('[data-testid$=size-reduction-bitrate-kbps]')"
+    wait_for_js_condition(new_editor.web, f"[!!{box}]", lambda there: there[0])
+    run_js(new_editor.web, f"{box}.closest('details').open = true; {box}.value = ''; {box}.focus()")
+    a_moment()
+    QTest.keyClicks(page, "96")
+    QTest.keyClick(page, Qt.Key.Key_Backspace)
+    typed = wait_for_js_condition(new_editor.web, f"[{box}.value]", lambda value: value != [""])
+    trusted_pointer_to_selector(new_editor.web, '.field-container[data-index="0"] .rich-text-input', click=True)
+    a_moment(0.1)
+    QTest.keyClick(page, Qt.Key.Key_Home)
+    QTest.keyClicks(page, "Z")
+    they_were_held(new_editor)
+    wait_for_condition(lambda: "Z" in stored(anki_mw, note)[0], timeout=15.0, message="what was typed is not stored")
+    assert (stored(anki_mw, note), typed) == ([f"Z{front}", "wordabc"], ["9"])
+
+
 def test_letters_stay_when_anki_hears_late_of_what_was_stored(anki_mw, new_editor) -> None:
     """Its page reads the note once more then, which ends our reading: the keys wait for that one, too."""
     note, page = an_exchange(anki_mw, new_editor, "new_editor_late_notice.wav", ms=400)

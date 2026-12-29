@@ -617,3 +617,18 @@ describe("an edit that waits for a pause", () => {
     expect(notes.silences("saved")).toBe(false);
   });
 });
+
+it.each([
+  ["the HTML view of a field", '<div class="CodeMirror"><textarea></textarea></div>', true],
+  ["the box of our menu", '<input type="number">', false],
+])("while the page saves, a letter typed in %s is held back only if the page exchanges its text", async (_, html, held) => {
+  document.execCommand = () => true; // jsdom has none
+  document.body.innerHTML = html;
+  document.querySelector<HTMLElement>("input,textarea")!.focus();
+  page.saveNow = () => new Promise(() => undefined);
+  notes.ask(1, true);
+  await vi.advanceTimersByTimeAsync(CALM_MS);
+  const event = new InputEvent("beforeinput", { inputType: "insertText", data: "9", cancelable: true });
+  notes.input(event);
+  expect(event.defaultPrevented).toBe(held);
+});
