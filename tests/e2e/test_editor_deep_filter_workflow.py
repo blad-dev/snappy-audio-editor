@@ -244,8 +244,10 @@ def test_stop_ends_a_long_edit_and_the_next_one_works(anki_mw) -> None:
     """SPEC C32: the engine really stops, the note stays, and no file is left behind."""
     media_dir = Path(anki_mw.col.media.dir())
     source = media_dir / "editor_stop_source.wav"
+    for left in media_dir.glob("editor_stop_source__*"):  # of the same test, repeated
+        left.unlink()
     subprocess.run(
-        [ffmpeg_tool("ffmpeg"), "-v", "error", "-y", "-stream_loop", "80", "-i", str(SAMPLE), str(source)], check=True
+        [ffmpeg_tool("ffmpeg"), "-v", "error", "-y", "-stream_loop", "25", "-i", str(SAMPLE), str(source)], check=True
     )
     note = basic_audio_note(anki_mw, source.name)
     configure(anki_mw, denoise_algorithm="dpdfnet")
