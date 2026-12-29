@@ -128,6 +128,9 @@ class User:
         return f"select {start:.2f}-{end:.2f} in {ord_}"
 
     def press(self) -> str:
+        if QApplication.focusWidget() is None:  # Anki stores a field for longer than 0.6 s: its progress window has it
+            wait_for_condition(lambda: not self.mw.progress.busy(), timeout=10.0)
+            activate(self.editor)
         press_shortcut(self.editor, key := self.random.choice(["Space", "G", "S", "L", "K", "O", "B", "Y"]))
         return f"press {key}"
 
