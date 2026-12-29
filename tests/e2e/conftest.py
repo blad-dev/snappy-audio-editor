@@ -372,7 +372,7 @@ def _assert_window_leak_policy(request, leaked) -> None:
 def _isolate_process_global_state(anki_mw, request):
     from aqt import gui_hooks
     from PyQt6 import sip
-    from PyQt6.QtCore import Qt
+    from PyQt6.QtCore import QEvent, Qt
     from PyQt6.QtTest import QTest
     from PyQt6.QtWidgets import QApplication, QWidget
 
@@ -390,6 +390,8 @@ def _isolate_process_global_state(anki_mw, request):
         anki_mw.set_theme(original_theme)
     if anki_mw.state != "deckBrowser":
         anki_mw.moveToState("deckBrowser")
+    # A tooltip that Anki closed is only marked: an event loop takes it away, which processEvents() does not.
+    QApplication.sendPostedEvents(None, QEvent.Type.DeferredDelete)
     # Anki closes its progress window a moment after the work.
     deadline = time.monotonic() + 5
     while anki_mw.progress.busy() and time.monotonic() < deadline:

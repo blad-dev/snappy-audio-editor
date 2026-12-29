@@ -34,11 +34,11 @@ pytestmark = [pytest.mark.shared_desktop]
 def test_audible_replacing_selection_during_repeat_cancels_the_old_region(anki_mw) -> None:
     """Neither a pass nor a timer of the old selection survives its replacement."""
     with audible_editor(
-        anki_mw, AUDIBLE_SOURCE_NAME, capture_ms=3000, selection=(0.2, 0.3), repeat=True, repeat_pause_seconds=0.15
+        anki_mw, AUDIBLE_SOURCE_NAME, capture_ms=4500, selection=(0.2, 0.3), repeat=True, repeat_pause_seconds=0.15
     ) as (editor, _note):
         # The page drags by itself: from here it came too late on a busy Mac, in the old selection's next pass. The old
         # sound has to end where it was let go.
-        drag = "; ".join(pointer_js(*step, shift=True).strip() for step in (("down", 0.6), ("move", 0.7), ("up", 0.7)))
+        drag = "; ".join(pointer_js(*step, shift=True).strip() for step in (("down", 0.6), ("move", 0.8), ("up", 0.8)))
         run_js(
             editor.web,
             f"""
@@ -51,7 +51,8 @@ def test_audible_replacing_selection_during_repeat_cancels_the_old_region(anki_m
             """,
         )
         trusted_click(editor, SELECTION_PLAY)
-        wait_for_audio(editor, lambda value: value["playCalls"] == 2 and value["currentTimeMs"] >= 6400)
+        # A slow Mac needs a second to untick Repeat: this pass must not be over by then.
+        wait_for_audio(editor, lambda value: value["playCalls"] == 2 and 6000 <= value["currentTimeMs"] < 7000)
         dropped = round(wait_for_js(editor.web, "__dropped")["currentTimeMs"])
         print(f"the drag ended at {dropped} ms")
         assert 2500 <= dropped < 2950  # still in the old selection
@@ -65,7 +66,7 @@ def test_audible_replacing_selection_during_repeat_cancels_the_old_region(anki_m
             [
                 segment(2000, dropped, 80, 130),
                 silence(0, 150 if BUSY_MAC or BUSY_WINDOWS else 40),
-                segment(6000, 7000, 90, 130),
+                segment(6000, 8000, 90, 130),
             ],
             durationToleranceMs=190,
             maxTransitionMs=250,
