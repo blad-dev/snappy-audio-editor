@@ -4,7 +4,9 @@
 
 use std::path::{Path, PathBuf};
 use std::process::Command;
-use std::sync::atomic::AtomicI32;
+use std::sync::atomic::{AtomicI32, Ordering};
+use std::sync::Barrier;
+use std::time::{Duration, Instant};
 
 fn tools() -> PathBuf {
     let prefix = std::env::var("SNAPPY_FFMPEG_PREFIX")
@@ -113,4 +115,38 @@ fn decode_reports_missing_files_and_cancellation() {
     let ogg = Path::new(env!("CARGO_MANIFEST_DIR")).join("../../../tests/e2e/fixtures/audio/forvo_Vertrag.ogg");
     let cancelled = snappy_media::decode(&ogg, &AtomicI32::new(1));
     assert_eq!(cancelled, Err(snappy_media::MediaError::Cancelled));
+}
+
+/// FFmpeg gives up reading the stream's data then and says nothing of it: the clip seemed to have no audio.
+#[test]
+fn a_clip_that_is_cancelled_while_it_is_opened_is_never_said_to_be_broken() {
+    let dir = temp_dir().with_extension("cancelled"); // of its own: the other test removes its folder
+    std::fs::create_dir_all(&dir).unwrap();
+    let mp3 = dir.join("clip.mp3");
+    let tone = "sine=frequency=300:duration=3";
+    ffmpeg(&["-f", "lavfi", "-i", tone, "-c:a", "libmp3lame", mp3.to_str().unwrap()]);
+    let mut cancelled = 0;
+    for turn in 0..600 {
+        let cancel = AtomicI32::new(0);
+        let start = Barrier::new(2);
+        let decoded = std::thread::scope(|threads| {
+            threads.spawn(|| {
+                start.wait();
+                let begun = Instant::now();
+                while begun.elapsed() < Duration::from_micros(turn * 5) {
+                    std::hint::spin_loop();
+                }
+                cancel.store(1, Ordering::SeqCst);
+            });
+            start.wait();
+            snappy_media::decode(&mp3, &cancel)
+        });
+        match decoded {
+            Ok(_) => {}
+            Err(snappy_media::MediaError::Cancelled) => cancelled += 1,
+            Err(broken) => panic!("cancelled after {} us: {broken}", turn * 5),
+        }
+    }
+    assert!(cancelled > 0);
+    std::fs::remove_dir_all(&dir).unwrap();
 }

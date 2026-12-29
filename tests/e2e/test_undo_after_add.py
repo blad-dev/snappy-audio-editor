@@ -47,3 +47,29 @@ def test_the_edits_of_the_add_window_can_be_undone_in_the_added_note(anki_mw, wi
     finally:
         editor.set_note(None)
         parent.close()
+
+
+def test_an_edit_taken_back_before_add_is_forgotten(anki_mw, window: Window) -> None:
+    """Redo is gray in the added note, until the user undoes something there."""
+    click_selector(window.editor.web, button_selector("slower"), timeout=5.0)
+    first = "undo_after_add.wav"
+    slower = wait_for_js_condition(window.editor.web, SOURCES, lambda now: len(now) == 1 and now != [first])[0]
+    click_selector(window.editor.web, button_selector("volume-up"), timeout=5.0)
+    wait_for_js_condition(window.editor.web, SOURCES, lambda now: len(now) == 1 and now[0] not in (first, slower))
+    click_selector(window.editor.web, button_selector("undo"), timeout=5.0)
+    wait_for_js_condition(window.editor.web, SOURCES, lambda now: now == [slower])
+    window.add()
+    assert slower in window.wait_for_note()
+    note = anki_mw.col.get_note(anki_mw.col.db.scalar("select max(id) from notes"))
+
+    editor, parent = open_editor(anki_mw, note)
+    try:
+        wait_for_single_controls(editor, slower)
+        gray = "['undo', 'redo'].map((name) => document.querySelector(`[data-sae-command=\"${name}\"]`).disabled)"
+        wait_for_js_condition(editor.web, gray, lambda now: now == [False, True])
+        click_selector(editor.web, button_selector("undo"), timeout=5.0)
+        wait_for_condition(lambda: sound_filename(note.fields[0]) == first, message="not the original sound")
+        wait_for_js_condition(editor.web, gray, lambda now: now == [True, False])
+    finally:
+        editor.set_note(None)
+        parent.close()

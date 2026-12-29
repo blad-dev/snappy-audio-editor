@@ -349,6 +349,8 @@ int sae_decode(const char *path, const volatile int32_t *cancel, SaePcm *out, ch
     }
 
 done:
+    // What FFmpeg could not read then looks like a broken clip, or like a shorter one.
+    if (cancel && *cancel) ret = AVERROR_EXIT;
     if (ret == AVERROR_EXIT) set_err(err, errlen, "cancelled", 0);
     else if (ret < 0 && err && !err[0]) set_err(err, errlen, "Could not decode the audio", ret);
     if (ret < 0) sae_pcm_free(out);
@@ -866,6 +868,7 @@ int sae_render(const SaeRenderSpec *spec, SaeRenderOut *out, char *err, int errl
     out->sample_rate = r.enc ? r.enc->sample_rate : 0;
 
 done:
+    if (ret < 0 && spec->cancel && *spec->cancel) ret = AVERROR_EXIT;  // whatever FFmpeg calls it
     if (ret == AVERROR_EXIT) set_err(err, errlen, "cancelled", 0);
     else if (ret < 0 && err && !err[0]) set_err(err, errlen, "Audio processing failed", ret);
     if (r.oc) {
