@@ -13,6 +13,8 @@ This is a beta: please [tell us](https://github.com/blad-dev/snappy-audio-editor
 **Repaired**
 
 - In the new editor of Anki 26.11, a tag is no longer lost when you click an edit button right after typing in a field and then adding the tag.
+- In Anki's new editor, a number typed in one of our menus while the note is being saved no longer lands in the note itself, even in the middle of a sound's name.
+- The buttons no longer stay locked at "Still processing" when one field's graph fails while an edit starts and you press a button of another field.
 
 **Known so far**
 
