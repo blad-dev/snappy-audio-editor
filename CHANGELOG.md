@@ -2,6 +2,23 @@
 
 What is new for you in each version. The newest one is on top.
 
+## 1.0.0 beta 3 (not released yet)
+
+This is a beta: please [tell us](https://github.com/blad-dev/snappy-audio-editor/issues) what goes wrong or could be better.
+
+**New**
+
+- Edits you make in the Add window can be undone after the note is added, too: open the note in the browser and click Undo. Before, the history ended with Add.
+
+**Repaired**
+
+- In the new editor of Anki 26.11, a tag is no longer lost when you click an edit button right after typing in a field and then adding the tag.
+
+**Known so far**
+
+- De-reverb and Denoise → Dialogue of Anki Audio Quick Editor 2.0 are not in it yet.
+- In the new editor that Anki 26 offers to try, Anki itself can lose a letter on a very slow computer when you type right after something was saved.
+
 ## 1.0.0 beta 2 (December 2026)
 
 This is a beta: please [tell us](https://github.com/blad-dev/snappy-audio-editor/issues) what goes wrong or could be better. After the update the add-on downloads its new audio engine once, about 80 MB.
@@ -38,6 +55,7 @@ This is a beta: please [tell us](https://github.com/blad-dev/snappy-audio-editor
 
 - De-reverb and Denoise → Dialogue of Anki Audio Quick Editor 2.0 are not in it yet.
 - Edits you make in the Add window can't be undone once the note is added.
+- In the new editor of Anki 26.11, a tag can get lost if you click one of the edit buttons right after typing in a field and then adding the tag (within about a second). Your fields and sounds are not affected. A fix is coming next.
 - In the new editor that Anki 26 offers to try, Anki itself can lose a letter on a very slow computer when you type right after something was saved.
 
 ## 1.0.0 beta 1 (December 2026)
