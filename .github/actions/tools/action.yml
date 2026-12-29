@@ -60,7 +60,7 @@ runs:
       env:
         ANKI: ${{ inputs.anki }}
       run: |
-        python -m venv .venv
+        python -m venv --upgrade-deps .venv # an old pip breaks a server of the tests: Anki 25.9 takes its certificates from pip
         for folder in bin Scripts; do [ ! -d ".venv/$folder" ] || PATH="$PWD/.venv/$folder:$PATH"; done
         python -m pip install -q --no-cache-dir -r requirements-dev.txt
         case "$ANKI" in
