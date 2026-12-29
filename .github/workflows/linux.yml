@@ -8,6 +8,7 @@ run-name: Anki all${{ inputs.what && inputs.what != 'tests' && format(', {0}', i
 on:
   push:
     branches: [main]
+    paths-ignore: ["**.md", "docs/**"] # documentation.yml
   pull_request:
     branches: [main]
   workflow_dispatch:
@@ -43,6 +44,74 @@ jobs:
     with:
       fresh: ${{ inputs.what == 'fresh' }}
 
+  # Beside the scenarios: only an engine that is new has them. It is kept for the next runs once they have passed.
+  engine-tests:
+    name: the engine's own tests
+    needs: engine
+    if: needs.engine.outputs.found != 'true'
+    runs-on: ubuntu-24.04
+    container: quay.io/pypa/manylinux_2_28_x86_64
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/cache/restore@v6
+        if: inputs.what != 'fresh'
+        with:
+          path: engine/third_party/build
+          key: third-party-x86_64-linux-manylinux_2_28-${{ hashFiles('engine/third_party/sources.lock', 'engine/third_party/*.sh', 'engine/third_party/praat/*', 'engine/third_party/litert/*', 'engine/third_party/sherpa/*') }}
+          restore-keys: third-party-x86_64-linux-manylinux_2_28-
+      - name: Third-party libraries, as far as the cache lacks them
+        run: |
+          command -v cmake >/dev/null || pipx install cmake
+          command -v ninja >/dev/null || pipx install ninja
+          for library in ffmpeg praat rnnoise litert sherpa; do bash engine/third_party/build_$library.sh; done
+      - uses: actions/cache/restore@v6
+        id: crates
+        if: inputs.what != 'fresh'
+        with:
+          path: |
+            ~/.cargo/registry/index
+            ~/.cargo/registry/cache
+            engine/target
+          key: crates-x86_64-linux-tests-${{ hashFiles('engine/Cargo.lock', 'engine/Cargo.toml', 'engine/rust-toolchain.toml') }}
+      - name: Clippy and the tests
+        run: |
+          curl -sSf https://sh.rustup.rs | sh -s -- -y -q --default-toolchain none --profile minimal
+          echo "$HOME/.cargo/bin" >> "$GITHUB_PATH"
+          export PATH="$HOME/.cargo/bin:$PATH"
+          (cd engine && rustup toolchain install)
+          bash .github/engine-tests.sh
+      - name: Of what Rust built, keep the libraries
+        id: keep
+        if: ${{ inputs.what != 'fresh' && steps.crates.outputs.cache-hit != 'true' && github.ref == 'refs/heads/main' }}
+        run: bash .github/cargo-keep.sh
+      - uses: actions/cache/save@v6
+        if: steps.keep.outcome == 'success'
+        with:
+          path: |
+            ~/.cargo/registry/index
+            ~/.cargo/registry/cache
+            engine/target
+          key: ${{ steps.crates.outputs.cache-primary-key }}
+      - uses: actions/download-artifact@v8
+        if: inputs.what != 'fresh'
+        with:
+          name: engine-x86_64-linux
+          path: engine
+      - uses: actions/download-artifact@v8
+        if: inputs.what != 'fresh'
+        with:
+          name: engine-pack-x86_64-linux
+          path: dist
+      - uses: actions/cache/save@v6
+        if: inputs.what != 'fresh'
+        with: # as in engine-linux.yml
+          path: |
+            dist/*.zip
+            engine/target/release/snappy-engine
+            engine/third_party/build/x86_64-linux/prefix/bin/ffmpeg
+            engine/third_party/build/x86_64-linux/prefix/bin/ffprobe
+          key: ${{ needs.engine.outputs.key }}
+
   e2e:
     name: Anki ${{ matrix.anki }}, part ${{ matrix.part }}
     needs: engine
@@ -71,6 +140,7 @@ jobs:
           anki: ${{ matrix.anki }}
           part: ${{ matrix.part }}
           what: ${{ inputs.what }}
+          unit-tests: ${{ matrix.anki != 'stable' }} # `checks` has them
           new-since: ${{ matrix.anki == 'stable' && (github.event.before || github.event.pull_request.base.sha) || '' }}
 
   corpus:
@@ -80,12 +150,7 @@ jobs:
     runs-on: ubuntu-24.04
     steps:
       - uses: actions/checkout@v7
-      - uses: actions/setup-python@v7
-        with:
-          python-version: "3.13"
-          cache: pip
-          cache-dependency-path: requirements-dev.txt
-      - run: python -m pip install -q -r requirements-dev.txt
+      - uses: ./.github/actions/tools
       - uses: actions/download-artifact@v8
         with:
           name: engine-x86_64-linux
@@ -129,7 +194,7 @@ jobs:
 
   # What comes next: scripts/pipeline.py.
   after:
-    needs: [checks, engine, e2e, corpus, perf]
+    needs: [checks, engine, engine-tests, e2e, corpus, perf]
     if: ${{ !cancelled() && github.event_name != 'pull_request' }}
     runs-on: ubuntu-24.04
     permissions:

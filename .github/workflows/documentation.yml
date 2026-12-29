@@ -1,0 +1,41 @@
+name: documentation
+
+# A push that changes only documentation: the checks and the unit tests, and no scenario in Anki. Such a commit counts as
+# untested: a tag on it, or the night, starts all of its tests (scripts/pipeline.py).
+
+on:
+  push:
+    branches: [main]
+    paths: ["**.md", "docs/**"]
+
+concurrency:
+  group: ${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: true
+
+permissions:
+  contents: read
+
+env:
+  PYTHONUTF8: "1"
+
+jobs:
+  checks:
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          fetch-depth: 0
+      - name: Is there anything else? Then linux.yml has it all
+        id: other
+        env:
+          BEFORE: ${{ github.event.before }}
+        run: |
+          git diff --name-only "$BEFORE" HEAD -- ":!*.md" ":!docs/" > other.txt || echo unknown > other.txt
+          [ -s other.txt ] || echo "none=true" >> "$GITHUB_OUTPUT"
+      - uses: ./.github/actions/tools
+        if: steps.other.outputs.none
+      - if: steps.other.outputs.none
+        run: |
+          (cd engine && rustup toolchain install)
+          python scripts/dev.py check --no-rust-build
+          python scripts/dev.py test --no-rust-build

@@ -43,6 +43,8 @@ jobs:
         with:
           target: ${{ inputs.target }}
           fresh: ${{ inputs.what == 'fresh' }}
+          # Of the runs that build a new engine side by side, the one that pipeline.py takes it from tests it.
+          tests: ${{ inputs.anki == 'stable' && (inputs.part == '' || startsWith(inputs.part, '1/')) }}
       - uses: ./.github/actions/e2e
         if: ${{ !cancelled() }}
         with:

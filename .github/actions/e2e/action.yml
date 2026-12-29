@@ -6,6 +6,7 @@ inputs:
   anki: { required: true, description: "as in actions/tools" }
   part: { default: "", description: "of the scenarios, as 1/3; the first has the other tests too" }
   what: { default: tests, description: "tests, or random: only random users, others each night" }
+  unit-tests: { default: "true", description: "false: another job of the run has them, with the same Anki" }
   new-since: { default: "", description: "tests changed since this commit, or since the last green one of main, run ten times" }
 
 runs:
@@ -27,7 +28,7 @@ runs:
         engine/target/release/snappy-engine </dev/null | head -c 200; echo
         part="${{ inputs.part }}"; echo "part=${part%/*}" >> "$GITHUB_OUTPUT"
     - name: Unit tests
-      if: ${{ inputs.what != 'random' && (inputs.part == '' || startsWith(inputs.part, '1/')) }}
+      if: ${{ inputs.unit-tests == 'true' && inputs.what != 'random' && (inputs.part == '' || startsWith(inputs.part, '1/')) }}
       shell: bash
       run: python -m pytest -q --tb=short tests/unit
     - name: Acceptance scenarios
