@@ -55,6 +55,7 @@ FULL = (
     *(Part(system, anki) for system in ("windows", "mac-intel") for anki in ("25.9", "beta")),
     *(Part("mac-apple", anki) for anki in ("stable", "25.9", "beta")),
 )
+EXPERIMENTAL = PUSH[:2]  # Linux and Windows: every scenario, so also those that guard notes, cards and sound files
 ENGINES = (PUSH[0], PUSH[1], INTEL[0], Part("mac-apple", "stable"))
 WORKFLOWS = {part.workflow for part in FULL}
 PARTS = {(part.workflow, part.title): part for part in FULL}
@@ -146,7 +147,9 @@ def look(github: GitHub, sha: str) -> tuple[list[tuple[dict[str, Any], str]], li
     for turn in range(60):
         time.sleep(3 if turn else 0)
         everything = github.runs(sha)
-        tests = [(run, state(github, run)) for run in everything if workflow_of(run) in WORKFLOWS]
+        # A pull request's run has tested its merge with main, not this commit.
+        own = [run for run in everything if workflow_of(run) in WORKFLOWS and run["event"] != "pull_request"]
+        tests = [(run, state(github, run)) for run in own]
         if not any(found == "ending" for _, found in tests):
             return tests, everything
     raise SystemExit("a run does not come to its end")
@@ -228,19 +231,35 @@ def packs(github: GitHub, sha: str) -> list[int]:
     tests, _ = look(github, sha)
     if bad := {part: how for part, how in states(tests).items() if how != "green"}:
         raise SystemExit("not green: " + ", ".join(f"{part}: {how}" for part, how in bad.items()))
+    return _newest(tests, ENGINES)
+
+
+def _newest(tests: list[tuple[dict[str, Any], str]], parts: tuple[Part, ...]) -> list[int]:
     green = sorted((run for run, how in tests if how == "green"), key=lambda run: run["id"])
     newest = {PARTS.get((workflow_of(run), run["display_title"])): run["id"] for run in green}
-    return [newest[part] for part in ENGINES]
+    return [newest[part] for part in parts]
+
+
+def tested(github: GitHub, sha: str) -> list[int]:
+    """The runs of Linux and Windows if both are green for exactly this commit: an experimental release takes their word
+    and their engines (experimental.yml). Otherwise nothing, and it tests by itself."""
+    tests, _ = look(github, sha)
+    found = states(tests)
+    return _newest(tests, EXPERIMENTAL) if all(found[part] == "green" for part in EXPERIMENTAL) else []
 
 
 def main() -> None:
     parser = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
-    parser.add_argument("what", choices=["next", "packs"])
+    parser.add_argument("what", choices=["next", "packs", "tested"])
     parser.add_argument("sha")
     args = parser.parse_args()
     github = RealGitHub(os.environ["GITHUB_REPOSITORY"])
     if args.what == "packs":
         print(*packs(github, args.sha))
+        return
+    if args.what == "tested":  # for $GITHUB_OUTPUT
+        runs = tested(github, args.sha)
+        print(f"tested={'true' if runs else 'false'}", f"runs={' '.join(map(str, runs))}", sep="\n")
         return
     said, well = next_steps(github, args.sha)
     text = "\n".join(f"- {line}" for line in said) or "- nothing to do"

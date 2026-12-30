@@ -3,6 +3,7 @@ that passes for a beta."""
 
 from __future__ import annotations
 
+import itertools
 import json
 import re
 import sys
@@ -137,11 +138,44 @@ def test_nothing_is_published_without_the_tests_that_guard_notes_and_files() -> 
     text = (ROOT / ".github" / "workflows" / "experimental.yml").read_text(encoding="utf-8")
     publish = text.partition("\n  publish:\n")[2]
     needs = re.search(r"needs: \[(.*)\]", publish)
-    assert needs and {"checks", "data", "install"} <= set(needs[1].split(", "))
-    assert "if:" not in publish.partition("steps:")[0]  # so a red or skipped one of them stops it
+    assert needs and {"version", "checks", "data", "install"} <= set(needs[1].split(", "))
     data = text.partition("\n  data:\n")[2].partition("\n  install:\n")[0]
     assert "ubuntu" in data and "windows" in data and "what: data" in data
     assert "continue-on-error" not in text
+
+
+HOW = ("success", "failure", "skipped", "cancelled")
+
+
+def runs(job: str, results: dict[str, str], tested: str, trial: bool = False) -> bool:
+    """What GitHub makes of the job's `if`."""
+    text = (ROOT / ".github" / "workflows" / "experimental.yml").read_text(encoding="utf-8")
+    found = re.search(rf"\n  {job}:\n(?:    .*\n)*?    if: \$\{{\{{ (.*) \}}\}}\n", text)
+    assert found, job
+    said = found[1].replace("!cancelled()", "True").replace("!inputs.trial", str(not trial))
+    said = said.replace("needs.version.outputs.tested", repr(tested))
+    said = re.sub(r"needs\.([\w-]+)\.result", lambda each: repr(results[each[1]]), said)
+    return eval(said.replace("&&", "and").replace("||", "or"), {"__builtins__": {}})
+
+
+@pytest.mark.parametrize("tested", ["true", "false", ""])
+def test_left_out_is_not_green(tested: str) -> None:
+    for checks, data, pack, install in itertools.product(HOW, repeat=4):
+        results = {"checks": checks, "data": data, "pack": pack, "install": install}
+        own = checks == data == "success"
+        right = pack == install == "success" and (tested == "true" or own)
+        assert runs("publish", results, tested) == right, results
+        assert not runs("publish", results, tested, trial=True)
+    for version, linux, windows in itertools.product(HOW, repeat=3):
+        results = {"version": version, "engine-linux": linux, "engine-windows": windows}
+        right = version == "success" and (tested == "true" or linux == windows == "success")
+        assert runs("pack", results, tested) == right, results
+
+
+def test_what_was_tested_already_is_left_out_and_nothing_else() -> None:
+    text = (ROOT / ".github" / "workflows" / "experimental.yml").read_text(encoding="utf-8")
+    left_out = re.findall(r"\n  ([\w-]+):\n(?:    .*\n)*?    if: needs\.version\.outputs\.tested != 'true'\n", text)
+    assert left_out == ["checks", "engine-linux", "engine-windows", "data"]
 
 
 def test_the_group_that_guards_notes_and_files_is_all_there() -> None:

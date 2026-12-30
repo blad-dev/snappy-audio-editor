@@ -3,11 +3,14 @@ run-name: experimental release
 
 # For testers, before a beta (SPEC §8.2): started by hand on main, published on GitHub after quick tests. Quick means the
 # checks, the unit tests, the installation, and always every scenario that guards notes, cards and sound files
-# (tests/e2e/data-safety.txt), on Linux and Windows. Then the full set starts for the same commit: once it is green, a tag
+# (tests/e2e/data-safety.txt), on Linux and Windows. If both are green already for exactly this commit (each runs all of
+# that, and more), their word and their engines are taken, and nothing is tested twice. Then the full set starts for the same commit: once it is green, a tag
 # v<version> on it makes the beta. The version and the change list: scripts/experimental.py. AnkiWeb never gets one.
 
 on:
   workflow_dispatch:
+    inputs:
+      trial: { type: boolean, default: false, description: "make and install everything, publish nothing" }
 
 permissions:
   contents: read
@@ -21,7 +24,13 @@ env:
 jobs:
   version:
     runs-on: ubuntu-24.04
+    permissions:
+      contents: read
+      actions: read
+      checks: read
     outputs:
+      tested: ${{ steps.tested.outputs.tested }}
+      runs: ${{ steps.tested.outputs.runs }}
       version: ${{ steps.version.outputs.version }}
       engine: ${{ steps.engine.outputs.engine }}
       engine-released: ${{ steps.engine.outputs.released }}
@@ -41,10 +50,17 @@ jobs:
         run: bash .github/version.sh
         env:
           GH_TOKEN: ${{ github.token }}
+      - name: Are Linux and Windows green for this commit
+        id: tested
+        run: python3 scripts/pipeline.py tested "$GITHUB_SHA" | tee -a "$GITHUB_OUTPUT" "$GITHUB_STEP_SUMMARY"
+        shell: bash # with pipefail
+        env:
+          GH_TOKEN: ${{ github.token }}
 
   checks:
     name: static checks and unit tests
     needs: version
+    if: needs.version.outputs.tested != 'true'
     runs-on: ubuntu-24.04
     steps:
       - uses: actions/checkout@v7
@@ -55,15 +71,18 @@ jobs:
 
   engine-linux:
     needs: version
+    if: needs.version.outputs.tested != 'true'
     uses: ./.github/workflows/engine-linux.yml
 
   engine-windows:
     needs: version
+    if: needs.version.outputs.tested != 'true'
     uses: ./.github/workflows/engine-windows.yml
 
   data:
     name: notes and files, ${{ matrix.system.os }}, part ${{ matrix.system.part }}
-    needs: [engine-linux, engine-windows]
+    needs: [version, engine-linux, engine-windows]
+    if: needs.version.outputs.tested != 'true'
     runs-on: ${{ matrix.system.os }}
     timeout-minutes: 60
     strategy:
@@ -93,17 +112,30 @@ jobs:
 
   pack:
     needs: [version, engine-linux, engine-windows]
+    # From here on each job says itself what must be green: a job that was left out would stop all that follow it.
+    if: ${{ !cancelled() && needs.version.result == 'success' && (needs.version.outputs.tested == 'true' || (needs.engine-linux.result == 'success' && needs.engine-windows.result == 'success')) }}
     runs-on: ubuntu-24.04
+    permissions:
+      contents: read
+      actions: read
     steps:
       - uses: actions/checkout@v7
         with:
           fetch-depth: 0
       - uses: actions/download-artifact@v8
-        if: needs.version.outputs.engine-released != 'true'
+        if: needs.version.outputs.engine-released != 'true' && needs.version.outputs.tested != 'true'
         with:
           pattern: engine-pack-*
           merge-multiple: true
           path: dist
+      - name: The engines of the runs that tested them
+        if: needs.version.outputs.engine-released != 'true' && needs.version.outputs.tested == 'true'
+        env:
+          GH_TOKEN: ${{ github.token }}
+          RUNS: ${{ needs.version.outputs.runs }}
+        run: |
+          for run in $RUNS; do gh run download "$run" --pattern "engine-pack-*" --dir packs; done
+          mkdir -p dist && find packs -name '*.zip' -exec mv {} dist/ \; && ls -l dist
       # A Mac's engine only if there is one already: it was built from the same sources, and passed its own tests.
       - name: The Macs' keys
         id: macs
@@ -155,6 +187,7 @@ jobs:
   install:
     name: installed in a new Anki, ${{ matrix.system.os }}
     needs: [version, pack]
+    if: ${{ !cancelled() && needs.pack.result == 'success' }}
     runs-on: ${{ matrix.system.os }}
     timeout-minutes: 20
     strategy:
@@ -177,6 +210,8 @@ jobs:
 
   publish:
     needs: [version, checks, data, pack, install]
+    # Left out is not green: without the word of Linux and Windows, its own tests must have passed.
+    if: ${{ !cancelled() && !inputs.trial && needs.pack.result == 'success' && needs.install.result == 'success' && (needs.version.outputs.tested == 'true' || (needs.checks.result == 'success' && needs.data.result == 'success')) }}
     runs-on: ubuntu-24.04
     permissions:
       contents: write
@@ -203,6 +238,7 @@ jobs:
   # As a tester gets it. It is out already: this only tells us.
   download:
     needs: [version, publish]
+    if: ${{ !cancelled() && needs.publish.result == 'success' }}
     runs-on: ubuntu-24.04
     timeout-minutes: 20
     env:

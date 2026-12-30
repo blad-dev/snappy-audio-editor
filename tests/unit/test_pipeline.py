@@ -30,7 +30,15 @@ class FakeGitHub:
         self.started: list[tuple[str, str, dict[str, str]]] = []
 
     def add(
-        self, workflow: str, title: str, how: str = "success", *, attempt: int = 1, why: str = "", ref: str = "main"
+        self,
+        workflow: str,
+        title: str,
+        how: str = "success",
+        *,
+        attempt: int = 1,
+        why: str = "",
+        ref: str = "main",
+        event: str = "push",
     ) -> int:
         run = len(self.listed) + 1
         done = how != "running"
@@ -40,6 +48,7 @@ class FakeGitHub:
                 "path": f".github/workflows/{workflow}.yml",
                 "display_title": title,
                 "head_branch": ref,
+                "event": event,
                 "status": "completed" if done else "in_progress",
                 "conclusion": how if done else None,
                 "run_attempt": attempt,
@@ -288,6 +297,29 @@ def test_the_engines_come_from_the_runs_that_tested_them() -> None:
         ("mac-intel", "Anki stable, part 1/3"),
         ("mac-apple", "Anki stable"),
     ]
+
+
+def test_an_experimental_release_takes_the_word_of_linux_and_windows() -> None:
+    github = FakeGitHub()
+    github.add("linux", "Anki all", "failure")
+    windows = github.add("windows", "Anki stable")
+    linux = github.add("linux", "Anki all")
+    github.all(INTEL, "failure")  # the Macs are told of as not tested
+    assert pipeline.tested(github, SHA) == [linux, windows]
+
+
+@pytest.mark.parametrize("bad", ["failure", "running", "cancelled", "missing", "another run", "a pull request"])
+def test_but_only_if_both_are_green_for_exactly_this_commit(bad: str) -> None:
+    for part in PUSH[:2]:
+        github = FakeGitHub()
+        github.all(each for each in FULL if each != part)
+        if bad == "another run":
+            github.add(part.workflow, f"{part.title}, random")
+        elif bad == "a pull request":
+            github.add(part.workflow, part.title, event="pull_request")
+        elif bad != "missing":
+            github.add(part.workflow, part.title, bad)
+        assert pipeline.tested(github, SHA) == []
 
 
 def test_the_workflows_are_named_as_the_script_expects() -> None:
