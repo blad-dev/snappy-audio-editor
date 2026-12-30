@@ -60,6 +60,15 @@ def changed_since(commit: str) -> list[str]:
     ]
 
 
+def named(test: str) -> list[str]:
+    """A test by its name, with or without its file: "test_x[new-a]"."""
+    if "::" in test:
+        return [test]
+    head = re.compile(rf"^def {re.escape(test.partition('[')[0])}\(", re.MULTILINE)
+    files = sorted((ROOT / TESTS).glob("test_*.py"))
+    return [f"{TESTS}/{path.name}::{test}" for path in files if head.search(path.read_text(encoding="utf-8"))]
+
+
 def _results() -> list[tuple[str, str]]:
     path = OUT / "results.txt"
     lines = path.read_text(encoding="utf-8").splitlines() if path.exists() else []
@@ -95,7 +104,7 @@ def verdict(results: list[tuple[str, str]], times: int) -> tuple[list[str], bool
     return lines, not any(bad.values())
 
 
-def again(tests: list[str], times: int, python: list[str], env: dict[str, str]) -> bool:
+def again(tests: list[str], times: int, python: list[str], env: dict[str, str], minutes: int = MINUTES) -> bool:
     """Runs them; True when all passed each time."""
     if len(tests) > MOST:
         print(f"{len(tests)} tests: only the first {MOST} are repeated")
@@ -110,7 +119,7 @@ def again(tests: list[str], times: int, python: list[str], env: dict[str, str]) 
     ended = True
     try:
         code = subprocess.run(
-            command, cwd=ROOT, env={**env, "SNAPPY_EVENT_LOG": "1"}, timeout=MINUTES * 60, check=False
+            command, cwd=ROOT, env={**env, "SNAPPY_EVENT_LOG": "1"}, timeout=minutes * 60, check=False
         ).returncode
     except subprocess.TimeoutExpired:
         code, ended = 0, False  # no fault of the tests: what ran counts
@@ -118,7 +127,7 @@ def again(tests: list[str], times: int, python: list[str], env: dict[str, str]) 
     if code not in (0, 1):
         lines.append(f"the run ended with {code}")
     if not ended:
-        lines.append(f"stopped after {MINUTES} minutes")
+        lines.append(f"stopped after {minutes} minutes")
     print("\n".join(["", "=== again and again ===", *lines]), flush=True)
     if "GITHUB_ACTIONS" in os.environ:
         for line in lines:

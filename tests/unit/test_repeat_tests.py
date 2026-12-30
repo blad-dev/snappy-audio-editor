@@ -33,6 +33,17 @@ def test_two():
 """
 
 
+def test_a_test_is_found_by_its_name_alone(tmp_path, monkeypatch):
+    folder = tmp_path / "tests" / "e2e"
+    folder.mkdir(parents=True)
+    (folder / "test_a.py").write_text(SOURCE, encoding="utf-8")
+    (folder / "test_b.py").write_text("def test_one_more():\n    pass\n", encoding="utf-8")
+    monkeypatch.setattr(repeat_tests, "ROOT", tmp_path)
+    assert repeat_tests.named("test_one[new-a b]") == ["tests/e2e/test_a.py::test_one[new-a b]"]
+    assert repeat_tests.named("tests/e2e/test_a.py::test_two") == ["tests/e2e/test_a.py::test_two"]
+    assert repeat_tests.named("test_on") == []
+
+
 def test_the_changed_lines_are_those_of_the_new_file():
     assert repeat_tests.changed_lines(DIFF) == {"tests/e2e/test_a.py": {3, 4, 21}}
 

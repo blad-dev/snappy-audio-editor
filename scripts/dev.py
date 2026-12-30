@@ -227,6 +227,18 @@ def github_runs(args: argparse.Namespace) -> None:
     raise SystemExit(runs.main(args.commit, args.wait))
 
 
+def test_one(args: argparse.Namespace) -> None:
+    """One scenario many times, here or on another system (.github/workflows/one.yml)."""
+    import repeat_tests
+
+    tests = repeat_tests.named(args.test)
+    if not tests:
+        raise SystemExit(f"no scenario is called {args.test}")
+    env = _offscreen_env(args.desktop)
+    if not repeat_tests.again(tests, args.times, [anki_python()], env, args.minutes):
+        raise SystemExit(1)
+
+
 def perf(args: argparse.Namespace) -> None:
     env = _offscreen_env(args.desktop)
     env["SNAPPY_PERF_SLACK"] = str(args.slack)
@@ -409,6 +421,12 @@ def main() -> None:
     sub.add_argument("--times", type=int, default=10)
     sub.add_argument("--desktop", action="store_true", help="real windows on this display, not offscreen")
     sub.set_defaults(func=test_new)
+    sub = commands.add_parser("test-one")
+    sub.add_argument("test", help='its name, as "test_x[new-a]"')
+    sub.add_argument("--times", type=int, default=10)
+    sub.add_argument("--minutes", type=int, default=15, help="at most")
+    sub.add_argument("--desktop", action="store_true", help="real windows on this display, not offscreen")
+    sub.set_defaults(func=test_one)
     sub = commands.add_parser("runs")
     sub.add_argument("commit", nargs="?", default="HEAD")
     sub.add_argument("--wait", type=float, default=0, metavar="MINUTES", help="at most, until all have ended")

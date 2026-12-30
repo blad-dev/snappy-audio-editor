@@ -1,0 +1,62 @@
+name: one
+run-name: "${{ inputs.system }}, Anki ${{ inputs.anki }}, ${{ inputs.times }} times: ${{ inputs.test }}"
+
+# Started by hand: one scenario many times on one system. For a failure that comes only there, and for its repair before
+# the push. Nothing waits for it, and nothing is released with it.
+
+on:
+  workflow_dispatch:
+    inputs:
+      test: { type: string, required: true, description: "its name, as test_x[new-a]" }
+      system: { type: choice, options: [linux, windows, mac-intel, mac-apple], default: linux }
+      anki: { type: choice, options: ["25.9", stable, beta], default: stable }
+      times: { type: string, default: "10" }
+      minutes: { type: string, default: "60", description: "at most" }
+
+permissions:
+  contents: read
+
+env:
+  PYTHONUTF8: "1"
+
+jobs:
+  engine-linux:
+    if: inputs.system == 'linux'
+    uses: ./.github/workflows/engine-linux.yml
+
+  engine-windows:
+    if: inputs.system == 'windows'
+    uses: ./.github/workflows/engine-windows.yml
+
+  one:
+    needs: [engine-linux, engine-windows]
+    if: ${{ !cancelled() && !failure() }} # the other system's engine is left out
+    runs-on: ${{ fromJSON('{"linux":"ubuntu-24.04","windows":"windows-latest","mac-intel":"macos-15-intel","mac-apple":"macos-15"}')[inputs.system] }}
+    timeout-minutes: 150
+    env:
+      TARGET: ${{ fromJSON('{"linux":"x86_64-linux","windows":"x86_64-win32","mac-intel":"x86_64-darwin","mac-apple":"aarch64-darwin"}')[inputs.system] }}
+    steps:
+      - run: git config --global core.autocrlf false
+      - uses: actions/checkout@v7
+      - uses: ./.github/actions/tools
+        with:
+          anki: ${{ inputs.anki }}
+      - uses: actions/download-artifact@v8
+        if: ${{ !startsWith(inputs.system, 'mac') }}
+        with:
+          name: engine-${{ env.TARGET }}
+          path: engine
+      - uses: ./.github/actions/engine-mac
+        if: ${{ startsWith(inputs.system, 'mac') }}
+        with:
+          target: ${{ env.TARGET }}
+          fresh: "false"
+          tests: "false"
+      - uses: ./.github/actions/e2e
+        with:
+          target: ${{ env.TARGET }}
+          anki: ${{ inputs.anki }}
+          what: one
+          test: ${{ inputs.test }}
+          times: ${{ inputs.times }}
+          minutes: ${{ inputs.minutes }}
