@@ -25,7 +25,7 @@ jobs:
     steps:
       - run: |
           start() { gh workflow run "$1.yml" -R "$GITHUB_REPOSITORY" --ref "$GITHUB_REF_NAME" "${@:2}"; }
-          start pipeline -f sha="$GITHUB_SHA" -f full=true
+          start pipeline -f sha="$GITHUB_SHA" -f night=true
           start linux -f what=random
           for system in windows mac-intel mac-apple; do
             for anki in 25.9 stable beta; do start "$system" -f anki="$anki" -f what=random; done

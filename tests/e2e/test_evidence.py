@@ -1,0 +1,102 @@
+"""What a failure tells of itself (evidence.py): on 2026-12-29 the page said "Downloading 0%", and the log "BAD"."""
+
+from __future__ import annotations
+
+import sys
+
+import pytest
+from PyQt6.QtGui import QImage
+
+from tests.e2e import evidence
+from tests.e2e.editor_helpers import basic_audio_note, button_selector, open_editor, wait_for_single_controls
+from tests.e2e.helpers import generate_tone, run_js, wait_for_js_condition
+
+
+def _editor(anki_mw, tmp_path):
+    source = tmp_path / "evidence.mp3"
+    generate_tone(source, 0.4)
+    name = anki_mw.col.media.add_file(str(source))
+    editor, window = open_editor(anki_mw, basic_audio_note(anki_mw, name))
+    wait_for_single_controls(editor, name)
+    return editor, window, name
+
+
+def test_a_failure_tells_what_the_page_shows_and_what_was_said_last(anki_mw, tmp_path) -> None:
+    editor, window, name = _editor(anki_mw, tmp_path)
+    try:
+        button = button_selector("slower")
+        run_js(editor.web, f"document.querySelector({button!r}).disabled = true")
+        wait_for_js_condition(editor.web, f"document.querySelector({button!r}).disabled")
+        run_js(editor.web, "document.querySelector('.sae-status').textContent = 'Downloading 0%'; pycmd('snappy:x?')")
+        run_js(editor.web, "1 + 1 /* what a test asks */", lambda _found: None)
+        told = evidence.collect("tests/e2e/test_x.py::test_it[new/a]", tmp_path)
+    finally:
+        window.close()
+    assert "Downloading 0%" in told and name in told
+    assert "locked: slower" in told
+    assert "engine: " in told
+    assert "page -> Python: snappy:x?" in told
+    assert "Python -> page: " in told
+    assert "what a test asks" not in told
+    (picture,) = tmp_path.glob("*.png")
+    assert picture.name in told and "/" not in picture.name and "[" not in picture.name
+    assert 0 < QImage(str(picture)).width() <= evidence.WIDEST
+
+
+def test_a_page_that_does_not_answer_is_told_and_waited_for_only_a_moment(anki_mw, tmp_path, monkeypatch) -> None:
+    editor, window, _name = _editor(anki_mw, tmp_path)
+    monkeypatch.setattr(evidence, "PATIENCE", 0.3)
+    try:
+        run_js(editor.web, "{ const end = Date.now() + 1500; while (Date.now() < end); }")
+        told = evidence.collect("test_x", tmp_path)
+        assert "no answer within 0.3 s" in told
+        wait_for_js_condition(editor.web, "true")
+    finally:
+        window.close()
+
+
+def test_what_goes_wrong_while_it_looks_hides_no_failure(monkeypatch, tmp_path) -> None:
+    def broken() -> list[str]:
+        raise RuntimeError("no such thing")
+
+    monkeypatch.setattr(evidence, "_engine", broken)
+    told = evidence.collect("test_x", tmp_path)
+    assert "engine: not known, RuntimeError: no such thing" in told
+
+
+def test_a_scenario_that_cleans_up_after_itself_is_seen_before_it_does(anki_mw, tmp_path, monkeypatch) -> None:
+    monkeypatch.setattr(evidence, "FOLDER", tmp_path)
+    editor, window, name = _editor(anki_mw, tmp_path)
+    failure = None
+    try:
+        try:
+            raise AssertionError("it fails here")
+        finally:
+            failure = sys.exception()
+            editor.set_note(None)
+            window.close()
+    except AssertionError:
+        pass
+    told = evidence.told("test_x", failure)
+    assert name in told and "toolbar " in told
+    assert len(list(tmp_path.glob("*.png"))) == 1
+    assert "toolbar " not in evidence.told("test_x", failure)  # once; now the page is gone
+
+
+def test_what_a_scenario_expects_or_a_helper_deals_with_is_no_failure(anki_mw, tmp_path, monkeypatch) -> None:
+    looked: list[str] = []
+    monkeypatch.setattr(evidence, "collect", lambda test, _folder: looked.append(test) or "")
+    editor, window, _name = _editor(anki_mw, tmp_path)
+
+    def deals_with_it() -> None:
+        try:
+            raise TimeoutError
+        except TimeoutError:
+            run_js(editor.web, "1")
+
+    deals_with_it()
+    with pytest.raises(TimeoutError):
+        wait_for_js_condition(editor.web, "false", timeout=0.1)
+    run_js(editor.web, "1")
+    window.close()
+    assert not looked

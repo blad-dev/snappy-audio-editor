@@ -220,6 +220,13 @@ def test_new(args: argparse.Namespace) -> None:
         raise SystemExit(1)
 
 
+def github_runs(args: argparse.Namespace) -> None:
+    """How the commit's runs on GitHub stand: each cause once, what is new in full."""
+    import runs
+
+    raise SystemExit(runs.main(args.commit, args.wait))
+
+
 def perf(args: argparse.Namespace) -> None:
     env = _offscreen_env(args.desktop)
     env["SNAPPY_PERF_SLACK"] = str(args.slack)
@@ -402,6 +409,10 @@ def main() -> None:
     sub.add_argument("--times", type=int, default=10)
     sub.add_argument("--desktop", action="store_true", help="real windows on this display, not offscreen")
     sub.set_defaults(func=test_new)
+    sub = commands.add_parser("runs")
+    sub.add_argument("commit", nargs="?", default="HEAD")
+    sub.add_argument("--wait", type=float, default=0, metavar="MINUTES", help="at most, until all have ended")
+    sub.set_defaults(func=github_runs)
     sub = commands.add_parser("perf")
     sub.add_argument("--slack", type=float, default=1.0, help="multiply every limit (CI uses 3)")
     sub.add_argument("--desktop", action="store_true", help="real windows on this display, not offscreen")

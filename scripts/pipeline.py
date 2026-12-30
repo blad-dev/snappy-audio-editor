@@ -3,7 +3,8 @@
 Each system tests in a run of its own, and each Mac job too: GitHub restarts jobs only once their whole run has ended.
 - A run that failed only because GitHub had no machine for it is started again. A real failure never is.
 - The full set (every Anki version on every system) starts once the commit's own tests are green, and only what of it
-  has not run yet. A tag v* asks for it, and nightly.yml.
+  has not run yet. A tag v* asks for it, and nightly.yml: at night it runs also when one of them is red, so that the
+  morning knows all that is wrong.
 - All green and a tag: release.yml publishes the files that these runs have built and tested.
 
 It keeps no state: it reads what GitHub knows, so a call too many does no harm."""
@@ -21,6 +22,7 @@ from typing import Any, Protocol
 
 NO_MACHINE = "was not acquired by Runner"
 TRIES = 12
+FULL_SET, NIGHT = "full set", "full set at night"  # as pipeline.yml names the runs that ask for it
 AFTER = "after"  # the job of each run that calls pipeline.yml, and so is not done yet when it does
 
 
@@ -160,10 +162,12 @@ def states(tests: list[tuple[dict[str, Any], str]]) -> dict[Part, str]:
     return found
 
 
-def missing(found: dict[Part, str]) -> list[Part]:
-    """What to start for the full set: first what each push runs, and the rest only once that is green."""
+def missing(found: dict[Part, str], night: bool = False) -> list[Part]:
+    """What to start for the full set: first what each push runs, and the rest only once that is green; at night, once
+    it has ended."""
     first = [part for part in PUSH if found[part] == "missing"]
-    if first or any(found[part] != "green" for part in PUSH):
+    enough = ("green", "red") if night else ("green",)
+    if first or any(found[part] not in enough for part in PUSH):
         return first
     return [part for part in FULL if found[part] == "missing"]
 
@@ -186,8 +190,8 @@ def next_steps(github: GitHub, sha: str) -> tuple[list[str], bool]:
 
     found = states(tests)
     tags = github.tags(sha)
-    asked = any(workflow_of(run) == "pipeline" and run["display_title"] == "full set" for run in everything)
-    start = missing(found)
+    asked = {run["display_title"] for run in everything if workflow_of(run) == "pipeline"} & {FULL_SET, NIGHT}
+    start = missing(found, NIGHT in asked)
     if tags or asked:
         said += [f"{part}: {how}" for part, how in found.items()]
     else:

@@ -448,7 +448,7 @@ Older engine versions are deleted after a new one passes `health`.
 | Systems | ubuntu-24.04, windows-latest, macos-15 (arm64; GitHub no longer has macos-14), macos-15-intel (x86_64) |
 | Anki versions (§8.4 #14) | 25.09 (the minimum), latest stable, latest beta; installed with pip as `aqt[qt6]` |
 
-Pushes run Linux on all Anki versions, plus the other systems on latest stable. The full matrix runs at night (`nightly.yml`) and before a release, once the push's own runs are green, and only what of it that commit has not run yet.
+Pushes run Linux on all Anki versions, plus the other systems on latest stable. The full matrix runs at night (`nightly.yml`) and before a release, once the push's own runs are green (at night: once they have ended, so that one red part hides nothing), and only what of it that commit has not run yet.
 
 - **One run for each system** (`linux.yml`, `windows.yml`, `mac-intel.yml`, `mac-apple.yml`), and one for each Mac job: none waits for another. The scenarios are shared out by their measured time (`--part`): three jobs on Linux, four on Windows, three on the Intel Mac. After each run, `pipeline.yml` (`scripts/pipeline.py`) does what comes next: it starts a run again that got no machine from GitHub (never one that really failed), starts the full matrix, or the release.
 - **The engine is built once** for the same sources (`.github/engine-key.sh`) and kept only when its tests passed; `weekly.yml` builds each one anew. Its own tests run beside the scenarios, not before them. When it has to be built, the Rust libraries come from a cache that only main writes.

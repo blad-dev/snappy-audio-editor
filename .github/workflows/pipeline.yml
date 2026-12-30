@@ -1,5 +1,5 @@
 name: pipeline
-run-name: ${{ (inputs.full || github.event_name == 'push' && github.ref_type == 'tag') && 'full set' || 'next step' }}
+run-name: ${{ inputs.night && 'full set at night' || (inputs.full || github.event_name == 'push' && github.ref_type == 'tag') && 'full set' || 'next step' }}
 
 # What comes next for a commit: scripts/pipeline.py. A push has it start the Intel Macs, each test run calls it at its
 # end; a tag v* asks for a release, and nightly.yml for the full set.
@@ -13,6 +13,7 @@ on:
     inputs:
       sha: { type: string, required: true, description: "the commit" }
       full: { type: boolean, default: false, description: "every Anki version on every system" }
+      night: { type: boolean, default: false, description: "the same, and a red part stops none of the others" }
 
 concurrency: # one after another; of those that wait, the newest is enough: it sees all there is
   group: pipeline-${{ inputs.sha || github.sha }}

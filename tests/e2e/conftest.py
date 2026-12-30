@@ -29,6 +29,7 @@ ORDER = ROOT / "e2e-artifacts" / "order.txt"
 RESULTS = ROOT / "e2e-artifacts" / "results.txt"
 FAILURES = ROOT / "e2e-artifacts" / "failures.txt"
 HISTORY = ROOT / "e2e-artifacts" / "history.txt"
+PICTURES = ROOT / "e2e-artifacts" / "pictures"
 ADDON_DIR = ROOT / "addon" / "snappy_audio_editor"
 ADDON_NUMERIC_ID = "1000000003"
 EXE = ".exe" if sys.platform == "win32" else ""
@@ -69,8 +70,10 @@ def pytest_runtest_makereport(item, call):
         with HISTORY.open("a", encoding="utf-8") as history:
             history.write(f"{'failed' if item.failed_once else 'passed'}\t{item.took:.2f}\t{item.nodeid}\n")
     if report.failed:  # pytest tells why at its end, which a run that stands still never reaches
-        with FAILURES.open("a", encoding="utf-8") as failures:
-            failures.write(f"== {item.nodeid} ({report.when})\n{report.longreprtext}\n")
+        told = importlib.import_module("tests.e2e.evidence").told(item.nodeid, call.excinfo and call.excinfo.value)
+        report.sections.append(("The pages and the engine then", told))
+        with FAILURES.open("a", encoding="utf-8") as failures:  # read by scripts/runs.py
+            failures.write(f"== {item.nodeid} ({report.when})\n{report.longreprtext}\n-- then\n{told}\n")
 
 
 def pytest_addoption(parser) -> None:
@@ -296,6 +299,7 @@ def qapp(anki_base):
 
     if os.environ.get("SNAPPY_EVENT_LOG"):
         _log_page_events()
+    importlib.import_module("tests.e2e.evidence").listen()
     with patch.object(aqt.AnkiApp, "event", _event_without_file_open):
         app = QApplication.instance()
         if app is None or not isinstance(app, aqt.AnkiApp):
@@ -556,6 +560,8 @@ def pytest_sessionstart() -> None:
     RESULTS.parent.mkdir(exist_ok=True)
     for path in (ORDER, RESULTS) if "GITHUB_ACTIONS" in os.environ else (ORDER, RESULTS, FAILURES):
         path.unlink(missing_ok=True)
+    if "GITHUB_ACTIONS" not in os.environ:
+        shutil.rmtree(PICTURES, ignore_errors=True)
 
 
 def pytest_runtest_logstart(nodeid: str) -> None:

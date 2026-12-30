@@ -1,0 +1,216 @@
+"""What the pages and the engine were like when a scenario failed: conftest.py writes it below the failure, into
+failures.txt. GitHub keeps it with the run, so that a failure seen once can be explained.
+
+Most scenarios take the note away and close their window in a ``finally``, before pytest knows of the failure. So the
+look is taken at the first thing that is done to a page or a window while the scenario's exception is on its way."""
+
+from __future__ import annotations
+
+import json
+import os
+import re
+import sys
+import time
+from collections import deque
+from pathlib import Path
+from typing import Any
+
+from PyQt6.QtCore import Qt
+from PyQt6.QtWidgets import QApplication
+
+PATIENCE = 2.0  # seconds for all pages together
+WIDEST = 1000  # pixels of a picture
+PICTURES = 60  # in one run, for one where everything fails
+FOLDER = Path(__file__).resolve().parents[2] / "e2e-artifacts" / "pictures"
+LAST: deque[tuple[float, str, str]] = deque(maxlen=40)  # what Python and the pages said to each other
+_early: tuple[BaseException, str] | None = None  # the exception that was on its way, and what was seen then
+_looking = False
+
+PAGE = r"""(() => {
+  const short = (text, most) => (text ?? "").replace(/\s+/g, " ").trim().slice(0, most);
+  const name = (node) =>
+    node.dataset?.saeCommand ?? node.dataset?.saeMenu ?? node.dataset?.testid ?? (node.id || node.tagName);
+  const bars = Array.from(document.querySelectorAll(".sae-controls"));
+  return JSON.stringify({
+    page: location.pathname, "loaded for ms": Math.round(performance.now()), ready: document.readyState,
+    shown: document.visibilityState, focus: document.hasFocus() ? name(document.activeElement ?? document.body) : "no",
+    "our script": typeof window.__snappy !== "undefined", "events that wait for it": window.__snappyE?.length ?? 0,
+    toolbars: bars.map((bar) => {
+      const ord = Number(bar.dataset.saeOrd);
+      const buttons = Array.from(bar.querySelectorAll("button"));
+      return {
+        ord, source: bar.dataset.saeSource, busy: bar.dataset.busy,
+        says: short(bar.querySelector(".sae-status")?.textContent, 300),
+        locked: buttons.filter((each) => each.disabled).map(name).join(", "),
+        free: buttons.filter((each) => !each.disabled).length,
+        playback: window.__snappyTest?.playback(ord) ?? null,
+      };
+    }),
+    text: short(document.body?.innerText, bars.length ? 200 : 600),
+  });
+})()"""
+
+
+def _short(text: str, most: int = 220) -> str:
+    text = " ".join(text.split())
+    return text if len(text) <= most else f"{text[:most]}… ({len(text)} characters)"
+
+
+def listen() -> None:
+    """Anki's pages, from now on: the last things said are kept."""
+    from aqt.webview import AnkiWebView
+    from PyQt6.QtWidgets import QWidget
+
+    evaluate, answer = AnkiWebView.evalWithCallback, AnkiWebView._onBridgeCmd
+    close, hide = QWidget.close, QWidget.hide  # Anki hides the editor when its note is taken away
+
+    def with_note(self, js: str, cb: Any) -> None:
+        _look_before_cleaning_up()
+        if cb is None or "setFields(" in js:  # the others are what a test asks, many times a second
+            LAST.append((time.monotonic(), "Python -> page", js))
+        evaluate(self, js, cb)
+
+    def answered(self, cmd: str) -> Any:
+        LAST.append((time.monotonic(), "page -> Python", cmd))
+        return answer(self, cmd)
+
+    def closed(self) -> bool:
+        _look_before_cleaning_up()
+        return close(self)
+
+    def hidden(self) -> None:
+        _look_before_cleaning_up()
+        hide(self)
+
+    AnkiWebView.evalWithCallback, AnkiWebView._onBridgeCmd = with_note, answered  # type: ignore[method-assign]
+    QWidget.close, QWidget.hide = closed, hidden  # type: ignore[method-assign]
+
+
+def _of_the_test(error: BaseException, test: str) -> bool:
+    """Whether it has left the scenario's own function, or is on its way out: not one that a helper or the add-on
+    deals with."""
+    name, trace = test.rpartition("::")[2].partition("[")[0].partition("#")[0], error.__traceback__
+    while trace is not None:
+        code = trace.tb_frame.f_code
+        if code.co_name == name and name and Path(code.co_filename).name == test.partition("::")[0].rpartition("/")[2]:
+            return True
+        trace = trace.tb_next
+    return False
+
+
+def _look_before_cleaning_up() -> None:
+    global _early
+    error = sys.exception()
+    if error is None or _looking or (_early is not None and _early[0] is error):
+        return
+    test = os.environ.get("PYTEST_CURRENT_TEST", "").rpartition(" (")[0]
+    if _of_the_test(error, test):
+        _early = (error, collect(test, FOLDER))
+
+
+def told(test: str, error: BaseException | None) -> str:
+    """For conftest.py, once pytest knows of the failure."""
+    global _early
+    seen, _early = _early, None
+    while seen is not None and error is not None:
+        if seen[0] is error:
+            return seen[1]
+        error = error.__context__
+    return collect(test, FOLDER)
+
+
+def _pages() -> list[str]:
+    from PyQt6.QtWebEngineWidgets import QWebEngineView
+
+    views = [each for each in QApplication.allWidgets() if isinstance(each, QWebEngineView) and each.isVisible()]
+    found: dict[int, str] = {}
+    for number, view in enumerate(views):
+        page = view.page()
+        if page is not None:  # not by way of Anki's eval, which waits until the page has said that it is there
+            page.runJavaScript(PAGE, lambda value, number=number: found.__setitem__(number, value or "nothing"))
+    end = time.monotonic() + PATIENCE
+    while len(found) < len(views) and time.monotonic() < end:
+        QApplication.processEvents()
+        time.sleep(0.005)
+    lines = []
+    for number, view in enumerate(views):
+        waiting = len(getattr(view, "_pendingActions", ()))
+        lines.append(
+            f"page in {type(view.window()).__name__} {view.window().windowTitle()!r}, "
+            f"told Anki that it is there: {getattr(view, '_domDone', None)}, scripts that wait for that: {waiting}"
+        )
+        if number not in found:
+            lines.append(f"  no answer within {PATIENCE} s")
+            continue
+        try:
+            state = json.loads(found[number])
+        except ValueError:
+            lines.append(f"  {found[number]}")
+            continue
+        bars = state.pop("toolbars")
+        lines.append("  " + ", ".join(f"{key}: {value}" for key, value in state.items()))
+        for bar in bars:
+            lines.append("  toolbar " + ", ".join(f"{key}: {value}" for key, value in bar.items() if value != ""))
+    return lines or ["no page is shown"]
+
+
+def _engine() -> list[str]:
+    # Under the number AnkiWeb gives it, or its own name (scripts/fresh_install.py).
+    names = [name for name in list(sys.modules) if re.fullmatch(r"(\d+|snappy_audio_editor)\.runtime", name)]
+    runtime: Any = sys.modules[names[0]] if names else None
+    if runtime is None:
+        return ["engine: the add-on is not loaded"]
+    client = runtime._client
+    if client is None:
+        return [f"engine: not asked for yet; {runtime.engine_note() or 'nothing against it'}"]
+    process = client.process
+    jobs = ", ".join(request.method for request in list(client._pending.values())) or "none"
+    ended = "never started" if process is None else f"process {process.pid}, ended with {process.poll()}"
+    return [f"engine: {client.state}, {ended}, open jobs: {jobs}; {runtime.engine_note() or 'nothing against it'}"]
+
+
+def _windows(test: str, folder: Path) -> list[str]:
+    windows = [each for each in QApplication.topLevelWidgets() if each.isVisible() and each.width() > 1]
+    active, lines = QApplication.activeWindow(), []
+    folder.mkdir(parents=True, exist_ok=True)
+    slug = re.sub(r"\W+", "-", test.rpartition("/")[2]).strip("-")[:90]
+    for window in windows[:4]:
+        line = f"window {type(window).__name__} {window.windowTitle()!r}{', active' if window is active else ''}"
+        if len(list(folder.glob("*.png"))) < PICTURES:
+            taken = window.grab()
+            if taken.width() > WIDEST:
+                taken = taken.scaledToWidth(WIDEST, Qt.TransformationMode.SmoothTransformation)
+                taken.setDevicePixelRatio(1)
+            number = 1
+            while (path := folder / f"{slug}-{number}.png").exists():
+                number += 1
+            if taken.save(str(path)):
+                line += f", picture {path.name}"
+        lines.append(line)
+    return lines
+
+
+def _said(now: float) -> list[str]:
+    """Times from the failure on; what is above 0 came while this looked."""
+    return [f"{at - now:+.3f} s {who}: {_short(what)}" for at, who, what in LAST if what.strip()]
+
+
+def collect(test: str, folder: Path) -> str:
+    """Never raises: the failure itself counts."""
+    if QApplication.instance() is None:
+        return "Anki has not started"
+    global _looking
+    now, _looking = time.monotonic(), True
+    lines: list[str] = []
+    for name, look in (
+        ("engine", lambda: _engine()),
+        ("pages", _pages),
+        ("windows", lambda: _windows(test, folder)),
+        ("said last", lambda: _said(now)),
+    ):
+        try:
+            lines += look()
+        except Exception as error:
+            lines.append(f"{name}: not known, {type(error).__name__}: {error}")
+    _looking = False
+    return "\n".join(lines)

@@ -210,6 +210,33 @@ def test_the_night_asks_for_the_full_set_of_the_newest_commit_only() -> None:
         assert {each[1] for each in github.started} <= {"main"}
 
 
+@pytest.mark.parametrize("tags", [(), ("v1",)])
+def test_at_night_a_red_part_does_not_keep_the_others_from_running(tags: tuple[str, ...]) -> None:
+    """The night of 2026-12-30: one Intel Mac was red, and seven parts told nothing at all."""
+    github = FakeGitHub(tags=tags)
+    github.all(PUSH[:-1])
+    slow = github.add("mac-intel", "Anki stable, part 3/3", "running")
+    github.add("pipeline", pipeline.NIGHT)
+    pipeline.next_steps(github, SHA)
+    assert not github.started  # what a push runs comes first, as always
+    github.listed[slow - 1] |= {"status": "completed", "conclusion": "failure"}
+    github.of[slow][0] |= {"status": "completed", "conclusion": "failure"}
+    pipeline.next_steps(github, SHA)
+    assert [(each[0], each[2]) for each in github.started] == [(part.workflow, {"anki": part.anki}) for part in REST]
+    pipeline.next_steps(github, SHA)
+    assert len(github.started) == len(REST)  # nothing twice, and the red one not again
+    assert "release" not in [each[0] for each in github.started]
+
+
+def test_by_day_a_red_part_stops_the_full_set() -> None:
+    github = FakeGitHub()
+    github.all(PUSH[:-1])
+    github.add("mac-intel", "Anki stable, part 3/3", "failure")
+    github.add("pipeline", "full set")
+    pipeline.next_steps(github, SHA)
+    assert not github.started
+
+
 def test_all_green_with_a_tag_is_published_once() -> None:
     github = FakeGitHub(tags=("v1",))
     github.all(FULL)
@@ -271,5 +298,7 @@ def test_the_workflows_are_named_as_the_script_expects() -> None:
         assert title and title[1].startswith("Anki "), workflow
         assert f"\n  {pipeline.AFTER}:\n" in text, workflow
         assert "workflow_dispatch:" in text, workflow
-    assert "'full set'" in (folder / "pipeline.yml").read_text(encoding="utf-8")
+    asks = (folder / "pipeline.yml").read_text(encoding="utf-8")
+    assert "'full set'" in asks and f"'{pipeline.NIGHT}'" in asks
+    assert "-f night=true" in (folder / "nightly.yml").read_text(encoding="utf-8")
     assert "workflow_dispatch:" in (folder / "release.yml").read_text(encoding="utf-8")

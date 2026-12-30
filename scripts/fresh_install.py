@@ -69,16 +69,23 @@ def main() -> None:
         target = args.engine.stem.split("-", 3)[3]
         subprocess.run([sys.executable, "-c", BY_HAND, addon, args.engine.resolve(), target], check=True)
 
+    sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
     import aqt
     from aqt import gui_hooks
     from aqt.profiles import ProfileManager
     from PyQt6.QtCore import QTimer
+
+    from tests.e2e import evidence
+
+    evidence.listen()
 
     def first_start(self: Any, _index: int) -> None:
         self.meta["defaultLang"], self.meta["check_for_updates"] = "en_US", False
 
     def end(well: bool, told: str) -> None:
         print(told, flush=True)
+        if not well:  # what the page says is most often the answer
+            print(evidence.collect("fresh-install", base / "pictures"), flush=True)
         from aqt import sound
 
         if sound.mpvManager is not None:  # Anki's own player would live on, and hold the output open
