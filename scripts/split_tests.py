@@ -30,6 +30,18 @@ def part(tests: Iterable[str], which: str, times: dict[str, float]) -> set[str]:
     return parts[number - 1]
 
 
+def likely_first(tests: Iterable[str], weak: set[str], changed: set[str], guards: set[str]) -> list[str]:
+    """Known to fail (tests/known-failures.toml), then new or changed, then what guards notes and files; the rest as it
+    was. A red run is known sooner; a green one takes as long as ever."""
+
+    def rank(test: str) -> int:
+        plain = test.partition("[")[0].partition("#")[0]
+        file, _, name = plain.partition("::")
+        return 0 if name in weak else 1 if plain in changed else 2 if file.rpartition("/")[2] in guards else 3
+
+    return sorted(tests, key=rank)
+
+
 def measured(output: str) -> dict[str, float]:
     """pytest's list of durations: setup, call and teardown of a test together."""
     times: dict[str, float] = {}

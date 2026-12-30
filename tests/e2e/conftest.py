@@ -18,6 +18,7 @@ import platform
 import shutil
 import sys
 import time
+import tomllib
 import traceback
 from pathlib import Path
 from unittest.mock import patch
@@ -79,6 +80,9 @@ def pytest_runtest_makereport(item, call):
 def pytest_addoption(parser) -> None:
     parser.addoption("--times", type=int, default=1, help="run each chosen test so many times")
     parser.addoption("--data-safety", action="store_true", help="only the scenarios of data-safety.txt")
+    parser.addoption(
+        "--likely-first", default="", metavar="COMMIT", help="known, changed since then, data safety first"
+    )
     parser.addoption("--part", default="", help="only this part of the chosen tests, as 1/3 (scripts/split_tests.py)")
 
 
@@ -114,6 +118,22 @@ def pytest_collection_modifyitems(config, items) -> None:
             for item in list(items)
             for turn in range(2, times + 1)
         ]
+
+
+@pytest.hookimpl(tryfirst=True)  # pytest-randomly has mixed them by now; before pytest tells the order
+def pytest_collection_finish(session) -> None:
+    since = session.config.getoption("likely_first")
+    if not since:
+        return
+    known = tomllib.loads((ROOT / "tests" / "known-failures.toml").read_text(encoding="utf-8")).get("failure", [])
+    items = {item.nodeid: item for item in session.items}
+    order = importlib.import_module("split_tests").likely_first(
+        items,
+        weak={each["test"] for each in known},
+        changed=set(importlib.import_module("repeat_tests").changed_since(since)),
+        guards=set(importlib.import_module("experimental").guards()),
+    )
+    session.items[:] = [items[name] for name in order]
 
 
 def import_runtime_addon_module(module_suffix: str = ""):

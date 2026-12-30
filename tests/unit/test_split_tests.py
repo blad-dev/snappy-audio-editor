@@ -38,3 +38,15 @@ def test_a_part_that_is_none_fails(wrong: str) -> None:
 def test_the_times_are_read_from_pytests_own_list() -> None:
     output = "1.50s call     tests/a.py::b[x y]\n0.60s setup    tests/a.py::b[x y]\n0.10s call     tests/a.py::c\n"
     assert split_tests.measured(output) == {"tests/a.py::b[x y]": 2.1}
+
+
+def test_what_is_most_likely_to_fail_runs_first_and_the_rest_keeps_its_order():
+    tests = [f"tests/e2e/{name}" for name in ("c.py::z", "safe.py::a", "b.py::new[1]", "c.py::weak[x]", "a.py::y")]
+    order = split_tests.likely_first(tests, weak={"weak"}, changed={"tests/e2e/b.py::new"}, guards={"safe.py"})
+    assert [test.rpartition("/")[2] for test in order] == [
+        "c.py::weak[x]",
+        "b.py::new[1]",
+        "safe.py::a",
+        "c.py::z",
+        "a.py::y",
+    ]

@@ -42,7 +42,11 @@ runs:
       env:
         PART: ${{ inputs.part }}
         ONLY: ${{ inputs.what == 'data' && '--data-safety' || '' }}
-      run: bash .github/on_a_display.sh python scripts/dev.py test-e2e ${PART:+--part "$PART"} $ONLY -rfEs --tb=short
+        # With the stable Anki, which each push runs. The others keep chance's order: some faults need another one.
+        FIRST: ${{ inputs.anki == 'stable' && (inputs.new-since || 'HEAD~1') || '' }}
+      run: |
+        [ -z "$FIRST" ] || git rev-parse -q --verify "$FIRST^{commit}" >/dev/null || FIRST=HEAD~1 # "the last green"
+        bash .github/on_a_display.sh python scripts/dev.py test-e2e ${PART:+--part "$PART"} ${FIRST:+--likely-first "$FIRST"} $ONLY -rfEs --tb=short
     - name: New and changed scenarios, ten times
       if: ${{ !cancelled() && steps.engine.outcome == 'success' && inputs.what != 'random' && inputs.new-since != '' && (inputs.part == '' || startsWith(inputs.part, '1/')) }}
       shell: bash
