@@ -91,7 +91,7 @@ class LongestWait:
 def test_what_holds_us_up_is_told_from_a_pause_of_the_machine(anki_mw) -> None:
     waited = LongestWait()
     QTest.qWait(50)
-    time.sleep(0.6)
+    time.sleep(1.2)  # a Mac of GitHub may pause for half a second of it, which is rightly not counted
     QTest.qWait(50)
     assert 0.5 < waited.worst() < 5
 
