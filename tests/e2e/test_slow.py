@@ -37,6 +37,8 @@ def test_the_engine_is_late_for_a_user_who_goes_on_but_a_long_queue_is_not_held_
 def test_an_edit_on_a_slow_computer_waits_for_each_of_them_and_is_right(anki_mw, media, monkeypatch) -> None:
     monkeypatch.setattr(slow, "BESIDE_MS", (20, 150))
     monkeypatch.setattr(slow, "LONG", 0.0)
+    with monkeypatch.context() as another_test:  # leaves its original in the object, as some do
+        another_test.setattr(anki_mw.col.media, "add_file", lambda path: path)
     clip = real_clip(anki_mw, name="slow_edit.ogg").name
     note = basic_audio_note(anki_mw, clip)
     with slow.computer(3, ADDON_NUMERIC_ID, chance=1.0) as computer:

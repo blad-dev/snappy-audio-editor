@@ -87,6 +87,7 @@ def _stall(what: str) -> None:
 @contextmanager
 def computer(seed: int, addon: str, chance: float = CHANCE) -> Iterator[Computer]:
     """``addon``: the package's name in this Anki."""
+    import aqt
     from anki.media import MediaManager
     from aqt.taskman import TaskManager
     from aqt.webview import AnkiWebPage, AnkiWebView
@@ -138,6 +139,9 @@ def computer(seed: int, addon: str, chance: float = CHANCE) -> Iterator[Computer
 
         return done
 
+    # A test that replaced one of them in this very object leaves its original there, which would hide ours.
+    for name in ("add_file", "trash_files"):
+        vars(aqt.mw.col.media).pop(name, None)
     now = Computer(seed, chance)
     with (
         patch.object(AnkiWebView, "evalWithCallback", evaluated),
