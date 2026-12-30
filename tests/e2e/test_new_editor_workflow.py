@@ -964,6 +964,7 @@ def test_a_tag_begun_while_an_edit_is_stored_stays_whole(
     a_moment()
     run_js(new_editor.web, "document.activeElement.blur()")
     all_is_written(new_editor)
+    wait_for_condition(lambda: "__aqe_" in stored(anki_mw, note)[0], timeout=9.0, message="the edit does not come")
     a_moment(1.0)
     assert sorted(anki_mw.col.get_note(note.id).tags) == tags
     assert "__aqe_" in stored(anki_mw, note)[0]

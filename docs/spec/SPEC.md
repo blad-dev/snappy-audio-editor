@@ -508,6 +508,7 @@ Pushes run Linux on all Anki versions, plus the other systems on latest stable. 
 | 12 | Keyboard only | Every command reachable and usable without a mouse | every push |
 | 13 | Mutation | `cargo-mutants` (engine ops and plans), `mutmut` (Python pure modules), `stryker` (UI state logic); surviving mutants block a release | weekly |
 | 14 | Anki matrix | Acceptance on 25.09, latest stable and latest beta | nightly |
+| 15 | Slow computer | What guards notes, cards and files, and random users, while pages, Anki, the engine, sounds and the disk stall at random (`tests/e2e/slow.py`, repeatable by a seed); a red one is looked into, but holds up no release | nightly |
 
 ### 8.5 How a feature is built
 

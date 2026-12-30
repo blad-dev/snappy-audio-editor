@@ -81,3 +81,23 @@ def test_a_run_that_died_repeats_the_test_it_died_in(tmp_path, monkeypatch):
     assert repeat_tests.failed() == ["tests/e2e/a::c"]
     (tmp_path / "results.txt").write_text("passed\ttests/e2e/a::b\nfailed\ttests/e2e/a::x[1]\n", encoding="utf-8")
     assert repeat_tests.failed() == ["tests/e2e/a::x[1]"]
+
+
+def test_what_failed_on_a_slow_computer_is_repeated_on_one():
+    assert repeat_tests.slowness(["--data-safety", "--slow", "7", "-rf"]) == ["--slow", "7"]
+    assert repeat_tests.slowness(["--slow=7"]) == ["--slow", "7"]
+    assert repeat_tests.slowness(["--data-safety"]) == []
+
+
+def test_the_repetition_is_told_how_slow_the_computer_is(tmp_path, monkeypatch):
+    monkeypatch.setattr(repeat_tests, "OUT", tmp_path)
+    asked = []
+
+    def run(command, **_rest):
+        asked.append(command)
+        (tmp_path / "results.txt").write_text("passed\ttests/e2e/a::b\n", encoding="utf-8")
+        return type("Ended", (), {"returncode": 0})()
+
+    monkeypatch.setattr(repeat_tests.subprocess, "run", run)
+    assert repeat_tests.again(["tests/e2e/a::b"], 1, ["python"], {}, options=["--slow", "7"])
+    assert asked[0][-3:] == ["--slow", "7", "tests/e2e/a::b"]

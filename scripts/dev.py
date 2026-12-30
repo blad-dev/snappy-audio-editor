@@ -206,7 +206,9 @@ def test_e2e(args: argparse.Namespace) -> None:
         if "CI" in env:  # the run stays red, but says whether the test fails always, sometimes, or did so once
             import repeat_tests
 
-            repeat_tests.again(repeat_tests.failed(), 10, [anki_python()], env)
+            repeat_tests.again(
+                repeat_tests.failed(), 10, [anki_python()], env, options=repeat_tests.slowness(args.rest)
+            )
         raise
 
 
@@ -235,7 +237,8 @@ def test_one(args: argparse.Namespace) -> None:
     if not tests:
         raise SystemExit(f"no scenario is called {args.test}")
     env = _offscreen_env(args.desktop)
-    if not repeat_tests.again(tests, args.times, [anki_python()], env, args.minutes):
+    slow = [] if args.slow is None else ["--slow", str(args.slow)]
+    if not repeat_tests.again(tests, args.times, [anki_python()], env, args.minutes, slow):
         raise SystemExit(1)
 
 
@@ -425,6 +428,7 @@ def main() -> None:
     sub.add_argument("test", help='its name, as "test_x[new-a]"')
     sub.add_argument("--times", type=int, default=10)
     sub.add_argument("--minutes", type=int, default=15, help="at most")
+    sub.add_argument("--slow", type=int, metavar="SEED", help="on a slow computer (tests/e2e/slow.py)")
     sub.add_argument("--desktop", action="store_true", help="real windows on this display, not offscreen")
     sub.set_defaults(func=test_one)
     sub = commands.add_parser("runs")

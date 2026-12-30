@@ -87,6 +87,7 @@ class LongestWait:
         )
 
 
+@pytest.mark.own_speed
 def test_what_holds_us_up_is_told_from_a_pause_of_the_machine(anki_mw) -> None:
     waited = LongestWait()
     QTest.qWait(50)
@@ -124,6 +125,7 @@ def restart(client: Any) -> None:
     wait_for_condition(lambda: client.process not in (None, before) and client.state == "ready", timeout=20.0)
 
 
+@pytest.mark.own_speed
 def test_the_user_goes_on_and_the_engine_comes_back(anki_mw, client) -> None:
     media_dir = Path(anki_mw.col.media.dir())
     generate_tone(media_dir / "hangs.wav", 1.0)
@@ -145,7 +147,7 @@ def test_the_user_goes_on_and_the_engine_comes_back(anki_mw, client) -> None:
         # By itself: meanwhile the user types, and then hears what happened.
         click_selector(editor.web, button_selector("faster"), timeout=5.0)
         run_js(editor.web, "focusField(1)")
-        QTest.qWait(300)
+        wait_for_condition(lambda: editor.currentField == 1, timeout=5.0)
         QTest.keyClicks(focused(), "typed")
         wait_for_status(editor, "did not respond", timeout=8.0)
         assert "hangs.wav" in note["Front"] and "__aqe_" not in note["Front"]

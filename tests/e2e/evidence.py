@@ -169,6 +169,15 @@ def _engine() -> list[str]:
     return [f"engine: {client.state}, {ended}, open jobs: {jobs}; {runtime.engine_note() or 'nothing against it'}"]
 
 
+def _slowness(moment: float) -> list[str]:
+    slow: Any = sys.modules.get("tests.e2e.slow")
+    if slow is None or slow.now is None:
+        return []
+    stalls = slow.now.stalls[-15:]
+    last = ", ".join(f"{at - moment:+.3f} s {what} {seconds * 1000:.0f} ms" for at, what, seconds in stalls)
+    return [f"slow computer: --slow {slow.now.seed}; stood still last: {last or 'nothing'}"]
+
+
 def _windows(test: str, folder: Path) -> list[str]:
     windows = [each for each in QApplication.topLevelWidgets() if each.isVisible() and each.width() > 1]
     active, lines = QApplication.activeWindow(), []
@@ -204,6 +213,7 @@ def collect(test: str, folder: Path) -> str:
     lines: list[str] = []
     for name, look in (
         ("engine", lambda: _engine()),
+        ("slow computer", lambda: _slowness(now)),
         ("pages", _pages),
         ("windows", lambda: _windows(test, folder)),
         ("said last", lambda: _said(now)),

@@ -83,6 +83,9 @@ def pytest_addoption(parser) -> None:
     parser.addoption(
         "--likely-first", default="", metavar="COMMIT", help="known, changed since then, data safety first"
     )
+    parser.addoption(
+        "--slow", type=int, metavar="SEED", help="a slow computer (slow.py); with --times, SEED + 1 the second time"
+    )
     parser.addoption("--part", default="", help="only this part of the chosen tests, as 1/3 (scripts/split_tests.py)")
 
 
@@ -495,6 +498,20 @@ def _fail_on_unexpected_error_channels(request):
         "Unexpected E2E error channel output. Fix the failure or add a narrow allow_error_log regex:\n"
         + "\n".join(unexpected)
     )
+
+
+@pytest.fixture(autouse=True)
+def _slow_computer(anki_mw, request):
+    seed = request.config.getoption("slow")
+    if seed is None or request.path.name == "test_slow.py":  # that one makes its own
+        yield
+        return
+    if request.node.get_closest_marker("own_speed") is not None:
+        pytest.skip("it measures how long Anki stands still")
+    turn = int(request.node.name.rpartition("#")[2]) if "#" in request.node.name else 1
+    slow = importlib.import_module("tests.e2e.slow")
+    with slow.computer(seed + turn - 1, ADDON_NUMERIC_ID):
+        yield
 
 
 class SilentPlayer:

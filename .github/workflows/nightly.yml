@@ -1,7 +1,8 @@
 name: nightly
 
 # SPEC §8.2, §8.4: every system with every supported Anki version, as far as this commit has not been tested so yet; and
-# each night other random users and other damaged media. GitHub runs the schedule on the default branch only.
+# each night other random users and other damaged media, and all that guards notes and files on a slow computer
+# (tests/e2e/slow.py). GitHub runs the schedule on the default branch only.
 
 on:
   schedule:
@@ -30,6 +31,7 @@ jobs:
           for system in windows mac-intel mac-apple; do
             for anki in 25.9 stable beta; do start "$system" -f anki="$anki" -f what=random; done
           done
+          for system in linux windows mac-intel; do start one -f what=slow -f system="$system"; done
 
   fuzz:
     name: fuzzing (10 minutes for each target)

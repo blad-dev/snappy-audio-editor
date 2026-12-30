@@ -104,7 +104,22 @@ def verdict(results: list[tuple[str, str]], times: int) -> tuple[list[str], bool
     return lines, not any(bad.values())
 
 
-def again(tests: list[str], times: int, python: list[str], env: dict[str, str], minutes: int = MINUTES) -> bool:
+def slowness(options: list[str]) -> list[str]:
+    """Of pytest's options the one for a slow computer (tests/e2e/slow.py)."""
+    for option, value in zip(options, [*options[1:], ""], strict=True):
+        if option == "--slow" or option.startswith("--slow="):
+            return ["--slow", option.partition("=")[2] or value]
+    return []
+
+
+def again(
+    tests: list[str],
+    times: int,
+    python: list[str],
+    env: dict[str, str],
+    minutes: int = MINUTES,
+    options: list[str] | None = None,
+) -> bool:
     """Runs them; True when all passed each time."""
     if len(tests) > MOST:
         print(f"{len(tests)} tests: only the first {MOST} are repeated")
@@ -115,7 +130,8 @@ def again(tests: list[str], times: int, python: list[str], env: dict[str, str], 
     if order.exists():  # of the run before, for the crash report
         order.replace(OUT / "order-before.txt")
     print(f"+ {len(tests)} tests, {times} times each", flush=True)
-    command = [*python, "-m", "pytest", "-q", "-p", "no:cacheprovider", "-rf", "--tb=short", f"--times={times}", *tests]
+    command = [*python, "-m", "pytest", "-q", "-p", "no:cacheprovider", "-rf", "--tb=short", f"--times={times}"]
+    command += [*(options or []), *tests]
     ended = True
     try:
         code = subprocess.run(

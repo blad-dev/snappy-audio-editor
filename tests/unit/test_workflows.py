@@ -4,7 +4,11 @@ and nothing says so."""
 from __future__ import annotations
 
 import re
+import sys
 from pathlib import Path
+
+sys.path.insert(0, str(Path(__file__).resolve().parents[2] / "scripts"))
+import pipeline
 
 GITHUB = Path(__file__).resolve().parents[2] / ".github"
 CRATES = "hashFiles('engine/Cargo.lock', 'engine/Cargo.toml', 'engine/rust-toolchain.toml')"
@@ -64,3 +68,10 @@ def test_whatever_a_run_does_the_next_step_waits_for_it() -> None:
         needed = re.search(r"\n  after:\n    needs: \[(.*)\]", text(f"workflows/{name}.yml"))
         assert needed
         assert {*needed[1].split(", "), "after"} == set(jobs), name
+
+
+def test_the_night_has_a_slow_computer_of_each_kind_and_a_red_one_holds_up_no_release() -> None:
+    assert "start one -f what=slow -f system=" in text("workflows/nightly.yml")
+    assert "options: [one, slow]" in text("workflows/one.yml")
+    assert "inputs.what == 'slow'" in text("actions/e2e/action.yml")
+    assert "one" not in {part.workflow for part in pipeline.FULL}
