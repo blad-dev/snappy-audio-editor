@@ -1,20 +1,25 @@
 """The packed add-on in a new Anki: Anki installs the file, a click on Slower makes a new sound.
 
-`python fresh_install.py PACKAGE [--engine PACK]`, with the Python that has Anki; needs a display.
+`python fresh_install.py PACKAGE [--engine PACK [--arrives SECONDS]]`, with the Python that has Anki; needs a display.
 
 With --engine, the pack is put in place as if the user had chosen its file: it has to be the one the package names.
+With --arrives,
+the add-on downloads it from there, and it is in place so long after the user has opened a note.
 Without, the add-on downloads it, as it does for users. Everything happens in a folder of its own."""
 
 from __future__ import annotations
 
 import argparse
 import atexit
+import importlib
 import os
 import shutil
 import subprocess
 import sys
 import tempfile
+import threading
 import time
+import traceback
 import wave
 from contextlib import suppress
 from pathlib import Path
@@ -59,13 +64,16 @@ def main() -> None:
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("package", type=Path)
     parser.add_argument("--engine", type=Path)
+    parser.add_argument("--arrives", type=float, metavar="SECONDS")
     args = parser.parse_args()
+    if args.arrives is not None and not args.engine:
+        parser.error("--arrives needs --engine")
 
     base = Path(tempfile.mkdtemp(prefix="anki-fresh-"))
     atexit.register(shutil.rmtree, base, True)
     os.environ["ANKI_BASE"] = str(base)
     addon = installed(args.package.resolve(), base / "addons21")
-    if args.engine:
+    if args.engine and args.arrives is None:
         target = args.engine.stem.split("-", 3)[3]
         subprocess.run([sys.executable, "-c", BY_HAND, addon, args.engine.resolve(), target], check=True)
 
@@ -78,6 +86,8 @@ def main() -> None:
     from tests.e2e import evidence
 
     evidence.listen()
+    opened = threading.Event()
+    patience = EDIT_SECONDS if args.arrives is None else 12  # here it takes less than 1 s
 
     def first_start(self: Any, _index: int) -> None:
         self.meta["defaultLang"], self.meta["check_for_updates"] = "en_US", False
@@ -94,6 +104,28 @@ def main() -> None:
         shutil.rmtree(base, ignore_errors=True)
         os._exit(0 if well else 1)
 
+    def bring() -> None:
+        """Before the add-on asks for its engine: the download is a copy, and the last step waits for its moment."""
+        installer: Any = importlib.import_module("snappy_audio_editor.engine_install")
+        move = installer._move
+
+        def download(_pack: Any, part: Path, tell: Any, *_rest: Any) -> bool:
+            tell(0)
+            part.parent.mkdir(parents=True, exist_ok=True)
+            shutil.copy(args.engine, part)
+            return False
+
+        def moved(folder: Path, place: Path) -> None:
+            opened.wait(ENGINE_SECONDS)
+            time.sleep(args.arrives)
+            move(folder, place)
+
+        installer._download, installer._move = download, moved
+
+    def unforeseen(kind: type[BaseException], error: BaseException, trace: Any) -> None:
+        """Anki would show it in a window, and wait for ever."""
+        end(False, "".join(traceback.format_exception(kind, error, trace)))
+
     def begin() -> None:
         from aqt.addcards import AddCards
 
@@ -107,6 +139,7 @@ def main() -> None:
         add: Any = AddCards(window)
         add.show()
         add.editor.set_note(note)
+        opened.set()
         started = time.monotonic()
 
         def engine() -> None:
@@ -124,7 +157,7 @@ def main() -> None:
 
             def look() -> None:
                 front = note["Front"]
-                if front == "[sound:a.wav]" and time.monotonic() - clicked < EDIT_SECONDS:
+                if front == "[sound:a.wav]" and time.monotonic() - clicked < patience:
                     QTimer.singleShot(300, look)
                     return
                 there = (media / front.removeprefix("[sound:").removesuffix("]")).is_file()
@@ -136,6 +169,9 @@ def main() -> None:
 
         engine()
 
+    gui_hooks.main_window_did_init.append(lambda: setattr(sys, "excepthook", unforeseen))
+    if args.arrives is not None:
+        gui_hooks.main_window_did_init.append(bring)  # before Anki loads the add-on, and so before its own
     gui_hooks.main_window_did_init.append(lambda: QTimer.singleShot(1500, begin))
     with (
         patch.object(ProfileManager, "setDefaultLang", first_start),
