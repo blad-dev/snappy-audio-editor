@@ -87,6 +87,8 @@ This is the target layout from SPEC §10. Create folders as the milestones need 
   - note load, mounting and edits;
   - work on Anki's main thread (≤ 4 ms);
   - bundle size.
+- **After a red run**, let the other parts end and look at all of it with `dev.py runs`. Repair everything together, run each repaired scenario 10 to 50 times on the system where it failed (`one.yml`), then push once: a push cancels the tests of the one before.
+- **A fault found is a search for its kind:** after the repair, look once for the same pattern elsewhere, and say in the commit what you found.
 - **Python pure logic stays import-safe**, with no Anki imports. Engine I/O runs only on the client's reader thread; persistent undo's SQLite and hashing only on its worker thread.
 - **Contracts are the source of truth** for messages between the engine, Python and the UI. Regenerate the types; never edit generated files.
 - **Every text a user sees is translated.** Mark it `` t`…` `` in TypeScript and `tr("… {0}", value)` in Python, and add it to each file in `ui/locales/` or `addon/snappy_audio_editor/locales/` under its English wording; a word that needs two translations gets a hint after `¦`. `ui/test/l10n.test.mjs` finds what is missing or left over. The UI build makes one set of scripts per language (`ui/l10n.mjs`). The support report, logs and exceptions' details stay English.
