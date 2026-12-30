@@ -2,12 +2,15 @@
 
 - the engine's rule of a release (.github/version.sh): what is committed fits the engine that is released;
 - the packed add-on in a new Anki, with the engine of engine/target/release. The engine comes while the user opens a
-  note, each time at another moment: on 2026-12-29 the buttons stayed locked when it came just then."""
+  note, each time at another moment: on 2026-12-29 the buttons stayed locked when it came just then;
+- the update from the last published version (update_install.py). Its files are fetched once, into dist/published."""
 
 from __future__ import annotations
 
 import os
+import signal
 import subprocess
+import sys
 import tempfile
 import time
 from collections.abc import Callable
@@ -15,6 +18,7 @@ from concurrent.futures import ThreadPoolExecutor
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[1]
+PUBLISHED = ROOT / "dist" / "published"
 MOMENTS = (0.0, 0.1, 0.25, 0.5, 1.0)  # seconds after the window was opened
 AT_ONCE = 3
 SECONDS = 45  # for one installation, which takes about 10
@@ -56,31 +60,54 @@ def packed(folder: Path, target: str) -> tuple[Path, Path]:
     return release.pack_addon(lock, folder), engine
 
 
-def installation(python: list[str], env: dict[str, str], addon: Path, engine: Path, moment: float) -> Callable[[], str]:
-    options = ["--engine", str(engine), "--arrives", str(moment)]
-    command = [*python, str(ROOT / "scripts" / "fresh_install.py"), str(addon), *options]
+def published(target: str) -> tuple[Path, Path]:
+    """The add-on that users have now, and its engine."""
+    import release
+    from update_install import constant
+
+    def gh(*args: str) -> str:
+        where = ["-R", release.REPOSITORY.removeprefix("https://github.com/")]
+        return subprocess.run(
+            ["gh", "release", *args, *where], capture_output=True, text=True, check=True, timeout=300
+        ).stdout
+
+    tags = [line.split("\t")[0] for line in gh("list", "--json", "tagName", "-q", ".[].tagName").splitlines()]
+    tag = next(tag for tag in tags if tag.startswith("v"))  # the newest first; others are engines and trials
+    PUBLISHED.mkdir(parents=True, exist_ok=True)
+
+    def fetched(name: str, page: str) -> Path:
+        if not (PUBLISHED / name).is_file():
+            print(f"{name} is fetched once from {page}", flush=True)
+            gh("download", page, "-p", name, "-D", str(PUBLISHED))
+        return PUBLISHED / name
+
+    addon = fetched(f"snappy-audio-editor-{tag[1:]}.ankiaddon", tag)
+    version = constant(addon, "ENGINE_VERSION")
+    return addon, fetched(f"snappy-engine-{version}-{target}.zip", f"engine-v{version}")
+
+
+def in_anki(command: list[str], env: dict[str, str]) -> Callable[[], str]:
+    """A script of this folder that says "good" at its end."""
 
     def run() -> str:
-        try:
-            ended = subprocess.run(
-                command,
-                cwd=ROOT,
-                env=env,
-                stdin=subprocess.DEVNULL,
-                stdout=subprocess.PIPE,
-                stderr=subprocess.STDOUT,
-                text=True,
-                encoding="utf-8",
-                errors="replace",
-                check=False,
-                timeout=SECONDS,
+        with tempfile.TemporaryFile() as said:
+            # A group of its own: with an Anki that hangs go its player and its engine.
+            group = subprocess.Popen(
+                command, cwd=ROOT, env=env, stdin=subprocess.DEVNULL, stdout=said, stderr=said, start_new_session=True
             )
-        except subprocess.TimeoutExpired as error:
-            said = error.output or b""
-            said = said.decode("utf-8", "replace") if isinstance(said, bytes) else said
-            return f"stopped after {SECONDS} s\n{said}"
-        well = ended.returncode == 0 and ": good" in ended.stdout
-        return "" if well else ended.stdout or f"ended with {ended.returncode} and said nothing"
+            try:
+                code, note = group.wait(SECONDS), ""
+            except subprocess.TimeoutExpired:
+                code, note = 1, f"stopped after {SECONDS} s\n"
+                if sys.platform == "win32":
+                    group.kill()
+                else:
+                    os.killpg(group.pid, signal.SIGKILL)
+                group.wait()
+            said.seek(0)
+            text = said.read().decode("utf-8", "replace")
+        well = code == 0 and ": good" in text
+        return "" if well else note + (text or f"ended with {code} and said nothing")
 
     return run
 
@@ -110,10 +137,18 @@ def main(python: list[str], env: dict[str, str], target: str) -> bool:
         well = told([("the engine is the released one, or has a new version", engine_rule)])
         addon, engine = packed(Path(folder), target)
         env = {**env, "TMPDIR": folder, "TEMP": folder}  # what an Anki that hangs leaves goes with it
+        fresh, update = (str(ROOT / "scripts" / name) for name in ("fresh_install.py", "update_install.py"))
         parts: list[Part] = []
         for moment in MOMENTS:
-            install = installation(python, env, addon, engine, moment)
-            parts.append((f"a new Anki, its engine comes {moment} s after the note", install))
+            command = [*python, fresh, str(addon), "--engine", str(engine), "--arrives", str(moment)]
+            parts.append((f"a new Anki, its engine comes {moment} s after the note", in_anki(command, env)))
+
+        def updated() -> str:
+            old, its_engine = published(target)
+            packs = ["--engines", str(its_engine), str(engine)]
+            return in_anki([*python, update, str(old), str(addon), *packs], env)()
+
+        parts.insert(0, ("the update from the last published version keeps everything", updated))
         well &= told(parts)
     print(f"{'ready to push' if well else 'NOT ready to push'}, {time.monotonic() - started:.0f} s")
     return well

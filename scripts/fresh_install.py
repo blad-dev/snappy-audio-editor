@@ -51,7 +51,7 @@ def installed(package: Path, addons: Path) -> Path:
     manager: Any = object.__new__(AddonManager)
     profiles = type("Profiles", (), {"addonFolder": lambda _self: str(addons)})()
     manager.mw, manager.dirty = type("Window", (), {"pm": profiles})(), False
-    addons.mkdir(parents=True)
+    addons.mkdir(parents=True, exist_ok=True)
     result = AddonManager.install(manager, str(package))
     folder = addons / "snappy_audio_editor"
     if not (folder / "__init__.py").exists():

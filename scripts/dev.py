@@ -16,7 +16,7 @@ Run it with the Python of `.venv` (made by `setup`). Commands:
   try                an Anki of its own (dist/try) with the add-on as it is now, to use by hand
   test-e2e           acceptance scenarios in real Anki (pytest args pass through)
   test-new COMMIT    the scenarios written or changed since then, ten times each
-  preflight          before a push, ~25 s: the engine's release rule, and the packed add-on in a new Anki
+  preflight          before a push, ~30 s: the engine's release rule, the packed add-on in a new Anki, an update
   perf               speed limits P1-P12 in real Anki; --slack N multiplies every limit
   readme-pictures    take the pictures of README.md again, into docs/images/
   screenshots        suite #7: pictures of the UI's states beside the approved ones; --approve takes them as approved

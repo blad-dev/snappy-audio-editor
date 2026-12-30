@@ -2,9 +2,13 @@
 
 from __future__ import annotations
 
-import subprocess
+import os
 import sys
+import time
+import zipfile
 from pathlib import Path
+
+import pytest
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[2] / "scripts"))
 import preflight
@@ -23,31 +27,48 @@ def test_all_is_told_and_one_fault_makes_it_red(capsys) -> None:
     assert preflight.told([("rule", lambda: "")]) is True
 
 
-def test_an_installation_is_good_only_if_it_says_so(monkeypatch, tmp_path) -> None:
-    ended = {"returncode": 0, "stdout": "installed\nthe file is there: True: good\n"}
-    asked = []
-
-    def run(command, **rest):
-        asked.append(command)
-        return type("Ended", (), ended)()
-
-    monkeypatch.setattr(preflight.subprocess, "run", run)
-    install = preflight.installation(["python"], {}, tmp_path / "a.ankiaddon", tmp_path / "e.zip", 0.3)
-    assert install() == ""
-    assert asked[0][-4:] == ["--engine", str(tmp_path / "e.zip"), "--arrives", "0.3"]
-    ended["stdout"] = "installed\n"  # it ended before the edit
-    assert "installed" in install()
-    ended.update(returncode=1, stdout="the file is there: False: BAD\nlocked: slower\n")
-    assert "locked: slower" in install()
+def python(code: str) -> list[str]:
+    return [sys.executable, "-c", code]
 
 
-def test_an_installation_that_hangs_is_red(monkeypatch, tmp_path) -> None:
-    def run(command, **rest):
-        raise subprocess.TimeoutExpired(command, rest["timeout"], output=b"installed")
+def test_an_installation_is_good_only_if_it_says_so() -> None:
+    env = dict(os.environ)
+    assert preflight.in_anki(python("print('the file is there: True: good')"), env)() == ""
+    assert "installed" in preflight.in_anki(python("print('installed')"), env)()  # it ended before the edit
+    assert "said nothing" in preflight.in_anki(python(""), env)()
+    assert "locked" in preflight.in_anki(python("print('x: good, then locked'); raise SystemExit(1)"), env)()
 
-    monkeypatch.setattr(preflight.subprocess, "run", run)
-    said = preflight.installation(["python"], {}, tmp_path / "a", tmp_path / "e", 0.0)()
+
+@pytest.mark.skipif(sys.platform == "win32", reason="it has no process groups")
+def test_what_hangs_is_red_and_leaves_no_program_behind(monkeypatch, tmp_path) -> None:
+    monkeypatch.setattr(preflight, "SECONDS", 1.5)
+    child = "import time, pathlib; time.sleep(3); pathlib.Path('alive').write_text('')"
+    code = f"import os, subprocess, sys, time; print('installed', flush=True); os.chdir({str(tmp_path)!r});"
+    code += f"subprocess.Popen([sys.executable, '-c', {child!r}]); time.sleep(60)"
+    said = preflight.in_anki(python(code), dict(os.environ))()
     assert "stopped after" in said and "installed" in said
+    time.sleep(2.5)
+    assert not (tmp_path / "alive").exists()
+
+
+def test_the_last_published_version_is_fetched_once_and_no_trial_is_taken_for_it(monkeypatch, tmp_path) -> None:
+    fetched = []
+
+    def run(command, **_rest):
+        if command[2] == "list":
+            return type("Ended", (), {"stdout": "experimental-1.0.0b3.dev1\nengine-v0.2.0\nv1.0.0b2\nv1.0.0b1\n"})()
+        fetched.append((command[3], command[5]))
+        with zipfile.ZipFile(tmp_path / command[5], "w") as package:
+            package.writestr("runtime.py", 'ENGINE_VERSION = "0.2.0"\n')
+        return type("Ended", (), {"stdout": ""})()
+
+    monkeypatch.setattr(preflight, "PUBLISHED", tmp_path)
+    monkeypatch.setattr(preflight.subprocess, "run", run)
+    addon, engine = preflight.published("x86_64-linux")
+    assert addon.name == "snappy-audio-editor-1.0.0b2.ankiaddon"
+    assert engine.name == "snappy-engine-0.2.0-x86_64-linux.zip"
+    assert preflight.published("x86_64-linux") == (addon, engine)
+    assert fetched == [("v1.0.0b2", addon.name), ("engine-v0.2.0", engine.name)]
 
 
 def test_the_engine_rule_is_the_one_that_a_release_uses(monkeypatch) -> None:
