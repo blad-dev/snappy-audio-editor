@@ -44,6 +44,8 @@ export interface Mark {
   stepped?: boolean;
   // Play starts at the selection's start, wherever the cursor is, until the cursor is placed again.
   fromStart?: boolean;
+  // The selection's end border was the last to be moved.
+  endMoved?: boolean;
 }
 
 // A clip's WAV copy, to play a part of it exactly (seekable.ts): ``upTo`` gives the URL of one that ends at a time.
@@ -214,6 +216,9 @@ export interface Menus {
   setCursor(field: FieldControls, ms: number): void;
   /** The cursor line moves with the audio (``ms``), and goes back to the placed cursor on ``null``. */
   progress(field: FieldControls, ms: number | null): void;
+  /** The cursor goes to where a selection that is a part of the clip begins to play, and it says where that is: for a
+   * pass after another, or, ``fresh``, for one that Play starts. */
+  placeStart(field: FieldControls, fresh?: boolean): number | undefined;
   /** A blob URL of the clip as WAV, which can always be seeked in; null when the page can't make one. */
   seekable(url: string, field: FieldControls): Promise<Sound | null>;
   /** Counts ``seconds`` down over the graph while playback waits to repeat (F-PLY-02); 0 takes it away. */

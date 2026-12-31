@@ -184,6 +184,7 @@ export abstract class Playback {
     field.moved = false;
     // The file may have come since, with a sync; else the error comes again, and is explained then.
     if (audio.error) this.setSource(field, audio, audio.getAttribute("src") ?? "");
+    if (fromStart && !atRegionStart) this.menus?.placeStart(field, true);
     const region = this.setWindow(field, atRegionStart);
     this.setPlayState(field, "playing");
     if (fromStart) {
@@ -302,8 +303,8 @@ export abstract class Playback {
     this.passEnded(field, audio);
   }
 
-  // A pass reached its end, the clip's or the selection's. Without repeat playback stops, with the cursor back at the
-  // selection's start; with it the pass starts again there, or without one where Play began, after the field's pause (F-PLY-02).
+  // A pass reached its end, the clip's or the selection's. Without repeat playback stops, with the cursor where the next
+  // one starts; with it that comes after the field's pause (F-PLY-02).
   private passEnded(field: FieldControls, audio: HTMLAudioElement): void {
     if (field.state !== "playing" || field.wait !== null) return; // or its end was seen already
     audio.pause();
@@ -319,8 +320,7 @@ export abstract class Playback {
       passes.done = 0;
       repeats = this.menus?.advance(field) ?? false; // the practice ends after the first marker's passes
     }
-    const part = this.partial(field);
-    if (part) this.mark(field).cursorMs = part.startMs;
+    this.menus?.placeStart(field);
     if (!repeats) {
       this.setPlayState(field, "stopped");
       return;
@@ -336,8 +336,8 @@ export abstract class Playback {
 
   // Another pass: of the selection, or from where Play began.
   private playPass(field: FieldControls, audio: HTMLAudioElement): void {
-    const part = this.partial(field);
+    const start = this.menus?.placeStart(field);
     this.setWindow(field, false);
-    this.playFrom(field, audio, part?.startMs ?? (this.mark(field).fromStart ? 0 : field.passStart), false);
+    this.playFrom(field, audio, start ?? (this.mark(field).fromStart ? 0 : field.passStart), false);
   }
 }

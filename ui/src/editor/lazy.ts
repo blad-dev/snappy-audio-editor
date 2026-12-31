@@ -450,6 +450,13 @@ class SplitMenus implements Menus {
     this.graphs.get(field)?.progress(ms);
   }
 
+  placeStart(field: FieldControls, fresh = false): number | undefined {
+    const part = this.host.partial(field);
+    const mark = this.host.mark(field);
+    if (!part || (fresh && mark.fromStart)) return undefined;
+    return (mark.cursorMs = this.graphs.get(field)?.passStart(part, fresh) ?? part.startMs);
+  }
+
   showSounds = showSounds;
 
   // The page stops decoding where a file's sound changes or is damaged (SPEC C59), the engine does not: its graph goes

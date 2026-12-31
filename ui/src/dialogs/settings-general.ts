@@ -283,15 +283,19 @@ export class General {
   private fields(command: ToolbarCommand): HTMLElement[] {
     const { config } = this;
     switch (command) {
-      case "play":
+      case "play": {
+        const again = choices(t`A selection that has played starts again`, "play-restarts-at", RESTARTS, config.play_restarts_at, (value) => (config.play_restarts_at = value));
+        again.append(h("span", { class: "sae-note" }, t`Where you clicked, if you see it there. Otherwise at the first part of the selection that you see.`));
         return [
           this.number("playback_speed_percent", t`Playback speed`, { range: [7, 1600], step: 1, unit: "%" }),
           this.toggle("play_on_open", t`Play the sounds when a card is opened in the browser`),
+          again,
           this.toggle("repeat_playback_by_default", t`Repeat playback by default`),
           this.number("repeat_pause_seconds", t`Pause between repeats (s)`, { range: [0, 10], step: 0.1, unit: "s" }),
           this.toggle("chorusing_auto_advance_by_default", t`Auto-advance chorusing by default`),
           this.number("chorusing_auto_advance_repeats", t`Chorusing repeats before auto-advance`, { range: [1, 20], step: 1, unit: "x" }),
         ];
+      }
       case "graph": {
         const shift = this.toggle("selection_marker_shift_buttons_enabled", t`Show right/left buttons near cursor`);
         shift.title = SHIFT;
@@ -421,6 +425,13 @@ function languageField(config: SettingsConfig): [HTMLElement, () => void] {
 }
 
 // SPEC C30: what becomes of the user's recordings on a note they have left.
+const RESTARTS = [
+  ["cursor", t`Where you clicked`, ""],
+  ["selection", t`At its start`, ""],
+  ["view", t`At the start of what you see`, ""],
+  ["border", t`Just before the end you moved`, ""],
+] as const;
+
 const AFTER_NOTE = [
   ["ask", t`Ask`, ""],
   ["trash", t`Move to trash`, ""],

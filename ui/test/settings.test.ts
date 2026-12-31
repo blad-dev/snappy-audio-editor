@@ -294,6 +294,7 @@ describe("General: each button's own settings (F-SET-02)", () => {
     ["repeat-playback-by-default", { repeat_playback_by_default: true }],
     ["chorusing-auto-advance-by-default", { chorusing_auto_advance_by_default: true }],
     ["play-on-open", { play_on_open: false }],
+    ["play-restarts-at-view", { play_restarts_at: "view" }],
     ["show-graph-by-default", { show_graph_by_default: false }],
     ["selection-marker-shift-buttons-enabled", { selection_marker_shift_buttons_enabled: true }],
     ["deep-filter-post-filter", { deep_filter_post_filter: false }],

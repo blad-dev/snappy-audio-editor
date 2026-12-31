@@ -118,3 +118,20 @@ def test_editor_graph_wheel_zooms_with_ctrl_and_keys_zoom_in_the_real_page(anki_
     finally:
         editor.set_note(None)
         parent.close()
+
+
+def test_a_long_clip_shows_as_a_whole_again_after_zooming_out(anki_mw) -> None:
+    """It stopped at 25 ms per pixel: 12 to 14 s of a clip in a window of usual width."""
+    editor, parent, _track = open_zoom_graph_editor(anki_mw, "editor_graph_zoom_out_long.wav", 60.0)
+    button = "document.querySelector('[data-testid=\"sae-zoom-%s-0\"]').click()"
+    try:
+        for _step in range(4):
+            run_js(editor.web, button % "in")
+        near = wait_for_graph_state(editor, lambda state: state["viewportEndMs"] < 30_000, timeout=5.0)
+        assert near["durationMs"] >= 60_000
+        for _step in range(5):
+            run_js(editor.web, button % "out")
+        wait_for_graph_state(editor, _whole_clip, timeout=5.0)
+    finally:
+        editor.set_note(None)
+        parent.close()

@@ -118,7 +118,7 @@ These rules are in `original-1.9:EDITOR_MODIFICATION_BUTTON_BEHAVIOR_RULES.md`. 
   - Buttons: fit, zoom in, zoom out, zoom to selection.
   - The mouse wheel zooms; shift-wheel and the horizontal wheel pan.
   - Keys: `+`/`=` zoom in, `-`/`_` zoom out, `0` fits, ArrowLeft/Right pan by 20%.
-  - Limits: minimum view 250 ms, zoom factor 1.25, selection padding 10%, maximum zoomed-out density 25 ms per pixel.
+  - Limits: minimum view 250 ms, zoom factor 1.25, selection padding 10%. Zooming out goes on until the whole clip shows (C9; the original stops at 25 ms per pixel).
 - **F-GRA-05: Cursor.** A click or drag sets or scrubs the cursor. Playing audio pauses during the drag and resumes after it.
 - **F-GRA-06: Selection.**
   - Shift-drag creates a selection: minimum 50 ms, 4 px drag threshold.
@@ -412,6 +412,7 @@ The default comes first. Source: `original-1.9:addon/anki_audio_quick_editor/con
 | `recording_reminder_minutes` / `recording_stop_minutes` / `recording_reminder_again_minutes` | 5 / 5 / 10 | 1–120; v2's own, see C40 |
 | `show_graph_by_default` | true | the original: false, see C56 |
 | `play_on_open` | true | v2's own, see C57 |
+| `play_restarts_at` | cursor | cursor, selection, view, border; v2's own, see C71 |
 | `selection_marker_shift_buttons_enabled` | false | |
 | `editor_history_size` | 100 | 1–100 |
 | `language` | "" | "" (Anki's), de, en, ja, ru, vi, zh_CN, zh_TW; v2's own, see C15 |

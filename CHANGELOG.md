@@ -10,11 +10,16 @@ This is a beta: please [tell us](https://github.com/blad-dev/snappy-audio-editor
 
 - Edits you make in the Add window can be undone after the note is added, too: open the note in the browser and click Undo. Before, the history ended with Add.
 
+- A selection that has played starts again where you clicked, or at the first part of it that you see when you have zoomed in, no longer always at its start. So you can trim the end of a long recording without selecting and zooming each time. Settings → General → Play has three other ways, also the old one.
+
 **Repaired**
 
 - The button no longer stays on Pause after a sound has ended, and Repeat no longer stops by itself. This happened very rarely, on busy computers, when the browser inside Anki did not report the end.
 - In the new editor that Anki 26 offers to try, letters are no longer lost and the caret no longer jumps to the end when you type on after a short pause or while the sound is being edited. Anki itself loses them there, because it reads the note again each time it has saved it; with this add-on it does so only when something else has changed the note.
 - Add no longer takes the old sound when you press it right after an edit button while the computer is busy.
+- Zooming out of the graph shows the whole recording again, also one longer than about 12 seconds. Before, the button and the mouse wheel stopped earlier.
+- When the disk is full, an edit now says so in plain words. Before, it showed an error of Anki's database. The note was and is left as it is.
+- A closed editor window no longer stays in memory until Anki is closed.
 - The editor's buttons no longer stay locked at "Downloading audio engine… 0%" when the engine arrives in the very second you open the editor.
 
 **Known so far**

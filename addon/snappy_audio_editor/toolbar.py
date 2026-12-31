@@ -25,6 +25,7 @@ from .contracts import (
     PAUSE_THRESHOLD_DB_RANGE,
     PAUSE_THRESHOLD_RANGE,
     PITCH_HUM_MODE_VALUES,
+    PLAY_RESTARTS_AT_VALUES,
     RECORDINGS_AFTER_NOTE_VALUES,
     SHARE_TARGET_VALUES,
     SIZE_REDUCTION_BITRATE_KBPS_RANGE,
@@ -164,6 +165,7 @@ def toolbar_buttons(config: dict[str, Any]) -> list[ToolbarButton]:
 _CHOICES = {
     "output_format": CONVERT_FORMAT_VALUES,
     "share_target": SHARE_TARGET_VALUES,
+    "play_restarts_at": PLAY_RESTARTS_AT_VALUES,
     "size_reduction_mode": SIZE_REDUCTION_MODE_VALUES,
     "denoise_algorithm": DENOISE_ALGORITHM_VALUES,
     "declick_algorithm": DECLICK_ALGORITHM_VALUES,
@@ -179,6 +181,7 @@ LIMIT = "dpdfnet_attn_limit_db"
 AUTO_ADVANCE = "chorusing_auto_advance_by_default"
 COMPARE = "compare_after_recording"
 AFTER_NOTE = "recordings_after_note"
+RESTARTS = "play_restarts_at"
 # Whole numbers: lowest, highest and default.
 _WHOLE = {
     "chorusing_auto_advance_repeats": (1, 20, 3),
@@ -281,6 +284,7 @@ def quick_settings(config: dict[str, Any]) -> QuickSettings:
         **pause_settings(config),
         "pitch_hum_mode": quick_value("pitch_hum_mode", config.get("pitch_hum_mode")) or "direct",
         AUTO_ADVANCE: config.get(AUTO_ADVANCE) is True,
+        RESTARTS: quick_value(RESTARTS, config.get(RESTARTS)) or "cursor",
         COMPARE: config.get(COMPARE) is True,
         **_whole_numbers(config),
         **_saved_graph(config),

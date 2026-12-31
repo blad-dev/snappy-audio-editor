@@ -18,9 +18,9 @@ import {
   canPan,
   fullViewport,
   isFull,
-  maxSpanMs,
   normalizeViewport,
   panViewport,
+  passStart,
   playbackFollow,
   sameViewport,
   spanOf,
@@ -78,6 +78,7 @@ export class FieldGraph {
   // F-GRA-04: the part of the clip the plot shows, and the zoom frame's cost; the wheel's events of one frame wait
   // here to be one paint.
   private view: Viewport = fullViewport(0);
+  private home = this.view; // the user's own, which following the playback does not change
   private draft: Range | null = null;
   private menu: "waits" | "dropped" | MouseEvent | null = null; // the right-click menu's event, while a drag may come of it
   private readonly band: HTMLElement;
@@ -708,10 +709,24 @@ export class FieldGraph {
     if (ms === null) this.anchorMs = Math.min(this.track.duration_ms, this.host.mark(this.field).cursorMs);
     this.cursorMs = ms ?? this.anchorMs;
     // Playback's end brings the view back to the placed cursor, unless that is in it.
-    const shown = ms === null && this.cursorMs >= this.view.startMs && this.cursorMs <= this.view.endMs;
-    const view = shown ? null : playbackFollow(this.view, this.cursorMs);
+    const { cursorMs, home } = this;
+    const shown = ms === null && cursorMs >= this.view.startMs && cursorMs <= this.view.endMs;
+    // Back to where the user looked, when playback goes back to there.
+    const back = cursorMs < this.view.startMs && cursorMs >= home.startMs && cursorMs <= home.endMs;
+    const view = shown ? null : back ? home : playbackFollow(this.view, cursorMs);
     if (view) this.setView(view);
     else this.placeCursor();
+    this.home = ms === null ? this.view : home;
+  }
+
+  /** Where the selection ``part`` begins to play (SPEC C71). Play itself begins at a cursor that the user sees. */
+  passStart(part: Range, fresh: boolean): number {
+    const { cursorMs, fromStart, endMoved } = this.host.mark(this.field);
+    const way = this.host.quickValue(this.field.ord, "play_restarts_at");
+    if (fromStart) return part.startMs;
+    if (fresh && way === "selection") return cursorMs >= part.startMs && cursorMs < part.endMs ? cursorMs : part.startMs;
+    if (fresh && passStart("cursor", part, cursorMs, this.home) === cursorMs) return cursorMs;
+    return passStart(way, part, cursorMs, this.home, endMoved);
   }
 
   /** Counts ``seconds`` down over the plot until playback repeats, a second at a time; 0 takes the number away. */
@@ -859,6 +874,7 @@ export class FieldGraph {
             return;
           }
           stop();
+          this.host.mark(this.field).endMoved = false;
           this.commit(range, range.startMs, resume === true);
         },
         cancel: () => {
@@ -960,8 +976,12 @@ export class FieldGraph {
           const range = rangeAt(released);
           this.setDraft(null);
           if (!range) return;
-          const cursor = edge === "start" || resume ? range.startMs : clampToRange(this.anchorMs, range);
-          this.commit(range, cursor, resume);
+          const mark = this.host.mark(this.field);
+          const way = this.host.quickValue(this.field.ord, "play_restarts_at");
+          mark.endMoved = edge === "end";
+          const kept = clampToRange(this.anchorMs, range);
+          const again = way === "selection" && !resume ? kept : passStart(way, range, kept, this.home, true);
+          this.commit(range, edge === "start" ? range.startMs : again, resume);
         },
         cancel: () => {
           this.setDraft(null);
@@ -1046,10 +1066,6 @@ export class FieldGraph {
 
   // --- F-GRA-04: zoom and pan ---------------------------------------------------------------------------
 
-  private limits(): { maxSpanMs: number } {
-    return { maxSpanMs: maxSpanMs(this.width > 0 ? (this.logical - 2 * SIDE) * this.scale : 0) };
-  }
-
   /** The graph is gone: its waiting wheel events and scroller update have nothing left to draw. */
   dispose(): void {
     this.countdown(0);
@@ -1068,7 +1084,7 @@ export class FieldGraph {
   /** The whole clip again, for a new or cleared analysis; waiting wheel events and scroller updates are dropped. */
   private resetView(durationMs: number): void {
     this.dropPending();
-    this.view = fullViewport(durationMs);
+    this.view = this.home = fullViewport(durationMs);
     this.zoom.hidden = durationMs <= 0;
     this.scrollbar.hidden = true;
     this.spacerPercent = 100;
@@ -1078,7 +1094,7 @@ export class FieldGraph {
   private setView(next: Viewport, fromScroller = false): void {
     if (!this.track || sameViewport(next, this.view)) return;
     const started = performance.now();
-    this.view = next;
+    this.view = this.home = next; // progress() puts the user's own back
     this.draw(true);
     if (!fromScroller) this.syncScroller();
     this.zoomFrameMs = performance.now() - started;
@@ -1090,7 +1106,7 @@ export class FieldGraph {
   }
 
   private zoomBy(factor: number): void {
-    this.setView(zoomViewport(this.view, this.cursorMs, factor, this.limits()));
+    this.setView(zoomViewport(this.view, this.cursorMs, factor));
   }
 
   fit(): void {
@@ -1099,7 +1115,7 @@ export class FieldGraph {
 
   /** The view that fits ``startMs``..``endMs`` with 10 % of padding. */
   zoomToRange(startMs: number, endMs: number): void {
-    if (this.track) this.setView(zoomToRange(startMs, endMs, this.totalMs, this.limits()));
+    if (this.track) this.setView(zoomToRange(startMs, endMs, this.totalMs));
   }
 
   private zoomToSelection(): void {
@@ -1140,7 +1156,7 @@ export class FieldGraph {
     this.wheel = null;
     if (!pending || !this.track) return;
     let next = this.view;
-    if (pending.factor !== 1) next = zoomAround(next, pending.ratio, pending.factor, this.limits());
+    if (pending.factor !== 1) next = zoomAround(next, pending.ratio, pending.factor);
     if (pending.pan) next = panViewport(next, pending.pan * spanOf(next) * WHEEL_PAN);
     this.setView(next);
   }

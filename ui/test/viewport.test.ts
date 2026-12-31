@@ -5,8 +5,8 @@ import {
   canPan,
   fullViewport,
   isFull,
-  maxSpanMs,
   panViewport,
+  passStart,
   sameViewport,
   visibleSlice,
   wheelZoomFactor,
@@ -72,23 +72,13 @@ describe("the zoom model", () => {
     expect(zoomViewport(fullViewport(100), 50, 1.25)).toEqual(fullViewport(100)); // a clip under 250 ms
   });
 
-  it("zooms out at most to 25 ms per pixel, as the original's limit of the zoomed-out density", () => {
-    expect(maxSpanMs(600)).toBe(15000);
-    expect(maxSpanMs(1000)).toBe(25000);
-    expect(maxSpanMs(0)).toBe(15000); // an unmeasured plot counts as 600 px
-    const long = fullViewport(60000);
-    expect(zoomViewport(long, 30000, 1.25, { maxSpanMs: 15000 })).toEqual({ startMs: 22500, endMs: 37500, durationMs: 60000 });
-  });
-
-  it("has no such limit where none is given", () => {
-    for (const none of [undefined, 0, -1]) expect(zoomViewport(fullViewport(60000), 0, 0.5, { maxSpanMs: none })).toEqual(fullViewport(60000));
-  });
-
-  it("keeps the anchor in its place when the limit narrows the step", () => {
-    const view = { startMs: 40000, endMs: 50000, durationMs: 100000 };
-    expect(zoomViewport(view, 50000, 0.5, { maxSpanMs: 12000 })).toEqual({ startMs: 38000, endMs: 50000, durationMs: 100000 });
-    // a step of nothing only brings the view inside the limit, around its middle
-    expect(zoomViewport(view, 40000, 1, { maxSpanMs: 5000 })).toEqual({ startMs: 42500, endMs: 47500, durationMs: 100000 });
+  it("shows a long clip as a whole again after as many steps out as in, and jumps at none", () => {
+    const steps = [fullViewport(600000)];
+    for (let index = 0; index < 5; index++) steps.push(zoomViewport(steps[index], 400000, 1.25));
+    expect(steps[1]).toEqual({ startMs: 80000, endMs: 560000, durationMs: 600000 });
+    let view = steps[5];
+    for (let index = 4; index >= 0; index--) expect(Math.abs((view = zoomViewport(view, 400000, 0.8)).startMs - steps[index].startMs)).toBeLessThan(5);
+    expect(isFull(view)).toBe(true);
   });
 
   it("pans, stops at both ends, and does nothing on the whole clip", () => {
@@ -117,6 +107,31 @@ describe("the zoom model", () => {
     expect(wheelZoomFactor(-9999)).toBeCloseTo(Math.exp(0.45), 6);
     expect(wheelZoomFactor(9999)).toBeCloseTo(Math.exp(-0.45), 6);
     expect(wheelZoomFactor(Number.NaN)).toBe(1);
+  });
+});
+
+describe("where a selection that has played starts again (SPEC C71)", () => {
+  const part = { startMs: 1000, endMs: 9000 };
+  const seen = (startMs: number, endMs: number) => ({ startMs, endMs, durationMs: 10000 });
+
+  it.each([
+    ["where the user clicked", "cursor", 4000, seen(3000, 6000), 4000],
+    ["what is seen of it, when the click is out of view", "cursor", 1000, seen(3000, 6000), 3000],
+    ["what is seen of it, when the click is outside the selection", "cursor", 500, seen(0, 10000), 1000],
+    ["the start, when the click is too near the end to be heard", "cursor", 8960, seen(0, 10000), 1000],
+    ["the start, when the selection is not in view", "cursor", 4000, seen(9500, 10000), 1000],
+    ["the start, when only a sliver of its end is in view", "cursor", 4000, seen(8980, 9500), 1000],
+    ["its start", "selection", 4000, seen(3000, 6000), 1000],
+    ["what is seen of it, wherever the click was", "view", 4000, seen(3000, 6000), 3000],
+    ["its start when all of it is seen", "view", 4000, seen(0, 10000), 1000],
+  ] as const)("%s", (_name, way, cursorMs, view, expected) => {
+    expect(passStart(way, part, cursorMs, view)).toBe(expected);
+  });
+
+  it("a moment before the end border, once that was moved", () => {
+    expect(passStart("border", part, 4000, seen(3000, 6000), true)).toBe(7500);
+    expect(passStart("border", part, 4000, seen(3000, 6000), false)).toBe(1000);
+    expect(passStart("border", { startMs: 8000, endMs: 9000 }, 4000, seen(0, 10000), true)).toBe(8000);
   });
 });
 
