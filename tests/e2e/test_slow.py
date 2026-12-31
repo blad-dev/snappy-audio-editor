@@ -86,9 +86,12 @@ def test_afterwards_the_computer_is_as_fast_as_before(anki_mw) -> None:
         before = len(computer.stalls)
         run_js(editor.web, "pycmd('snappy:x?'); window.over = true")
         assert wait_for_js(editor.web, "window.over") is True
-        started = time.monotonic()
-        anki_mw.col.media.trash_files(["not there"])
-        assert time.monotonic() - started < 0.02
+        took = []
+        for _ in range(5):  # GitHub's Macs can take 44 ms for one call by themselves
+            started = time.monotonic()
+            anki_mw.col.media.trash_files(["not there"])
+            took.append(time.monotonic() - started)
         assert len(computer.stalls) == before and slow.now is None
+        assert min(took) < 0.02, took
     finally:
         window.close()
