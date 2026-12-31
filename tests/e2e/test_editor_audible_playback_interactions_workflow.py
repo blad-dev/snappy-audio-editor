@@ -93,6 +93,7 @@ def test_audible_selection_ends_where_it_should_in_a_hidden_window(anki_mw) -> N
 
 def test_audible_transform_during_repeat_stops_old_audio_and_autoplays_new_source(anki_mw) -> None:
     """An edit silences the old file at once, and the new file plays from its start."""
+    late = 1500 if BUSY_MAC else 350
     with audible_editor(
         anki_mw, AUDIBLE_SOURCE_NAME, capture_ms=5000, selection=(0.2, 0.3), repeat=True, repeat_pause_seconds=0.15
     ) as (editor, note):
@@ -116,7 +117,8 @@ def test_audible_transform_during_repeat_stops_old_audio_and_autoplays_new_sourc
             [
                 segment(2000, 2400, 80, 700, minDurationMs=250, maxDurationMs=1100),
                 silence(0, 3500),  # the original's edits took 100 ms or more; these a few tens (P3), or less than 10
-                segment(0, 500, 90, 350, minDurationMs=250, maxDurationMs=1200),
+                # GitHub's Mac presses Stop late now and then: 1450 ms were heard, all of them right.
+                segment(0, 500, 90, late, minDurationMs=250, maxDurationMs=850 + late),
             ],
             oracle={"transitionMaxMs": 40},
             durationToleranceMs=190,
