@@ -1,6 +1,6 @@
 // The graph's settings bar (F-GRA-03): Speaker's voice and Connect holes, the field's own values.
 import type { QuickKey } from "../shared/contracts";
-import { DROPOUTS, GRAPH_CHOICES, GRAPH_TEXT, VOICES } from "./graph-options";
+import { CONDITIONS, DROPOUTS, GRAPH_CHOICES, GRAPH_TEXT, VOICES } from "./graph-options";
 import type { MenuHost } from "./shared";
 
 export class GraphSettingsBar {
@@ -20,7 +20,7 @@ export class GraphSettingsBar {
     for (const [value, label] of VOICES) {
       const option = document.createElement("option");
       option.value = value;
-      option.textContent = label;
+      option.textContent = value === "auto" ? CONDITIONS[0][1] : label; // short: the attempts stand beside it
       select.append(option);
     }
     select.value = this.host.quickValue(this.ord, "graph_voice_range");
