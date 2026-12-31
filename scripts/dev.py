@@ -11,7 +11,7 @@ Run it with the Python of `.venv` (made by `setup`). Commands:
   build-sherpa       static sherpa-onnx 1.13.2 (Silero VAD, Spleeter) and the models, from the pinned release
   build              all of the above builds, the release engine and the UI bundles
   codegen            regenerate the contract types
-  check              ruff, pyright, tsc, eslint, clippy, rustfmt, codegen freshness
+  check              ruff, pyright (for each system), tsc, eslint, clippy, rustfmt, codegen freshness
   test               Python unit tests, cargo tests, vitest
   try                an Anki of its own (dist/try) with the add-on as it is now, to use by hand
   test-e2e           acceptance scenarios in real Anki (pytest args pass through)
@@ -129,7 +129,8 @@ def codegen(_: argparse.Namespace) -> None:
 def check(args: argparse.Namespace) -> None:
     run(sys.executable, "-m", "ruff", "check", ".")
     run(sys.executable, "-m", "ruff", "format", "--check", ".")
-    run(*node_tool("pyright", "index.js"), "--pythonpath", sys.executable)
+    for system in ("Linux", "Windows", "Darwin"):  # each has functions that the others lack, such as os.getuid
+        run(*node_tool("pyright", "index.js"), "--pythonpath", sys.executable, "--pythonplatform", system)
     run(sys.executable, "contracts/codegen.py", "--check")
     run(*node_tool("typescript", "bin/tsc"), "--noEmit", cwd=UI)
     run(*node_tool("eslint", "bin/eslint.js"), ".", cwd=UI)
