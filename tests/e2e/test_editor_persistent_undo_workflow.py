@@ -310,7 +310,7 @@ def test_redo_makes_again_what_ankis_undo_took_back(anki_mw, new_editor: bool) -
 
     def written() -> None:
         """Anki's page can store an older reading of the note over an edit, for a moment: our script corrects that."""
-        if new_editor:
+        if type(editor).__name__ == "NewEditor":  # Anki 25.09 has none, and opens the classic one
             all_is_written(editor)
 
     def edit(command: str, before: str) -> str:
