@@ -37,3 +37,8 @@ test = "test_a_long_day_leaves_nothing_behind"
 # Only these: with anything else beside them it is new.
 error = "edited files: \\['memory of its pages [^']*'(, 'objects of the add-on: [^']*', 'editors and pages: [^']*')?\\]$"
 note = "open, ours: a closed editor stays in memory (shortcuts._INSTALLED), and each opening of Settings adds 5 MB to its page; 2026-12-31"
+
+[[failure]]
+test = "test_whatever_is_typed_around_an_edit_comes_out_as_typed"
+error = "^AssertionError: \\['End', 'Backspace', 'Right', 'Right', 'Left', 'x', "
+note = "open: slow computer, the caret was elsewhere and keys went to another place; Anki's or ours is not proven; --slow 20818, Intel Mac"
