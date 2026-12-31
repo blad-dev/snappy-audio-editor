@@ -219,6 +219,27 @@ def _process_events_until(predicate, timeout_s: float, message: str) -> None:
     pytest.fail(message)
 
 
+def _let_the_other_add_on_start(mw) -> None:
+    """Until its first start is over, and what it said is closed, as a user does.
+
+    AJT Japanese fills a database then. Another job of its own waits only 5 s for that, and tells of it in a box.
+    """
+    from PyQt6.QtWidgets import QApplication, QMessageBox
+
+    quiet_since = [time.monotonic()]
+
+    def quiet() -> bool:
+        if mw.progress.busy():
+            quiet_since[0] = time.monotonic()
+        return time.monotonic() - quiet_since[0] > 8
+
+    _process_events_until(quiet, timeout_s=120.0, message="the other add-on's first start does not end")
+    for box in QApplication.topLevelWidgets():
+        if isinstance(box, QMessageBox) and box.isVisible():
+            print(f"the other add-on said at its first start: {box.text()}")
+            box.close()
+
+
 # Startup timings for P8, filled while Anki starts.
 STARTUP: dict[str, float] = {}
 
@@ -373,9 +394,8 @@ def anki_app(anki_base, qapp):
         message="Anki's main window did not get its size within 60s",
     )
     aqt.mw.hide()
-    if os.environ.get("SNAPPY_BESIDE"):  # the other add-on makes its files in the background (AJT Japanese: a database)
-        end = time.monotonic() + 8
-        _process_events_until(lambda: time.monotonic() > end, timeout_s=20.0, message="time stands still")
+    if os.environ.get("SNAPPY_BESIDE"):
+        _let_the_other_add_on_start(aqt.mw)
     import_runtime_addon_module("")
     aqt.mw.addonManager.writeConfig(ADDON_NUMERIC_ID, _canonical_default_config(aqt.mw))
     yield aqt.mw
@@ -448,6 +468,8 @@ def _isolate_process_global_state(anki_mw, request):
     left = [
         widget for widget in QApplication.topLevelWidgets() if id(widget) not in baseline_widgets and widget.isVisible()
     ]
+    if os.environ.get("SNAPPY_BESIDE"):  # a tooltip goes by itself; Anki Note Linker shows one for 10 s
+        left = [widget for widget in left if type(widget).__name__ != "CustomLabel"]
     leaked = [(type(widget).__name__, widget.windowTitle()) for widget in left]
     for widget in left:
         widget.close()
