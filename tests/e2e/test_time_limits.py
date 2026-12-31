@@ -48,7 +48,7 @@ while last - begun < 60:  # also when the test ends early
 
 class LongestWait:
     """How long the main thread did nothing for the user at a stretch. Not counted is what a process that has nothing to
-    do with us stood still for at the same time: GitHub's Macs pause for up to half a second now and then."""
+    do with us stood still for at the same time: GitHub's Macs pause now and then, once for 0.73 s."""
 
     def __init__(self) -> None:
         self.gaps: list[tuple[float, float]] = []
@@ -91,7 +91,7 @@ class LongestWait:
 def test_what_holds_us_up_is_told_from_a_pause_of_the_machine(anki_mw) -> None:
     waited = LongestWait()
     QTest.qWait(50)
-    time.sleep(1.2)  # a Mac of GitHub may pause for half a second of it, which is rightly not counted
+    time.sleep(2.0)  # a Mac of GitHub may pause for a part of it (0.73 s were seen), which is rightly not counted
     QTest.qWait(50)
     assert 0.5 < waited.worst() < 5
 
