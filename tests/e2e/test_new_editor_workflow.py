@@ -1490,3 +1490,55 @@ def test_whatever_is_typed_around_an_edit_comes_out_as_typed(anki_mw, new_editor
 
 def sound_of(anki_mw, note) -> str:
     return stored(anki_mw, note)[0].partition("[sound:")[2].partition("]")[0]
+
+
+def test_a_tag_typed_right_after_a_field_stays_though_the_window_closes(
+    anki_mw, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """A busy computer stores the field's text late, in a note that has no tag yet. The page is hidden by then, and may
+    be gone in a moment: its last save cannot simply wait."""
+    import aqt.mediasrv
+    from flask import request
+
+    name = tone(anki_mw, "new_editor_closes_tag.wav")
+    note = basic_audio_note(anki_mw, name)
+    configure(anki_mw)
+    anki_mw.reviewer.card = note.cards()[0]
+    window = aqt.dialogs.open("NewEditCurrent", anki_mw)
+    store = aqt.mediasrv.post_handlers["updateNotes"]
+    begun: list[bool] = []
+    ended: list[bool] = []
+
+    def late() -> Any:
+        tagged = b"abc" in request.data
+        begun.append(tagged)
+        if not tagged:
+            time.sleep(1.5)
+        try:
+            return store()
+        finally:
+            ended.append(tagged)
+
+    try:
+        editor = window.editor
+        wait_for_single_controls(editor, name, timeout=15.0)
+        a_moment(1.0)
+        activate(editor)
+        run_js(editor.web, "focusField(1)")
+        a_moment(1.0)
+        monkeypatch.setitem(aqt.mediasrv.post_handlers, "updateNotes", late)
+        QTest.keyClicks(focused(), "X")
+        wait_for_condition(lambda: bool(begun), timeout=5.0, message="the field is not being stored")
+        page = into_the_tags(editor)
+        QTest.keyClicks(page, "abc")
+        QTest.keyClick(page, Qt.Key.Key_Return)
+        window.close()
+        closed = lambda: aqt.dialogs._dialogs["NewEditCurrent"][1] is None  # noqa: E731
+        wait_for_condition(closed, timeout=9.0, message="the window stays open")
+    finally:
+        anki_mw.reviewer.card = None
+    a_moment(1.0)
+    wait_for_condition(lambda: len(ended) == len(begun), timeout=6.0)
+    a_moment(0.3)
+    assert anki_mw.col.get_note(note.id).tags == ["abc"]
+    assert "X" in stored(anki_mw, note)[1]
