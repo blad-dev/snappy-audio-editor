@@ -336,7 +336,7 @@ def test_templates(anki_mw, camera, monkeypatch) -> None:
 
 def test_first_start(anki_mw, camera) -> None:
     first_start, second_copy = import_runtime_addon_module(".first_start"), import_runtime_addon_module(".second_copy")
-    later = import_runtime_addon_module(".settings_dialog").IMPORT_QUESTION
+    later = import_runtime_addon_module(".settings_dialog").import_question()
     for name, ask in (
         ("first-start-import", lambda: first_start.ask(first_start.IMPORT, lambda _yes: None)),
         ("first-start-turn-off", lambda: first_start.ask(first_start.TURN_OFF, lambda _yes: None)),

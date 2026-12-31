@@ -11,7 +11,7 @@ from aqt import mw
 from aqt.qt import QMessageBox, Qt, QWidget
 
 from . import original_import, runtime, trigger_hooks
-from .l10n import tr
+from .l10n import tr, tr_later
 
 if TYPE_CHECKING:
     from concurrent.futures import Future
@@ -29,7 +29,7 @@ TURN_OFF = (
     + "\n\n"
     + tr("This takes effect when Anki is started again. You can turn it on again in Tools → Add-ons.")
 )
-NOT_IMPORTED = tr("These were not imported, as they use functions that Snappy Audio Editor does not have:")
+NOT_IMPORTED = tr_later("These were not imported, as they use functions that Snappy Audio Editor does not have:")
 logger = logging.getLogger(__name__)
 _asking = False
 
@@ -103,7 +103,7 @@ def _name_what_stays(theirs: dict[str, Any], then: Callable[[], object]) -> None
     if not names:
         then()
         return
-    text = NOT_IMPORTED + "\n\n" + "\n".join(names)
+    text = NOT_IMPORTED() + "\n\n" + "\n".join(names)
     box = QMessageBox(QMessageBox.Icon.Information, TITLE, text, QMessageBox.StandardButton.Ok, mw)
     box.setTextFormat(Qt.TextFormat.PlainText)  # the names are the user's
     box.finished.connect(lambda _result: then())

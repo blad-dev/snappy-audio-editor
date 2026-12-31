@@ -14,7 +14,7 @@ from pathlib import Path
 from typing import TYPE_CHECKING, Any
 
 from .contracts import EDIT_OP_VALUES, OUTPUT_FORMAT_VALUES
-from .l10n import tr
+from .l10n import tr, tr_later
 from .records import Record
 
 if TYPE_CHECKING:
@@ -169,7 +169,7 @@ def compress_params(source_path: str, output_dir: str, output_stem: str, caps: M
 
 
 def compress_summary(mode: str) -> str:
-    return tr("Compressed audio with {0} level.", LEVELS[mode])
+    return tr("Compressed audio with {0} level.", LEVELS[mode]())
 
 
 def region_params(
@@ -200,12 +200,12 @@ def region_summary(start_ms: int, end_ms: int, *, keep: bool, beside: bool = Fal
 
 
 DENOISE_LABELS = {
-    "standard": tr("Standard"),
-    "rnnoise": tr("Light, fast"),
-    "dpdfnet": tr("Speech, strong"),
-    "voice_only": tr("Voice without music"),
+    "standard": tr_later("Standard"),
+    "rnnoise": tr_later("Light, fast"),
+    "dpdfnet": tr_later("Speech, strong"),
+    "voice_only": tr_later("Voice without music"),
 }
-LEVELS = {"gentle": tr("Gentle"), "normal": tr("Normal"), "aggressive": tr("Aggressive")}
+LEVELS = {"gentle": tr_later("Gentle"), "normal": tr_later("Normal"), "aggressive": tr_later("Aggressive")}
 DPDFNET_LEVELS = {6: LEVELS["gentle"], 12: LEVELS["normal"], 18: LEVELS["aggressive"]}
 
 
@@ -233,21 +233,21 @@ def denoise_label(algorithm: str) -> str:
     """What the status says while it runs."""
     if algorithm == "voice_only":
         return tr("Separating the voice from the music")
-    return tr("Denoising: {0}", DENOISE_LABELS[algorithm])
+    return tr("Denoising: {0}", DENOISE_LABELS[algorithm]())
 
 
 def denoise_summary(algorithm: str, limit_db: int) -> str:
-    label = DENOISE_LABELS[algorithm]
+    label = DENOISE_LABELS[algorithm]()
     if algorithm == "dpdfnet":
-        return tr("Cleaned audio: {0} ({1}).", label, DPDFNET_LEVELS[limit_db])
+        return tr("Cleaned audio: {0} ({1}).", label, DPDFNET_LEVELS[limit_db]())
     return tr("Cleaned audio: {0}.", label)
 
 
 # The makers' names of the two general filters stay as they are.
 DECLICK_LABELS = {
-    "speech": tr("Speech / Mouth Click"),
-    "decrackle": "Airwindows DeCrackle",
-    "declicker": "Paradigm E Declicker",
+    "speech": tr_later("Speech / Mouth Click"),
+    "decrackle": lambda: "Airwindows DeCrackle",
+    "declicker": lambda: "Paradigm E Declicker",
 }
 
 
@@ -267,7 +267,7 @@ def declick_params(
 
 
 def declick_summary(algorithm: str) -> str:
-    return tr("Reduced mouth clicks with {0}.", DECLICK_LABELS[algorithm])
+    return tr("Reduced mouth clicks with {0}.", DECLICK_LABELS[algorithm]())
 
 
 def loudness_params(source_path: str, output_dir: str, output_stem: str, output_format: object) -> dict[str, Any]:
@@ -281,7 +281,7 @@ def loudness_params(source_path: str, output_dir: str, output_stem: str, output_
     }
 
 
-PITCH_HUM_LABELS = {"direct": tr("Pitch-to-hum"), "pitch_tier": tr("PitchTier")}
+PITCH_HUM_LABELS = {"direct": tr_later("Pitch-to-hum"), "pitch_tier": tr_later("PitchTier")}
 
 
 def pitch_hum_params(
@@ -298,7 +298,7 @@ def pitch_hum_params(
 
 
 def pitch_hum_summary(mode: str) -> str:
-    return tr("Rendered pitch hum with {0} mode.", PITCH_HUM_LABELS[mode])
+    return tr("Rendered pitch hum with {0} mode.", PITCH_HUM_LABELS[mode]())
 
 
 # Each detector's settings, by RemovePausesCommand's fields (F-TB-13).
@@ -362,7 +362,7 @@ def shorten_pauses_params(
 
 
 def shorten_pauses_summary(level: str) -> str:
-    return tr("Shortened pauses with {0} level.", LEVELS[level])
+    return tr("Shortened pauses with {0} level.", LEVELS[level]())
 
 
 def source_info_text(bit_rate: int | None, sample_rate: int | None, channels: int | None, size: int) -> str:

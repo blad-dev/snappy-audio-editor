@@ -22,7 +22,7 @@ from typing import TYPE_CHECKING, Any, TypeVar
 from aqt import mw
 
 from . import _GC_MS, TEST_MODE, record_work
-from .l10n import ENGLISH, language, tr
+from .l10n import ENGLISH, language, tr, tr_later
 
 if TYPE_CHECKING:
     from .batch import Tools
@@ -77,11 +77,11 @@ EDITOR_MODULES = (
     "settings_dialog",
 )
 ENGINE_STATUS = {
-    "ready": tr("Ready"),
-    "missing": tr("Not installed"),
-    "mismatch": tr("Made for another version of the add-on"),
-    "failed": tr("Stopped repeatedly"),
-    "stopped": tr("Stopped"),
+    "ready": tr_later("Ready"),
+    "missing": tr_later("Not installed"),
+    "mismatch": tr_later("Made for another version of the add-on"),
+    "failed": tr_later("Stopped repeatedly"),
+    "stopped": tr_later("Stopped"),
 }
 DIALOG_HOST_DELAY_MS = 3000
 ORIGINAL_DELAY_MS = 1000
@@ -192,8 +192,10 @@ def save_config(new: dict[str, Any]) -> None:
     diagnostics().set_debug(bool(new.get("debug_logging")))
     if _client is not None:
         background_workers()
-    from . import editor, reviewer, settings_dialog  # not at Anki's start (P8)
+    from . import dialog_host, editor, l10n, reviewer, settings_dialog  # not at Anki's start (P8)
 
+    if l10n.changed():
+        dialog_host.host().renew()
     editor.on_settings_saved()
     settings_dialog.on_settings_saved()
     if _review_setting() != before:
@@ -371,7 +373,7 @@ def client() -> EngineClient:
 
 def engine_status() -> str:
     """How the engine is, in a few words."""
-    return engine_note() or ENGINE_STATUS.get(client().state, tr("Starting"))
+    return engine_note() or ENGINE_STATUS.get(client().state, tr_later("Starting"))()
 
 
 def _on_engine_state(state: str) -> None:
@@ -443,6 +445,7 @@ def _add_tools_menu() -> None:
     menu.addSeparator()
     action = menu.addAction(tr("Settings"))
     assert action is not None
+    menu.aboutToShow.connect(lambda: action.setText(tr("Settings")))
     action.triggered.connect(lambda: open_settings())
     mw.form.menuTools.addMenu(menu)
     mw.addonManager.setConfigAction(__name__, open_settings)

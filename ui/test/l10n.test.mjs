@@ -21,8 +21,8 @@ function pythonTexts() {
   const texts = new Set();
   for (const name of readdirSync(ADDON).filter((path) => path.endsWith(".py") && path !== "l10n.py")) {
     const source = readFileSync(join(ADDON, name), "utf8");
-    const calls = [...source.matchAll(/\btr\(\s*("(?:[^"\\]|\\.)*")/g)];
-    expect(calls.length, `${name}: tr() needs a text in "…" of one piece`).toBe([...source.matchAll(/\btr\(/g)].length);
+    const calls = [...source.matchAll(/\btr(?:_later)?\(\s*("(?:[^"\\]|\\.)*")/g)];
+    expect(calls.length, `${name}: tr() needs a text in "…" of one piece`).toBe([...source.matchAll(/\btr(?:_later)?\(/g)].length);
     for (const [, text] of calls) texts.add(JSON.parse(text));
   }
   return texts;

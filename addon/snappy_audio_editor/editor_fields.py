@@ -17,7 +17,7 @@ from .errors import (
     AQE_PERSISTENT_UNDO_UNAVAILABLE,
 )
 from .field_session import FieldSession, follow_files, normalize_history_size
-from .l10n import tr
+from .l10n import tr, tr_later
 from .persistent_undo import Row, Target, redone_field_html, restored_field_html, state_from_json
 from .sound_refs import (
     add_sound,
@@ -55,13 +55,13 @@ from .editor_session import (
     trash,
 )
 
-NOTHING_TO = {"undo": tr("Nothing to undo."), "redo": tr("Nothing to redo.")}
-HISTORY_ITEM_UNAVAILABLE = tr("That history item is no longer available.")
-PERSISTENT_UNDO_UNAVAILABLE = tr(
+NOTHING_TO = {"undo": tr_later("Nothing to undo."), "redo": tr_later("Nothing to redo.")}
+HISTORY_ITEM_UNAVAILABLE = tr_later("That history item is no longer available.")
+PERSISTENT_UNDO_UNAVAILABLE = tr_later(
     "Persistent undo is unavailable because this Anki build does not provide SQLite support."
 )
-EMPTY_UNDO_LABEL = tr("Previous edit")
-EMPTY_REDO_LABEL = tr("Restored edit")
+EMPTY_UNDO_LABEL = tr_later("Previous edit")
+EMPTY_REDO_LABEL = tr_later("Restored edit")
 
 
 def drop_late_saves(note: Any, session: EditorSession) -> None:
@@ -139,7 +139,7 @@ def go_in_history(
         or isinstance(steps, bool)
         or not 1 <= steps <= fs.history_size
     ):
-        send_status(editor, token, fs.ord, "info", HISTORY_ITEM_UNAVAILABLE)
+        send_status(editor, token, fs.ord, "info", HISTORY_ITEM_UNAVAILABLE())
         return
     reference = reference_of(old_html, fs)
     assert reference is not None  # checked by follow
@@ -148,14 +148,14 @@ def go_in_history(
         return
     names = fs.names(str(direction), steps)
     if not names:
-        reason = NOTHING_TO[str(direction)] if steps == 1 else HISTORY_ITEM_UNAVAILABLE
+        reason = NOTHING_TO[str(direction)]() if steps == 1 else HISTORY_ITEM_UNAVAILABLE()
         send_status(editor, token, fs.ord, "info", reason)
         return
     while steps == 1 and mtime_ns(names[-1]) is None and (more := fs.names(str(direction), len(names))):
         names = more  # deleted since, by Check Media for example: on to the next one that is there (SPEC C72)
     steps = len(names) - 1
     if mtime_ns(names[-1]) is None:
-        send_error(editor, token, fs.ord, PERSISTENT_UNDO_UNAVAILABLE, AQE_PERSISTENT_UNDO_UNAVAILABLE)
+        send_error(editor, token, fs.ord, PERSISTENT_UNDO_UNAVAILABLE(), AQE_PERSISTENT_UNDO_UNAVAILABLE)
         return
     drop_prefetch(editor, fs)
     text = fs.jump(str(direction), steps)
@@ -203,8 +203,8 @@ def load_persistent(editor: Any, token: str, fs: FieldSession) -> None:
         editor = _field_for(editor_ref, token, fs, fs.generation, None)
         if editor is None or fs.undo or fs.current_filename != shown:
             return
-        fs.persistent = [row.label() or EMPTY_UNDO_LABEL for row in undoable]
-        fs.persistent_redo = [row.label() or EMPTY_REDO_LABEL for row in rows or []]
+        fs.persistent = [row.label() or EMPTY_UNDO_LABEL() for row in undoable]
+        fs.persistent_redo = [row.label() or EMPTY_REDO_LABEL() for row in rows or []]
         send(editor, history_event(token, fs))
 
     target = Target(media_dir(), fs.note_id, fs.ord, html, fs.index, editor.note.fields)
@@ -237,10 +237,10 @@ def _restore_persistent(
                 return
             editor = editor_ref()
             if (now := session_of(editor)) is not None and now.token == token:
-                send_status(editor, token, fs.ord, "info", HISTORY_ITEM_UNAVAILABLE)
+                send_status(editor, token, fs.ord, "info", HISTORY_ITEM_UNAVAILABLE())
             return
         if rows is None and undo:
-            send_error(editor, token, fs.ord, PERSISTENT_UNDO_UNAVAILABLE, AQE_PERSISTENT_UNDO_UNAVAILABLE)
+            send_error(editor, token, fs.ord, PERSISTENT_UNDO_UNAVAILABLE(), AQE_PERSISTENT_UNDO_UNAVAILABLE)
             return
         rows = (rows or [])[:steps]
         restored: str | None = html
@@ -252,7 +252,7 @@ def _restore_persistent(
                 restored = restored_field_html(restored, row)
         if len(rows) < steps or restored is None:
             send_status(
-                editor, token, fs.ord, "info", NOTHING_TO[direction] if steps == 1 else HISTORY_ITEM_UNAVAILABLE
+                editor, token, fs.ord, "info", NOTHING_TO[direction]() if steps == 1 else HISTORY_ITEM_UNAVAILABLE()
             )
             return
         row = rows[-1]
@@ -276,7 +276,7 @@ def add_beside(editor: Any, fs: FieldSession, generation: int, name: str, token:
     old_html = editor.note.fields[fs.ord]
     fs.abandon(generation)
     if reference_of(old_html, fs) is None:
-        send_error(editor, token, fs.ord, NO_AUDIO, AQE_MEDIA_CURRENT_FIELD_AUDIO_MISSING)
+        send_error(editor, token, fs.ord, NO_AUDIO(), AQE_MEDIA_CURRENT_FIELD_AUDIO_MISSING)
         trash(name)
         return
     last, *following = supported_sound_references(old_html)[fs.index :]
@@ -315,7 +315,7 @@ def copy_file(editor: Any, session: EditorSession, fs: FieldSession, to: object,
     if take is not None:
         path = session.takes.get(fs.ord, {}).get(str(take))
         if path is None or not path.is_file():
-            text = REFERENCED_AUDIO_MISSING
+            text = REFERENCED_AUDIO_MISSING()
             send_error(editor, session.token, fs.ord, text, AQE_MEDIA_REFERENCED_AUDIO_MISSING)
             return
         name = path.name

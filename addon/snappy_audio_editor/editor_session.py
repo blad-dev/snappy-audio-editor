@@ -16,7 +16,7 @@ from . import media_trash, recording, recordings_offer, runtime
 from .contracts import NEURAL_MODEL_VALUES
 from .field_session import FieldSession
 from .graph_prefetch import GraphPrefetch
-from .l10n import tr
+from .l10n import tr_later
 from .models import HOLDERS, ModelKeeper
 from .sound_refs import (
     SoundReference,
@@ -36,10 +36,10 @@ if TYPE_CHECKING:
     )
 
 log = logging.getLogger(__name__)
-STILL_PROCESSING = tr("Still processing. Please wait.")
-STOPPED = tr("Stopped. The note is as it was.")
-NO_AUDIO = tr("No [sound:...] reference found in the current field.")
-REFERENCED_AUDIO_MISSING = tr("The referenced audio file was not found in Anki's media folder.")
+STILL_PROCESSING = tr_later("Still processing. Please wait.")
+STOPPED = tr_later("Stopped. The note is as it was.")
+NO_AUDIO = tr_later("No [sound:...] reference found in the current field.")
+REFERENCED_AUDIO_MISSING = tr_later("The referenced audio file was not found in Anki's media folder.")
 TYPING_S = 1.5  # the page says so every 0.5 s at most, and Anki saves 0.6 s after the last key
 
 

@@ -18,7 +18,7 @@ from .errors import (
     AQE_SHARE_FAILED,
 )
 from .field_session import FieldSession
-from .l10n import tr
+from .l10n import tr, tr_later
 from .operations import (
     share_status,
     source_info_text,
@@ -38,8 +38,8 @@ from .editor_session import (
     session_of,
 )
 
-SHARE_INVALID_TARGET = tr("Unsupported share target.")
-SOURCE_INFO_FAILED = tr("Could not inspect source info.")
+SHARE_INVALID_TARGET = tr_later("Unsupported share target.")
+SOURCE_INFO_FAILED = tr_later("Could not inspect source info.")
 
 
 def source_info(editor: Any, session: EditorSession, fs: FieldSession) -> None:
@@ -63,7 +63,7 @@ def source_info(editor: Any, session: EditorSession, fs: FieldSession) -> None:
         if editor is None or session_of(editor) is not session:
             return
         event = {"type": "source-info", "note": session.token, "ord": fs.ord, "file": fs.index}
-        send(editor, {**event, "text": text or SOURCE_INFO_FAILED, "error": text is None})  # type: ignore[typeddict-item]
+        send(editor, {**event, "text": text or SOURCE_INFO_FAILED(), "error": text is None})  # type: ignore[typeddict-item]
 
     runtime.client().request("probe", {"path": str(path)}, callback=done, lane="background", on_reply=describe)
 
@@ -81,7 +81,7 @@ def reveal(editor: Any, session: EditorSession, fs: FieldSession, path: Path) ->
     try:
         file_reveal.reveal(path)
     except FileNotFoundError:
-        send_aside(editor, session.token, fs.ord, REFERENCED_AUDIO_MISSING, AQE_MEDIA_REFERENCED_AUDIO_MISSING)
+        send_aside(editor, session.token, fs.ord, REFERENCED_AUDIO_MISSING(), AQE_MEDIA_REFERENCED_AUDIO_MISSING)
     except file_reveal.RevealError as exc:
         send_aside(editor, session.token, fs.ord, str(exc), AQE_FILE_REVEAL_FAILED)
     else:
@@ -97,10 +97,10 @@ def share(editor: Any, session: EditorSession, fs: FieldSession, path: Path, tar
     assert mw is not None
     taskman = mw.taskman
     if not isinstance(target, str) or target not in SHARE_TARGET_VALUES:
-        send_error(editor, session.token, fs.ord, SHARE_INVALID_TARGET, AQE_SHARE_FAILED)
+        send_error(editor, session.token, fs.ord, SHARE_INVALID_TARGET(), AQE_SHARE_FAILED)
         return
     if not path.is_file():
-        send_error(editor, session.token, fs.ord, REFERENCED_AUDIO_MISSING, AQE_MEDIA_REFERENCED_AUDIO_MISSING)
+        send_error(editor, session.token, fs.ord, REFERENCED_AUDIO_MISSING(), AQE_MEDIA_REFERENCED_AUDIO_MISSING)
         return
     session.sharing = True
     editor_ref = weakref.ref(editor)

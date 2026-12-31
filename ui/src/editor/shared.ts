@@ -27,6 +27,14 @@ import type { Range } from "./region";
 import { t } from "../shared/t";
 
 export type { Range };
+
+// Each time the user chooses another language, the scripts are loaded once more in that one, on the same page (SPEC C15):
+// those from before hear nothing any longer.
+const page = window as { __snappyTurn?: number };
+const turn = page.__snappyTurn;
+export function on<K extends keyof DocumentEventMap>(type: K, act: (event: DocumentEventMap[K]) => unknown, options?: AddEventListenerOptions | boolean, target: EventTarget = document): void {
+  target.addEventListener(type, (event) => page.__snappyTurn === turn && act(event as DocumentEventMap[K]), options);
+}
 export type QuickKind = "speed" | "volume";
 export type ChoiceKind = "convert" | "share" | "reduce-size" | "denoise" | "declick" | "remove-pauses" | "pitch-hum";
 export type MenuKind = HistoryDirection | "play" | "file" | "graph" | "record-voice" | "preset" | "copy-file" | "copy-selection" | "copy-recording" | "region" | QuickKind | ChoiceKind;

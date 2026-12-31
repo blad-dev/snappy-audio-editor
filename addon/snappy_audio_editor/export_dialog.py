@@ -11,14 +11,14 @@ from aqt import mw
 
 from . import runtime
 from .export import EXTENSIONS, Report, read_notes, read_request, run
-from .l10n import tr
+from .l10n import tr, tr_later
 from .run_dialog import RunController
 
 if TYPE_CHECKING:
     from .contracts import ExportStartCommand, FieldGroup
     from .dialog_host import HostDialog
 
-TITLE = tr("Export Audio")
+TITLE = tr_later("Export Audio")
 FILTERS = {"zip": "Zip archives (*.zip)", "combined_mp3": "MP3 audio (*.mp3)"}
 
 
@@ -26,7 +26,7 @@ def open_export(browser: Any, note_ids: list[int], groups: list[FieldGroup], cho
     from .dialog_host import host
 
     controller = ExportController(browser, note_ids)
-    return host().open(TITLE, {"view": "export", "groups": groups, "chosen": chosen}, controller, over=browser)
+    return host().open(TITLE(), {"view": "export", "groups": groups, "chosen": chosen}, controller, over=browser)
 
 
 class ExportController(RunController):
@@ -75,7 +75,7 @@ def ask_destination(parent: Any, mode: str) -> str:
     extension = EXTENSIONS[mode]
     name = f"anki-audio-export-{datetime.now(UTC).strftime('%Y%m%d-%H%M%S')}{extension}"
     while True:
-        chosen, _filter = QFileDialog.getSaveFileName(parent, TITLE, name, FILTERS[mode])
+        chosen, _filter = QFileDialog.getSaveFileName(parent, TITLE(), name, FILTERS[mode])
         if not chosen or Path(chosen).suffix.lower() == extension:
             return chosen
         path = Path(chosen)  # "Deck 1.2" keeps its ".2"

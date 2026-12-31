@@ -6,7 +6,8 @@ The pages have their own catalogs (`ui/locales/`) and a build per language (`ui/
 from __future__ import annotations
 
 import json
-from functools import cache
+from collections.abc import Callable
+from functools import cache, partial
 from pathlib import Path
 from typing import Any
 
@@ -23,9 +24,21 @@ def tr(text: str, *values: object) -> str:
     return found.format(*values) if values else found
 
 
+def tr_later(text: str) -> Callable[..., str]:
+    """``tr`` for a text that is named before it is used: the language can be another by then."""
+    return partial(tr, text)
+
+
+def changed() -> bool:
+    """Whether Settings have just given the add-on another language."""
+    before = language()
+    language.cache_clear()
+    return language() != before
+
+
 @cache
 def language() -> str:
-    """Read once: Anki changes its language only when it is started again, and so do we."""
+    """Read once, and again when Settings are saved: Anki changes its own only when it is started again."""
     try:
         from anki import lang
         from aqt import mw

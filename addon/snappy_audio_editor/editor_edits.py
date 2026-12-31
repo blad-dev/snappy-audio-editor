@@ -20,7 +20,7 @@ from .errors import (
 )
 from .field_session import FieldSession
 from .jobs import NoRoomError, add_file, discard, uses_model, with_parameters
-from .l10n import tr
+from .l10n import tr, tr_later
 from .operations import (
     PAUSE_KEYS,
     EditConfig,
@@ -82,10 +82,10 @@ from .editor_session import (
     trash,
 )
 
-COMMAND_FAILED = tr("Audio processing failed.")
-PRESET_NO_CHANGES = tr("Preset made no changes.")
+COMMAND_FAILED = tr_later("Audio processing failed.")
+PRESET_NO_CHANGES = tr_later("Preset made no changes.")
 CANCELLED = "AQE-ENGINE-CANCELLED"
-PROCESSING_LABEL = tr("Processing with ffmpeg")
+PROCESSING_LABEL = tr_later("Processing with ffmpeg")
 # CompressCommand's fields and the quick settings they come from (F-TB-12)
 COMPRESS_FIELDS = {
     "mode": "size_reduction_mode",
@@ -148,7 +148,7 @@ def convert(editor: Any, session: EditorSession, fs: FieldSession, target: objec
     if not isinstance(target, str) or target not in CONVERT_FORMAT_VALUES:
         return
     if source is not None and source != fs.current_filename:
-        send_status(editor, session.token, fs.ord, "error", RECOVERY_STALE)
+        send_status(editor, session.token, fs.ord, "error", RECOVERY_STALE())
         return
     label = already_in_format(fs.current_filename, target)
     if label is not None:
@@ -196,7 +196,7 @@ def delete_region(editor: Any, session: EditorSession, fs: FieldSession, command
         return
     assert isinstance(start_ms, int) and isinstance(end_ms, int)
     if command.get("source") != fs.current_filename:
-        send_error(editor, session.token, fs.ord, GRAPH_STALE, AQE_GRAPH_ANALYSIS_FAILED)
+        send_error(editor, session.token, fs.ord, GRAPH_STALE(), AQE_GRAPH_ANALYSIS_FAILED)
         return
     current = Path(mw.col.media.dir()) / fs.current_filename
     copies = command.get("beside") is True and keep  # Copy Region (SPEC C14)
@@ -325,7 +325,7 @@ def run_preset(editor: Any, session: EditorSession, fs: FieldSession, preset_id:
         if draw is not None:
             send(editor, draw)
         else:
-            send_status(editor, session.token, fs.ord, "info", PRESET_NO_CHANGES)
+            send_status(editor, session.token, fs.ord, "info", PRESET_NO_CHANGES())
         return
     settings = [(step.operation, with_parameters(step.operation, config, step.parameters)) for step in preset.steps]
     if any(uses_model(*each) for each in settings):
@@ -343,7 +343,7 @@ def _render(
     generation: int,
     params: dict[str, Any],
     summary: str,
-    label: str = PROCESSING_LABEL,
+    label: str = PROCESSING_LABEL(),
     *,
     steps: Generator[dict[str, Any], Path] | None = None,
     draw: DrawEvent | None = None,
@@ -355,7 +355,7 @@ def _render(
     assert mw is not None and mw.col is not None
     if not Path(params["source"]).is_file():
         fs.abandon(generation)
-        send_error(editor, session.token, fs.ord, REFERENCED_AUDIO_MISSING, AQE_MEDIA_REFERENCED_AUDIO_MISSING)
+        send_error(editor, session.token, fs.ord, REFERENCED_AUDIO_MISSING(), AQE_MEDIA_REFERENCED_AUDIO_MISSING)
         return
     drop_prefetch(editor, fs)
     editor_ref = weakref.ref(editor)
@@ -459,12 +459,12 @@ def _on_render_done(
     if "ok" not in reply:
         fs.abandon(generation)
         error = reply.get("error", {})
-        text = str(error.get("message", COMMAND_FAILED))
+        text = str(error.get("message", COMMAND_FAILED()))
         if (error.get("detail") or {}).get("unchanged"):  # nothing went wrong: the file is small enough (F-OPS-18)
             send_status(editor, token, fs.ord, "info", text)
             return
         if denoises:  # F-OPS-16
-            text = f"{text} {SUPPORT_REPORT_HINT}"
+            text = f"{text} {SUPPORT_REPORT_HINT()}"
         send_error(editor, token, fs.ord, text, str(error.get("code", AQE_AUDIO_PROCESSING_FAILED)))
         return
 
@@ -490,7 +490,7 @@ def _apply_output(editor: Any, fs: FieldSession, generation: int, name: str, tok
     reference = reference_of(old_html, fs)
     if reference is None:
         fs.abandon(generation)
-        send_error(editor, token, fs.ord, NO_AUDIO, AQE_MEDIA_CURRENT_FIELD_AUDIO_MISSING)
+        send_error(editor, token, fs.ord, NO_AUDIO(), AQE_MEDIA_CURRENT_FIELD_AUDIO_MISSING)
         trash(name)
         return
     old_filename, old_base, old_state = fs.current_filename, fs.base_filename, fs.state

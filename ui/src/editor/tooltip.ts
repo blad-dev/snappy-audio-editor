@@ -4,6 +4,7 @@
 // pointer or the keyboard focus is on the element, and put back when it leaves.
 const DISTANCE = 8; // px above the element (or below: too high up, or data-sae-tip="below"), and to the window's edges
 
+import { on } from "./shared";
 import { boxOf, sizeNow } from "./size";
 export const TOOLTIP_STYLE =
   ".sae-tooltip{position:fixed;zoom:var(--sae-size,1);z-index:10002;box-sizing:border-box;max-width:min(32ch,calc(100vw/var(--sae-size,1) - 24px));width:max-content;padding:6px 8px;border:1px solid var(--border,rgba(128,128,128,.55));" +
@@ -36,18 +37,18 @@ export class Tooltips {
     this.bubble.setAttribute("role", "tooltip");
     this.bubble.hidden = true;
     document.body.append(this.bubble);
-    document.addEventListener("pointerover", (event) => this.reach(event.target));
-    document.addEventListener("focusin", (event) => {
+    on("pointerover", (event) => this.reach(event.target));
+    on("focusin", (event) => {
       if (event.target instanceof Element && event.target.matches(":focus-visible")) this.reach(event.target);
     });
     // An edit disables the focused button, which then loses the focus: the pointer resting on it is no news.
-    document.addEventListener("focusout", () => {
+    on("focusout", () => {
       if (!this.node?.matches(":hover")) this.leave();
     });
-    document.addEventListener("pointerdown", () => this.hide(), true);
-    document.addEventListener("keydown", () => this.hide(), true);
-    document.addEventListener("scroll", () => this.hide(), { capture: true, passive: true });
-    document.documentElement.addEventListener("pointerleave", () => this.leave());
+    on("pointerdown", () => this.hide(), true);
+    on("keydown", () => this.hide(), true);
+    on("scroll", () => this.hide(), { capture: true, passive: true });
+    on("pointerleave", () => this.leave(), false, document.documentElement);
     // The pointer may have been resting on a button while this file loaded. The core gives the buttons their titles
     // right after this.
     queueMicrotask(() => {

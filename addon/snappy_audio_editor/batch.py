@@ -24,7 +24,7 @@ from .errors import (
     coded,
 )
 from .jobs import discard, job, with_parameters
-from .l10n import tr
+from .l10n import tr, tr_later
 from .operations import already_in_format, format_label, make_visualization_stem
 from .presets import Preset, preset_by_id, run_steps
 from .sound_refs import SoundReference, replace_sound_reference, safe_media_basename, select_first_sound_reference
@@ -39,7 +39,7 @@ if TYPE_CHECKING:
 
 logger = logging.getLogger(__name__)
 UNDO_LABEL = "Snappy Audio Editor batch operation"
-CANCELED = tr("Canceled before starting the next note.")
+CANCELED = tr_later("Canceled before starting the next note.")
 WARN = "batch_warn_before_replacing"
 EXAMPLE_LENGTH = 60
 _IMAGE = re.compile(r"""<img\b[^>]*?\bsrc\s*=\s*(?:"([^"]*)"|'([^']*)'|([^\s>]+))[^>]*>""", re.IGNORECASE)
@@ -82,11 +82,11 @@ class EngineError(Exception):
     """The engine could not do it."""
 
     def __init__(self, error: Mapping[str, Any]) -> None:
-        super().__init__(str(error.get("message") or COMMAND_FAILED))
+        super().__init__(str(error.get("message") or COMMAND_FAILED()))
         self.unchanged = bool((error.get("detail") or {}).get("unchanged"))
 
 
-COMMAND_FAILED = tr("Audio processing failed.")
+COMMAND_FAILED = tr_later("Audio processing failed.")
 
 
 def read_request(command: Mapping[str, Any], config: dict[str, Any]) -> Request:
@@ -164,7 +164,7 @@ def process_note(
     except Exception as error:
         if isinstance(error, EngineError) and error.unchanged and request.preset is None:
             return Result(note_id, "skipped", str(error), audio)
-        return Result(note_id, "failed", coded(code, str(error) or COMMAND_FAILED), audio)
+        return Result(note_id, "failed", coded(code, str(error) or COMMAND_FAILED()), audio)
     return Result(note_id, status, message, audio, changed)
 
 
@@ -333,7 +333,7 @@ def run(
         on_log(_result_line(result), report)
     if report.processed < report.total:
         report.canceled = True
-        on_log(CANCELED, report)
+        on_log(CANCELED(), report)
     return report
 
 

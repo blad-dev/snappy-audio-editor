@@ -19,6 +19,7 @@ from .editor_mount import (
     PLAY_KEYS,
     audio_fields,
     bootstrap_js,
+    forget_js,
     hear_js,
     marker_settings,
     play_settings,
@@ -31,7 +32,7 @@ from .errors import (
     AQE_SETTINGS_INVALID_PAYLOAD,
 )
 from .field_session import FieldSession, normalize_history_size
-from .l10n import tr
+from .l10n import language, tr, tr_later
 from .operations import (
     EDIT_OPS,
 )
@@ -62,6 +63,7 @@ from .editor_session import (
     EditorSession,
     current_config,
     events_script,
+    history_event,
     in_note,
     is_index,
     later,
@@ -80,13 +82,13 @@ from .editor_session import (
 from .stand_in import StandIn
 
 _tokens = itertools.count(1)
-SPLIT_DEFAULTS_SAVED = tr("Saved quick settings as defaults.")
-OPENED, CLOSED = tr("Opened settings."), tr("Closed settings.")
-SPLIT_DEFAULTS_INVALID = tr("Could not save those quick settings.")
-GRAPH_STALE = tr("The selected graph no longer matches the current audio.")
-RECOVERY_STALE = tr("The audio changed before conversion. Try playing it again, then convert the current file.")
-CUT_SHORT = tr("The note was loaded again, and that ended the recording.")
-FILE_GONE = tr("This audio file is no longer in the field.")
+SPLIT_DEFAULTS_SAVED = tr_later("Saved quick settings as defaults.")
+OPENED, CLOSED = tr_later("Opened settings."), tr_later("Closed settings.")
+SPLIT_DEFAULTS_INVALID = tr_later("Could not save those quick settings.")
+GRAPH_STALE = tr_later("The selected graph no longer matches the current audio.")
+RECOVERY_STALE = tr_later("The audio changed before conversion. Try playing it again, then convert the current file.")
+CUT_SHORT = tr_later("The note was loaded again, and that ended the recording.")
+FILE_GONE = tr_later("This audio file is no longer in the field.")
 RETRY_MS = 300
 COMMANDS = frozenset(
     {
@@ -117,6 +119,7 @@ COMMANDS = frozenset(
     }
 )
 # The play, toolbar and quick settings each editor page holds, as sent (SPEC §5.3).
+_SPOKEN: weakref.WeakKeyDictionary[Any, str] = weakref.WeakKeyDictionary()  # the language of each page's scripts
 PAGE_CONFIG: weakref.WeakKeyDictionary[Any, str] = weakref.WeakKeyDictionary()
 _WATCHED: weakref.WeakSet[Any] = weakref.WeakSet()
 IN_ADD = "play_on_open_in_add"
@@ -165,7 +168,7 @@ def stop_all() -> None:
         session.take = None
         session.requests.clear()
         for ord_ in waiting:
-            send_status(editor, session.token, ord_, "info", STOPPED)
+            send_status(editor, session.token, ord_, "info", STOPPED())
 
 
 def _same_note(one: Any, other: Any) -> bool:
@@ -336,14 +339,9 @@ def open_note(editor: Any, note: Any, found: list[MountField], *, hear: Sequence
             for fs in files:
                 fs.history_size = history_size
                 load_persistent(editor, token, fs)
-    page_config: dict[str, Any] | None = None
     if found:
-        page_config = _new_page_config(editor, note, config)
         prefetch(editor, config, [fs for files in fields.values() for fs in files])
-    data: dict[str, Any] = {"note": token, "fields": found}
-    if hear:
-        data["hear"] = list(hear)
-    mount = bootstrap_js(data, runtime.web_url("editor-core.js"), page_config)
+    mount = _mount_js(editor, session, found, config, hear=hear)
     if (note := runtime.engine_note()) and found:
         # Not in the script: Anki runs that once a new page is ready, perhaps after the word that the engine is there.
         send(editor, {"type": "engine", "text": note})
@@ -351,11 +349,35 @@ def open_note(editor: Any, note: Any, found: list[MountField], *, hear: Sequence
     if cut_short and found:
         ord_ = found[0]["ord"]
         mount += "\n" + events_script(
-            [{"type": "status", "note": token, "ord": ord_, "kind": "info", "text": CUT_SHORT}]
+            [{"type": "status", "note": token, "ord": ord_, "kind": "info", "text": CUT_SHORT()}]
         )
+    return token, mount
+
+
+def _mount_js(
+    editor: Any,
+    session: EditorSession,
+    found: list[MountField],
+    config: dict[str, Any],
+    *,
+    hear: Sequence[list[int]] = (),
+) -> str:
+    """The script that shows ``session`` on the page, in the user's language: Settings may have changed that."""
+    data: dict[str, Any] = {"note": session.token, "fields": found}
+    if hear:
+        data["hear"] = list(hear)
+    if not found:
+        return bootstrap_js(data, "")
+    forget = ""
+    if _SPOKEN.setdefault(editor, language()) != language():
+        _SPOKEN[editor] = language()
+        PAGE_CONFIG.pop(editor, None)
+        forget = forget_js()
+    page_config = _new_page_config(editor, session.note, config)
+    mount = forget + bootstrap_js(data, runtime.web_url("editor-core.js"), page_config)
     if page_config is not None and runtime.TEST_MODE:
         mount = (Path(__file__).parent / "web" / "editor-test.js").read_text(encoding="utf-8") + "\n" + mount
-    return token, mount
+    return mount
 
 
 def _open_settings(editor: Any, session: EditorSession, ord_: int) -> None:
@@ -372,10 +394,10 @@ def _open_settings(editor: Any, session: EditorSession, ord_: int) -> None:
         if saved and session.busy:  # the new settings come once that is done, and so does the word of them
             later(RETRY_MS, lambda: closed(saved))
         else:
-            send_aside(editor, session.token, ord_ if ord_ in session.fields else min(session.fields), CLOSED)
+            send_aside(editor, session.token, ord_ if ord_ in session.fields else min(session.fields), CLOSED())
 
     open_settings(closed)
-    send_aside(editor, session.token, ord_, OPENED)
+    send_aside(editor, session.token, ord_, OPENED())
 
 
 def on_settings_saved() -> None:
@@ -397,12 +419,30 @@ def _follow_settings(editor_ref: weakref.ref[Any], wait_ms: int) -> None:
         files = [fs for each in session.fields.values() for fs in each]
         for fs in files:
             fs.history_size = normalize_history_size(config.get("editor_history_size"))
+        if _SPOKEN.get(editor, language()) != language() and not any(session.takes.values()):
+            _speak_anew(editor, session, config)  # the user's attempts would go: with them, the next note does it
+            return
         page_config = _new_page_config(editor, session.note, config)
         if page_config is not None:
             editor.web.eval(settings_js(page_config))
             prefetch(editor, config, files)
 
     later(wait_ms, follow_them)
+
+
+def _speak_anew(editor: Any, session: EditorSession, config: dict[str, Any]) -> None:
+    """The toolbars of the shown note in the language just chosen. The note's text is Anki's and stays as it is, and so
+    does all that the session knows, such as its histories."""
+    shown = {ord_: files for ord_, files in session.fields.items() if ord_ not in session.lost}
+    found: list[MountField] = [
+        {"ord": ord_, "files": [fs.current_filename for fs in files]} for ord_, files in shown.items()
+    ]
+    if not found:
+        return
+    editor.web.eval(_mount_js(editor, session, found, config))
+    send(editor, *(history_event(session.token, fs) for files in shown.values() for fs in files))
+    if note := runtime.engine_note():
+        send(editor, {"type": "engine", "text": note})
 
 
 def _watch_page(editor: Any) -> None:
@@ -554,18 +594,18 @@ def _run_command(editor: Any, session: EditorSession, ord_: int, command: dict[s
         # the page has seen in something else.
         take = session.take
         here = any(fs.busy for fs in session.fields[ord_]) or (take is not None and take.ord == ord_)
-        send_status(editor, session.token, ord_, "processing" if here else "info", STILL_PROCESSING)
+        send_status(editor, session.token, ord_, "processing" if here else "info", STILL_PROCESSING())
         return
     count = len(session.fields[ord_])
     html = follow(editor, session, ord_)
     if html is None:
-        send_error(editor, session.token, ord_, NO_AUDIO, AQE_MEDIA_CURRENT_FIELD_AUDIO_MISSING)
+        send_error(editor, session.token, ord_, NO_AUDIO(), AQE_MEDIA_CURRENT_FIELD_AUDIO_MISSING)
         return
     # What is said is compared with the sound on the page, and with no other.
     changed = len(session.fields[ord_]) != count or command["cmd"] == "record"
     fs = _picked(session.fields[ord_], index, command.get("name"), changed=changed)
     if fs is None:
-        send_error(editor, session.token, ord_, FILE_GONE, AQE_MEDIA_CURRENT_FIELD_AUDIO_MISSING)
+        send_error(editor, session.token, ord_, FILE_GONE(), AQE_MEDIA_CURRENT_FIELD_AUDIO_MISSING)
         return
     check_disk(editor, session, fs)
     if command["cmd"] == "edit" and command.get("op") in EDIT_OPS:
@@ -616,7 +656,7 @@ def _stop(editor: Any, session: EditorSession, ord_: int) -> None:
     for key in [fs.key for fs in running] or [graph]:
         if key in session.requests:
             runtime.client().cancel(session.requests.pop(key))
-    send_status(editor, session.token, ord_, "info", STOPPED)
+    send_status(editor, session.token, ord_, "info", STOPPED())
 
 
 def _picked(files: list[FieldSession], index: int, name: object, *, changed: bool = False) -> FieldSession | None:
@@ -675,7 +715,7 @@ def _save_defaults(editor: Any, session: EditorSession, ord_: int, values: objec
     for key, value in values.items() if isinstance(values, dict) else ():
         checked[key] = play_value(key, value) if key in PLAY_KEYS else quick_value(key, value)
     if not checked or None in checked.values():
-        send_aside(editor, session.token, ord_, SPLIT_DEFAULTS_INVALID, AQE_SETTINGS_INVALID_PAYLOAD)
+        send_aside(editor, session.token, ord_, SPLIT_DEFAULTS_INVALID(), AQE_SETTINGS_INVALID_PAYLOAD)
         return
     config = {**current_config(), **checked}
     runtime.save_config(config)
@@ -689,7 +729,7 @@ def _save_defaults(editor: Any, session: EditorSession, ord_: int, values: objec
             "play": play_settings(config),
         },
     )
-    send_aside(editor, session.token, ord_, SPLIT_DEFAULTS_SAVED)
+    send_aside(editor, session.token, ord_, SPLIT_DEFAULTS_SAVED())
 
 
 def show_new_audio(editor: Any) -> None:

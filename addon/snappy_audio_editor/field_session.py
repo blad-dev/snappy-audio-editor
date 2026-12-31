@@ -5,7 +5,7 @@ from __future__ import annotations
 import math
 from collections.abc import Callable
 
-from .l10n import tr
+from .l10n import tr_later
 from .operations import EditState
 from .records import Record
 
@@ -13,9 +13,9 @@ MIN_HISTORY_SIZE = 1
 MAX_HISTORY_SIZE = 100
 DEFAULT_HISTORY_SIZE = 100
 
-ORIGINAL_AUDIO = tr("Original audio.")
-_EMPTY_LABEL = {"undo": tr("Previous edit"), "redo": tr("Restored edit")}
-_STATUS = {"undo": tr("Undid: {0}"), "redo": tr("Redid: {0}")}
+ORIGINAL_AUDIO = tr_later("Original audio.")
+_EMPTY_LABEL = {"undo": tr_later("Previous edit"), "redo": tr_later("Restored edit")}
+_STATUS = {"undo": tr_later("Undid: {0}"), "redo": tr_later("Redid: {0}")}
 
 
 def normalize_history_size(value: object) -> int:
@@ -164,7 +164,7 @@ class FieldSession:
             entry = source.pop()
             self._show(entry.filename, entry.base_filename, entry.state, entry.summary)
         self.persistent_redo = []  # what was read at the old file; `redo` holds all that leads on from here
-        return _STATUS[direction].format(self.summary)
+        return _STATUS[direction]().format(self.summary)
 
     def names(self, direction: str, steps: int) -> list[str]:
         """The files ``jump`` passes, from the one shown now to the one shown then; none if it would do nothing."""
@@ -185,7 +185,7 @@ class FieldSession:
         self._show(filename, base_filename, state, summary)
         self.redo.clear()  # its steps start from another file; the persistent history has them, too
         self.persistent, self.persistent_redo = [], []
-        return _STATUS[direction].format(self.summary)
+        return _STATUS[direction]().format(self.summary)
 
     @property
     def generation(self) -> int:
@@ -196,14 +196,14 @@ class FieldSession:
         self.current_filename = filename
         self.base_filename = base_filename
         self.state = state
-        self.summary = summary or (ORIGINAL_AUDIO if filename == base_filename else filename)
+        self.summary = summary or (ORIGINAL_AUDIO() if filename == base_filename else filename)
         self._generation += 1  # a result still on its way is stale now
 
     def menus(self) -> tuple[list[str], list[str]]:
         """Undo and redo menu labels, newest first, at most `history_size` each."""
         limit = self.history_size
-        undo = [entry.summary.strip() or _EMPTY_LABEL["undo"] for entry in reversed(self.undo[-limit:])]
-        redo = [entry.summary.strip() or _EMPTY_LABEL["redo"] for entry in reversed(self.redo[-limit:])]
+        undo = [entry.summary.strip() or _EMPTY_LABEL["undo"]() for entry in reversed(self.undo[-limit:])]
+        redo = [entry.summary.strip() or _EMPTY_LABEL["redo"]() for entry in reversed(self.redo[-limit:])]
         return (undo or self.persistent[:limit], redo or self.persistent_redo[:limit])
 
     def _entry(self) -> HistoryEntry:

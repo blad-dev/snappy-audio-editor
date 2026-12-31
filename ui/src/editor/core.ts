@@ -45,6 +45,7 @@ import {
   isEdit,
   mediaUrl,
   needsEngine,
+  on,
 } from "./shared";
 import { setSize } from "./size";
 import { BACK, createTemplate, isHistory, isOwn, isStep, isTake, RECORD, type RowButton, STYLE } from "./toolbar";
@@ -157,14 +158,14 @@ class Runtime extends Playback implements MenuHost {
 
   constructor() {
     super();
-    document.addEventListener("click", (event) => this.onClick(event), true);
+    on("click", (event) => this.onClick(event), true);
     // A press on a command keeps the caret in the field being typed in, as the original's buttons.
-    document.addEventListener("mousedown", (event) => {
+    on("mousedown", (event) => {
       if (event.target instanceof Element && event.target.closest(".sae-controls :is([data-sae-command],[data-sae-recover])")) event.preventDefault();
     });
-    document.addEventListener("input", (event) => this.onTyping(event.target), true);
-    document.addEventListener("pointerover", (event) => this.prepareFrom(event.target));
-    document.addEventListener("focusin", (event) => this.prepareFrom(event.target));
+    on("input", (event) => this.onTyping(event.target), true);
+    on("pointerover", (event) => this.prepareFrom(event.target));
+    on("focusin", (event) => this.prepareFrom(event.target));
     addStyle(STYLE);
   }
 

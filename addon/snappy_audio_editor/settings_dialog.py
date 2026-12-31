@@ -15,7 +15,7 @@ from aqt.utils import supportText, tooltip
 
 from . import runtime
 from .errors import AQE_FILE_REVEAL_FAILED, AQE_RUNTIME_ASSET_MISSING, AQE_SETTINGS_INVALID_PAYLOAD
-from .l10n import tr
+from .l10n import language, tr, tr_later
 from .settings import changes, checked, settings_config
 from .shortcuts import default_shortcuts
 from .text_size import KEY as SIZE_KEY
@@ -27,28 +27,34 @@ if TYPE_CHECKING:
     from .contracts import DiagnosticsEvent, DialogView, NoteTypeFields, SettingsAbout, SettingsConfig
     from .dialog_host import HostDialog
 
-TITLE = tr("Snappy Audio Editor - Settings")
+WINDOW = "SnappyAudioEditorSettings"  # for Anki, whatever the language
+TITLE = tr_later("Snappy Audio Editor - Settings")
 SIZE = (900, 640)
-UNSAVED_QUESTION = tr("Save your changes to the settings?")
-RESET = tr("Reset Defaults")
-RESET_QUESTION = tr(
+UNSAVED_QUESTION = tr_later("Save your changes to the settings?")
+RESET = tr_later("Reset Defaults")
+RESET_QUESTION = tr_later(
     "Reset all Snappy Audio Editor settings to their defaults? Your presets and triggers are deleted, too."
-)
-IMPORT_QUESTION = (
-    tr("Import settings, presets, triggers and undo history from Anki Audio Quick Editor?")
-    + "\n\n"
-    + tr("Settings you changed there replace the ones here. Presets and triggers you made here stay.")
-    + " "
-    + tr("Nothing is changed or deleted there.")
 )
 logger = logging.getLogger(__name__)
 
 HEALTH_TIMEOUT_SECONDS = 120
 DiagnosticsJob = Literal["health-check", "repair-engine", "install-engine", "support-report", "show-log"]
 SHOWN = {
-    "support-report": (tr("The support report file was not found."), tr("Support report revealed: {0}")),
-    "show-log": (tr("The Snappy Audio Editor log file was not found."), tr("Log file opened: {0}")),
+    "support-report": (tr_later("The support report file was not found."), tr_later("Support report revealed: {0}")),
+    "show-log": (tr_later("The Snappy Audio Editor log file was not found."), tr_later("Log file opened: {0}")),
 }
+
+
+def import_question() -> str:
+    return (
+        tr("Import settings, presets, triggers and undo history from Anki Audio Quick Editor?")
+        + "\n\n"
+        + tr("Settings you changed there replace the ones here. Presets and triggers you made here stay.")
+        + " "
+        + tr("Nothing is changed or deleted there.")
+    )
+
+
 Closed = Callable[[bool], None]  # gets whether the settings changed
 _open: tuple[HostDialog, SettingsController] | None = None
 
@@ -61,10 +67,10 @@ def open_settings(on_closed: Closed | None = None) -> HostDialog:
     global _open
     if _open is None:
         controller = SettingsController(settings_config(runtime.config()))
-        dialog = host().open(TITLE, controller.view(), controller, size=SIZE)
+        dialog = host().open(TITLE(), controller.view(), controller, size=SIZE)
         dialog.may_close = lambda: controller.may_close(dialog)
         # Anki asks the windows it knows before it quits or changes the profile (SPEC C25).
-        aqt.dialogs.register_dialog(TITLE, open_settings, dialog)
+        aqt.dialogs.register_dialog(WINDOW, open_settings, dialog)
         _open = dialog, controller
     dialog, controller = _open
     if on_closed is not None:
@@ -139,7 +145,7 @@ class SettingsController:
                 else:
                     tooltip(tr("The old settings were imported."), period=5000, parent=dialog)
 
-        ask(IMPORT_QUESTION, answered, dialog)
+        ask(import_question(), answered, dialog)
 
     def on_command(self, dialog: HostDialog, command: Any) -> None:
         name = command["cmd"]
@@ -217,7 +223,7 @@ class SettingsController:
     def on_close(self) -> None:
         global _open
         _open = None
-        aqt.dialogs.markClosed(TITLE)
+        aqt.dialogs.markClosed(WINDOW)
         for closed in self.waiting:
             try:
                 closed(self.saved)
@@ -232,10 +238,15 @@ class SettingsController:
             logger.warning("the settings were not saved: %s", error)
             _refuse(dialog, str(error))
             return
+        before = language()
         if not self._write(dialog, {**runtime.config(), **changed}):
             return
         if not stay:
             dialog.accept()
+            return
+        if language() != before:  # all is saved, so the window can come again in the language just chosen
+            dialog.accept()
+            open_settings()
             return
         # Not what an editor saved meanwhile: the next Save would take it for a change made here, and undo it.
         self.shown = cast("SettingsConfig", on_page)
@@ -250,7 +261,7 @@ class SettingsController:
         from aqt.qt import QMessageBox
 
         save, discard, cancel = (getattr(QMessageBox.StandardButton, name) for name in ("Save", "Discard", "Cancel"))
-        answer = QMessageBox.question(dialog, TITLE, UNSAVED_QUESTION, save | discard | cancel, save)
+        answer = QMessageBox.question(dialog, TITLE(), UNSAVED_QUESTION(), save | discard | cancel, save)
         if answer == cancel:
             dialog.once_closed = None  # Anki does not quit either
         if answer == save and dialog.controller is self:
@@ -261,7 +272,7 @@ class SettingsController:
         from aqt.qt import QMessageBox
 
         yes, no = QMessageBox.StandardButton.Yes, QMessageBox.StandardButton.No
-        if QMessageBox.warning(dialog, RESET, RESET_QUESTION, yes | no, no) != yes or dialog.controller is not self:
+        if QMessageBox.warning(dialog, RESET(), RESET_QUESTION(), yes | no, no) != yes or dialog.controller is not self:
             return
         assert mw is not None
         addon = mw.addonManager.addonFromModule(__name__)
@@ -424,7 +435,7 @@ def show(job: DiagnosticsJob, path: Path) -> str:
     """Show the file in the file manager; what to say then."""
     from . import file_reveal
 
-    missing, shown = SHOWN[job]
+    missing, shown = (text() for text in SHOWN[job])
     try:
         file_reveal.reveal(path)
     except FileNotFoundError:

@@ -227,6 +227,17 @@ class DialogHost:
             self._kept.session_window = True
             self.schedule_build(self._kept)
 
+    def renew(self) -> None:
+        """The language has changed: the window is built anew, in idle steps, or once it is closed if it is in use."""
+        dialog = self._kept
+        if dialog is None:
+            return
+        if dialog.in_use:
+            self._kept, dialog.session_window = None, False
+        else:
+            self.discard()
+        self.prepare()
+
     def schedule_build(self, dialog: HostDialog) -> None:
         assert mw is not None
         mw.progress.single_shot(0, lambda: self._build_step(dialog), False)

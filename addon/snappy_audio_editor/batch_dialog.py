@@ -12,7 +12,7 @@ from aqt import mw
 from . import runtime
 from .batch import WARN, Replaced, Report, read_request, replaced_content, run
 from .editor_session import model_keeper
-from .l10n import tr
+from .l10n import tr, tr_later
 from .presets import read_presets
 from .run_dialog import RunController
 from .toolbar import quick_settings
@@ -21,7 +21,7 @@ if TYPE_CHECKING:
     from .contracts import BatchPreset, BatchView, BatchWarningEvent, DialogCommand, FieldGroup
     from .dialog_host import HostDialog
 
-TITLE = tr("Run Audio Batch Operation")
+TITLE = tr_later("Run Audio Batch Operation")
 logger = logging.getLogger(__name__)
 
 
@@ -55,7 +55,7 @@ def open_batch(browser: Any, note_ids: list[int], groups: list[FieldGroup]) -> H
     from .dialog_host import host
 
     controller = BatchController(browser, note_ids)
-    return host().open(TITLE, view(runtime.config(), len(note_ids), groups), controller, over=browser)
+    return host().open(TITLE(), view(runtime.config(), len(note_ids), groups), controller, over=browser)
 
 
 class BatchController(RunController):

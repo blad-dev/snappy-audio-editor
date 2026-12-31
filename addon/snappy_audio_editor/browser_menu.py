@@ -7,18 +7,20 @@ from collections.abc import Callable
 from typing import Any
 
 from . import runtime
-from .l10n import tr
+from .l10n import tr, tr_later
 
-BATCH = tr("Run Audio Batch Operation...")
-EXPORT = tr("Export Audio...")
+BATCH = tr_later("Run Audio Batch Operation...")
+EXPORT = tr_later("Export Audio...")
 READY_RETRY_MS = 50
 READY_RETRIES = 100
 logger = logging.getLogger(__name__)
 
 
 def add_actions(browser: Any) -> None:
+    menu = browser.form.menu_Cards
     for text, opened in ((BATCH, _open_batch), (EXPORT, _open_export)):
-        action = browser.form.menu_Cards.addAction(text)
+        action = menu.addAction(text())
+        menu.aboutToShow.connect(lambda action=action, text=text: action.setText(text()))
         action.triggered.connect(lambda _checked=False, opened=opened: _after_saving(browser, opened))
 
 

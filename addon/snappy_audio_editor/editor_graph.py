@@ -15,7 +15,7 @@ from .errors import (
     AQE_RECORDING_FAILED,
 )
 from .field_session import FieldSession
-from .l10n import tr
+from .l10n import tr, tr_later
 from .new_editor import NewEditorNote
 from .toolbar import graph_settings, toolbar_buttons
 
@@ -44,10 +44,10 @@ from .editor_session import (
     session_of,
 )
 
-GRAPH_FAILED = tr("Audio visualization failed.")
-NO_RECORDING = tr("No voice recording is active.")
-RECORDING_ELSEWHERE = tr("A recording is running in another window. Stop it there first.")
-MICROPHONE_LOST = tr("The microphone stopped by itself. What it recorded until then is kept.")
+GRAPH_FAILED = tr_later("Audio visualization failed.")
+NO_RECORDING = tr_later("No voice recording is active.")
+RECORDING_ELSEWHERE = tr_later("A recording is running in another window. Stop it there first.")
+MICROPHONE_LOST = tr_later("The microphone stopped by itself. What it recorded until then is kept.")
 # What a graph event carries of the engine's analyze result (F-GRA-01).
 GRAPH_FIELDS = ("duration_ms", "pitch_min_hz", "pitch_max_hz", "times_ms", "pitch_hz", "intensity", "decoder")
 TAKE_FIELDS = ("duration_ms", "pitch_min_hz", "pitch_max_hz", "times_ms", "pitch_hz")
@@ -77,7 +77,7 @@ def analyze(editor: Any, session: EditorSession, fs: FieldSession, requested: ob
 
 
 def graph_failed(editor: Any, session: EditorSession, ord_: int, error: dict[str, Any]) -> None:
-    text, code = str(error.get("message") or GRAPH_FAILED), str(error.get("code") or AQE_GRAPH_ANALYSIS_FAILED)
+    text, code = str(error.get("message") or GRAPH_FAILED()), str(error.get("code") or AQE_GRAPH_ANALYSIS_FAILED)
     send_error(editor, session.token, ord_, text, code, edit=False)
 
 
@@ -129,7 +129,7 @@ def record(editor: Any, session: EditorSession, fs: FieldSession, requested: obj
     """Record the user's voice until the page's Stop (F-REC-01, F-REC-02); the editor stays busy until its pitch is
     drawn."""
     if recording.active() is not None:  # for another editor
-        send_status(editor, session.token, fs.ord, "info", RECORDING_ELSEWHERE)
+        send_status(editor, session.token, fs.ord, "info", RECORDING_ELSEWHERE())
         return
     editor_ref = weakref.ref(editor)
     path = media_dir() / recording.take_name(fs.current_filename)
@@ -156,7 +156,7 @@ def record(editor: Any, session: EditorSession, fs: FieldSession, requested: obj
     def lost() -> None:
         editor = editor_ref()
         if session_of(editor) is session:
-            stop_recording(editor, session, fs.ord, MICROPHONE_LOST)
+            stop_recording(editor, session, fs.ord, MICROPHONE_LOST())
 
     from . import recording_question
 
@@ -187,7 +187,7 @@ def stop_recording(editor: Any, session: EditorSession, ord_: int, why: str = ""
     """End the recording and draw it; the status then says ``why``, when it was not the user."""
     take = session.take
     if take is None or take.ord != ord_:
-        send_error(editor, session.token, ord_, NO_RECORDING, AQE_RECORDING_FAILED)
+        send_error(editor, session.token, ord_, NO_RECORDING(), AQE_RECORDING_FAILED)
         return
     editor_ref = weakref.ref(editor)
 
@@ -210,7 +210,7 @@ def drop_recording(editor: Any, session: EditorSession, ord_: int) -> None:
     if take is not None and take.ord == ord_:
         session.take = None
         take.recording.cancel()
-        send_status(editor, session.token, ord_, "info", STOPPED)
+        send_status(editor, session.token, ord_, "info", STOPPED())
 
 
 def _drop_take(editor: Any, session: EditorSession, take: Take, error: str) -> None:
@@ -229,7 +229,7 @@ def _analyze_take(editor: Any, session: EditorSession, take: Take, why: str) -> 
             take.recording.cancel()  # nobody will hear it
             return
         if error is not None:
-            text, length = str(error.get("message") or GRAPH_FAILED), recording.length_ms(path)
+            text, length = str(error.get("message") or GRAPH_FAILED()), recording.length_ms(path)
             if not length:
                 _drop_take(editor, session, take, text)
                 return

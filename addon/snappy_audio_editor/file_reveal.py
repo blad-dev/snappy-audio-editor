@@ -9,11 +9,11 @@ import subprocess  # nosec B404
 from collections.abc import Callable
 from pathlib import Path
 
-from .l10n import tr
+from .l10n import tr_later
 
 logger = logging.getLogger(__name__)
 
-OPEN_FAILED = tr("Could not open the containing folder.")
+OPEN_FAILED = tr_later("Could not open the containing folder.")
 
 
 class RevealError(Exception):
@@ -38,13 +38,13 @@ def reveal(path: Path) -> None:
     command = reveal_command(resolved, platform.system(), shutil.which)
     if command is None:
         if not _open_with_qt(str(resolved.parent)):
-            raise RevealError(OPEN_FAILED)
+            raise RevealError(OPEN_FAILED())
         return
     logger.info("reveal | command=%r", command)
     try:
         subprocess.Popen(command)  # nosec B603
     except OSError as exc:
-        raise RevealError(OPEN_FAILED) from exc
+        raise RevealError(OPEN_FAILED()) from exc
 
 
 def _open_with_qt(folder: str) -> bool:

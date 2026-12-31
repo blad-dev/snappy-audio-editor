@@ -81,6 +81,7 @@ import {
   levelLabel,
   needsEngine,
   type Sound,
+  on,
 } from "./shared";
 import { BUTTON_TITLES, CLICK_TITLE, HUM_TITLE, PAUSES_TITLE, SHARE_TITLE, addTitles, compressTitle, convertTitle, denoiseTitle, syncTitles } from "./titles";
 import { keyText } from "../shared/keys";
@@ -131,16 +132,16 @@ class SplitMenus implements Menus {
     for (const node of [document.documentElement, document.body]) {
       themed.observe(node, { attributes: true, attributeFilter: ["class", "data-bs-theme"] });
     }
-    document.addEventListener("keydown", (event) => this.onKeyDown(event), true);
-    document.addEventListener("pointerdown", (event) => (this.clicked = host.fieldFor(event.target)), true);
-    document.addEventListener("change", (event) => this.onChange(event));
-    document.addEventListener("input", (event) => this.onInput(event));
+    on("keydown", (event) => this.onKeyDown(event), true);
+    on("pointerdown", (event) => (this.clicked = host.fieldFor(event.target)), true);
+    on("change", (event) => this.onChange(event));
+    on("input", (event) => this.onInput(event));
     const place = (event: Event) => {
       if (this.menu && !(event.target instanceof Node && this.menu.node.contains(event.target))) this.place();
     };
-    document.addEventListener("scroll", place, { capture: true, passive: true });
-    window.addEventListener("resize", place, { passive: true });
-    document.addEventListener("contextmenu", (event) => this.onContextMenu(event));
+    on("scroll", place, { capture: true, passive: true });
+    on("resize", place, { passive: true }, window);
+    on("contextmenu", (event) => this.onContextMenu(event));
     addStyle(STYLE);
     this.tooltips = new Tooltips((node, title) => this.describe(node, title));
   }

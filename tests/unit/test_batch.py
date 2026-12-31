@@ -470,7 +470,7 @@ def test_cancel_finishes_what_is_under_way_and_starts_no_other_note(world: World
 
     tools = world.tools._replace(call=cancel_during_the_first)
     report = run(col, list(range(1, 10)), FASTER, tools, canceled.is_set, log, workers=workers)
-    assert (len(world.calls), report.written, lines[-1]) == (started, started, CANCELED)
+    assert (len(world.calls), report.written, lines[-1]) == (started, started, CANCELED())
     assert report.summary == f"Canceled: {started}/9 notes processed, {started} written, 0 skipped, 0 failures."
 
 
