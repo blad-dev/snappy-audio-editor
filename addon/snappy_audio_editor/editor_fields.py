@@ -42,6 +42,7 @@ from .editor_session import (
     history_event,
     in_note,
     is_index,
+    let_go,
     media_dir,
     mtime_ns,
     once_saved,
@@ -364,7 +365,7 @@ def remove_copy(editor: Any, session: EditorSession, ord_: int, copied: object) 
         follow(editor, session, to, shown=new_html)
     if not in_note(editor, name):
         if made:
-            trash(name)
+            let_go(editor, name)
         elif any(name in takes for takes in session.takes.values()):
             session.recorded.add(name)
     send_status(editor, session.token, ord_, "info", tr("Removed the copy again."))

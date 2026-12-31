@@ -11,7 +11,7 @@ from typing import Any
 import pytest
 from anki.errors import BackendIOError
 
-from addon.snappy_audio_editor import media_trash
+from addon.snappy_audio_editor import media_trash, needed_files, runtime
 
 
 class Anki:
@@ -25,8 +25,11 @@ class Anki:
         self.used: set[str] = set()
         self.pauses: list[int] = []
         self.meanwhile: Any = None
-        media = SimpleNamespace(dir=lambda: str(self.folder), trash_files=self.trash_files)
+        self.edits: dict[int, list[tuple[str, str]]] | None = {}
+        self.fields: dict[int, str] = {}  # of the notes that ``edits`` tells of
+        media = SimpleNamespace(dir=lambda: str(self.folder), trash_files=self.trash_files, regexps=[])
         self.col: Any = SimpleNamespace(media=media, find_notes=lambda query: [1] if query[1:-1] in self.used else [])
+        self.col.db = SimpleNamespace(all=lambda _query: list(self.fields.items()))
         self.taskman = SimpleNamespace(run_in_background=self.run)
         self.progress = SimpleNamespace(single_shot=self.later)
 
@@ -67,6 +70,9 @@ class Anki:
 def anki(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> Anki:
     window = Anki(tmp_path)
     monkeypatch.setattr(media_trash, "mw", window)
+    monkeypatch.setattr(needed_files, "mw", window)
+    history = SimpleNamespace(edits=lambda _folder: window.edits)
+    monkeypatch.setattr(runtime, "persistent_undo", lambda: history)
     return window
 
 
@@ -121,6 +127,28 @@ def test_a_file_that_a_note_uses_stays_where_that_is_asked(anki: Anki) -> None:
     assert moved(["a.wav", "b.wav"], used_stay=True) == [1]
     assert anki.names() == ["a.wav"]
     assert moved(["a.wav"]) == [1]
+
+
+def test_the_note_that_has_let_go_of_it_does_not_count(anki: Anki) -> None:
+    """Anki stores that a moment later, and still finds the file in it."""
+    anki.add("a.wav")
+    anki.used = {"a.wav"}
+    assert moved(["a.wav"], used_stay=True, but=2) == [0]
+    assert moved(["a.wav"], used_stay=True, but=1) == [1]
+
+
+def test_what_undo_needs_stays(anki: Anki) -> None:
+    anki.add("first.wav", "middle.wav", "other.wav")
+    anki.edits = {7: [("first.wav", "middle.wav"), ("middle.wav", "now.wav")], 8: [("other.wav", "gone.wav")]}
+    anki.fields = {7: "[sound:now.wav]", 8: "nothing"}
+    assert moved(["first.wav", "middle.wav", "other.wav"], used_stay=True) == [1]
+    assert anki.names() == ["first.wav", "middle.wav"]
+
+
+def test_a_history_that_cannot_be_read_holds_nothing(anki: Anki) -> None:
+    anki.add("a.wav")
+    anki.edits = None
+    assert moved(["a.wav"], used_stay=True) == [1]
 
 
 def test_a_file_that_came_into_a_note_meanwhile_stays(anki: Anki) -> None:

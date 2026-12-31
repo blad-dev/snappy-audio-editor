@@ -27,6 +27,7 @@ SCHEMA_VERSION = 1
 STANDARD_RENDER = "standard-render"
 MAX_RECENT = 100
 MAX_NOT_ADDED = 500  # edits of notes that are not in the collection yet
+EDITS_WAIT_S = 10
 
 log = logging.getLogger(__name__)
 
@@ -507,16 +508,21 @@ class PersistentUndo:
         self._ask(lambda: self._forward(target, limit), done)
 
     def edits(self, media_dir: Path) -> dict[int, list[tuple[str, str]]] | None:
-        """The old and the new file of every edit, oldest first, by the note; None if they cannot be read. It waits."""
+        """The old and the new file of every edit, oldest first, by the note, 0 for those not added yet; None if they
+        cannot be read. It waits."""
         found: list[dict[int, list[tuple[str, str]]]] = []
         finished = threading.Event()
 
         def read() -> None:
             _import_sqlite()
-            found.append(self._journal.all_edits(other_collections(media_dir)))
+            edits = self._journal.all_edits(other_collections(media_dir))
+            here = [row for row in self._not_added if row["collection_id"] == collection_id(media_dir)]
+            if here:
+                edits[0] = [(row["old_filename"], row["new_filename"]) for row in here]
+            found.append(edits)
 
         self._submit(read, finished.set)
-        finished.wait()
+        finished.wait(EDITS_WAIT_S)  # nobody answers any more once it is closed
         return found[0] if found else None
 
     def settle(self, target: Target) -> None:
