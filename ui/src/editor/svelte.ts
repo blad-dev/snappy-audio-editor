@@ -572,8 +572,28 @@ export class NotePage {
 }
 
 type Tell = (message: string, ...more: unknown[]) => unknown;
+type Ask = typeof fetch;
 
-export function start(page: AnkiPage & { __snappyN?: NotePage; bridgeCommand?: Tell }, send: (message: object) => void): void {
+/** Anki's page sends a save while the one before is on its way, such as a field's and then the tag's, and a busy
+ * computer may store the first one last: over the tag. So each waits for the answer to the one before, but not for ever,
+ * and not when the window closes. */
+export function inTurn(ask: Ask): Ask {
+  let before: Promise<unknown> | null = null;
+  return (...asked) => {
+    const what = asked[0];
+    if (!(what instanceof Request ? what.url : String(what)).endsWith("/updateNotes")) return ask(...asked);
+    const send = () => ask(...asked);
+    const mine = before && !document.hidden ? Promise.race([before, sleep(LEAVE_MS)]).then(send) : send();
+    const over: Promise<unknown> = mine.then(
+      () => undefined,
+      () => undefined,
+    ).then(() => before === over && (before = null));
+    before = over;
+    return mine;
+  };
+}
+
+export function start(page: AnkiPage & { __snappyN?: NotePage; bridgeCommand?: Tell; fetch?: Ask }, send: (message: object) => void): void {
   const notes = (page.__snappyN = new NotePage(page, send));
   const load = page.loadNote;
   if (load) {
@@ -590,6 +610,7 @@ export function start(page: AnkiPage & { __snappyN?: NotePage; bridgeCommand?: T
   const heard = page.anki?.onOperationDidExecute;
   if (heard)
     page.anki!.onOperationDidExecute = (changes) => heard(changes.noteText && !notes.reads(changes) ? { ...changes, noteText: false } : changes);
+  if (page.fetch) page.fetch = inTurn(page.fetch.bind(page));
   const save = page.saveNow;
   page.saveNow = (...args) => notes.others(() => save.apply(page, args));
   const tell = page.bridgeCommand;

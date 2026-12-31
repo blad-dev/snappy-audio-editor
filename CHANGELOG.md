@@ -18,6 +18,7 @@ This is a beta: please [tell us](https://github.com/blad-dev/snappy-audio-editor
 
 - The button no longer stays on Pause after a sound has ended, and Repeat no longer stops by itself. This happened very rarely, on busy computers, when the browser inside Anki did not report the end.
 - In the new editor that Anki 26 offers to try, letters are no longer lost and the caret no longer jumps to the end when you type on after a short pause or while the sound is being edited. Anki itself loses them there, because it reads the note again each time it has saved it; with this add-on it does so only when something else has changed the note.
+- In the same editor, a tag typed right after a field is no longer lost on a busy computer. Anki sends the field and the tag at the same time there, and the older one could be stored last.
 - Add no longer takes the old sound when you press it right after an edit button while the computer is busy.
 - Zooming out of the graph shows the whole recording again, also one longer than about 12 seconds. Before, the button and the mouse wheel stopped earlier.
 - When the disk is full, an edit now says so in plain words. Before, it showed an error of Anki's database. The note was and is left as it is.

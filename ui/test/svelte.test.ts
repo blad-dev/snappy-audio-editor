@@ -1,7 +1,7 @@
 // Our script in Anki's new editor (SPEC C39), with a stand-in for what Anki's page offers.
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
-import { CALM_MS, LEAVE_MS, LOOK_MS, NotePage, READING_MS, SETTLE_MS, type NoteInfo, rebased, start } from "../src/editor/svelte";
+import { CALM_MS, inTurn, LEAVE_MS, LOOK_MS, NotePage, READING_MS, SETTLE_MS, type NoteInfo, rebased, start } from "../src/editor/svelte";
 
 type Said = { load: number; typed?: boolean; writes: number; id: string; fields: string[]; answers?: number };
 
@@ -682,4 +682,64 @@ it.each([
   const event = new InputEvent("beforeinput", { inputType: "insertText", data: "9", cancelable: true });
   notes.input(event);
   expect(event.defaultPrevented).toBe(held);
+});
+
+describe("Anki's saves go one after the other", () => {
+  const SAVE = "http://127.0.0.1/_anki/updateNotes";
+  let sent: string[];
+  let answers: Map<string, (failed?: boolean) => void>;
+  let ask: typeof fetch;
+  const passed = () => vi.advanceTimersByTimeAsync(0);
+  const save = (body: string) => ask(SAVE, { method: "POST", body }).catch((error: unknown) => error);
+
+  beforeEach(() => {
+    sent = [];
+    answers = new Map();
+    ask = inTurn((what, more) => {
+      const name = String(more?.body ?? what);
+      sent.push(name);
+      return new Promise((then, fail) => answers.set(name, (failed) => (failed ? fail(new Error(name)) : then(new Response(name)))));
+    });
+  });
+
+  it("the tag waits for the field's, and gets its own answer", async () => {
+    void save("field");
+    const tag = save("tag");
+    expect(sent).toEqual(["field"]);
+    answers.get("field")!();
+    await passed();
+    expect(sent).toEqual(["field", "tag"]);
+    answers.get("tag")!();
+    expect(await ((await tag) as Response).text()).toBe("tag");
+    void save("alone"); // at once: the window may be closing
+    expect(sent[sent.length - 1]).toBe("alone");
+  });
+
+  it("a save that fails holds up no other, and is told to who made it", async () => {
+    const field = save("field");
+    void save("tag");
+    answers.get("field")!(true);
+    await passed();
+    expect(sent).toEqual(["field", "tag"]);
+    expect(await field).toEqual(new Error("field"));
+  });
+
+  it("not for ever", async () => {
+    void save("field");
+    void save("tag");
+    await vi.advanceTimersByTimeAsync(LEAVE_MS - 1);
+    expect(sent).toEqual(["field"]);
+    await vi.advanceTimersByTimeAsync(1);
+    expect(sent).toEqual(["field", "tag"]);
+  });
+
+  it("not when the page is hidden, and nothing else waits", () => {
+    void save("field");
+    void ask(new Request("http://127.0.0.1/_anki/getNote"));
+    expect(sent).toHaveLength(2);
+    const hidden = vi.spyOn(document, "hidden", "get").mockReturnValue(true);
+    void save("last");
+    hidden.mockRestore();
+    expect(sent[sent.length - 1]).toBe("last");
+  });
 });

@@ -1024,6 +1024,40 @@ def test_a_tag_ended_while_the_page_reads_the_note_is_not_overwritten(anki_mw, n
     assert stored(anki_mw, note)[1] == "front again"
 
 
+def test_a_save_that_arrives_late_does_not_take_a_tag_away(anki_mw, new_editor, monkeypatch) -> None:
+    """From a field into the tags: Anki's page saves the field, then the tag, and does not wait for the first save. On a
+    busy computer the second can be stored first; the other one then puts the note without the tag over it."""
+    import aqt.mediasrv
+    from flask import request
+
+    name = tone(anki_mw, "new_editor_tag_order.wav")
+    configure(anki_mw)
+    note = with_a_tag(anki_mw, new_editor, name)
+    store = aqt.mediasrv.post_handlers["updateNotes"]
+    begun: list[str] = []
+    order: list[str] = []
+
+    def busy() -> bytes:
+        tag = b"abc" in request.data
+        begun.append("tag" if tag else "field")
+        if not tag:
+            time.sleep(1.0)
+        answer = store()
+        order.append("tag" if tag else "field")
+        return answer
+
+    monkeypatch.setitem(aqt.mediasrv.post_handlers, "updateNotes", busy)
+    type_into_field(new_editor, "front again", 1)
+    page = into_the_tags(new_editor)
+    wait_for_condition(lambda: begun == ["field"], timeout=5.0, message="the field is not saved")
+    QTest.keyClicks(page, "abc")
+    QTest.keyClick(page, Qt.Key.Key_Return)
+    wait_for_condition(lambda: {"tag", "field"} <= set(order), timeout=9.0, message="not both are stored")
+    a_moment(1.5)
+    assert sorted(anki_mw.col.get_note(note.id).tags) == ["abc", "verb"], order
+    assert stored(anki_mw, note)[1] == "front again"
+
+
 def test_the_page_reads_a_note_whose_type_has_changed_though_its_fields_are_the_same(anki_mw, new_editor) -> None:
     """As without this add-on: only what is stored already is not read again."""
     from aqt.operations.notetype import change_notetype_of_notes
