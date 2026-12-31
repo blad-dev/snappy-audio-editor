@@ -8,6 +8,7 @@ import os
 import re
 import select
 import socket
+import socketserver
 import ssl
 import sys
 import threading
@@ -66,7 +67,16 @@ class Handler(http.server.BaseHTTPRequestHandler):
         pass
 
 
-class _Http(http.server.ThreadingHTTPServer):
+class QuietServer(http.server.ThreadingHTTPServer):
+    """Python's own looks up this computer's name, which on a Mac ends in .local: macOS then asks, in the middle of the
+    screen and over Anki, whether Python may find devices in the local network."""
+
+    def server_bind(self) -> None:
+        socketserver.TCPServer.server_bind(self)
+        self.server_name, self.server_port = "127.0.0.1", self.server_address[1]
+
+
+class _Http(QuietServer):
     def handle_error(self, request: Any, client_address: Any) -> None:
         pass  # the client went away, as it should
 
