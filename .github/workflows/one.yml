@@ -54,6 +54,7 @@ jobs:
       - uses: ./.github/actions/tools
         with:
           anki: ${{ inputs.anki }}
+          qt: ${{ inputs.system == 'windows' && 'own' || 'newest' }} # as in windows.yml
       - uses: actions/download-artifact@v8
         if: ${{ !startsWith(inputs.system, 'mac') }}
         with:
