@@ -268,6 +268,35 @@ def test_selected_non_repeat_resume_completion_resets_to_selection_start(anki_mw
         _close(editor, parent)
 
 
+def test_pause_in_the_moment_the_sound_is_over_leaves_the_selection_to_play_next(anki_mw) -> None:
+    """The browser starts a sound that is over from 0: what stood before the selection was heard."""
+    editor, parent, track = open_real_graph_editor(anki_mw, real_clip(anki_mw))
+    d = track["durationMs"]
+    try:
+        shift_drag(editor, 0.25, 0.65)
+        _play(editor)
+        run_js(  # the page is busy past the end, and the click on Pause comes before the browser's word of it
+            editor.web,
+            f"""(async () => {{ const audio = window.__snappyTest.audio(0);
+            const wait = (ms) => new Promise((r) => setTimeout(r, ms));
+            const play = document.querySelector({json.dumps(button_selector("play"))});
+            while (audio.paused || audio.currentTime * 1000 < {0.25 * d + 100}) await wait(5);
+            const over = performance.now() + {0.65 * d + 100} - audio.currentTime * 1000;
+            while (performance.now() < over);
+            play.click();
+            await wait(200);
+            window.__over = {{ ended: audio.ended, state: window.__snappyTest.playback(0).state }}; }})()""",
+        )
+        over = wait_for_js_condition(editor.web, "window.__over", timeout=10.0)
+        assert over == {"ended": True, "state": "paused"}
+        trace_audio(editor)
+        _play(editor)
+        assert _first_heard(editor) >= 0.25 * d - TOLERANCE_MS
+        _state(editor, "stopped")
+    finally:
+        _close(editor, parent)
+
+
 def test_resize_while_playing_restarts_progress_from_resized_region_start(anki_mw) -> None:
     editor, parent, track = open_real_graph_editor(anki_mw, real_clip(anki_mw))
     d = track["durationMs"]

@@ -726,7 +726,8 @@ class Runtime extends Playback implements MenuHost {
     } else if (field.state === "paused" && field.repeat && this.partial(field)) {
       this.startPlayback(field, true, false, true); // a paused repeat of a selection starts its loop over (F-PLY-04)
     } else {
-      this.startPlayback(field, field.state === "stopped" || field.moved, false);
+      // A sound that ended as Pause was pressed is over: the browser would start it from 0.
+      this.startPlayback(field, field.state === "stopped" || field.audio?.ended || field.moved, false);
     }
   }
 

@@ -106,12 +106,14 @@ export abstract class Playback {
   }
 
   resume(field: FieldControls): void {
-    if (field.state !== "playing" || !field.audio) return;
+    const { audio } = field;
+    if (field.state !== "playing" || !audio) return;
     field.held = false;
-    if (field.awaited !== null) this.playFrom(field, field.audio, field.awaited, field.afterEdit);
-    else if (field.due) this.playPass(field, field.audio);
-    else if (field.sourceEnd < field.windowEnd) this.playFrom(field, field.audio, field.audio.currentTime * 1000, false); // no selection ends it now
-    else this.playAudio(field, field.audio);
+    if (field.awaited !== null) this.playFrom(field, audio, field.awaited, field.afterEdit);
+    else if (field.due) this.playPass(field, audio);
+    else if (audio.ended) this.onEnded(field, audio); // it was over before the page heard so
+    else if (field.sourceEnd < field.windowEnd) this.playFrom(field, audio, audio.currentTime * 1000, false); // no selection ends it now
+    else this.playAudio(field, audio);
     this.tick(field);
   }
 

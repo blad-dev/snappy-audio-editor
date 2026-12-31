@@ -81,7 +81,7 @@ runs:
         mkdir -p e2e-artifacts
         first=$(($(date +%s) / 86400 * 20))
         export SNAPPY_RANDOM_SEEDS=$first-$((first + 19))
-        bash .github/on_a_display.sh python scripts/dev.py test-e2e -k test_random_user -rfEs --tb=short
+        bash .github/on_a_display.sh python scripts/dev.py test-e2e tests/e2e/test_random_user.py tests/e2e/test_random_playback.py -rfEs --tb=short
     - name: Notes, cards and files on a slow computer, another each night
       if: ${{ inputs.what == 'slow' }}
       shell: bash

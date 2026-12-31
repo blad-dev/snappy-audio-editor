@@ -889,6 +889,21 @@ describe("Playback (F-PLY-01..03, F-TB-06)", () => {
       expect(calls[2]).toBe("play blob:1 at 0.7"); // a later Pause only pauses
     });
 
+    it.each(["Pause", "a gesture given up"])("%s once the sound is over, before the page heard so: next the part again", async (how) => {
+      await graph("a.mp3");
+      select(500, 900);
+      await copied();
+      button(0, "play").click();
+      Object.defineProperty(audio(0), "ended", { configurable: true, get: () => audio(0).currentTime > 0.8 });
+      audio(0).currentTime = 0.9;
+      if (how === "Pause") button(0, "play").click();
+      else runtime.suspend(field);
+      if (how === "Pause") button(0, "play").click();
+      else runtime.resume(field);
+      expect(calls.slice(1)).toEqual(how === "Pause" ? ["play blob:1 at 0.5"] : []);
+      expect(api().playback(0).state).toBe(how === "Pause" ? "playing" : "stopped");
+    });
+
     it("Pause and Play before the copy is there wait for it again", async () => {
       await graph("a.mp3");
       select(500, 900);
