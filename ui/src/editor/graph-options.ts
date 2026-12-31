@@ -67,6 +67,7 @@ export interface GraphChoice {
 }
 
 export const VOICES: ReadonlyArray<Option<GraphVoiceRange>> = [
+  ["auto", t`Auto (experimental)`, t`Finds the range of the voice by itself.`],
   [
     "bass",
     t`Bass voice`,

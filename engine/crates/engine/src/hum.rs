@@ -3,13 +3,12 @@
 use std::path::{Path, PathBuf};
 use std::sync::atomic::{AtomicI32, Ordering};
 
-use snappy_ops::graph::analysis_options;
 use snappy_ops::hum::{hum, hum_of_sine, Frames, HUM_SAMPLE_RATE};
 use snappy_ops::{resolve_output_policy, OutputPolicy, SourceMeta};
 use snappy_praat::{Series, SineParams};
 use snappy_protocol::{ErrorCode, GraphSettings, PitchHumMode, RenderParams};
 
-use crate::analysis::{file_key, intensity_params, pitch_and_intensity, pitch_params, Analyses};
+use crate::analysis::{file_key, intensity_params, options_for, pitch_and_intensity, pitch_params, Analyses};
 use crate::denoise::{argv, text, wav};
 use crate::jobs::{encode, Failure, Probed};
 
@@ -101,7 +100,8 @@ fn samples_of(
     let key = file_key(Path::new(&p.source))?;
     let (sound, _) = analyses.sound(&key, source.result.duration_ms, cancel)?;
     check()?;
-    let options = analysis_options(settings);
+    let options = options_for(&sound, settings)?;
+    check()?;
     let frames = |pitch: Series, intensity: Series| {
         let range = (options.pitch_floor_hz, options.pitch_ceiling_hz);
         Frames::from_praat(&pitch.times, &pitch.values, &intensity.times, &intensity.values, range)

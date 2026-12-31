@@ -626,5 +626,7 @@
  "Show Errors": "Hiện lỗi",
  "Search settings": "Tìm trong cài đặt",
  "Search settings (Ctrl+F)": "Tìm trong cài đặt (Ctrl+F)",
- "Nothing found.": "Không tìm thấy gì."
+ "Nothing found.": "Không tìm thấy gì.",
+ "Auto (experimental)": "Tự động (thử nghiệm)",
+ "Finds the range of the voice by itself.": "Tự tìm khoảng giọng."
 }

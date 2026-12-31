@@ -32,7 +32,7 @@ if TYPE_CHECKING:
     from .persistent_undo import PersistentUndo
 
 VERSION = "1.0.0b4"
-ENGINE_VERSION = "0.2.0"  # and engine.lock.json's
+ENGINE_VERSION = "0.3.0"  # and engine.lock.json's
 DIAGNOSTICS_DELAY_MS = 200
 ENGINE_START_DELAY_MS = 300
 EDITOR_IMPORT_DELAY_MS = 350

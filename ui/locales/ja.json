@@ -626,5 +626,7 @@
  "Show Errors": "エラーを表示",
  "Search settings": "設定を検索",
  "Search settings (Ctrl+F)": "設定を検索 (Ctrl+F)",
- "Nothing found.": "見つかりませんでした。"
+ "Nothing found.": "見つかりませんでした。",
+ "Auto (experimental)": "自動（試験的）",
+ "Finds the range of the voice by itself.": "声の範囲を自動で見つけます。"
 }

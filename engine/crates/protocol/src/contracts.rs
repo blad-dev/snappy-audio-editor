@@ -103,6 +103,10 @@ pub struct GraphVoiceRangeLevel {
 impl GraphVoiceRange {
     pub const fn level(self) -> GraphVoiceRangeLevel {
         match self {
+            GraphVoiceRange::Auto => GraphVoiceRangeLevel {
+                pitch_floor_hz: 60.0,
+                pitch_ceiling_hz: 700.0,
+            },
             GraphVoiceRange::Bass => GraphVoiceRangeLevel {
                 pitch_floor_hz: 50.0,
                 pitch_ceiling_hz: 300.0,

@@ -426,7 +426,7 @@ The default comes first. Source: `original-1.9:addon/anki_audio_quick_editor/con
 | `playback_speed_percent` | 100 | 7..1600; v2's own, see C19 |
 | `visible_editor_buttons` | 17 commands (F-TB-01), Copy Region, Copy to field, Same Loudness and the four of Record / Play yours (C42) | enum of 28 commands |
 | `editor_button_modes` | per command | text, icon |
-| `graph_voice_range` | general | bass, low, general, high, child |
+| `graph_voice_range` | general | bass, low, general, high, child; auto, v2's own, see C77 |
 | `graph_recording_condition` | auto | auto, very_noisy, noisy, normal, clean, studio |
 | `graph_smoothness` | very_smooth | raw, balanced, smooth, very_smooth |
 | `graph_connect_short_dropouts_ms` | 240 | 0–500 |

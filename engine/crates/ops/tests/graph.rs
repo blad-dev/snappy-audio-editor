@@ -2,7 +2,7 @@
 //! tests/goldens/graph.json comes from the original's own code: make_graph_goldens.py.
 
 use serde_json::Value;
-use snappy_ops::graph::{analysis_options, prosody};
+use snappy_ops::graph::{analysis_options, own_range, prosody};
 use snappy_protocol::GraphSettings;
 
 fn goldens() -> Value {
@@ -108,4 +108,33 @@ fn intensity_that_is_missing_or_no_number_is_zero() {
     let of = |times: &[f64], values: &[f64]| prosody(&[0.0, 0.1, 0.2], &[100.0; 3], times, values, &settings).intensity;
     assert_eq!(of(&[], &[50.0]), [0.0; 3]);
     assert_eq!(of(&[0.0, 0.1, 0.2], &[50.0, f64::NAN, 60.0]), [0.0, 0.0, 1.0]);
+}
+
+#[test]
+fn the_range_of_a_voice_is_wide_around_it() {
+    let of = |low: f64, high: f64| {
+        let voice: Vec<f64> = (0..101).map(|i| low + (high - low) * f64::from(i) / 100.0).collect();
+        own_range(&voice)
+    };
+    assert_eq!(of(80.0, 160.0), Some((75.0, 350.0)));
+    assert_eq!(of(200.0, 400.0), Some((188.0, 875.0)));
+    // At the ends of what a voice can do.
+    assert_eq!(of(55.0, 60.0), Some((50.0, 150.0)));
+    assert_eq!(of(600.0, 700.0), Some((400.0, 1000.0)));
+}
+
+#[test]
+fn two_speakers_are_both_in_the_range_and_silence_does_not_count() {
+    let mut frames = vec![0.0; 500];
+    frames.extend([100.0; 40]);
+    frames.extend([240.0; 60]);
+    assert_eq!(own_range(&frames), Some((75.0, 600.0)));
+}
+
+#[test]
+fn a_clip_with_hardly_any_voice_has_no_range_of_its_own() {
+    assert_eq!(own_range(&[]), None);
+    assert_eq!(own_range(&[0.0; 300]), None);
+    assert_eq!(own_range(&[120.0; 7]), None);
+    assert!(own_range(&[120.0; 8]).is_some());
 }

@@ -9,6 +9,7 @@ This is a beta: please [tell us](https://github.com/blad-dev/snappy-audio-editor
 **New**
 
 - A card's sounds now play by themselves also when you edit it during a review, and when a note that has sounds is opened in Add, as with Create Copy. While you see only the question, only the question's sounds play, now in the browser, too. Settings → General → Play turns it off for each window.
+- Graph → Speaker's voice → Auto (experimental) finds the range of the voice by itself. In our tests, very low and very high voices that Normal voice misses are drawn right.
 - Settings has a search (Ctrl+F): it shows what matches from all tabs, to be changed right there, and allows typing mistakes.
 - After an error that the add-on did not expect, a window shows a report that you can post on GitHub or copy. Nothing is sent by itself. It opens at most three times until Anki is closed, and never twice within a minute; Settings → Diagnostics & About changes that and lists all errors.
 - Another language chosen in Settings shows at once, also in open editors, no longer only after Anki is started again. What you have typed and the history of your edits stay.

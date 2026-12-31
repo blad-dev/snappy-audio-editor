@@ -54,10 +54,11 @@ export type SizeReductionChannels = number;
 
 export const SIZE_REDUCTION_CHANNELS_RANGE = [1, 2] as const;
 
-export type GraphVoiceRange = "bass" | "low" | "general" | "high" | "child";
+export type GraphVoiceRange = "auto" | "bass" | "low" | "general" | "high" | "child";
 
-export const GRAPH_VOICE_RANGE_VALUES = ["bass", "low", "general", "high", "child"] as const;
+export const GRAPH_VOICE_RANGE_VALUES = ["auto", "bass", "low", "general", "high", "child"] as const;
 export const GRAPH_VOICE_RANGE_LEVELS = {
+  auto: { pitch_floor_hz: 60.0, pitch_ceiling_hz: 700.0 },
   bass: { pitch_floor_hz: 50.0, pitch_ceiling_hz: 300.0 },
   low: { pitch_floor_hz: 60.0, pitch_ceiling_hz: 400.0 },
   general: { pitch_floor_hz: 75.0, pitch_ceiling_hz: 500.0 },

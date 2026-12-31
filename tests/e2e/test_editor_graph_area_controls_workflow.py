@@ -5,6 +5,9 @@ Ported from the original's e2e/test_editor_graph_area_controls_workflow.py.
 
 from __future__ import annotations
 
+import math
+import wave
+from array import array
 from pathlib import Path
 
 from tests.e2e.cursor_helpers import open_real_graph_editor, real_mp3
@@ -60,6 +63,25 @@ def test_graph_area_settings_redraw_active_graph(anki_mw) -> None:
             ),
         )
         assert bridged["settings"]["voice_range"] == "child"
+    finally:
+        editor.set_note(None)
+        parent.close()
+
+
+def test_auto_draws_a_voice_that_is_too_low_for_the_normal_range(anki_mw) -> None:
+    source = Path(anki_mw.col.media.dir()) / "a_very_low_voice.wav"
+    with wave.open(str(source), "wb") as file:
+        file.setparams((1, 2, 16_000, 0, "NONE", ""))
+        file.writeframes(array("h", (round(9_000 * math.sin(math.tau * 62 * i / 16_000)) for i in range(24_000))))
+    configure(anki_mw, graph_connect_short_dropouts_ms=0, graph_voice_range="general")
+    editor, parent = open_editor(anki_mw, basic_audio_note(anki_mw, source.name))
+    try:
+        normal = click_graph_and_wait(editor, lambda state: state["sourceFilename"] == source.name)
+        assert normal["pitchPaths"] == 0
+        _set_control(editor, "sae-graph-voice-range-0", "auto", "change")
+        drawn = wait_for_track(editor, lambda state: state["analyses"] > normal["analyses"])
+        assert drawn["settings"]["voice_range"] == "auto"
+        assert drawn["pitchPaths"] > 0
     finally:
         editor.set_note(None)
         parent.close()

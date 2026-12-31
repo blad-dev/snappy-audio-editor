@@ -12,11 +12,11 @@ use std::sync::{Arc, Condvar, Mutex};
 use std::time::{Instant, SystemTime};
 
 use snappy_media::MediaError;
-use snappy_ops::graph::{analysis_options, prosody, AnalysisOptions, Prosody};
+use snappy_ops::graph::{analysis_options, own_range, prosody, AnalysisOptions, Prosody};
 use snappy_ops::svg::graph_svg;
 use snappy_praat::{IntensityParams, PitchParams, Series, Sound};
 use snappy_protocol::{
-    AnalysisDecoder, AnalyzeParams, AnalyzeResult, ErrorCode, GraphSettings, SvgParams, SvgResult,
+    AnalysisDecoder, AnalyzeParams, AnalyzeResult, ErrorCode, GraphSettings, GraphVoiceRange, SvgParams, SvgResult,
     GRAPH_CONNECT_SHORT_DROPOUTS_MS_RANGE,
 };
 
@@ -27,6 +27,9 @@ type Key = (FileKey, GraphSettings);
 
 /// Decoded PCM of the active clip is kept if it is at most this long (SPEC §5.1 caches).
 const ACTIVE_CLIP_MAX_MS: u64 = 60_000;
+
+/// Enough to know a voice's range by, however long the clip is.
+const FIRST_LOOK_FRAMES: f64 = 2_000.0;
 
 /// The analysis LRU of 32 results keyed by file and settings, and the active clip's Sound.
 #[derive(Default)]
@@ -181,6 +184,24 @@ pub(crate) fn file_key(path: &Path) -> Result<FileKey, Failure> {
     Ok((path.to_path_buf(), metadata.len(), metadata.modified().ok()))
 }
 
+/// The options for this sound: with "auto", a first look at all of it finds the range of the voice (SPEC C77).
+pub(crate) fn options_for(sound: &Sound, settings: &GraphSettings) -> Result<AnalysisOptions, Failure> {
+    let mut options = analysis_options(settings);
+    if settings.voice_range == GraphVoiceRange::Auto {
+        let info = sound.info();
+        let step = (info.xmax - info.xmin) / FIRST_LOOK_FRAMES;
+        let mut look = pitch_params(&options);
+        look.time_step = look.time_step.max(step);
+        let first = sound
+            .pitch_ac(&look)
+            .map_err(|error| graph_failure(error.to_string()))?;
+        let general = GraphVoiceRange::General.level();
+        (options.pitch_floor_hz, options.pitch_ceiling_hz) =
+            own_range(&first.values).unwrap_or((general.pitch_floor_hz, general.pitch_ceiling_hz));
+    }
+    Ok(options)
+}
+
 pub(crate) fn pitch_and_intensity(sound: &Sound, options: &AnalysisOptions) -> Result<(Series, Series), Failure> {
     let (pitch, intensity) = sound.pitch_ac_and_intensity(&pitch_params(options), &intensity_params(options));
     let failed = |error: snappy_praat::Error| graph_failure(error.to_string());
@@ -240,7 +261,8 @@ pub fn analyze(
     let duration_ms = probed.result.duration_ms;
     let (sound, decoder) = analyses.sound(&key.0, duration_ms, cancel)?;
     check(cancel)?;
-    let options = analysis_options(&p.settings);
+    let options = options_for(&sound, &p.settings)?;
+    check(cancel)?;
     let (pitch, intensity) = pitch_and_intensity(&sound, &options)?;
     let track = prosody(
         &pitch.times,

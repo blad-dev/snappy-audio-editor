@@ -626,5 +626,7 @@
  "Show Errors": "顯示錯誤",
  "Search settings": "搜尋設定",
  "Search settings (Ctrl+F)": "搜尋設定 (Ctrl+F)",
- "Nothing found.": "找不到任何內容。"
+ "Nothing found.": "找不到任何內容。",
+ "Auto (experimental)": "自動（實驗性）",
+ "Finds the range of the voice by itself.": "自動找出聲音的音域。"
 }

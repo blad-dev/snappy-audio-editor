@@ -626,5 +626,7 @@
  "Show Errors": "Показать ошибки",
  "Search settings": "Поиск в настройках",
  "Search settings (Ctrl+F)": "Поиск в настройках (Ctrl+F)",
- "Nothing found.": "Ничего не найдено."
+ "Nothing found.": "Ничего не найдено.",
+ "Auto (experimental)": "Авто (эксперимент)",
+ "Finds the range of the voice by itself.": "Сам находит диапазон голоса."
 }

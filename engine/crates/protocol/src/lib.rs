@@ -306,6 +306,7 @@ pub struct RenderResult {
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Hash, Deserialize, Serialize)]
 #[serde(rename_all = "snake_case")]
 pub enum GraphVoiceRange {
+    Auto,
     Bass,
     Low,
     General,

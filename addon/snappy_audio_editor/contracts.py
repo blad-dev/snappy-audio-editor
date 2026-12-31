@@ -25,8 +25,9 @@ SIZE_REDUCTION_LEVELS = {
 SIZE_REDUCTION_BITRATE_KBPS_RANGE = (16, 320)
 SIZE_REDUCTION_SAMPLE_RATE_HZ_VALUES = (8000, 11025, 12000, 16000, 22050, 24000, 32000, 44100, 48000)
 SIZE_REDUCTION_CHANNELS_RANGE = (1, 2)
-GRAPH_VOICE_RANGE_VALUES = ("bass", "low", "general", "high", "child")
+GRAPH_VOICE_RANGE_VALUES = ("auto", "bass", "low", "general", "high", "child")
 GRAPH_VOICE_RANGE_LEVELS = {
+    "auto": {"pitch_floor_hz": 60.0, "pitch_ceiling_hz": 700.0},
     "bass": {"pitch_floor_hz": 50.0, "pitch_ceiling_hz": 300.0},
     "low": {"pitch_floor_hz": 60.0, "pitch_ceiling_hz": 400.0},
     "general": {"pitch_floor_hz": 75.0, "pitch_ceiling_hz": 500.0},
@@ -117,7 +118,7 @@ if TYPE_CHECKING:
     SizeReductionChannels: TypeAlias = 'int'
 
 
-    GraphVoiceRange: TypeAlias = 'Literal["bass", "low", "general", "high", "child"]'
+    GraphVoiceRange: TypeAlias = 'Literal["auto", "bass", "low", "general", "high", "child"]'
 
 
     GraphRecordingCondition: TypeAlias = 'Literal["auto", "very_noisy", "noisy", "normal", "clean", "studio"]'

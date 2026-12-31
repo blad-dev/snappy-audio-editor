@@ -38,6 +38,22 @@ pub fn analysis_options(settings: &GraphSettings) -> AnalysisOptions {
     }
 }
 
+/// The range for "auto", from the pitch that a first look with that wide range gave: wide enough for one speaker's
+/// whole melody, or for two speakers, and too narrow for most jumps to another octave. The quartiles and the factors
+/// are Hirst's (and De Looze's). None when there is too little voice to tell.
+pub fn own_range(first_look: &[f64]) -> Option<(f64, f64)> {
+    const LEAST_FRAMES: usize = 8;
+    let mut voiced: Vec<f64> = first_look.iter().copied().filter(|hz| *hz > 0.0).collect();
+    if voiced.len() < LEAST_FRAMES {
+        return None;
+    }
+    voiced.sort_by(f64::total_cmp);
+    let quartile = |share: f64| voiced[((voiced.len() - 1) as f64 * share).round() as usize];
+    let floor = (quartile(0.25) * 0.75).round().clamp(50.0, 400.0);
+    let ceiling = (quartile(0.75) * 2.5).round().clamp(150.0, 1000.0);
+    Some((floor, ceiling))
+}
+
 /// The graph's series, one entry per pitch frame, rounded as the original's payload.
 #[derive(Debug, Clone, PartialEq)]
 pub struct Prosody {

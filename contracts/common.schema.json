@@ -63,9 +63,10 @@
     "SizeReductionChannels": { "type": "integer", "minimum": 1, "maximum": 2 },
     "GraphVoiceRange": {
       "type": "string",
-      "enum": ["bass", "low", "general", "high", "child"],
-      "description": "The graph's voice range (F-GRA-11). x-levels: Praat's pitch floor and ceiling; the floor is also To Intensity's minimum pitch.",
+      "enum": ["auto", "bass", "low", "general", "high", "child"],
+      "description": "The graph's voice range (F-GRA-11). x-levels: Praat's pitch floor and ceiling; the floor is also To Intensity's minimum pitch. auto, which is v2's own, first looks with this wide range and then takes one that fits the voice (C77).",
       "x-levels": {
+        "auto": { "pitch_floor_hz": 60.0, "pitch_ceiling_hz": 700.0 },
         "bass": { "pitch_floor_hz": 50.0, "pitch_ceiling_hz": 300.0 },
         "low": { "pitch_floor_hz": 60.0, "pitch_ceiling_hz": 400.0 },
         "general": { "pitch_floor_hz": 75.0, "pitch_ceiling_hz": 500.0 },

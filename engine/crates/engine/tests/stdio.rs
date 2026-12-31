@@ -2304,6 +2304,73 @@ fn a_click_during_the_same_background_analysis_waits_for_it_instead_of_analysing
     assert_eq!(series(&replies[0]["ok"]), series(&replies[1]["ok"]));
 }
 
+/// A voice of ``hz`` that rises by a fifth: a buzz with the overtones of a voice, as Praat's search wants them.
+fn voice(dir: &Path, hz: f64) -> PathBuf {
+    let path = dir.join(format!("voice{hz}.wav"));
+    let (rate, mut phase) = (44_100.0, 0.0);
+    let mut data = Vec::new();
+    for i in 0..66_150 {
+        phase += hz * (1.0 + 0.5 * f64::from(i) / 66_150.0) / rate;
+        let sound: f64 = (1..=20)
+            .take_while(|n| f64::from(*n) * hz < 8_000.0)
+            .map(|n| (std::f64::consts::TAU * phase * f64::from(n)).sin() / f64::from(n))
+            .sum();
+        data.extend(((sound * 9_000.0) as i16).to_le_bytes());
+    }
+    std::fs::write(&path, wav_44100(&data)).unwrap();
+    path
+}
+
+#[test]
+fn auto_finds_the_voice_that_general_misses() {
+    let dir = temp_dir("auto-range");
+    let (mut engine, _, _) = Engine::start();
+    let mut id = 0;
+    let mut right = |path: &Path, hz: f64, range: &str| {
+        id += 1;
+        let settings = graph_settings(json!({"voice_range": range, "smoothness": "raw"}));
+        let ok = engine.call(id, "analyze", json!({"path": path, "settings": settings}))["ok"].clone();
+        let pitch = ok["pitch_hz"].as_array().unwrap().clone();
+        let near = |(at, value): (usize, &Value)| {
+            let truth = hz * (1.0 + 0.5 * at as f64 / pitch.len() as f64);
+            value.as_f64().is_some_and(|found| (found / truth - 1.0).abs() < 0.1)
+        };
+        pitch.iter().enumerate().filter(|each| near(*each)).count() as f64 / pitch.len() as f64
+    };
+    for hz in [55.0, 120.0, 260.0, 480.0] {
+        let path = voice(&dir, hz);
+        let (auto, general) = (right(&path, hz, "auto"), right(&path, hz, "general"));
+        assert!(auto > 0.9, "{hz} Hz: {auto}");
+        if !(75.0..=330.0).contains(&hz) {
+            assert!(general < 0.8, "{hz} Hz is in the range of general, too: {general}");
+        }
+    }
+}
+
+#[test]
+fn auto_takes_general_where_nobody_speaks_and_hums_in_the_range_it_found() {
+    let dir = temp_dir("auto-none");
+    let (mut engine, _, _) = Engine::start();
+    let silent = dir.join("silent.wav");
+    std::fs::write(&silent, wav_44100(&[0; 88_200])).unwrap();
+    let settings = |range: &str| graph_settings(json!({"voice_range": range}));
+    let auto = engine.call(1, "analyze", json!({"path": silent, "settings": settings("auto")}));
+    let general = engine.call(2, "analyze", json!({"path": silent, "settings": settings("general")}));
+    assert_eq!(series(&auto["ok"]), series(&general["ok"]));
+    let deep = voice(&dir, 55.0);
+    let hummed = |engine: &mut Engine, id: u64, range: &str| {
+        let reply = engine.call(
+            id,
+            "render",
+            pitch_hum(&deep, &dir, &format!("hum_{range}"), "direct", settings(range)),
+        );
+        let made = wav_samples(Path::new(reply["ok"]["output"].as_str().unwrap()));
+        made.iter().filter(|sample| sample.abs() > 0.01).count()
+    };
+    let (own, usual) = (hummed(&mut engine, 3, "auto"), hummed(&mut engine, 4, "general"));
+    assert!(own > usual, "{own} samples are heard, with general {usual}");
+}
+
 #[test]
 fn svg_draws_the_analysis_into_a_file_titled_after_the_clip() {
     let dir = temp_dir("svg");
