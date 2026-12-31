@@ -497,7 +497,11 @@ def main() -> None:
         parser.error("unrecognized arguments: " + " ".join(unknown))
     if hasattr(args, "rest"):
         args.rest = unknown + args.rest
-    args.func(args)
+    import limits
+
+    limits.enter(args.command)
+    with limits.watched(" ".join(sys.argv[1:])):
+        args.func(args)
 
 
 if __name__ == "__main__":

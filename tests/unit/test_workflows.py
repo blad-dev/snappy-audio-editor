@@ -8,6 +8,7 @@ import sys
 from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[2] / "scripts"))
+import limits
 import other_addons
 import pipeline
 
@@ -73,9 +74,20 @@ def test_whatever_a_run_does_the_next_step_waits_for_it() -> None:
 
 def test_the_night_has_a_slow_computer_of_each_kind_and_a_red_one_holds_up_no_release() -> None:
     assert "start one -f what=slow -f system=" in text("workflows/nightly.yml")
-    assert "options: [one, slow, long, beside]" in text("workflows/one.yml")
+    assert "options: [one, slow, little, long, beside]" in text("workflows/one.yml")
     assert "inputs.what == 'slow'" in text("actions/e2e/action.yml")
     assert "one" not in {part.workflow for part in pipeline.FULL}
+
+
+def test_the_night_has_a_computer_with_little_memory() -> None:
+    assert "start one -f what=little -f system=linux" in text("workflows/nightly.yml")
+    step = text("actions/e2e/action.yml").partition("- name: Notes, cards and files on a computer with little memory\n")[2]
+    step = step.partition("\n    - ")[0]
+    assert "inputs.what == 'little'" in step and "--data-safety" in step
+    given = re.search(r'SNAPPY_MEMORY_MB: "(\d+)"', step)
+    assert given and 1200 < int(given[1]) < limits.LIMITS["test-e2e"].megabytes  # less than here, and enough
+    others = re.findall(r"if: (.*inputs\.what != 'slow'.*)", text("actions/e2e/action.yml"))
+    assert others and all("inputs.what != 'little'" in each for each in others)
 
 
 def test_the_night_has_a_long_working_day_that_may_last_as_long_as_it_says() -> None:
