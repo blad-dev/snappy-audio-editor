@@ -27,6 +27,7 @@ from tests.e2e.editor_helpers import (
 )
 from tests.e2e.helpers import click_selector, generate_tone, wait_for_condition, wait_for_js_condition
 from tests.e2e.persistent_undo_helpers import reset_persistent_undo_db
+from tests.e2e.test_new_editor_workflow import all_is_written
 
 
 def wait_for_history_button(editor, command: str, *, disabled: bool, ord_: int = 0) -> None:
@@ -307,10 +308,17 @@ def test_redo_makes_again_what_ankis_undo_took_back(anki_mw, new_editor: bool) -
     def stored() -> str:
         return sound_filename(anki_mw.col.get_note(note.id).fields[0])
 
+    def written() -> None:
+        """Anki's page can store an older reading of the note over an edit, for a moment: our script corrects that."""
+        if new_editor:
+            all_is_written(editor)
+
     def edit(command: str, before: str) -> str:
+        written()
         wait_for_history_button(editor, command, disabled=False)
         click_selector(editor.web, button_selector(command), timeout=5.0)
         wait_for_condition(lambda: stored() != before, timeout=20.0, message=f"{command} was not stored")
+        written()
         wait_for_single_controls(editor, stored(), timeout=10.0)
         return stored()
 
