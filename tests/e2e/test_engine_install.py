@@ -29,6 +29,7 @@ from tests.e2e.graph_helpers import wait_for_track
 from tests.e2e.helpers import click_selector, wait_for_condition, wait_for_js_condition
 from tests.e2e.playback_helpers import configure
 from tests.e2e.test_settings_dialog_diagnostics import TAB, wait_for_text
+from tests.fake_server import QuietServer
 
 
 class Release(http.server.SimpleHTTPRequestHandler):
@@ -57,7 +58,7 @@ def no_engine(anki_mw, tmp_path, monkeypatch):
             made.writestr(name, data)
         sums = {name: hashlib.sha256(data).hexdigest() for name, data in files.items()}
         made.writestr("manifest.json", json.dumps({"files": sums}))
-    server = http.server.ThreadingHTTPServer(("127.0.0.1", 0), functools.partial(Release, directory=str(release)))
+    server = QuietServer(("127.0.0.1", 0), functools.partial(Release, directory=str(release)))
     threading.Thread(target=server.serve_forever, daemon=True).start()
     entry = {
         "url": f"http://127.0.0.1:{server.server_port}/engine.zip",
