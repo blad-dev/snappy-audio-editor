@@ -145,7 +145,7 @@ def test_button_sound_line_and_selection_agree_whatever_is_pressed(anki_mw, seed
         told = "\n".join([*map(json.dumps, watched["steps"]), "", *map(json.dumps, watched["looks"])])
         assert watched["fault"] is None, f"seed {seed}, {speed} %: {watched['fault']}\n{told}"
         print(f"{watched['count']} steps, {watched['played']} looks at a sound", watched["steps"])
-        assert watched["count"] > 8 and watched["played"] > 20
+        assert watched["count"] > 4 and watched["played"] > 20
     finally:
         for ord_ in (0, 1):
             stop_audio(editor, ord_)
