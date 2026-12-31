@@ -25,6 +25,8 @@ from unittest.mock import patch
 
 import pytest
 
+from tests.e2e import page_scripts
+
 ROOT = Path(__file__).resolve().parents[2]
 ORDER = ROOT / "e2e-artifacts" / "order.txt"
 RESULTS = ROOT / "e2e-artifacts" / "results.txt"
@@ -328,17 +330,13 @@ def _target() -> str:
 def _log_page_events() -> None:
     """Every page of Anki's prints what happens in it, from its first moment on (event_log.js)."""
     from aqt.webview import AnkiWebPage
-    from PyQt6.QtWebEngineCore import QWebEngineScript
 
     original = AnkiWebPage.__init__
+    source = (Path(__file__).parent / "event_log.js").read_text(encoding="utf-8")
 
     def with_log(self, *args, **kwargs) -> None:
         original(self, *args, **kwargs)
-        script = QWebEngineScript()
-        script.setSourceCode((Path(__file__).parent / "event_log.js").read_text(encoding="utf-8"))
-        script.setInjectionPoint(QWebEngineScript.InjectionPoint.DocumentCreation)
-        script.setWorldId(QWebEngineScript.ScriptWorldId.MainWorld)
-        self.scripts().insert(script)
+        page_scripts.put(self, "event log", source)
 
     AnkiWebPage.__init__ = with_log
 

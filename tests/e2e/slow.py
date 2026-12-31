@@ -19,6 +19,8 @@ from contextlib import contextmanager, suppress
 from typing import Any
 from unittest.mock import patch
 
+from tests.e2e import page_scripts
+
 CHANCE = 0.25  # of a stall, each time
 LONG = 0.2  # of the stalls
 SHORT_MS, LONG_MS = (20, 150), (150, 700)
@@ -91,7 +93,6 @@ def computer(seed: int, addon: str, chance: float = CHANCE) -> Iterator[Computer
     from anki.media import MediaManager
     from aqt.taskman import TaskManager
     from aqt.webview import AnkiWebPage, AnkiWebView
-    from PyQt6.QtWebEngineCore import QWebEngineScript
 
     global now
     client = importlib.import_module(f"{addon}.engine_client").EngineClient
@@ -125,12 +126,9 @@ def computer(seed: int, addon: str, chance: float = CHANCE) -> Iterator[Computer
         make(self, *args, **kwargs)
         if now is None:
             return
-        script, (low, high), (longer, longest) = QWebEngineScript(), SHORT_MS, LONG_MS
+        (low, high), (longer, longest) = SHORT_MS, LONG_MS
         numbers = (now.seed + 1, now.chance, LONG, longer, longest - longer, low, high - low)
-        script.setSourceCode(SOUND % numbers)
-        script.setInjectionPoint(QWebEngineScript.InjectionPoint.DocumentCreation)
-        script.setWorldId(QWebEngineScript.ScriptWorldId.MainWorld)
-        self.scripts().insert(script)
+        page_scripts.put(self, "slow computer", SOUND % numbers)
 
     def on_disk(work: Any) -> Any:
         def done(self, *args: Any, **kwargs: Any) -> Any:
