@@ -2,6 +2,19 @@
 
 What is new for you in each version. The newest one is on top.
 
+## 1.0.0 beta 4 (January 2027)
+
+This is a beta: please [tell us](https://github.com/blad-dev/snappy-audio-editor/issues) what goes wrong or could be better.
+
+**Repaired**
+
+- Undo offers older edits of a sound again after the fields of its note type have changed their order, or after the Anki folder has been moved or renamed.
+- When the disk was full and Anki could not store what you typed or undid in a note, it is stored once there is room again, as long as Anki stays open and the note has not been changed elsewhere since. Before, it was lost as soon as the editor showed another note.
+
+**Known so far**
+
+- De-reverb and Denoise → Dialogue of Anki Audio Quick Editor 2.0 are not in it yet.
+
 ## 1.0.0 beta 3 (December 2026)
 
 This is a beta: please [tell us](https://github.com/blad-dev/snappy-audio-editor/issues) what goes wrong or could be better.
