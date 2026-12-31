@@ -16,11 +16,12 @@ import tomllib
 import urllib.request
 import zipfile
 from pathlib import Path
+from typing import Any
 
 LIST = Path(__file__).resolve().parents[1] / "tests" / "other-add-ons.toml"
 
 
-def known() -> dict[str, dict[str, str]]:
+def known() -> dict[str, dict[str, Any]]:
     return {each["name"]: each for each in tomllib.loads(LIST.read_text(encoding="utf-8"))["add-on"]}
 
 

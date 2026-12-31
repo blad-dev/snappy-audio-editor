@@ -278,8 +278,11 @@ def anki_base(tmp_path_factory):
     for path in engine_files():
         shutil.copy2(path, engine_dir / path.name)
     if beside := os.environ.get("SNAPPY_BESIDE"):  # another add-on, which scripts/other_addons.py has put there
-        folder = importlib.import_module("other_addons").known()[beside]["id"]
-        shutil.copytree(ROOT / "dist" / "beside" / folder, base / "addons21" / folder)
+        other = importlib.import_module("other_addons").known()[beside]
+        folder = base / "addons21" / other["id"]
+        shutil.copytree(ROOT / "dist" / "beside" / other["id"], folder)
+        if "config" in other:
+            (folder / "meta.json").write_text(json.dumps({"config": other["config"]}), encoding="utf-8")
     compileall.compile_dir(addon_dir, quiet=1)  # as on every start after the first
     os.environ["ANKI_BASE"] = str(base)
     yield base

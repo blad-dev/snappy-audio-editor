@@ -51,5 +51,5 @@ def test_nothing_is_loaded_on_a_developers_computer(monkeypatch, tmp_path) -> No
 
 def test_each_says_all_that_is_needed() -> None:
     for name, one in other_addons.known().items():
-        assert set(one) == {"name", "id", "repository", "version", "file", "sha256", "module"}, name
+        assert set(one) - {"config"} == {"name", "id", "repository", "version", "file", "sha256", "module"}, name
         assert re.fullmatch(r"[0-9a-f]{64}", one["sha256"]) and one["id"].isdigit(), name

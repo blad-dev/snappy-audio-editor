@@ -2,7 +2,7 @@
 # them (one.yml, `beside`), as users have them: the package its makers publish, of exactly this checksum.
 # Foreign code: only GitHub's machines load and run it, without network and without any key (scripts/other_addons.py).
 # Read what a new version does at its start before it goes in here. `scripts/other_addons.py newer` tells of new ones.
-# id: its folder, as from AnkiWeb. module: what its hooks are called, which proves that it runs.
+# config: what a user has set in it. id: its folder, as from AnkiWeb. module: what its hooks are called, which proves that it runs.
 
 [[add-on]]
 name = "hypertts" # writes [sound:] into fields; reports to its makers at the start, which finds no network here
@@ -30,6 +30,8 @@ version = "v26.8.6.0"
 file = "ajt_japanese.ankiaddon"
 sha256 = "2e8e7d83430bf91ae8097cd8ecf00927024bf7cc80adba396a7141cc5fc326ad"
 module = "1344485230"
+# Its welcome window was seen once, and its lists of sounds from the network are off: it warns in a window without them.
+config = { show_welcome_guide = false, audio_sources = [] }
 
 [[add-on]]
 name = "awesometts" # puts its own function in place of Anki's player
