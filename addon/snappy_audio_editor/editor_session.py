@@ -304,5 +304,11 @@ def send_aside(editor: Any, token: str, ord_: int, text: str, code: str | None =
 
 
 def trash(name: str | None) -> None:
+    """A file that has just been made, for nothing."""
     if name is not None:
         media_trash.move([name])
+
+
+def let_go(editor: Any, name: str) -> None:
+    """The note of ``editor`` no longer has ``name``: to the trash with it, unless something else needs it."""
+    media_trash.move([name], used_stay=True, but=editor.note.id)

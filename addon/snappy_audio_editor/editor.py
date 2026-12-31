@@ -67,6 +67,7 @@ from .editor_session import (
     is_index,
     later,
     left,
+    let_go,
     log,
     once_saved,
     prefetch,
@@ -76,7 +77,6 @@ from .editor_session import (
     send_status,
     session_of,
     source_event,
-    trash,
     warm,
 )
 from .stand_in import StandIn
@@ -580,7 +580,7 @@ def _run_command(editor: Any, session: EditorSession, ord_: int, command: dict[s
         if path is not None:
             session.recorded.discard(path.name)
             if not in_note(editor, path.name):  # else it was copied into a field (SPEC C33)
-                trash(path.name)
+                let_go(editor, path.name)
         return
     if command["cmd"] == "remove-copy" and not session.busy:
         copied = command.get("copied")

@@ -30,6 +30,7 @@ test_engine_failures.py
 test_first_start_import.py
 test_install_lifecycle.py
 test_names_keep_their_letters.py
+test_needed_files.py
 test_new_editor_workflow.py
 test_random_user.py
 test_settings_presets_and_triggers.py

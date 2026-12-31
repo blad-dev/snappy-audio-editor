@@ -14,6 +14,8 @@ from aqt import mw
 if TYPE_CHECKING:
     from concurrent.futures import Future
 
+    from .needed_files import Needed
+
 PAUSES_MS = (200, 500, 1000, 2000, 4000)
 logger = logging.getLogger(__name__)
 
@@ -24,13 +26,14 @@ class _Attempt(NamedTuple):
     error: Exception | None
 
 
-def _attempt(col: Any, names: list[str], used_stay: bool) -> _Attempt:
+def _attempt(col: Any, names: list[str], needed: Needed | None) -> _Attempt:
     from anki.errors import BackendIOError
 
     moved, held, error = 0, [], None
     folder = Path(col.media.dir())
+    kept = needed.among(col, names) if needed is not None else set()
     for name in names:  # one by one: Anki leaves out all that follow a missing one
-        if (used_stay and col.find_notes(f'"{name}"')) or not (folder / name).exists():
+        if name in kept or not (folder / name).exists():
             continue
         try:
             col.media.trash_files([name])
@@ -49,19 +52,26 @@ def move(
     names: Iterable[str],
     *,
     used_stay: bool = False,
+    but: int = 0,
     done: Callable[[int], object] = lambda _count: None,
     failed: Callable[[Exception], object] = _log,
 ) -> None:
     """Move the files ``names``, then tell ``done`` how many, or ``failed`` why one is still there. ``used_stay``: not
-    those that a note uses; one that is tried again stays in any case if a note has it by then."""
+    those that a note, an open editor or Undo needs, but the note ``but`` does not count: it has let go of them, which
+    Anki may not have stored yet. One that is tried again stays in any case if it is needed by then."""
     pauses = iter(PAUSES_MS)
     moved = 0
 
-    def attempt(left: list[str], used_stay: bool) -> None:
+    def attempt(left: list[str], used_stay: bool, but: int = 0) -> None:
         if mw is None or mw.col is None:  # Anki closes
             return
         col = mw.col
-        mw.taskman.run_in_background(lambda: _attempt(col, left, used_stay), over)
+        needed = None
+        if used_stay:
+            from .needed_files import Needed
+
+            needed = Needed(but)
+        mw.taskman.run_in_background(lambda: _attempt(col, left, needed), over)
 
     def over(future: Future[_Attempt]) -> None:
         nonlocal moved
@@ -78,4 +88,4 @@ def move(
         else:
             failed(result.error)
 
-    attempt(list(names), used_stay)
+    attempt(list(names), used_stay, but)
