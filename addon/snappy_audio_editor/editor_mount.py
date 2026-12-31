@@ -82,22 +82,12 @@ def settings_js(config: dict[str, Any]) -> str:
     )
 
 
-# The page's scripts are to come again, in another language: those it has let go of their toolbars and hear nothing.
-_FORGET = (
-    "(function(w){w.__snappyTurn=(w.__snappyTurn||0)+1;w.__snappyQ=[];"
-    "['','L','Lazy','Help','Test','TestApi'].forEach(function(k){delete w['__snappy'+k]});"
-    "document.querySelectorAll('.sae-tooltip').forEach(function(n){n.remove()})})(window);"
-)
 # The note that the page shows was loaded once more: its toolbars stay as they are.
 AGAIN_JS = "window.__snappy&&__snappy.again();"
 
 
 def hear_js(places: list[list[int]]) -> str:
     return f"window.__snappy&&__snappy.hear({_json(places)});"
-
-
-def forget_js() -> str:
-    return bootstrap_js({"note": "", "fields": []}, "") + _FORGET
 
 
 def bootstrap_js(data: dict[str, Any], script_url: str, config: dict[str, Any] | None = None) -> str:

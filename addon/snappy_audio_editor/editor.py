@@ -19,7 +19,6 @@ from .editor_mount import (
     PLAY_KEYS,
     audio_fields,
     bootstrap_js,
-    forget_js,
     hear_js,
     marker_settings,
     play_settings,
@@ -76,6 +75,7 @@ from .editor_session import (
     send_error,
     send_status,
     session_of,
+    source_event,
     trash,
     warm,
 )
@@ -354,6 +354,10 @@ def open_note(editor: Any, note: Any, found: list[MountField], *, hear: Sequence
     return token, mount
 
 
+def _script(name: str) -> str:
+    return (Path(__file__).parent / "web" / name).read_text(encoding="utf-8") + "\n"
+
+
 def _mount_js(
     editor: Any,
     session: EditorSession,
@@ -372,11 +376,11 @@ def _mount_js(
     if _SPOKEN.setdefault(editor, language()) != language():
         _SPOKEN[editor] = language()
         PAGE_CONFIG.pop(editor, None)
-        forget = forget_js()
+        forget = _script("editor-handover.js")
     page_config = _new_page_config(editor, session.note, config)
     mount = forget + bootstrap_js(data, runtime.web_url("editor-core.js"), page_config)
     if page_config is not None and runtime.TEST_MODE:
-        mount = (Path(__file__).parent / "web" / "editor-test.js").read_text(encoding="utf-8") + "\n" + mount
+        mount = _script("editor-test.js") + mount
     return mount
 
 
@@ -433,14 +437,15 @@ def _follow_settings(editor_ref: weakref.ref[Any], wait_ms: int) -> None:
 def _speak_anew(editor: Any, session: EditorSession, config: dict[str, Any]) -> None:
     """The toolbars of the shown note in the language just chosen. The note's text is Anki's and stays as it is, and so
     does all that the session knows, such as its histories."""
-    shown = {ord_: files for ord_, files in session.fields.items() if ord_ not in session.lost}
+    fields = session.fields
     found: list[MountField] = [
-        {"ord": ord_, "files": [fs.current_filename for fs in files]} for ord_, files in shown.items()
+        {"ord": ord_, "files": [fs.current_filename for fs in files]} for ord_, files in fields.items()
     ]
-    if not found:
-        return
     editor.web.eval(_mount_js(editor, session, found, config))
-    send(editor, *(history_event(session.token, fs) for files in shown.values() for fs in files))
+    # A sound that the user took out by hand has its toolbar, too.
+    send(editor, *(source_event(session.token, ord_, []) for ord_ in sorted(session.lost)))
+    kept = (fs for ord_, files in fields.items() if ord_ not in session.lost for fs in files)
+    send(editor, *(history_event(session.token, fs) for fs in kept))
     if note := runtime.engine_note():
         send(editor, {"type": "engine", "text": note})
 

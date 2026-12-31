@@ -40,6 +40,7 @@ NEEDED = (
     "web/editor-core.js",
     "web/editor-lazy.js",
     "web/editor-help.js",
+    "web/editor-handover.js",
     "web/dialogs.js",
     "web/de/editor-core.js",
 )
