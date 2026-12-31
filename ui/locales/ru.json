@@ -520,7 +520,6 @@
  "Studio": "Студия",
  "Suppressor": "Шумоподавитель",
  "Take over the settings, presets, triggers and undo history of Anki Audio Quick Editor": "Перенести настройки, пресеты, триггеры и историю отмены из Anki Audio Quick Editor",
- "Takes effect when Anki is started again.": "Вступит в силу после перезапуска Anki.",
  "Target field": "Целевое поле",
  "Temporary public upload that expires after about 3 days.\nUse this for quick sharing when the link does not need to last.": "Временная публичная загрузка, которая истекает примерно через 3 дня.\nПодходит для быстрой отправки без долгого хранения ссылки.",
  "Text size": "Размер текста",
@@ -624,5 +623,8 @@
  "At every new error": "При каждой новой ошибке",
  "For testers. Never more than one window a minute.": "Для тестировщиков. Не чаще одного окна в минуту.",
  "Never": "Никогда",
- "Show Errors": "Показать ошибки"
+ "Show Errors": "Показать ошибки",
+ "Search settings": "Поиск в настройках",
+ "Search settings (Ctrl+F)": "Поиск в настройках (Ctrl+F)",
+ "Nothing found.": "Ничего не найдено."
 }

@@ -520,7 +520,6 @@
  "Studio": "Studioaufnahme",
  "Suppressor": "Rauschunterdrücker",
  "Take over the settings, presets, triggers and undo history of Anki Audio Quick Editor": "Einstellungen, Voreinstellungen, Auslöser und Rückgängig-Verlauf von Anki Audio Quick Editor übernehmen",
- "Takes effect when Anki is started again.": "Wird wirksam, wenn Anki neu gestartet wird.",
  "Target field": "Zielfeld",
  "Temporary public upload that expires after about 3 days.\nUse this for quick sharing when the link does not need to last.": "Temporärer öffentlicher Upload, der nach etwa 3 Tagen abläuft.\nNutze dies für schnelles Teilen, wenn der Link nicht dauerhaft sein muss.",
  "Text size": "Schriftgröße",
@@ -624,5 +623,8 @@
  "At every new error": "Bei jedem neuen Fehler",
  "For testers. Never more than one window a minute.": "Für Tester. Nie mehr als ein Fenster pro Minute.",
  "Never": "Nie",
- "Show Errors": "Fehler anzeigen"
+ "Show Errors": "Fehler anzeigen",
+ "Search settings": "Einstellungen durchsuchen",
+ "Search settings (Ctrl+F)": "Einstellungen durchsuchen (Strg+F)",
+ "Nothing found.": "Nichts gefunden."
 }

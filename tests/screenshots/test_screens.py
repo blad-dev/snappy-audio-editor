@@ -486,6 +486,18 @@ def test_settings_shortcuts(anki_mw, camera, monkeypatch) -> None:
         shoot(camera, dialog, "settings-shortcuts")
 
 
+def test_settings_search(anki_mw, camera, monkeypatch) -> None:
+    with settings(anki_mw, camera, monkeypatch) as dialog:
+        for name, typed in (("settings-search", "volume"), ("settings-search-none", "xqzwv")):
+            run_js(
+                dialog,
+                f"{{ const field = document.querySelector('{test_id('settings-search')}'); field.value = '{typed}';"
+                " field.dispatchEvent(new Event('input', { bubbles: true })); }",
+            )
+            wait_for_js_condition(dialog, "document.querySelectorAll('.sae-found .sae-card').length > 20")
+            shoot(camera, dialog, name)
+
+
 def test_settings_diagnostics(anki_mw, camera, monkeypatch) -> None:
     with settings(anki_mw, camera, monkeypatch) as dialog:
         tab(dialog, "diagnostics")

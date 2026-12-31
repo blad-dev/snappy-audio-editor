@@ -520,7 +520,6 @@
  "Studio": "スタジオ",
  "Suppressor": "ノイズ抑制",
  "Take over the settings, presets, triggers and undo history of Anki Audio Quick Editor": "Anki Audio Quick Editor の設定、プリセット、トリガー、元に戻す履歴を引き継ぎます",
- "Takes effect when Anki is started again.": "Anki を再起動すると有効になります。",
  "Target field": "出力フィールド",
  "Temporary public upload that expires after about 3 days.\nUse this for quick sharing when the link does not need to last.": "約 3 日で期限切れになる一時的な公開アップロードです。\n長く残す必要がない共有に使います。",
  "Text size": "文字の大きさ",
@@ -624,5 +623,8 @@
  "At every new error": "新しいエラーごと",
  "For testers. Never more than one window a minute.": "テスター向け。1分に1つより多くは開きません。",
  "Never": "表示しない",
- "Show Errors": "エラーを表示"
+ "Show Errors": "エラーを表示",
+ "Search settings": "設定を検索",
+ "Search settings (Ctrl+F)": "設定を検索 (Ctrl+F)",
+ "Nothing found.": "見つかりませんでした。"
 }

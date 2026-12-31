@@ -429,9 +429,7 @@ function languageField(config: SettingsConfig): [HTMLElement, () => void] {
     list.value = config.language;
   };
   list.addEventListener("change", () => (config.language = list.value as SettingsConfig["language"]));
-  const field = labelled(t`Language`, list);
-  field.append(h("span", { class: "sae-note" }, t`Takes effect when Anki is started again.`));
-  return [field, fill];
+  return [labelled(t`Language`, list), fill];
 }
 
 // SPEC C30: what becomes of the user's recordings on a note they have left.

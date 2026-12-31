@@ -57,6 +57,72 @@ describe("The Settings window (F-SET-01)", () => {
     expect(document.querySelector('[role="tab"][aria-selected="true"]')!.textContent).toBe("General");
   });
 
+  describe("its search", () => {
+    const search = (typed: string): void => type(box("settings-search"), typed);
+    const seen = (id: string): boolean => !!find(id) && !find(id).closest(".sae-unmatched");
+
+    it("shows only what has the words, of every tab, and the tab again once it is empty", async () => {
+      await show();
+      find("settings-tab-presets").click();
+      search("speed playback");
+      await vi.waitFor(() => expect(seen("playback-speed-percent")).toBe(true));
+      expect(["speed-step", "language", "debug-logging", "button-settings-share", "preset-add"].filter(seen)).toEqual([]);
+      expect(document.querySelector('.sae-tab[aria-selected="true"]')).toBeNull();
+      search("ffmpeg");
+      expect(["show-ffmpeg-commands", "playback-speed-percent"].filter(seen)).toEqual(["show-ffmpeg-commands"]);
+      search("");
+      expect(find("settings-found")).toBeNull();
+      expect(document.querySelector('.sae-tab[aria-selected="true"]')!.textContent).toBe("Presets");
+    });
+
+    it("finds a whole card by its name, and opens what is folded", async () => {
+      await show();
+      search("shorten pauses threshold");
+      await vi.waitFor(() => expect(document.querySelector<HTMLDetailsElement>(".sae-found details:not(.sae-unmatched)")!.open).toBe(true));
+      search("shorten pauses");
+      expect(seen("button-settings-remove-pauses")).toBe(true);
+      expect(seen("button-settings-graph")).toBe(false);
+    });
+
+    it("says that nothing was found, and finds it with a typing mistake", async () => {
+      await show();
+      search("xqzwv");
+      await vi.waitFor(() => expect(find("settings-search-none").textContent).toBe("Nothing found."));
+      search("lagnuage");
+      expect(seen("language")).toBe(true);
+      expect(find("settings-search-none").textContent).toBe("");
+    });
+
+    it("changes the setting that was found, and keeps the change on its tab", async () => {
+      await show();
+      search("ffmpeg");
+      await vi.waitFor(() => expect(seen("show-ffmpeg-commands")).toBe(true));
+      const before = box("show-ffmpeg-commands").checked;
+      box("show-ffmpeg-commands").click();
+      find("settings-tab-diagnostics").click();
+      expect(box("settings-search").value).toBe("");
+      expect(box("show-ffmpeg-commands").checked).toBe(!before);
+      expect(saved()).toEqual({ show_ffmpeg_commands: !before });
+    });
+
+    it("stays when the window is sent new values, and ends with Escape", async () => {
+      await show();
+      search("ffmpeg");
+      receive({ view: "settings", config: { ...CONFIG, speed_step: 1.3 }, about: ABOUT, shortcuts: {} } as never);
+      expect(box("settings-search").value).toBe("ffmpeg");
+      await vi.waitFor(() => expect(["show-ffmpeg-commands", "speed-step"].filter(seen)).toEqual(["show-ffmpeg-commands"]));
+      box("settings-search").dispatchEvent(new KeyboardEvent("keydown", { key: "Escape", bubbles: true, cancelable: true }));
+      expect(box("settings-search").value).toBe("");
+      expect(find("settings-found")).toBeNull();
+    });
+
+    it("is reached with Ctrl+F", async () => {
+      await show();
+      find("settings-tab-general").dispatchEvent(new KeyboardEvent("keydown", { key: "f", ctrlKey: true, bubbles: true, cancelable: true }));
+      expect(document.activeElement).toBe(box("settings-search"));
+    });
+  });
+
   it("stays on its tab when it is sent new values", async () => {
     await show();
     find("settings-tab-shortcuts").click();

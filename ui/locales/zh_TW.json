@@ -520,7 +520,6 @@
  "Studio": "錄音室",
  "Suppressor": "降噪器",
  "Take over the settings, presets, triggers and undo history of Anki Audio Quick Editor": "沿用 Anki Audio Quick Editor 的設定、預設集、觸發器和復原歷史",
- "Takes effect when Anki is started again.": "重新啟動 Anki 後生效。",
  "Target field": "目標欄位",
  "Temporary public upload that expires after about 3 days.\nUse this for quick sharing when the link does not need to last.": "暫時公開上傳，約 3 天後到期。\n適合快速分享、不需要長期保留連結的情況。",
  "Text size": "文字大小",
@@ -624,5 +623,8 @@
  "At every new error": "每次出現新錯誤時",
  "For testers. Never more than one window a minute.": "供測試人員使用。每分鐘最多一個視窗。",
  "Never": "從不",
- "Show Errors": "顯示錯誤"
+ "Show Errors": "顯示錯誤",
+ "Search settings": "搜尋設定",
+ "Search settings (Ctrl+F)": "搜尋設定 (Ctrl+F)",
+ "Nothing found.": "找不到任何內容。"
 }

@@ -520,7 +520,6 @@
  "Studio": "Phòng thu",
  "Suppressor": "Bộ khử nhiễu",
  "Take over the settings, presets, triggers and undo history of Anki Audio Quick Editor": "Lấy các cài đặt, mẫu đặt sẵn, quy tắc kích hoạt và lịch sử hoàn tác của Anki Audio Quick Editor",
- "Takes effect when Anki is started again.": "Có hiệu lực khi khởi động lại Anki.",
  "Target field": "Trường đích",
  "Temporary public upload that expires after about 3 days.\nUse this for quick sharing when the link does not need to last.": "Tải lên công khai tạm thời, hết hạn sau khoảng 3 ngày.\nDùng để chia sẻ nhanh khi liên kết không cần tồn tại lâu.",
  "Text size": "Cỡ chữ",
@@ -624,5 +623,8 @@
  "At every new error": "Với mỗi lỗi mới",
  "For testers. Never more than one window a minute.": "Dành cho người thử nghiệm. Không quá một cửa sổ mỗi phút.",
  "Never": "Không bao giờ",
- "Show Errors": "Hiện lỗi"
+ "Show Errors": "Hiện lỗi",
+ "Search settings": "Tìm trong cài đặt",
+ "Search settings (Ctrl+F)": "Tìm trong cài đặt (Ctrl+F)",
+ "Nothing found.": "Không tìm thấy gì."
 }

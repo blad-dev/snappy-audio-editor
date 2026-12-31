@@ -5,6 +5,7 @@ import { button, h } from "../editor/popover";
 import { coded } from "./form";
 import { DiagnosticsTab, resources } from "./settings-diagnostics";
 import { General } from "./settings-general";
+import { SettingsSearch } from "./settings-search";
 import { PresetsTab } from "./settings-presets";
 import { ShortcutsTab } from "./settings-shortcuts";
 import { TriggersTab, settleRules } from "./settings-triggers";
@@ -23,6 +24,8 @@ export class SettingsDialog {
   private panel = h("section", { class: "sae-tab-panel", role: "tabpanel" });
   private error = h("p", { class: "sae-error", role: "alert", "data-testid": "save-error" });
   private tabs: HTMLElement;
+  private chosen: HTMLElement | undefined; // the tab that is open, or was before the search
+  private search: SettingsSearch;
   private asked = false;
   private noteTypes: NoteTypesEvent["note_types"] | undefined;
   private triggers: TriggersTab | undefined;
@@ -57,6 +60,18 @@ export class SettingsDialog {
       { name: t`Diagnostics & About`, testId: "diagnostics", panel: () => this.diagnosticsPanel() },
     ];
     this.tabs = h("div", { class: "sae-tabs", role: "tablist", "aria-label": t`Settings sections` }, ...tabs.map((tab) => this.tab(tab)));
+    this.search = new SettingsSearch(
+      () => tabs.map(({ name, panel }) => [name, panel()]),
+      (found) => {
+        this.resources?.remove();
+        for (const tab of this.tabs.children) tab.setAttribute("aria-selected", "false");
+        this.panel.replaceChildren(found);
+      },
+      () => {
+        this.chosen!.click();
+        this.search.input.focus();
+      },
+    );
     const page = h(
       "div",
       { class: "sae-controls sae-settings" },
@@ -72,7 +87,7 @@ export class SettingsDialog {
         ),
         this.meta,
       ),
-      this.tabs,
+      h("div", { class: "sae-tab-row" }, this.tabs, this.search.input),
       this.panel,
       this.footer(),
     );
@@ -82,9 +97,24 @@ export class SettingsDialog {
     for (const type of ["input", "change", "click", "keydown", "pointerup"]) page.addEventListener(type, () => this.compare());
     // Sent again after a default was saved in an editor: the user stays on the tab they are reading.
     const reading = root.querySelector<HTMLElement>('.sae-tab[aria-selected="true"]')?.dataset.testid;
+    const typed = root.querySelector<HTMLInputElement>(".sae-search")?.value;
     root.replaceChildren(page);
     const tab = reading && this.tabs.querySelector<HTMLElement>(`[data-testid="${reading}"]`);
     (tab || (this.tabs.firstElementChild as HTMLElement)).click();
+    if (typed) {
+      this.search.input.value = typed;
+      this.search.search();
+    }
+    const { input } = this.search;
+    // On the window: a key that no control has the focus for goes to the body, past the page.
+    window.addEventListener("keydown", function find(event) {
+      if (!page.isConnected) return window.removeEventListener("keydown", find);
+      if (event.key.toLowerCase() !== "f" || !(event.ctrlKey || event.metaKey) || event.altKey || event.shiftKey || event.defaultPrevented) return;
+      event.preventDefault();
+      input.focus();
+      input.select();
+      input.scrollIntoView?.({ block: "nearest" });
+    });
     this.compare();
   }
 
@@ -115,7 +145,7 @@ export class SettingsDialog {
     this.diagnostics?.receive(event);
     if (event.type !== "settings-error") return;
     this.error.replaceChildren(...coded(event.code, event.text));
-    this.tabs.before(this.error);
+    this.tabs.parentElement!.before(this.error);
     this.error.scrollIntoView?.({ block: "nearest" });
   }
 
@@ -130,6 +160,7 @@ export class SettingsDialog {
 
   private cardsShown(): void {
     this.askNoteTypes();
+    this.search.search();
     const box = this.pointed && this.panel.querySelector<HTMLElement>(`[data-testid="${this.pointed}"]`);
     if (!box) return;
     this.pointed = "";
@@ -144,6 +175,8 @@ export class SettingsDialog {
     const node = button({ class: "sae-tab", role: "tab", "data-testid": `settings-tab-${testId}` }, name);
     node.addEventListener("click", () => {
       for (const other of this.tabs.children) other.setAttribute("aria-selected", String(other === node));
+      this.chosen = node;
+      this.search.clear();
       this.resources?.remove();
       this.panel.replaceChildren(panel());
     });
