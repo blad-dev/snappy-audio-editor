@@ -144,7 +144,11 @@ def _left_by_others(test: str) -> list[str]:
 def _pages() -> list[str]:
     from PyQt6.QtWebEngineWidgets import QWebEngineView
 
-    views = [each for each in QApplication.allWidgets() if isinstance(each, QWebEngineView) and each.isVisible()]
+    def matters(view: Any) -> bool:
+        """Shown, or in a window that is: Anki hides a page until it has loaded, which may be what went wrong."""
+        return view.isVisible() or (getattr(view, "_domDone", None) is False and view.window().isVisible())
+
+    views = [each for each in QApplication.allWidgets() if isinstance(each, QWebEngineView) and matters(each)]
     found: dict[int, str] = {}
     for number, view in enumerate(views):
         page = view.page()
@@ -161,6 +165,13 @@ def _pages() -> list[str]:
             f"page in {type(view.window()).__name__} {view.window().windowTitle()!r}, "
             f"told Anki that it is there: {getattr(view, '_domDone', None)}, scripts that wait for that: {waiting}"
         )
+        page = view.page()
+        if not view.isVisible() and page is not None:
+            lines.append(
+                f"  not shown yet, {'loading' if page.isLoading() else 'not loading'}, "
+                f"address: {page.url().path() or 'none'}, wanted: {page.requestedUrl().path() or 'none'}, "
+                f"its process: {page.renderProcessPid() or 'none'}"
+            )
         if number not in found:
             lines.append(f"  no answer within {PATIENCE} s")
             continue
@@ -174,6 +185,17 @@ def _pages() -> list[str]:
         for bar in bars:
             lines.append("  toolbar " + ", ".join(f"{key}: {value}" for key, value in bar.items() if value != ""))
     return lines or ["no page is shown"]
+
+
+def _server() -> list[str]:
+    """Whether Anki's own server, from which its pages come, has a thread left for a request."""
+    import aqt
+
+    server = getattr(getattr(aqt.mw, "mediaServer", None), "server", None)
+    work = getattr(server, "task_dispatcher", None)
+    if work is None:
+        return ["Anki's server: none"]
+    return [f"Anki's server: {work.active_count} of {len(work.threads)} threads busy, {len(work.queue)} requests wait"]
 
 
 def _engine() -> list[str]:
@@ -237,6 +259,7 @@ def collect(test: str, folder: Path) -> str:
         ("windows of others", lambda: _left_by_others(test)),
         ("engine", lambda: _engine()),
         ("slow computer", lambda: _slowness(now)),
+        ("server", _server),
         ("pages", _pages),
         ("windows", lambda: _windows(test, folder)),
         ("said last", lambda: _said(now)),

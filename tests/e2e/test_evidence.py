@@ -3,14 +3,24 @@
 from __future__ import annotations
 
 import sys
+import threading
 
+import aqt.editor
+import aqt.mediasrv
 import pytest
 from PyQt6.QtGui import QImage
 from PyQt6.QtWidgets import QDialog
 
 from tests.e2e import evidence
-from tests.e2e.editor_helpers import basic_audio_note, button_selector, open_editor, wait_for_single_controls
-from tests.e2e.helpers import generate_tone, run_js, wait_for_js_condition
+from tests.e2e.editor_helpers import (
+    EditorTestParent,
+    basic_audio_note,
+    button_selector,
+    editor_place,
+    open_editor,
+    wait_for_single_controls,
+)
+from tests.e2e.helpers import generate_tone, run_js, wait_for_condition, wait_for_js_condition
 
 
 def _editor(anki_mw, tmp_path):
@@ -53,6 +63,29 @@ def test_a_page_that_does_not_answer_is_told_and_waited_for_only_a_moment(anki_m
         assert "no answer within 0.3 s" in told
         wait_for_js_condition(editor.web, "true")
     finally:
+        window.close()
+
+
+@pytest.mark.skipif(not hasattr(aqt.editor, "NewEditor"), reason="this Anki has no new editor")
+def test_a_page_that_does_not_come_is_told_with_what_the_server_does(anki_mw, tmp_path, monkeypatch) -> None:
+    """2026-12-31, once on GitHub: Anki's page stayed empty for 15 s, and the report said "no page is shown"."""
+    over = threading.Event()
+    before = aqt.mediasrv.app.before_request_funcs
+    monkeypatch.setitem(before, None, [lambda: over.wait(20) and None, *before.get(None, [])])
+    window = EditorTestParent()
+    place = editor_place(window)
+    window.show()
+    window.editor = aqt.editor.NewEditor(anki_mw, place, window, editor_mode=aqt.editor.EditorMode.BROWSER)
+    try:
+        busy = anki_mw.mediaServer.server.task_dispatcher
+        wait_for_condition(lambda: busy.active_count > 0, timeout=10.0, message="the page is not asked for")
+        told = evidence.collect("test_x", tmp_path)
+        assert "not shown yet, " in told and "wanted: /editor" in told
+        assert "of 4 threads busy" in told and "Anki's server: 0" not in told
+        over.set()
+        wait_for_js_condition(window.editor.web, "true", timeout=15.0)
+    finally:
+        over.set()
         window.close()
 
 
