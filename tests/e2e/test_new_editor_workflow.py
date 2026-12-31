@@ -27,6 +27,7 @@ from tests.e2e.editor_helpers import (
     activate,
     basic_audio_note,
     button_selector,
+    editor_place,
     focused,
     sound_filename,
     type_into_field,
@@ -87,7 +88,7 @@ addEventListener('input', () => reading && late(), true); }"""
 @pytest.fixture
 def new_editor(anki_mw) -> Iterator[Any]:
     parent = EditorTestParent()
-    container = QWidget(parent)
+    container = editor_place(parent)
     parent.resize(1200, 800)
     parent.show()
     editor = aqt.editor.NewEditor(anki_mw, container, parent, editor_mode=aqt.editor.EditorMode.BROWSER)

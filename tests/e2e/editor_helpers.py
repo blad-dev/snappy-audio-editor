@@ -2,12 +2,13 @@
 
 from __future__ import annotations
 
+import os
 import re
 import sys
 from pathlib import Path
 from typing import Any
 
-from PyQt6.QtWidgets import QWidget
+from PyQt6.QtWidgets import QVBoxLayout, QWidget
 
 from tests.e2e.conftest import import_runtime_addon_module
 from tests.e2e.helpers import click_selector, trusted_pointer_to_selector, wait_for_condition, wait_for_js_condition
@@ -75,11 +76,21 @@ class EditorTestParent(QWidget):
         self.deleteLater()  # as Anki's windows go: a modal dialog tells every widget there is that it is blocked
 
 
+def editor_place(parent: QWidget) -> QWidget:
+    """Where the editor goes in ``parent``. Another add-on that divides it needs a window laid out as Anki's own."""
+    place = QWidget(parent)
+    if os.environ.get("SNAPPY_BESIDE"):
+        layout = QVBoxLayout(parent)
+        layout.setContentsMargins(0, 0, 0, 0)
+        layout.addWidget(place)
+    return place
+
+
 def open_editor(anki_mw, note):
     from aqt.editor import Editor, EditorMode
 
     parent = EditorTestParent()
-    container = QWidget(parent)
+    container = editor_place(parent)
     parent.resize(1400, 900)
     parent.show()
     editor = Editor(anki_mw, container, parent, editor_mode=EditorMode.BROWSER)

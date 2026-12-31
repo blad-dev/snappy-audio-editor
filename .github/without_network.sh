@@ -6,7 +6,7 @@ here="$(realpath "$0")"
 case "$SNAPPY_NETWORK" in
   "")
     [ "$(uname)" = Linux ] || { echo "only on Linux"; exit 1; }
-    exec sudo -E env "PATH=$PATH" "HOME=$HOME" "LD_LIBRARY_PATH=$LD_LIBRARY_PATH" SNAPPY_NETWORK=cut \
+    exec sudo -E env "PATH=$PATH" "HOME=$HOME" "LD_LIBRARY_PATH=$LD_LIBRARY_PATH" "USER=$USER" "LOGNAME=$USER" SNAPPY_NETWORK=cut \
       SNAPPY_USER="$(id -u)" SNAPPY_GROUP="$(id -g)" unshare --net bash "$here" "$@" ;;
   cut)
     ip link set lo up
@@ -14,7 +14,8 @@ case "$SNAPPY_NETWORK" in
       bash "$here" "$@" ;;
   none)
     ! curl -s -m 5 -o /dev/null https://github.com || { echo "there is a network"; exit 1; }
+    [ "$(id -u)" != 0 ] || { echo "it is root"; exit 1; }
     ! sudo -n true 2>/dev/null || { echo "it could become root"; exit 1; }
-    echo "no network, no root"
+    echo "no network, no root: $(id -un), $(grep NoNewPrivs /proc/self/status)"
     exec "$@" ;;
 esac

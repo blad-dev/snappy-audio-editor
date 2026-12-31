@@ -18,7 +18,7 @@ from typing import Any
 import aqt.editor
 import pytest
 from PyQt6.QtTest import QTest
-from PyQt6.QtWidgets import QApplication, QWidget
+from PyQt6.QtWidgets import QApplication
 
 from tests.e2e.conftest import ADDON_NUMERIC_ID, import_runtime_addon_module
 from tests.e2e.cursor_helpers import SPEECH, ffmpeg_convert, real_clip, shift_drag
@@ -28,6 +28,7 @@ from tests.e2e.editor_helpers import (
     activate,
     basic_audio_note,
     button_selector,
+    editor_place,
     open_editor,
     press_shortcut,
     three_audio_field_note,
@@ -67,7 +68,7 @@ class User:
             self.parent.resize(1400, 900)
             self.parent.show()
             mode = aqt.editor.EditorMode.BROWSER
-            self.editor = aqt.editor.NewEditor(anki_mw, QWidget(self.parent), self.parent, editor_mode=mode)
+            self.editor = aqt.editor.NewEditor(anki_mw, editor_place(self.parent), self.parent, editor_mode=mode)
             self.parent.editor = self.editor
             self.show(self.notes[0].id)
             wait_for_condition(lambda: self.shown is not None and self.shown.note is not None, timeout=15.0)

@@ -373,6 +373,9 @@ def anki_app(anki_base, qapp):
         message="Anki's main window did not get its size within 60s",
     )
     aqt.mw.hide()
+    if os.environ.get("SNAPPY_BESIDE"):  # the other add-on makes its files in the background (AJT Japanese: a database)
+        end = time.monotonic() + 8
+        _process_events_until(lambda: time.monotonic() > end, timeout_s=20.0, message="time stands still")
     import_runtime_addon_module("")
     aqt.mw.addonManager.writeConfig(ADDON_NUMERIC_ID, _canonical_default_config(aqt.mw))
     yield aqt.mw
