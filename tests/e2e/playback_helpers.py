@@ -111,19 +111,24 @@ def stop_audio(editor, ord_: int = 0) -> None:
 
 def pause_at(editor, at_ms: float, ord_: int = 0) -> None:
     """The page itself presses Pause once the sound, started after this, is at ``at_ms``: a click of ours came so late
-    on a slow Mac that the pass was over, and started the sound anew."""
+    on a slow Mac that the pass was over, and started the sound anew. If the page stood still past the end, it plays
+    once more; the old position, which the player still tells then for a moment, does not count."""
     run_js(
         editor.web,
-        f"""(() => {{ let heard = false; const timer = setInterval(() => {{
+        f"""(() => {{ let played = false, before = false; const timer = setInterval(() => {{
             const audio = window.__snappyTest.audio({ord_});
+            const state = window.__snappyTest.playback({ord_})?.state;
             const play = document.querySelector({json.dumps(button_selector("play", ord_))});
-            if (audio?.ended || (heard && audio?.paused)) {{ // the page stood still past the end: once more
-                heard = false;
+            if (state === "stopped" && played) {{
+                played = before = false;
                 play.click();
+            }} else if (state === "playing" && audio && !audio.paused) {{
+                played = true;
+                if (audio.currentTime * 1000 < {at_ms}) before = true;
+                else if (before) {{
+                    clearInterval(timer);
+                    play.click();
+                }}
             }}
-            if (audio && !audio.paused) heard = true;
-            if (!(audio?.currentTime * 1000 >= {at_ms}) || audio.paused) return;
-            clearInterval(timer);
-            play.click();
         }}, 10); }})()""",
     )
