@@ -16,7 +16,8 @@ Run it with the Python of `.venv` (made by `setup`). Commands:
   try                an Anki of its own (dist/try) with the add-on as it is now, to use by hand
   test-e2e           acceptance scenarios in real Anki (pytest args pass through)
   test-new COMMIT    the scenarios written or changed since then, ten times each
-  preflight          before a push, ~30 s: the engine's release rule, the packed add-on in a new Anki, an update
+  preflight          before a push, ~30 s: the engine's release rule, the packed add-on in a new Anki, an update,
+                     and the scenarios that were changed since the last push, on each Anki
   perf               speed limits P1-P12 in real Anki; --slack N multiplies every limit
   readme-pictures    take the pictures of README.md again, into docs/images/
   screenshots        suite #7: pictures of the UI's states beside the approved ones; --approve takes them as approved
@@ -230,7 +231,8 @@ def test_new(args: argparse.Namespace) -> None:
 def preflight(_: argparse.Namespace) -> None:
     import preflight
 
-    if not preflight.main([anki_python()], _offscreen_env(False), this_target()):
+    others = [venv_python(ROOT / ".venv-tests" / name) for name in ("2509", "beta")]  # the oldest and the next
+    if not preflight.main([anki_python()], _offscreen_env(False), this_target(), others):
         raise SystemExit(1)
 
 
@@ -238,7 +240,7 @@ def github_runs(args: argparse.Namespace) -> None:
     """How the commit's runs on GitHub stand: each cause once, what is new in full."""
     import runs
 
-    raise SystemExit(runs.main(args.commit, args.wait))
+    raise SystemExit(runs.main(args.commit, args.wait, args.all))
 
 
 def test_one(args: argparse.Namespace) -> None:
@@ -469,7 +471,10 @@ def main() -> None:
     sub.set_defaults(func=test_one)
     sub = commands.add_parser("runs")
     sub.add_argument("commit", nargs="?", default="HEAD")
-    sub.add_argument("--wait", type=float, default=0, metavar="MINUTES", help="at most, until all have ended")
+    sub.add_argument(
+        "--wait", type=float, default=0, metavar="MINUTES", help="at most, until a job is red or all have ended"
+    )
+    sub.add_argument("--all", action="store_true", help="with --wait: until all have ended, though one is red")
     sub.set_defaults(func=github_runs)
     sub = commands.add_parser("perf")
     sub.add_argument("--slack", type=float, default=1.0, help="multiply every limit (CI uses 3)")

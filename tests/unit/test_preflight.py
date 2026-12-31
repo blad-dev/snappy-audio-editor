@@ -51,6 +51,21 @@ def test_what_hangs_is_red_and_leaves_no_program_behind(monkeypatch, tmp_path) -
     assert not (tmp_path / "alive").exists()
 
 
+def test_changed_scenarios_run_on_each_anki_and_a_missing_one_is_told(tmp_path, capsys) -> None:
+    """2026-12-31: a scenario that had run on the newer Ankis only was red on GitHub with 25.09."""
+    test = tmp_path / "test_x.py"
+    test.write_text("def test_a(): pass\n", encoding="utf-8")
+    here, missing = Path(sys.executable), tmp_path / "2509" / "bin" / "python"
+    ((name, run),) = preflight.scenarios([str(test)], [here, missing], dict(os.environ))
+    assert "NOT tried on the Anki of 2509" in capsys.readouterr().out
+    assert "1 changed scenarios" in name and run() == ""
+    test.write_text("def test_a(): assert 1 == 2\n", encoding="utf-8")
+    assert "assert 1 == 2" in run()
+    test.write_text("", encoding="utf-8")
+    assert run()  # nothing ran, which is not good
+    assert preflight.scenarios([], [here, missing], {}) == []
+
+
 def test_the_last_published_version_is_fetched_once_and_no_trial_is_taken_for_it(monkeypatch, tmp_path) -> None:
     fetched = []
 

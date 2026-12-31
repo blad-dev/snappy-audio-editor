@@ -3,7 +3,7 @@
 The same error of the same test is one entry, whatever the system. What tests/known-failures.toml knows gets one
 line; the rest is told with what the page and the engine were like then (tests/e2e/evidence.py). A known failure is
 red all the same: this only sorts. Ends with 0 when all is green, 1 when something is red, 2 while runs are missing
-or not done."""
+or not done. `--wait` ends with the first red job, though others still run; `--all` waits for them, too."""
 
 from __future__ import annotations
 
@@ -27,6 +27,7 @@ KEPT = "e2e-artifacts/runs"
 LEFT_OUT = {"pipeline"}  # it fails only with the others, or says so itself
 SEEN = 12  # lines of what was seen when it failed
 PAUSE = 60.0
+SO_FAR = "red so far"  # a job of it is red, others still run
 
 
 class GitHub(Protocol):
@@ -121,15 +122,27 @@ def states(github: GitHub, sha: str) -> dict[str, tuple[str, int]]:
     found = {}
     for run in sorted(github.runs(sha), key=lambda each: each["id"]):
         if pipeline.workflow_of(run) not in LEFT_OUT:
-            found[_name(run)] = (pipeline.state(github, run), run["id"])  # type: ignore[arg-type]
+            how = pipeline.state(github, run)  # type: ignore[arg-type]
+            if how in ("running", "ending") and any(_red(github, job) for job in github.jobs(run["id"])):
+                how = SO_FAR
+            found[_name(run)] = (how, run["id"])
     return found
 
 
-def wait(github: GitHub, sha: str, minutes: float) -> None:
-    """Until all have ended, not until the first is red: what is wrong is repaired together."""
+def _red(github: GitHub, job: dict[str, Any]) -> bool:
+    """One that got no machine is no failure: pipeline.py starts it again."""
+    if job["conclusion"] not in ("failure", "timed_out"):
+        return False
+    return not any(pipeline.NO_MACHINE in text for text in github.annotations(job["id"]))
+
+
+def wait(github: GitHub, sha: str, minutes: float, everything: bool = False) -> None:
+    """Until a job is red, so that its cause is looked for at once, or until ``everything`` has ended."""
     for _ in range(max(1, round(minutes * 60 / PAUSE))):
         found = [how for how, _ in states(github, sha).values()]
-        if found and not {"running", "ending", "no machine"} & set(found):
+        if not everything and {"red", SO_FAR} & set(found):
+            return
+        if found and not {"running", "ending", "no machine", SO_FAR} & set(found):
             return
         time.sleep(PAUSE)
 
@@ -138,10 +151,13 @@ def _bytes(path: str) -> bytes:
     return subprocess.run(["gh", "api", path], check=True, capture_output=True).stdout
 
 
-def failures_of(github: GitHub, run: int, folder: Path) -> list[Failure]:
-    """Its files are kept in ``folder``, with the pictures and all that the pages said last."""
+def failures_of(github: GitHub, run: int, folder: Path, ended: bool = True) -> list[Failure]:
+    """Its files are kept in ``folder``, with the pictures and all that the pages said last. A run that has not
+    ``ended`` has more of them later, so they are fetched anew each time."""
     base = f"repos/{_repository()}/actions"
-    into = folder / str(run)
+    into = folder / (str(run) if ended else f"{run}.so-far")
+    if not ended:
+        shutil.rmtree(into, ignore_errors=True)
     if not into.exists():
         part = folder / f"{run}.part"
         shutil.rmtree(part, ignore_errors=True)
@@ -176,14 +192,14 @@ def report(github: GitHub, sha: str, folder: Path) -> int:
     }
     print(f"{sha[:8]}: " + (", ".join(f"{count} {how}" for how, count in counts.items()) or "no runs"))
     for name, (how, run) in now.items():
-        if how not in ("green", "red"):
+        if how not in ("green", "red", SO_FAR):
             print(f"{how}: {name} {run}")
     found: list[Found] = []
     again: dict[str, str] = {}
     for name, (how, run) in now.items():
-        if how != "red":
+        if how not in ("red", SO_FAR):
             continue
-        why = failures_of(github, run, folder) or [Failure(name, "no job tells why")]
+        why = failures_of(github, run, folder, how == "red") or [Failure(name, "no job tells why")]
         found += [(failure, name, run) for failure in why]
         for job in github.jobs(run):
             for text in github.annotations(job["id"]) if job["conclusion"] != "success" else ():
@@ -194,17 +210,17 @@ def report(github: GitHub, sha: str, folder: Path) -> int:
         print(line)
     if found:
         print(f"all of it, with pictures: {folder}/<run>")
-    if "red" in counts:
+    if {"red", SO_FAR} & set(counts):
         return 1
     return 0 if set(counts) == {"green"} else 2
 
 
-def main(commit: str, minutes: float) -> int:
+def main(commit: str, minutes: float, everything: bool = False) -> int:
     root = Path(__file__).resolve().parents[1]
     sha = subprocess.run(
         ["git", "rev-parse", "--verify", f"{commit}^{{commit}}"], cwd=root, check=True, capture_output=True, text=True
     ).stdout.strip()
     github = pipeline.RealGitHub(_repository())
     if minutes:
-        wait(github, sha, minutes)
+        wait(github, sha, minutes, everything)
     return report(github, sha, root / KEPT)

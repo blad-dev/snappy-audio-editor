@@ -2,7 +2,10 @@
 
 from __future__ import annotations
 
+import io
+import json
 import sys
+import zipfile
 from pathlib import Path
 from typing import Any
 
@@ -93,9 +96,6 @@ def test_a_failure_that_only_the_log_has_is_not_hidden_by_those_of_the_list():
 
 
 def test_a_run_whose_files_came_only_in_part_is_asked_again(monkeypatch, tmp_path):
-    import io
-    import json
-    import zipfile
 
     packed = io.BytesIO()
     with zipfile.ZipFile(packed, "w") as made:
@@ -231,3 +231,63 @@ def test_waiting_ends_with_the_last_run_or_with_its_limit(monkeypatch):
     slept[:] = [0, 0]
     runs.wait(github, "a" * 40, minutes=3)
     assert len(slept) - 2 <= 3
+
+
+class HalfRed(FakeGitHub):
+    """One job is red, the other still runs."""
+
+    why = "Process completed with exit code 1."
+
+    def jobs(self, run: int) -> list[dict[str, Any]]:
+        other = self.listed[run - 1]["conclusion"]
+        return [
+            {"id": 1, "name": "part 1", "status": "completed", "conclusion": "failure"},
+            {"id": 2, "name": "part 2", "status": "completed" if other else "in_progress", "conclusion": other},
+        ]
+
+    def annotations(self, job: int) -> list[str]:
+        return [self.why]
+
+
+def test_waiting_ends_with_the_first_red_job_unless_all_are_wanted(monkeypatch, tmp_path, capsys):
+    """2026-12-31: the owner saw a red job before `--wait` told of it."""
+    slept: list[float] = []
+    monkeypatch.setattr(runs.time, "sleep", slept.append)
+    asked: list[bool] = []
+    monkeypatch.setattr(runs, "failures_of", lambda *args: asked.append(args[3]) or runs.read_failures(FAILURES))
+    github = HalfRed(("linux", "Anki all", "running"))
+    runs.wait(github, "a" * 40, minutes=9)
+    assert not slept
+    assert runs.report(github, "a" * 40, tmp_path) == 1
+    assert "1 red so far" in capsys.readouterr().out and asked == [False]
+    runs.wait(github, "a" * 40, minutes=9, everything=True)
+    assert len(slept) == 9
+
+
+def test_a_job_without_a_machine_is_no_failure_to_stop_at(monkeypatch):
+    monkeypatch.setattr(HalfRed, "why", "The job was not acquired by Runner of type hosted")
+    found = runs.states(HalfRed(("mac-apple", "Anki beta", "running")), "a" * 40)
+    assert found["mac-apple (Anki beta)"][0] == "running"
+
+
+def test_the_files_of_a_run_that_goes_on_are_not_kept_for_later(monkeypatch, tmp_path):
+    names = ["e2e-artifacts-1"]
+
+    def answer(path: str) -> bytes:
+        if "artifacts?" in path:
+            found = [{"id": i, "name": name, "expired": False} for i, name in enumerate(names)]
+            return json.dumps({"artifacts": found}).encode()
+        if path.endswith("/logs"):
+            return b""
+        packed = io.BytesIO()
+        with zipfile.ZipFile(packed, "w") as made:
+            made.writestr("failures.txt", FAILURES)
+        return packed.getvalue()
+
+    monkeypatch.setattr(runs, "_bytes", answer)
+    monkeypatch.setattr(runs, "read_log", lambda *_args: [])
+    github = HalfRed(("linux", "Anki all", "running"))
+    assert len(runs.failures_of(github, 1, tmp_path, ended=False)) == 2
+    names.append("e2e-artifacts-2")
+    assert len(runs.failures_of(github, 1, tmp_path, ended=False)) == 4
+    assert len(runs.failures_of(github, 1, tmp_path)) == 4 and (tmp_path / "1").is_dir()

@@ -3,11 +3,14 @@
 - the engine's rule of a release (.github/version.sh): what is committed fits the engine that is released;
 - the packed add-on in a new Anki, with the engine of engine/target/release. The engine comes while the user opens a
   note, each time at another moment: on 2026-12-29 the buttons stayed locked when it came just then;
-- the update from the last published version (update_install.py). Its files are fetched once, into dist/published."""
+- the update from the last published version (update_install.py). Its files are fetched once, into dist/published;
+- the scenarios that were written or changed since the last push, once on each Anki version: on 2026-12-31 one waited
+  for a page that Anki 25.09 does not have, and GitHub was red for it."""
 
 from __future__ import annotations
 
 import os
+import re
 import signal
 import subprocess
 import sys
@@ -22,6 +25,7 @@ PUBLISHED = ROOT / "dist" / "published"
 MOMENTS = (0.0, 0.1, 0.25, 0.5, 1.0)  # seconds after the window was opened
 AT_ONCE = 3
 SECONDS = 45  # for one installation, which takes about 10
+SCENARIO_SECONDS = 420  # for all changed scenarios on one Anki
 Part = tuple[str, Callable[[], str]]  # its name; what is wrong, or nothing
 
 
@@ -86,19 +90,29 @@ def published(target: str) -> tuple[Path, Path]:
     return addon, fetched(f"snappy-engine-{version}-{target}.zip", f"engine-v{version}")
 
 
-def in_anki(command: list[str], env: dict[str, str]) -> Callable[[], str]:
-    """A script of this folder that says "good" at its end."""
+def says_good(code: int, text: str) -> bool:
+    return code == 0 and ": good" in text
+
+
+def in_anki(
+    command: list[str],
+    env: dict[str, str],
+    is_well: Callable[[int, str], bool] = says_good,
+    seconds: float | None = None,
+) -> Callable[[], str]:
+    """A script of this folder that says "good" at its end, or what else ``is_well``."""
 
     def run() -> str:
+        most = seconds or SECONDS
         with tempfile.TemporaryFile() as said:
             # A group of its own: with an Anki that hangs go its player and its engine.
             group = subprocess.Popen(
                 command, cwd=ROOT, env=env, stdin=subprocess.DEVNULL, stdout=said, stderr=said, start_new_session=True
             )
             try:
-                code, note = group.wait(SECONDS), ""
+                code, note = group.wait(most), ""
             except subprocess.TimeoutExpired:
-                code, note = 1, f"stopped after {SECONDS} s\n"
+                code, note = 1, f"stopped after {most} s\n"
                 if sys.platform == "win32":
                     group.kill()
                 else:
@@ -106,10 +120,41 @@ def in_anki(command: list[str], env: dict[str, str]) -> Callable[[], str]:
                 group.wait()
             said.seek(0)
             text = said.read().decode("utf-8", "replace")
-        well = code == 0 and ": good" in text
-        return "" if well else note + (text or f"ended with {code} and said nothing")
+        return "" if is_well(code, text) else note + (text or f"ended with {code} and said nothing")
 
     return run
+
+
+def last_push() -> str:
+    """The commit that GitHub has, as this clone knows it."""
+    import release
+
+    def git(*args: str) -> str:
+        return subprocess.run(["git", *args], cwd=ROOT, capture_output=True, text=True, check=False).stdout
+
+    wanted = release.REPOSITORY.removeprefix("https://github.com/")
+    for line in git("remote", "-v").splitlines():
+        name, url = line.split()[:2]
+        if url.removesuffix(".git").endswith(wanted):
+            return git("rev-parse", "--verify", "-q", f"{name}/main").strip()
+    return ""
+
+
+def scenarios(tests: list[str], pythons: list[Path], env: dict[str, str]) -> list[Part]:
+    """These once on each Anki. One that is not installed here is told: GitHub is then the first to try it."""
+
+    def passed(code: int, text: str) -> bool:
+        return code == 0 and re.search(r"\b[0-9]+ (passed|skipped)", text) is not None
+
+    parts: list[Part] = []
+    for python in pythons if tests else []:
+        where = f"on the Anki of {python.parents[1].name}"
+        if not python.exists():
+            print(f"      NOT tried {where}, which is not installed here", flush=True)
+            continue
+        command = [str(python), "-m", "pytest", "-q", "-p", "no:cacheprovider", "-rfE", "--tb=short", *tests]
+        parts.append((f"{len(tests)} changed scenarios {where}", in_anki(command, env, passed, SCENARIO_SECONDS)))
+    return parts
 
 
 def told(parts: list[Part]) -> bool:
@@ -131,7 +176,9 @@ def told(parts: list[Part]) -> bool:
     return well
 
 
-def main(python: list[str], env: dict[str, str], target: str) -> bool:
+def main(python: list[str], env: dict[str, str], target: str, others: list[Path]) -> bool:
+    import repeat_tests
+
     started = time.monotonic()
     with tempfile.TemporaryDirectory(prefix="snappy-preflight-") as folder:
         well = told([("the engine is the released one, or has a new version", engine_rule)])
@@ -150,5 +197,10 @@ def main(python: list[str], env: dict[str, str], target: str) -> bool:
 
         parts.insert(0, ("the update from the last published version keeps everything", updated))
         well &= told(parts)
+        since = last_push()
+        if not since:
+            print("      what was changed since the last push is not known: no scenario tried", flush=True)
+        changed = repeat_tests.changed_since(since) if since else []
+        well &= told(scenarios(changed, [Path(python[0]), *others], env))
     print(f"{'ready to push' if well else 'NOT ready to push'}, {time.monotonic() - started:.0f} s")
     return well

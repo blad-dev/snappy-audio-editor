@@ -58,7 +58,7 @@ This is the target layout from SPEC §10. Create folders as the milestones need 
 - `build`: static FFmpeg, Praat and LiteRT (and RNNoise's sources, sherpa-onnx's released library, DPDFNet's and Silero's models) from pinned sources (`engine/third_party/`, first run ~5 + ~2 + ~10 min; needs cmake and git), the release engine, the UI bundles. `build-ffmpeg`, `build-praat`, `build-litert` and `build-sherpa` build one of them.
 - `check`, `test`: static checks; Python, Rust and UI unit tests. `--no-rust-build` where FFmpeg is not built yet.
 - `test-e2e`, `perf [--slack 3]`: real Anki from `.venv-tests/venv` (or `SNAPPY_ANKI_PYTHON`); pytest args pass through. `perf` writes `e2e-artifacts/perf.json`. `--desktop` opens real windows (only with the owner's OK). They use the release engine and the built UI bundle: run `build` first after Rust or UI changes. The sound goes to a silent output (`snappy_tests`), not to the speakers.
-- `preflight` (~30 s): before each push, after the commit: the engine's release rule, and the packed add-on in a new Anki whose engine arrives while a note is opened, and the update from the last published version. It packs the engine and UI bundle as they were last built.
+- `preflight` (~30 s): before each push, after the commit: the engine's release rule, and the packed add-on in a new Anki whose engine arrives while a note is opened, the update from the last published version, and the scenarios changed since the last push on all three Ankis (`.venv-tests/venv`, `2509`, `beta`; up to some minutes more). It packs the engine and UI bundle as they were last built.
 - `test-new COMMIT`: the scenarios changed since then, ten times each; do it before a push.
 - `test-one TEST [--times N]`: one scenario many times here; on another system `gh workflow run one.yml -R blad-dev/snappy-audio-editor --ref BRANCH -f system=mac-intel -f test=... -f times=20`.
 - `test-e2e --slow SEED`, `test-one TEST --slow SEED`: on a slow computer (`tests/e2e/slow.py`), as every night. A failure names its seed; it brings the failure back often, not always. First ask whether the scenario waits a fixed time. One that measures time has the marker `own_speed`.
@@ -90,7 +90,7 @@ This is the target layout from SPEC §10. Create folders as the milestones need 
   - note load, mounting and edits;
   - work on Anki's main thread (≤ 4 ms);
   - bundle size.
-- **After a red run**, let the other parts end and look at all of it with `dev.py runs`. Repair everything together, run each repaired scenario 10 to 50 times on the system where it failed (`one.yml`), then push once: a push cancels the tests of the one before.
+- **After a red run**, look for its cause at once (`dev.py runs --wait MINUTES` ends with the first red job), let the other parts end (`--all`) and look at all of it with `dev.py runs`. Repair everything together, run each repaired scenario 10 to 50 times on the system where it failed (`one.yml`), then push once: a push cancels the tests of the one before.
 - **A fault found is a search for its kind:** after the repair, look once for the same pattern elsewhere, and say in the commit what you found.
 - **Python pure logic stays import-safe**, with no Anki imports. Engine I/O runs only on the client's reader thread; persistent undo's SQLite and hashing only on its worker thread.
 - **Contracts are the source of truth** for messages between the engine, Python and the UI. Regenerate the types; never edit generated files.
