@@ -29,10 +29,10 @@ from tests.e2e.helpers import click_selector, generate_tone, wait_for_condition,
 from tests.e2e.persistent_undo_helpers import reset_persistent_undo_db
 
 
-def wait_for_history_button(editor, command: str, *, disabled: bool) -> None:
+def wait_for_history_button(editor, command: str, *, disabled: bool, ord_: int = 0) -> None:
     wait_for_js_condition(
         editor.web,
-        f"(() => {{ const b = document.querySelector({button_selector(command)!r}); "
+        f"(() => {{ const b = document.querySelector({button_selector(command, ord_)!r}); "
         "return b ? { disabled: b.disabled === true } : null; })()",
         lambda state: state is not None and state["disabled"] is disabled,
         timeout=10.0,
