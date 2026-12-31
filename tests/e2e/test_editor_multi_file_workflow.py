@@ -93,6 +93,15 @@ def _menu_labels(editor) -> list[list[object]]:
     return labels
 
 
+def _change_unseen(editor, text: str) -> None:
+    """Changes the first field without the page. A page tells Anki each new text once by itself, 0.6 s after it came:
+    later than the change, that would bring the old text back, with or without us."""
+    told: list[bool] = []
+    editor.call_after_note_saved(lambda: told.append(True), keepFocus=True)
+    wait_for_condition(lambda: bool(told), timeout=10.0, message="the page did not tell its text")
+    editor.note.fields[0] = text
+
+
 def _click_and_wait_for_file(editor, note, command: str, index: int) -> str:
     before = _names(note)[index]
     click_selector(editor.web, button_selector(command), timeout=5.0)
@@ -115,12 +124,12 @@ def test_a_command_is_for_the_file_the_toolbar_shows(anki_mw) -> None:
         wait_for_single_controls(editor, first.name)
         _pick(editor, 1)
         _chip_is(editor, "2/3", third.name)
-        editor.note.fields[0] = f"[sound:{third.name}] [sound:{second.name}]"
+        _change_unseen(editor, f"[sound:{third.name}] [sound:{second.name}]")
         made = _click_and_wait_for_file(editor, note, "faster", 0)
         assert _names(note) == [made, second.name] and made.startswith(third.stem)
 
         _chip_is(editor, "1/2", made)
-        editor.note.fields[0] = f"[sound:{second.name}]"  # which one the click means nobody knows
+        _change_unseen(editor, f"[sound:{second.name}]")  # which one the click means nobody knows
         click_selector(editor.web, button_selector("faster"), timeout=5.0)
         wait_for_js_condition(editor.web, status_js(), lambda text: "no longer in the field" in (text or ""))
         assert _names(note) == [second.name]

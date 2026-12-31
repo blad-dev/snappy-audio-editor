@@ -31,13 +31,3 @@ note = "open, ours: Add does not wait for an edit that itself waits until a tag 
 test = "test_the_caret_stays_where_it_was_when_an_edit_is_stored"
 error = "not in the middle"
 note = "open: slow computer, HTML view: typed 1234 was gone before our script wrote; Anki's or ours is not proven; --slow 20817"
-
-[[failure]]
-test = "test_a_command_is_for_the_file_the_toolbar_shows"
-error = "file 1 was not replaced"
-note = "probably the test: it changes the note while the page still tells its old text; --slow 20817"
-
-[[failure]]
-test = "test_closing_the_window_stops_the_export_and_leaves_no_file"
-error = "assert False"
-note = "the test's limit: on a slow computer the export of 150 clips was complete before the window closed; --slow 20817"

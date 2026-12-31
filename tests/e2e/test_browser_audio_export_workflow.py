@@ -5,6 +5,7 @@ Ported from the original's e2e/test_browser_audio_export_workflow.py; the last t
 
 from __future__ import annotations
 
+import threading
 import zipfile
 from collections.abc import Iterator
 from contextlib import contextmanager
@@ -127,10 +128,21 @@ def test_closing_the_window_stops_the_export_and_leaves_no_file(anki_mw, monkeyp
     note = basic_audio_note(anki_mw, *names)
     output = tmp_path / "long.mp3"
     with export_dialog(anki_mw, monkeypatch, note, output, silence=1.0) as dialog:
-        press(dialog, "batch-start")
         controller = dialog.controller
-        wait_for_condition(lambda: len(controller.lines) > 3, timeout=10.0, message="the export did not start")
+        log, under_way, closed = controller.log, threading.Event(), threading.Event()
+
+        def held(*args: Any) -> None:
+            """The export waits at its fourth line: on a slow computer it was complete before we came to close."""
+            log(*args)
+            if len(controller.lines) > 3:
+                under_way.set()
+                closed.wait(20)
+
+        monkeypatch.setattr(controller, "log", held)
+        press(dialog, "batch-start")
+        wait_for_condition(under_way.is_set, timeout=10.0, message="the export did not start")
         dialog.close()
+        closed.set()
         wait_for_condition(lambda: controller.finished, timeout=5.0, message="the export did not stop")
     assert controller.lines[-1].startswith("Audio export canceled after ")
     assert list(tmp_path.iterdir()) == []
