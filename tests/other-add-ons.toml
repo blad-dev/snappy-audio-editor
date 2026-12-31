@@ -1,0 +1,59 @@
+# Popular add-ons that change Anki's editor, too. At night the scenarios that guard notes and files run beside each of
+# them (one.yml, `beside`), as users have them: the package its makers publish, of exactly this checksum.
+# Foreign code: only GitHub's machines load and run it, without network and without any key (scripts/other_addons.py).
+# Read what a new version does at its start before it goes in here. `scripts/other_addons.py newer` tells of new ones.
+# id: its folder, as from AnkiWeb. module: what its hooks are called, which proves that it runs.
+
+[[add-on]]
+name = "hypertts" # writes [sound:] into fields; reports to its makers at the start, which finds no network here
+id = "111623432"
+repository = "Vocab-Apps/anki-hyper-tts"
+version = "v3.8.0"
+file = "anki-hyper-tts-3.8.0.ankiaddon"
+sha256 = "aa227749f55728089ee044f723c93a008177f2889cecfd946cbe8651d7218385"
+module = "hypertts_addon"
+
+[[add-on]]
+name = "ajt-media-converter" # renames the files in fields
+id = "1151815987"
+repository = "Ajatt-Tools/PasteImagesAsWebP"
+version = "v26.10.30.0"
+file = "media_converter.ankiaddon"
+sha256 = "edd82f66f764f1ee405a1e922c3312798d6f0a117782b917741577d508a1ec0c"
+module = "1151815987"
+
+[[add-on]]
+name = "ajt-japanese" # fills fields when the focus leaves them, and at Add
+id = "1344485230"
+repository = "Ajatt-Tools/Japanese"
+version = "v26.8.6.0"
+file = "ajt_japanese.ankiaddon"
+sha256 = "2e8e7d83430bf91ae8097cd8ecf00927024bf7cc80adba396a7141cc5fc326ad"
+module = "1344485230"
+
+[[add-on]]
+name = "awesometts" # puts its own function in place of Anki's player
+id = "1436550454"
+repository = "Vocab-Apps/anki-awesome-tts"
+version = "v1.89.5"
+file = "anki-awesome-tts-1.89.5.ankiaddon"
+sha256 = "0cbdc33a6178a39d49a0d142a2ce60c1687612dec734a400e9208170c7956ee5"
+module = "1436550454"
+
+[[add-on]]
+name = "note-linker" # divides the editor's window, and has a script in its page
+id = "1077002392"
+repository = "gugutu/Anki-Note-Linker"
+version = "v.2026.12.23.1"
+file = "v.2026.12.23.1.ankiaddon"
+sha256 = "59e9e78f20492479b7bcbd7faa95d75ba05e31e82d2740030950b56184cdeb9d"
+module = "1077002392"
+
+[[add-on]]
+name = "mini-format-pack" # buttons only
+id = "295889520"
+repository = "glutanimate/mini-format-pack"
+version = "v1.0.0"
+file = "mini-format-pack-v1.0.0-qt5+qt6.ankiaddon"
+sha256 = "50de214e710d8969d136379b34a2868f457329ff9dac3156875762a23ad87b6a"
+module = "295889520"

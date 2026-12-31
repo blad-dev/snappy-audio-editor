@@ -231,7 +231,12 @@ def _start_anki_runtime() -> None:
 
     def _timed_load_addons(self) -> None:
         started = time.perf_counter()
-        load_addons(self)
+        # Another add-on may do nothing at all once it sees pytest (tests/other-add-ons.toml).
+        hidden = {name: sys.modules.pop(name) for name in ("pytest",) if os.environ.get("SNAPPY_BESIDE")}
+        try:
+            load_addons(self)
+        finally:
+            sys.modules.update(hidden)
         STARTUP["load_addons_ms"] = (time.perf_counter() - started) * 1000
 
     def _skip_lang_dialog(self, idx: int) -> None:
@@ -272,6 +277,9 @@ def anki_base(tmp_path_factory):
     engine_dir.mkdir(parents=True)
     for path in engine_files():
         shutil.copy2(path, engine_dir / path.name)
+    if beside := os.environ.get("SNAPPY_BESIDE"):  # another add-on, which scripts/other_addons.py has put there
+        folder = importlib.import_module("other_addons").known()[beside]["id"]
+        shutil.copytree(ROOT / "dist" / "beside" / folder, base / "addons21" / folder)
     compileall.compile_dir(addon_dir, quiet=1)  # as on every start after the first
     os.environ["ANKI_BASE"] = str(base)
     yield base

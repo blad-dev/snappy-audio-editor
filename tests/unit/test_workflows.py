@@ -8,6 +8,7 @@ import sys
 from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[2] / "scripts"))
+import other_addons
 import pipeline
 
 GITHUB = Path(__file__).resolve().parents[2] / ".github"
@@ -72,7 +73,7 @@ def test_whatever_a_run_does_the_next_step_waits_for_it() -> None:
 
 def test_the_night_has_a_slow_computer_of_each_kind_and_a_red_one_holds_up_no_release() -> None:
     assert "start one -f what=slow -f system=" in text("workflows/nightly.yml")
-    assert "options: [one, slow, long]" in text("workflows/one.yml")
+    assert "options: [one, slow, long, beside]" in text("workflows/one.yml")
     assert "inputs.what == 'slow'" in text("actions/e2e/action.yml")
     assert "one" not in {part.workflow for part in pipeline.FULL}
 
@@ -86,3 +87,22 @@ def test_the_night_has_a_long_working_day_that_may_last_as_long_as_it_says() -> 
     assert "SNAPPY_LONG_DAY_MINUTES: ${{ inputs.minutes }}" in action
     others = re.findall(r"if: (.*inputs\.what != 'slow'.*)", action)
     assert others and all("inputs.what != 'long'" in each for each in others)
+
+
+def test_other_peoples_add_ons_find_no_key_and_no_network() -> None:
+    assert "persist-credentials: ${{ inputs.what != 'beside' }}" in text("workflows/one.yml")
+    step = text("actions/e2e/action.yml").partition("- name: Notes, cards and files beside another add-on\n")[2]
+    step = step.partition("\n    - ")[0]
+    (tests,) = [line for line in step.splitlines() if "test-e2e" in line]
+    assert tests.strip().startswith("bash .github/without_network.sh ")
+    assert "secrets." not in text("workflows/one.yml") + text("actions/e2e/action.yml")
+    others = re.findall(r"if: (.*inputs\.what != 'slow'.*)", text("actions/e2e/action.yml"))
+    assert others and all("inputs.what != 'beside'" in each for each in others)
+
+
+def test_the_night_finds_every_other_add_on_by_its_name() -> None:
+    names = re.findall(
+        r'^name = "([a-z-]*)"', (GITHUB.parent / "tests" / "other-add-ons.toml").read_text("utf-8"), re.M
+    )
+    assert names == list(other_addons.known())
+    assert "tests/other-add-ons.toml); do" in text("workflows/nightly.yml")

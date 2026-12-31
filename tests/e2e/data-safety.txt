@@ -2,6 +2,7 @@
 # too (.github/workflows/experimental.yml): never take one out to be faster. A new scenario about lost or wrong notes or
 # files belongs into one of these, or its file into this list.
 test_add_waits_for_the_edit.py
+test_beside_other_add_ons.py
 test_browser_audio_export_workflow.py
 test_browser_batch_operations_workflow.py
 test_browser_batch_race_workflow.py

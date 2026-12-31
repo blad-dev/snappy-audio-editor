@@ -510,6 +510,7 @@ Pushes run Linux on all Anki versions, plus the other systems on latest stable. 
 | 14 | Anki matrix | Acceptance on 25.09, latest stable and latest beta | nightly |
 | 15 | Slow computer | What guards notes, cards and files, and random users, while pages, Anki, the engine, sounds and the disk stall at random (`tests/e2e/slow.py`, repeatable by a seed); a red one is looked into, but holds up no release | nightly |
 | 16 | Long working day | One Anki for three hours: random users in window after window (`tests/e2e/test_long_day.py`). At the end no more memory, open files, threads, processes, objects of the add-on or files left over than in the morning, and opening a note and an edit take no longer; holds up no release | nightly |
+| 17 | Other add-ons | What guards notes, cards and files, while another popular add-on that changes the editor runs in the same Anki (`tests/other-add-ons.toml`: checked packages, on GitHub only, without network or keys); holds up no release | nightly, once for each commit |
 
 ### 8.5 How a feature is built
 

@@ -28,6 +28,16 @@ jobs:
       - uses: actions/checkout@v7
       - run: python3 scripts/dev.py outdated
 
+  other-add-ons:
+    name: newer versions of the add-ons tested beside ours
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v7
+      - run: python3 scripts/other_addons.py newer
+        env:
+          GH_TOKEN: ${{ github.token }}
+
   scenarios:
     name: slow and weak scenarios
     runs-on: ubuntu-24.04
