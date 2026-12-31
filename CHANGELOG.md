@@ -24,6 +24,7 @@ This is a beta: please [tell us](https://github.com/blad-dev/snappy-audio-editor
 - When the disk is full, an edit now says so in plain words. Before, it showed an error of Anki's database. The note was and is left as it is.
 - A closed editor window no longer stays in memory until Anki is closed.
 - The editor's buttons no longer stay locked at "Downloading audio engine… 0%" when the engine arrives in the very second you open the editor.
+- Check Media no longer lists the sound of an edit that you made less than a second before, or that finished while Check Media was running. Delete Unused would have moved it to Anki's trash. We found this with our tests; nobody has reported it.
 
 **Known so far**
 
