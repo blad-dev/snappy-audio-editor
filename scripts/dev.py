@@ -255,6 +255,8 @@ def test_one(args: argparse.Namespace) -> None:
 
 def test_full_disk(args: argparse.Namespace) -> None:
     """Anki with all it has on a small disk of its own, which the scenario fills (Linux)."""
+    if sys.platform != "linux":
+        raise SystemExit("only Linux has such a disk")
     env = _offscreen_env(False)
     with tempfile.TemporaryDirectory(prefix="snappy-disk-") as folder:
         mount = f"mount -t tmpfs -o size=200m,mode=777 snappy {folder}"

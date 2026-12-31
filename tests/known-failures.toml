@@ -5,17 +5,7 @@
 [[failure]]
 test = "test_it_is_silent_when"
 error = 'playback\(0\) .*: None\)'
-note = "open: no toolbar for 10 s in the new editor's browser on an Intel Mac, 2026-12-29, run 52607453536; blocks beta 3"
-
-[[failure]]
-test = "test_it_is_silent_when"
-error = "the browser did not close"
-note = "the test's own fault, follows the one above: its stand-in for Anki's preview cannot be closed"
-
-[[failure]]
-test = "test_the_other_card_of_the_note_plays_too_and_several_cards_are_silent"
-error = "QTableView has been deleted"
-note = "the test's own fault, follows test_it_is_silent_when: the window that did not close"
+note = "open: no toolbar for 10 s in the new editor's browser on an Intel Mac, 2026-12-29, run 52607453536; 0 of 120 there on 2026-12-31; blocks beta 3"
 
 [[failure]]
 test = "test_audible_wav_playback_emits_the_requested_source_prefix"
