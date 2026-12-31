@@ -198,18 +198,18 @@ def history_event(token: str, fs: FieldSession) -> HistoryEvent:
     return {"type": "history", "note": token, "ord": fs.ord, "file": fs.index, "undo": undo, "redo": redo}
 
 
-def once_saved(editor: Any, work: Callable[[], object]) -> None:
-    """Do ``work`` once the page has saved what the user has just typed: an edit writes every field anew, and would
+def once_saved(editor: Any, begin: Callable[[], object]) -> None:
+    """Do ``begin`` once the page has saved what the user has just typed: an edit writes every field anew, and would
     take the text away. Nobody waits for the page unless somebody types."""
     session = session_of(editor)
     typed = session is not None and time.monotonic() - session.typed_at < TYPING_S
     if session is not None:
         session.waiting += 1
-        do = work
 
-        def work() -> object:
+    def work() -> None:
+        if session is not None:
             session.waiting -= 1
-            return do()
+        begin()
 
     if isinstance(editor, StandIn):
         editor.when_current(work, typed=typed)

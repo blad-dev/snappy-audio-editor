@@ -28,7 +28,7 @@ class NewEditorNote(StandIn):
         self.newest = _newest_note()  # of the collection, for the Add window
         self.added = 0  # a note that is new there, perhaps from this Add window
         self._known: list[str] = []  # the fields as the page has them
-        self._tags: list[str] | None = None  # that Anki had stored when we last looked
+        self._other: tuple[int, list[str]] | None = None  # the type and tags Anki had stored when we last looked
         self._due: list[str] = []  # what Anki has stored for this note, until we change it
         self._load = 0  # which of the page's notes ``note`` is
         self._writes = 0
@@ -79,7 +79,8 @@ class NewEditorNote(StandIn):
 
     def tell_what_is_stored(self) -> None:
         """Anki tells the page next that a note has changed. The page reads its note anew then, over what is typed
-        meanwhile: it need not when it has all that is stored. Of its tags it does not tell us, so new ones are read."""
+        meanwhile: it need not when it has all that is stored. It does not tell us its tags and type:
+        new ones are read."""
         from anki.errors import NotFoundError
 
         if self.web is None or self.adding or self.note is None:
@@ -91,9 +92,9 @@ class NewEditorNote(StandIn):
         except NotFoundError:
             pass
         else:
-            if stored.tags == self._tags:
+            if (other := (stored.mid, list(stored.tags))) == self._other:
                 fields = stored.fields
-            self._tags = list(stored.tags)
+            self._other = other
         self.web.eval(f"window.__snappyN?.stored({json.dumps(str(self.note.id))},{json.dumps(fields)})")
 
     def adds(self) -> None:
@@ -122,7 +123,7 @@ class NewEditorNote(StandIn):
             self._load, self._known = said["load"], fields
             self.note, stored = _note(int(said["id"]), int(said["mid"]), fields)
             self._due = [] if self.adding else stored
-            self._tags = None if self.note is None else list(self.note.tags)
+            self._other = None if self.note is None else (self.note.mid, list(self.note.tags))
             if self.note is None:
                 editor_glue.close(self)
             else:

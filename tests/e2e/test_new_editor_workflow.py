@@ -203,7 +203,10 @@ def test_undo_goes_on_when_the_page_reads_the_note_slowly(anki_mw, new_editor) -
 OLDER_READING = """(() => {
     const { fetch } = window, { onOperationDidExecute } = anki;
     const wait = (ms) => new Promise((done) => setTimeout(done, ms));
-    const read = () => onOperationDidExecute({ noteText: true });
+    const read = () => { // as for somebody else's change: Python's word on our own is about the notices held up below
+        __snappyN.stored('', null);
+        onOperationDidExecute({ noteText: true });
+    };
     anki.onOperationDidExecute = (...told) => void setTimeout(onOperationDidExecute, 1200, ...told);
     let older = false, hold = 0, landed;
     window.fetch = async (...asked) => {
@@ -1019,6 +1022,23 @@ def test_a_tag_ended_while_the_page_reads_the_note_is_not_overwritten(anki_mw, n
     a_moment(1.0)
     assert sorted(anki_mw.col.get_note(note.id).tags) == ["abc", "verb"]
     assert stored(anki_mw, note)[1] == "front again"
+
+
+def test_the_page_reads_a_note_whose_type_has_changed_though_its_fields_are_the_same(anki_mw, new_editor) -> None:
+    """As without this add-on: only what is stored already is not read again."""
+    from aqt.operations.notetype import change_notetype_of_notes
+
+    name = tone(anki_mw, "new_editor_type.wav")
+    note = with_a_tag(anki_mw, new_editor, name)
+    other = anki_mw.col.models.by_name("Basic (and reversed card)")["id"]
+    asked = anki_mw.col.models.change_notetype_info(old_notetype_id=note.mid, new_notetype_id=other).input
+    asked.note_ids.extend([note.id])
+    all_is_written(new_editor)
+    a_moment(1.0)
+    before = wait_for_js_condition(new_editor.web, "[__snappyN.readings]")[0]
+    change_notetype_of_notes(parent=anki_mw, input=asked).run_in_background()
+    wait_for_condition(lambda: anki_mw.col.get_note(note.id).mid == other, timeout=5.0)
+    wait_for_js_condition(new_editor.web, "__snappyN.readings", lambda now: now > before, timeout=5.0)
 
 
 @pytest.mark.parametrize("ours", [False, True])

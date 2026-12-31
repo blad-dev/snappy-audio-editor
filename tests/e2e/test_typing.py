@@ -13,6 +13,7 @@ import random
 import time
 from typing import Any
 
+import aqt.editor
 import pytest
 from PyQt6.QtCore import Qt
 from PyQt6.QtTest import QTest
@@ -28,6 +29,8 @@ from tests.e2e.test_new_editor_workflow import (
     stored,
     tone,
 )
+
+pytestmark = pytest.mark.skipif(not hasattr(aqt.editor, "NewEditor"), reason="this Anki has only the classic editor")
 
 SECONDS = float(os.environ.get("SNAPPY_TYPING_SECONDS", "20"))
 SEEDS = os.environ.get("SNAPPY_TYPING_SEEDS", "1")
