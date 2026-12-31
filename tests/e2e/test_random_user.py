@@ -60,17 +60,7 @@ class User:
         self.mw, self.random, self.done = anki_mw, random.Random(seed), [f"seed {seed}"]  # nosec B311
         self.media = Path(anki_mw.col.media.dir())
         self.gone: set[str] = set()
-        speech = real_clip(anki_mw, name=f"random_{seed}_a.ogg")
-        clips = [f"random_{seed}_{name}" for name in ("b.mp3", "c.wav", "d.mp3")]
-        for name in clips:
-            ffmpeg_convert(SPEECH, self.media / name)
-        self.clips = [speech.name, *clips]
-        self.notes = [
-            basic_audio_note(anki_mw, speech.name),
-            three_audio_field_note(anki_mw, (clips[0], clips[1], clips[2])),
-            basic_audio_note(anki_mw, clips[0], clips[1]),
-        ]
-        self.first = {note.id: list(note.fields) for note in self.notes}
+        self.new_notes(f"random_{seed}")
         self.new = new
         if new:
             self.parent = EditorTestParent()
@@ -84,6 +74,32 @@ class User:
         else:
             self.editor, self.parent = open_editor(anki_mw, self.notes[0])
         activate(self.editor)
+
+    def new_notes(self, name: str) -> None:
+        """Three notes with sounds of their own, called after ``name``."""
+        speech = real_clip(self.mw, name=f"{name}_a.ogg")
+        clips = [f"{name}_{each}" for each in ("b.mp3", "c.wav", "d.mp3")]
+        for each in clips:
+            ffmpeg_convert(SPEECH, self.media / each)
+        self.clips = [speech.name, *clips]
+        self.notes = [
+            basic_audio_note(self.mw, speech.name),
+            three_audio_field_note(self.mw, (clips[0], clips[1], clips[2])),
+            basic_audio_note(self.mw, clips[0], clips[1]),
+        ]
+        self.first = {note.id: list(note.fields) for note in self.notes}
+
+    def go_on_with(self, name: str) -> None:
+        """New notes, in the same window."""
+        self.new_notes(name)
+        first = self.notes[0].id
+        self.editor.call_after_note_saved(lambda: self.show(first))
+
+        def there() -> bool:
+            self.leave_a_broken_note()
+            return self.shown.note is not None and self.shown.note.id == first
+
+        wait_for_condition(there, timeout=15.0)
 
     @property
     def shown(self) -> Any:

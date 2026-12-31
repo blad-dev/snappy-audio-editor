@@ -509,6 +509,7 @@ Pushes run Linux on all Anki versions, plus the other systems on latest stable. 
 | 13 | Mutation | `cargo-mutants` (engine ops and plans), `mutmut` (Python pure modules), `stryker` (UI state logic); surviving mutants block a release | weekly |
 | 14 | Anki matrix | Acceptance on 25.09, latest stable and latest beta | nightly |
 | 15 | Slow computer | What guards notes, cards and files, and random users, while pages, Anki, the engine, sounds and the disk stall at random (`tests/e2e/slow.py`, repeatable by a seed); a red one is looked into, but holds up no release | nightly |
+| 16 | Long working day | One Anki for three hours: random users in window after window (`tests/e2e/test_long_day.py`). At the end no more memory, open files, threads, processes, objects of the add-on or files left over than in the morning, and opening a note and an edit take no longer; holds up no release | nightly |
 
 ### 8.5 How a feature is built
 
@@ -610,7 +611,7 @@ contracts/             JSON Schemas and code generators
 tests/                 unit/, e2e/ (real Anki), perf/, corpus/, diff/, upgrade/
 scripts/dev.py         the one task runner: setup, build, check, test-e2e, perf, diff, fuzz, acceptance-status, pack-engine, pack-addon
 docs/spec/             this specification
-.github/workflows/     linux.yml, windows.yml, mac-*.yml (push), pipeline.yml (what comes next), nightly.yml, weekly.yml, release.yml, one.yml (one scenario, many times, by hand)
+.github/workflows/     linux.yml, windows.yml, mac-*.yml (push), pipeline.yml (what comes next), nightly.yml, weekly.yml, release.yml, one.yml (one scenario, many times, by hand; the slow computer and the long working day at night)
 ```
 
 - **Local Anki for e2e:** `.venv-tests/venv`, with Anki 26.11 and Qt 6.11. CI installs each Anki version with pip.

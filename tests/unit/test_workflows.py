@@ -72,6 +72,17 @@ def test_whatever_a_run_does_the_next_step_waits_for_it() -> None:
 
 def test_the_night_has_a_slow_computer_of_each_kind_and_a_red_one_holds_up_no_release() -> None:
     assert "start one -f what=slow -f system=" in text("workflows/nightly.yml")
-    assert "options: [one, slow]" in text("workflows/one.yml")
+    assert "options: [one, slow, long]" in text("workflows/one.yml")
     assert "inputs.what == 'slow'" in text("actions/e2e/action.yml")
     assert "one" not in {part.workflow for part in pipeline.FULL}
+
+
+def test_the_night_has_a_long_working_day_that_may_last_as_long_as_it_says() -> None:
+    minutes = re.search(r"start one -f what=long -f system=linux -f minutes=(\d+)", text("workflows/nightly.yml"))
+    most = re.search(r"timeout-minutes: \$\{\{ inputs.what == 'long' && (\d+)", text("workflows/one.yml"))
+    assert minutes and most
+    assert int(minutes[1]) + 60 <= int(most[1])  # the engine, the tools and the last look come on top
+    action = text("actions/e2e/action.yml")
+    assert "SNAPPY_LONG_DAY_MINUTES: ${{ inputs.minutes }}" in action
+    others = re.findall(r"if: (.*inputs\.what != 'slow'.*)", action)
+    assert others and all("inputs.what != 'long'" in each for each in others)

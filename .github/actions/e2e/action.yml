@@ -5,7 +5,7 @@ inputs:
   target: { required: true, description: "x86_64-linux, x86_64-win32, aarch64-darwin or x86_64-darwin" }
   anki: { required: true, description: "as in actions/tools" }
   part: { default: "", description: "of the scenarios, as 1/3; the first has the other tests too" }
-  what: { default: tests, description: "tests; data: only those that guard notes and files; random: only random users, others each night; one: only the scenario of `test`; or slow: those of data, random users too, on a slow computer (tests/e2e/slow.py)" }
+  what: { default: tests, description: "tests; data: only those that guard notes and files; random: only random users, others each night; one: only the scenario of `test`; slow: those of data, random users too, on a slow computer (tests/e2e/slow.py); or long: one Anki for `minutes` (tests/e2e/test_long_day.py)" }
   test: { default: "", description: "with one: its name, as test_x[new-a]" }
   times: { default: "10", description: "with one" }
   minutes: { default: "60", description: "with one, at most" }
@@ -33,12 +33,12 @@ runs:
         engine/target/release/snappy-engine </dev/null | head -c 200; echo
         part="${{ inputs.part }}"; echo "part=${part%/*}" >> "$GITHUB_OUTPUT"
     - name: Unit tests
-      if: ${{ inputs.unit-tests == 'true' && inputs.what != 'random' && inputs.what != 'one' && inputs.what != 'slow' && (inputs.part == '' || startsWith(inputs.part, '1/')) }}
+      if: ${{ inputs.unit-tests == 'true' && inputs.what != 'random' && inputs.what != 'one' && inputs.what != 'slow' && inputs.what != 'long' && (inputs.part == '' || startsWith(inputs.part, '1/')) }}
       shell: bash
       run: python -m pytest -q --tb=short tests/unit
     - name: Acceptance scenarios
       # Also after a failed unit test: one run tells all.
-      if: ${{ !cancelled() && steps.engine.outcome == 'success' && inputs.what != 'random' && inputs.what != 'one' && inputs.what != 'slow' }}
+      if: ${{ !cancelled() && steps.engine.outcome == 'success' && inputs.what != 'random' && inputs.what != 'one' && inputs.what != 'slow' && inputs.what != 'long' }}
       shell: bash
       env:
         PART: ${{ inputs.part }}
@@ -91,6 +91,15 @@ runs:
         day=$(($(date +%s) / 86400)) # the random users are those of the same night: who fails only here fails by lateness
         export SNAPPY_RANDOM_SEEDS=$((day * 20))-$((day * 20 + 19))
         bash .github/on_a_display.sh python scripts/dev.py test-e2e --data-safety --slow "$day" --part "$PART" -rfEs --tb=short
+    - name: A long working day, other users each night
+      if: ${{ inputs.what == 'long' }}
+      shell: bash
+      env:
+        SNAPPY_LONG_DAY_MINUTES: ${{ inputs.minutes }}
+      run: |
+        first=$(($(date +%s) / 86400 * 1000)) # not those of the other night tests, which are 20 a night
+        export SNAPPY_RANDOM_SEEDS=$first-$first
+        bash .github/on_a_display.sh python scripts/dev.py test-e2e tests/e2e/test_long_day.py -rfEs --tb=short
     - name: The crash report
       if: ${{ failure() && runner.os == 'macOS' }}
       shell: bash
@@ -101,12 +110,12 @@ runs:
         cp {~,}/Library/Logs/DiagnosticReports/*ython*.ips e2e-artifacts/crash/ || true
     - name: Screenshots
       # Approved for this system and version.
-      if: ${{ !cancelled() && runner.os == 'Linux' && inputs.anki == 'stable' && inputs.what != 'random' && inputs.what != 'one' && inputs.what != 'slow' && inputs.what != 'data' && (inputs.part == '' || startsWith(inputs.part, '1/')) }}
+      if: ${{ !cancelled() && runner.os == 'Linux' && inputs.anki == 'stable' && inputs.what != 'random' && inputs.what != 'one' && inputs.what != 'slow' && inputs.what != 'long' && inputs.what != 'data' && (inputs.part == '' || startsWith(inputs.part, '1/')) }}
       shell: bash
       run: python scripts/dev.py screenshots -rfEs --tb=short
     - uses: actions/upload-artifact@v7
       if: always()
       with:
-        name: e2e-artifacts-${{ inputs.target }}-${{ inputs.anki }}-${{ steps.engine.outputs.part }}${{ inputs.what == 'data' && '-data' || inputs.what == 'slow' && '-slow' || '' }}
+        name: e2e-artifacts-${{ inputs.target }}-${{ inputs.anki }}-${{ steps.engine.outputs.part }}${{ inputs.what == 'data' && '-data' || (inputs.what == 'slow' || inputs.what == 'long') && format('-{0}', inputs.what) || '' }}
         path: e2e-artifacts
         if-no-files-found: ignore

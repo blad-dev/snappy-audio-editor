@@ -1,20 +1,20 @@
 name: one
-run-name: "${{ inputs.system }}, Anki ${{ inputs.anki }}, ${{ inputs.what == 'slow' && 'slow' || format('{0} times: {1}', inputs.times, inputs.test) }}"
+run-name: "${{ inputs.system }}, Anki ${{ inputs.anki }}, ${{ inputs.what != 'one' && inputs.what || format('{0} times: {1}', inputs.times, inputs.test) }}"
 
 # Started by hand: one scenario many times on one system. For a failure that comes only there, and for its repair before
-# the push. nightly.yml starts it with `slow`: a slow computer, for faults that only lateness brings (tests/e2e/slow.py).
-# Nothing waits for either, and nothing is released with it.
+# the push. nightly.yml starts it with `slow`: a slow computer, for faults that only lateness brings (tests/e2e/slow.py),
+# and with `long`: one Anki for hours (tests/e2e/test_long_day.py). Nothing waits for any of them, and nothing is released with it.
 
 on:
   workflow_dispatch:
     inputs:
-      what: { type: choice, options: [one, slow], default: one, description: "slow: all that guards notes and files, on a slow computer" }
+      what: { type: choice, options: [one, slow, long], default: one, description: "slow: all that guards notes and files, on a slow computer; long: one Anki for `minutes`, only on linux" }
       test: { type: string, default: "", description: "with one: its name, as test_x[new-a]" }
       slow: { type: string, default: "", description: "with one: the seed of a slow computer, as in a failure" }
       system: { type: choice, options: [linux, windows, mac-intel, mac-apple], default: linux }
       anki: { type: choice, options: ["25.9", stable, beta], default: stable }
       times: { type: string, default: "10" }
-      minutes: { type: string, default: "60", description: "at most" }
+      minutes: { type: string, default: "60", description: "at most; with long: so many" }
 
 permissions:
   contents: read
@@ -35,7 +35,7 @@ jobs:
     needs: [engine-linux, engine-windows]
     if: ${{ !cancelled() && !failure() }} # the other system's engine is left out
     runs-on: ${{ fromJSON('{"linux":"ubuntu-24.04","windows":"windows-latest","mac-intel":"macos-15-intel","mac-apple":"macos-15"}')[inputs.system] }}
-    timeout-minutes: 150
+    timeout-minutes: ${{ inputs.what == 'long' && 300 || 150 }}
     strategy:
       fail-fast: false
       matrix:

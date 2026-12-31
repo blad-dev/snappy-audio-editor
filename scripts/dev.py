@@ -204,7 +204,9 @@ def test_e2e(args: argparse.Namespace) -> None:
             env=env,
         )
     except (SystemExit, subprocess.CalledProcessError):
-        if "CI" in env:  # the run stays red, but says whether the test fails always, sometimes, or did so once
+        if (
+            "CI" in env and "SNAPPY_LONG_DAY_MINUTES" not in env
+        ):  # the run stays red, but says whether the test fails always, sometimes, or did so once
             import repeat_tests
 
             repeat_tests.again(

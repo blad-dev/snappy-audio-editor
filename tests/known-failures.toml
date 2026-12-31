@@ -31,3 +31,9 @@ note = "open, ours: Add does not wait for an edit that itself waits until a tag 
 test = "test_the_caret_stays_where_it_was_when_an_edit_is_stored"
 error = "not in the middle"
 note = "open: slow computer, HTML view: typed 1234 was gone before our script wrote; Anki's or ours is not proven; --slow 20817"
+
+[[failure]]
+test = "test_a_long_day_leaves_nothing_behind"
+# Only these: with anything else beside them it is new.
+error = "edited files: \\['memory of its pages [^']*'(, 'objects of the add-on: [^']*', 'editors and pages: [^']*')?\\]$"
+note = "open, ours: a closed editor stays in memory (shortcuts._INSTALLED), and each opening of Settings adds 5 MB to its page; 2026-12-31"
