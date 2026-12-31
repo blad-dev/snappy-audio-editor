@@ -197,6 +197,30 @@ describe("our change", () => {
     expect(said.slice(1)).toEqual([{ cmd: "note", load: 1, writes: 1, id: "7", mid: "1", fields: ["[sound:b.mp3]", "back"] }]);
   });
 
+  it.each([
+    ["the same sound", "from the phone [sound:a.mp3]", "from the phone [sound:b.mp3]"],
+    ["another sound", "from the phone [sound:c.mp3]", "from the phone [sound:c.mp3]"],
+  ])("leaves what a sync has just stored, with %s, though the page has not read it yet", async (_what, text, wanted) => {
+    notes.look();
+    page.stored = [text, "also there"];
+    notes.write(1, 1, ["Front", "Back"], { 0: "[sound:b.mp3]" }, { 0: ["[sound:a.mp3]", "[sound:b.mp3]"] }, [text, "also there"]);
+    await settled();
+    expect(page.stored).toEqual([wanted, "also there"]);
+    expect(page.note?.fields).toEqual([wanted, "also there"]);
+    expect(said[said.length - 1]!.fields).toEqual([wanted, "also there"]);
+  });
+
+  it("reads nothing anew when the page has what is stored", async () => {
+    notes.look();
+    const reread = async (stored: string[] | null): Promise<number> => {
+      const { reloads } = page;
+      notes.write(1, 1, ["Front", "Back"], {}, {}, stored);
+      await settled();
+      return page.reloads - reloads;
+    };
+    expect(await reread([...page.note!.fields])).toBe(await reread(null));
+  });
+
   it("ends an older reading of the note, which would bring back the text from before", async () => {
     notes.look();
     page.read(2 * SETTLE_MS);

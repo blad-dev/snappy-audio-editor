@@ -74,8 +74,22 @@ class NewEditorNote(StandIn):
         changes = {ord_: mw.col.media.escape_media_filenames(value) for ord_, (_known, value) in texts.items()}
         self._known = list(self.note.fields)
         names = json.dumps(list(self.note.keys()))
-        said = ",".join((str(self._writes), str(self._load), names, json.dumps(changes), json.dumps(texts)))
+        stored = json.dumps(self._stored_fields())
+        said = ",".join((str(self._writes), str(self._load), names, json.dumps(changes), json.dumps(texts), stored))
         self.web.eval(f"__snappyN.write({said})")
+
+    def _stored_fields(self) -> list[str] | None:
+        """What Anki has for the note now: a sync or another window may have changed it a moment ago, and the page would
+        put its older text over that together with our edit."""
+        from anki.errors import NotFoundError
+
+        if self.adding or self.note is None:
+            return None
+        assert mw is not None and mw.col is not None
+        try:
+            return list(mw.col.get_note(self.note.id).fields)
+        except NotFoundError:
+            return None
 
     def tell_what_is_stored(self) -> None:
         """Anki tells the page next that a note has changed. The page reads its note anew then, over what is typed

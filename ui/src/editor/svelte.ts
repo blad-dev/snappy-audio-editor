@@ -444,16 +444,19 @@ export class NotePage {
   }
 
   /** Our ``writes``th change, made for the note that was Python's ``load``th: ``changes`` by the fields' positions, and
-   * ``texts``, what Python had there before and after, for a field that the user has typed into since. */
-  write(writes: number, load: number, names: string[], changes: Record<number, string>, texts: Record<number, [string, string]> = {}): void {
+   * ``texts``, what Python had there before and after, for a field that has got another text since: from the user, or in
+   * Anki, by a sync or another window. ``stored`` is what Anki has: the page may still have to read it. */
+  write(writes: number, load: number, names: string[], changes: Record<number, string>, texts: Record<number, [string, string]> = {}, stored: string[] | null = null): void {
     this.next(() => this.calm().then(() => this.holding(async () => {
       await this.retagged();
       for (let left = TRIES; this.unsaved && left > 0; left -= 1) await this.save(); // setFields takes all fields
+      const older = stored && (!this.has({ id: this.shown?.id ?? "", fields: stored }) || performance.now() - this.readAt < READING_MS);
+      if (older) await this.reread(load);
       this.look();
       this.writes = writes;
       if (load !== this.load) return; // the user has gone on to another note
       const known = this.said;
-      if (this.touched)
+      if (this.touched || older)
         for (const [ord, [before, after]] of Object.entries(texts)) {
           const now = known[Number(ord)];
           if (now !== before) changes[Number(ord)] = rebased(before, after, now) ?? now;

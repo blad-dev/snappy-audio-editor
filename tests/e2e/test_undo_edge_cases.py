@@ -5,14 +5,20 @@ from __future__ import annotations
 
 from pathlib import Path
 
+import aqt.editor
 import pytest
+from aqt.operations import CollectionOp
+from PyQt6.QtTest import QTest
 
+from tests.e2e.browser_helpers import close_browser, open_browser, select_one
+from tests.e2e.conftest import import_runtime_addon_module
 from tests.e2e.editor_helpers import (
     basic_audio_note,
     button_selector,
     click_and_wait_for_new_file,
     open_editor,
     sound_filename,
+    three_audio_field_note,
     wait_for_single_controls,
 )
 from tests.e2e.helpers import click_selector, generate_tone, wait_for_condition
@@ -134,3 +140,89 @@ def test_one_window_undoes_what_the_other_has_edited(anki_mw, edited) -> None:
         for editor, parent in ((one, first), (two, second)):
             editor.set_note(None)
             parent.close()
+
+
+def test_the_history_goes_with_the_note_into_another_note_type(anki_mw, edited) -> None:
+    """Change Note Type puts the sound into another field. What stands there now is not touched by Undo."""
+    note_id, source, made = edited
+    col = anki_mw.col
+    other = three_audio_field_note(anki_mw, ("one.wav", "two.wav", "three.wav"))
+    back = col.get_note(note_id).fields[1]
+    info = col.models.change_notetype_info(old_notetype_id=col.get_note(note_id).mid, new_notetype_id=other.mid)
+    request = info.input
+    request.note_ids.extend([note_id])
+    request.new_fields[:] = [1, 0, -1]  # the front into the second field, the back into the first
+    col.models.change_notetype_of_notes(request)
+    assert col.get_note(note_id).fields[0] == back and _stored(anki_mw, note_id, 1) == made
+    editor, parent = open_editor(anki_mw, col.get_note(note_id))
+    try:
+        wait_for_single_controls(editor, made)
+        _undo(anki_mw, editor, note_id, 1, source)
+        assert [col.get_note(note_id).fields[ord_] for ord_ in (0, 2)] == [back, ""]
+    finally:
+        editor.set_note(None)
+        parent.close()
+
+
+def test_a_copy_of_the_note_has_edits_of_its_own(anki_mw, edited) -> None:
+    """Two notes with one sound: what is edited and undone in the copy leaves the first note as it is."""
+    note_id, source, made = edited
+    col = anki_mw.col
+    copy = col.new_note(col.get_note(note_id).note_type())
+    copy.fields[:] = col.get_note(note_id).fields
+    col.add_note(copy, col.decks.id("Default"))
+    first = list(col.get_note(note_id).fields)
+    editor, parent = open_editor(anki_mw, col.get_note(copy.id))
+    try:
+        wait_for_single_controls(editor, made)
+        _edit(anki_mw, editor, copy.id, 0, made)
+        _undo(anki_mw, editor, copy.id, 0, made)
+        assert col.get_note(note_id).fields == first
+        editor.set_note(col.get_note(note_id))
+        wait_for_single_controls(editor, made)
+        _undo(anki_mw, editor, note_id, 0, source)
+        assert _stored(anki_mw, copy.id, 0) == made
+    finally:
+        editor.set_note(None)
+        parent.close()
+
+
+@pytest.mark.parametrize("new_editor", [False, True])
+@pytest.mark.parametrize("sound", ["the same", "another"])
+def test_a_change_from_outside_during_an_edit_is_not_written_over(
+    anki_mw, edited, new_editor: bool, sound: str
+) -> None:
+    """A sync, AnkiConnect or another window writes the note while the engine works for the browser's editor."""
+    if new_editor and not hasattr(aqt.editor, "NewEditor"):
+        pytest.skip("this Anki has no new editor")
+    note_id, source, made = edited
+    col = anki_mw.col
+    note = col.get_note(note_id)
+    name = made if sound == "the same" else source
+    browser = open_browser(anki_mw, (note,), new_editor=new_editor)
+    try:
+        select_one(browser, note.card_ids()[0])
+        wait_for_single_controls(browser.editor, made)
+        wait_for_history_button(browser.editor, "undo", disabled=False)
+        client = import_runtime_addon_module(".runtime").client()
+        asked = client._next_id
+        click_selector(browser.editor.web, button_selector("slower"), timeout=5.0)
+        wait_for_condition(lambda: client._next_id > asked, timeout=5.0)
+        outside = [f"Written on the phone [sound:{name}]", "Also there"]
+
+        def write(col):
+            note = col.get_note(note_id)
+            note.fields[:] = outside
+            return col.update_note(note)
+
+        CollectionOp(anki_mw, write).run_in_background(initiator=None)
+        wait_for_condition(
+            lambda: not client._pending and col.get_note(note_id).fields[1] == "Also there", timeout=15.0
+        )
+        QTest.qWait(700)  # what would come too late
+        front, back = col.get_note(note_id).fields
+        assert front.startswith("Written on the phone [sound:") and back == "Also there"
+        if sound == "another":
+            assert front == outside[0]
+    finally:
+        close_browser(browser)
