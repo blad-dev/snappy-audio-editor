@@ -10,11 +10,11 @@ from typing import Any
 import aqt.addcards
 import pytest
 from aqt.utils import closeTooltip
-from PyQt6.QtCore import Qt
+from PyQt6.QtCore import Qt, QTimer
 from PyQt6.QtTest import QTest
 
 from tests.e2e.conftest import import_runtime_addon_module
-from tests.e2e.editor_helpers import activate, button_selector, wait_for_single_controls
+from tests.e2e.editor_helpers import activate, button_selector, type_into_field, wait_for_single_controls
 from tests.e2e.helpers import (
     click_selector,
     run_js,
@@ -125,6 +125,31 @@ def test_the_note_gets_the_new_sound(window: Window, how: str) -> None:
     window.add(how)  # impatient
     assert window.added == 0
     assert "__aqe_" in window.wait_for_note()
+
+
+@pytest.mark.parametrize("answers", [True, False], ids=["late", "never"])
+def test_an_edit_that_still_waits_for_what_was_typed_counts(window: Window, monkeypatch, answers: bool) -> None:
+    """It begins once the page has said what the fields have now: slowly on a busy computer. A page that never says so
+    does not hold the note back for good."""
+    if window.new:
+        later = "setTimeout(() => look(asked), 800)" if answers else "undefined"
+        look = f"__snappyN.look = (asked) => asked === undefined ? look() : {later};"
+        run_js(window.editor.web, f"{{ const look = __snappyN.look.bind(__snappyN); {look} }}")
+    else:
+        saved = window.editor.call_after_note_saved
+
+        def slowly(callback: Callable[[], Any], keepFocus: bool = False) -> None:  # noqa: N803 - as Anki calls it
+            if not keepFocus:  # Anki's own
+                saved(callback)
+            elif answers:
+                QTimer.singleShot(800, lambda: saved(callback, keepFocus=True))
+
+        monkeypatch.setattr(window.editor, "call_after_note_saved", slowly)
+    type_into_field(window.editor, "typed", 1)
+    trusted_click(window.editor, button_selector("slower"))
+    a_moment(0.1)
+    window.add()
+    assert ("__aqe_" in window.wait_for_note()) == answers
 
 
 @pytest.mark.parametrize("why", ["it fails", "it is stopped"])

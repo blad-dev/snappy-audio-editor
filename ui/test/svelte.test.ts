@@ -1,7 +1,7 @@
 // Our script in Anki's new editor (SPEC C39), with a stand-in for what Anki's page offers.
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
-import { CALM_MS, LEAVE_MS, LOOK_MS, NotePage, SETTLE_MS, type NoteInfo, rebased, start } from "../src/editor/svelte";
+import { CALM_MS, LEAVE_MS, LOOK_MS, NotePage, READING_MS, SETTLE_MS, type NoteInfo, rebased, start } from "../src/editor/svelte";
 
 type Said = { load: number; typed?: boolean; writes: number; id: string; fields: string[]; answers?: number };
 
@@ -326,6 +326,57 @@ describe("our change", () => {
     expect([page.reloads, held()]).toEqual([readings, true]);
     await vi.advanceTimersByTimeAsync(10);
     expect([page.reloads, held()]).toEqual([readings, false]);
+  });
+
+  it.each([
+    ["the page has it already", ["[sound:a.mp3]", "back"], {}, false],
+    ["a trigger has changed it", ["[sound:t.mp3]", "back"], {}, true],
+    ["Python knows of other tags", null, {}, true],
+    ["its note type has changed", ["[sound:a.mp3]", "back"], { notetype: true }, true],
+    ["it is another note", ["[sound:a.mp3]", "back"], { id: "8" }, true],
+  ])("has the note read anew only for something new: %s", (_what, fields, { id = "7", ...more }: { id?: string; notetype?: boolean }, reads) => {
+    const heard = vi.fn();
+    const anki = { onOperationDidExecute: heard };
+    start(Object.assign(page, { anki }), (message) => said.push(message as Said));
+    page.__snappyN!.stored(id, fields);
+    anki.onOperationDidExecute({ noteText: true, note: true, ...more } as never);
+    expect(heard).toHaveBeenLastCalledWith({ noteText: reads, note: true, ...more });
+    anki.onOperationDidExecute({ noteText: true } as never); // of which Python has said nothing
+    expect(heard).toHaveBeenLastCalledWith({ noteText: true });
+  });
+
+  it("lets Anki read the note as long as an older reading may still be on its way", async () => {
+    const heard = vi.fn();
+    const anki = { onOperationDidExecute: heard };
+    start(Object.assign(page, { anki }), (message) => said.push(message as Said));
+    const reads = (fields: string[]): unknown => {
+      page.__snappyN!.stored("7", fields);
+      anki.onOperationDidExecute({ noteText: true } as never);
+      return heard.mock.lastCall![0].noteText;
+    };
+    expect([reads(["[sound:t.mp3]", "back"]), reads(["[sound:a.mp3]", "back"])]).toEqual([true, true]);
+    await vi.advanceTimersByTimeAsync(READING_MS + 1);
+    expect(reads(["[sound:a.mp3]", "back"])).toBe(false);
+  });
+
+  it("is not read over what is typed next when Anki hears late of it, or of the one before", async () => {
+    const heard = vi.fn();
+    const anki = { onOperationDidExecute: heard };
+    start(Object.assign(page, { anki }), (message) => said.push(message as Said));
+    const notes = page.__snappyN!;
+    const reads = (fields: string[]): unknown => {
+      notes.stored("7", fields);
+      anki.onOperationDidExecute({ noteText: true } as never);
+      return heard.mock.lastCall![0].noteText;
+    };
+    expect(reads(["[sound:t.mp3]", "back"])).toBe(true); // a trigger's; our own reading of the note ends that one
+    notes.write(1, 1, ["Front", "Back"], { 0: "[sound:b.mp3]" });
+    await settled();
+    notes.write(2, 1, ["Front", "Back"], { 0: "[sound:c.mp3]" });
+    await settled();
+    expect([reads(["[sound:b.mp3]", "back"]), reads(["[sound:c.mp3]", "back"])]).toEqual([false, false]);
+    notes.undid();
+    expect(reads(["[sound:b.mp3]", "back"])).toBe(true);
   });
 
   it("stays undone when the user undoes it in Anki right after it is stored", async () => {

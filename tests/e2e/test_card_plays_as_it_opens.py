@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import shutil
+from types import SimpleNamespace
 
 import aqt.editor
 import pytest
@@ -108,7 +109,8 @@ def test_it_is_silent_when(anki_mw, browse, monkeypatch, why: str) -> None:
     first, second = _notes(anki_mw, "silent_one.mp3", "silent_two.mp3")
     browser = browse([first, second])
     if why == "preview":
-        monkeypatch.setattr(browser, "_previewer", object())
+        # Anki closes it with the browser, also when this test has failed.
+        monkeypatch.setattr(browser, "_previewer", SimpleNamespace(cancel_timer=lambda: None, close=lambda: None))
         monkeypatch.setattr(browser, "_renderPreview", lambda: None)
     else:
         configure(anki_mw, play_on_open=False)

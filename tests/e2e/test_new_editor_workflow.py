@@ -1004,6 +1004,7 @@ def test_a_tag_ended_while_the_page_reads_the_note_is_not_overwritten(anki_mw, n
         return answer;
     }"""
     run_js(new_editor.web, f"{{ const get = window.fetch; window.fetch = {late}; }}")
+    run_js(new_editor.web, "__snappyN.stored = () => undefined")  # it reads the note as when somebody else changed it
     type_into_field(new_editor, "front again", 1)
     try:
         wait_for_js_condition(new_editor.web, "!!window.__read", bool, timeout=5.0)
@@ -1158,6 +1159,39 @@ def test_the_caret_stays_where_it_was_when_an_edit_is_stored(anki_mw, new_editor
     wait_for_condition(lambda: "__aqe_" in stored(anki_mw, note)[0], timeout=15.0, message="the edit is not stored")
     typed = "wo123456789rd"
     wait_for_condition(lambda: typed in stored(anki_mw, note)[ord_], timeout=5.0, message="not in the middle")
+
+
+# Python says that a note was stored, and Anki does: both late, as on a busy computer, and in their order.
+HEARD_LATE = """{ const hear = anki.onOperationDidExecute, stored = __snappyN.stored?.bind(__snappyN);
+    if (stored) __snappyN.stored = (...said) => setTimeout(() => stored(...said), %d);
+    anki.onOperationDidExecute = (changes) => setTimeout(() => hear(changes), %d); }"""
+
+
+@pytest.mark.parametrize("late", [0, 300, 700])
+@pytest.mark.parametrize("html", [False, True], ids=["rich", "html"])
+def test_letters_stay_however_late_anki_hears_of_what_was_stored(anki_mw, new_editor, html: bool, late: int) -> None:
+    """Our save comes in the middle of the typing. Anki's page then read the note anew, over what was typed since."""
+    name = tone(anki_mw, f"new_editor_heard_late_{html}_{late}.wav".lower())
+    note = basic_audio_note(anki_mw, name)
+    configure(anki_mw)
+    new_editor.set_note(note)
+    wait_for_single_controls(new_editor, name, timeout=15.0)
+    type_into_field(new_editor, "aword", 1)
+    if html:
+        open_html_view(new_editor, "aword")
+    a_moment(1.5)  # Anki's own save, which moves the caret
+    run_js(new_editor.web, HEARD_LATE % (late, late))
+    page = focused()
+    for key in (Qt.Key.Key_End, Qt.Key.Key_Left, Qt.Key.Key_Left):
+        QTest.keyClick(page, key)
+    text = "abcdefghijklmnopqrstuvwxyz"
+    for letter in text:
+        if letter == "d":
+            run_js(new_editor.web, "document.querySelector('[data-sae-command=volume-up]').click()")
+        QTest.keyClicks(page, letter)
+        QTest.qWait(480 if letter == "l" else 60)  # one pause, in which the edit goes in
+    wait_for_condition(lambda: "__aqe_" in stored(anki_mw, note)[0], timeout=15.0, message="the edit is not stored")
+    wait_for_condition(lambda: stored(anki_mw, note)[1] == f"awo{text}rd", timeout=6.0, message="letters are gone")
 
 
 def test_keys_pressed_while_an_edit_is_stored_keep_their_order(anki_mw, new_editor) -> None:

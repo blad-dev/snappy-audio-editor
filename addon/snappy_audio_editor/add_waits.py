@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import logging
+import time
 import weakref
 from collections.abc import Callable
 from typing import Any
@@ -10,21 +11,25 @@ from typing import Any
 from .editor_session import EditorSession, later, session_of
 
 LOOK_MS = 30
+PAGE_S = 5.0  # a page that has not said by then what its fields have does not do so any more
 logger = logging.getLogger(__name__)
 
 
-def _making(editor: Any) -> EditorSession | None:
+def _making(editor: Any, until: float = 0.0) -> EditorSession | None:
+    """``until`` when a command that still waits for the page counts, too: perhaps it is an edit."""
     session = session_of(editor)
     if session is None:
         return None
     files = (fs for each in session.fields.values() for fs in each)
-    return session if session.restoring or any(fs.busy for fs in files) else None
+    waits = session.waiting > 0 and time.monotonic() < until
+    return session if waits or session.restoring or any(fs.busy for fs in files) else None
 
 
 def once_made(editor: Any, add: Callable[[], object], leave: Callable[[], object] = lambda: None) -> None:
     """``add`` once no edit runs in ``editor`` any more: at once, mostly. ``leave`` instead when the edit fails or is
     stopped, or the note goes away: the user has read why, and presses Add again to have the old sound."""
-    session = _making(editor)
+    until = time.monotonic() + PAGE_S
+    session = _making(editor, until)
     if session is None:
         add()
         return
@@ -35,7 +40,7 @@ def once_made(editor: Any, add: Callable[[], object], leave: Callable[[], object
 
     def look() -> None:
         editor = editor_ref()
-        if session_of(editor) is session and _making(editor) is not None:
+        if session_of(editor) is session and _making(editor, until) is not None:
             later(LOOK_MS, look)
             return
         session.adding = False

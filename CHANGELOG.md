@@ -13,12 +13,13 @@ This is a beta: please [tell us](https://github.com/blad-dev/snappy-audio-editor
 **Repaired**
 
 - The button no longer stays on Pause after a sound has ended, and Repeat no longer stops by itself. This happened very rarely, on busy computers, when the browser inside Anki did not report the end.
+- In the new editor that Anki 26 offers to try, letters are no longer lost and the caret no longer jumps to the end when you type on after a short pause or while the sound is being edited. Anki itself loses them there, because it reads the note again each time it has saved it; with this add-on it does so only when something else has changed the note.
+- Add no longer takes the old sound when you press it right after an edit button while the computer is busy.
 - The editor's buttons no longer stay locked at "Downloading audio engine… 0%" when the engine arrives in the very second you open the editor.
 
 **Known so far**
 
 - De-reverb and Denoise → Dialogue of Anki Audio Quick Editor 2.0 are not in it yet.
-- In the new editor that Anki 26 offers to try, Anki itself can lose a letter on a very slow computer when you type right after something was saved.
 
 ## 1.0.0 beta 2 (December 2026)
 

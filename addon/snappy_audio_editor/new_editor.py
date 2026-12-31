@@ -28,6 +28,7 @@ class NewEditorNote(StandIn):
         self.newest = _newest_note()  # of the collection, for the Add window
         self.added = 0  # a note that is new there, perhaps from this Add window
         self._known: list[str] = []  # the fields as the page has them
+        self._tags: list[str] | None = None  # that Anki had stored when we last looked
         self._due: list[str] = []  # what Anki has stored for this note, until we change it
         self._load = 0  # which of the page's notes ``note`` is
         self._writes = 0
@@ -76,6 +77,25 @@ class NewEditorNote(StandIn):
         said = ",".join((str(self._writes), str(self._load), names, json.dumps(changes), json.dumps(texts)))
         self.web.eval(f"__snappyN.write({said})")
 
+    def tell_what_is_stored(self) -> None:
+        """Anki tells the page next that a note has changed. The page reads its note anew then, over what is typed
+        meanwhile: it need not when it has all that is stored. Of its tags it does not tell us, so new ones are read."""
+        from anki.errors import NotFoundError
+
+        if self.web is None or self.adding or self.note is None:
+            return
+        assert mw is not None and mw.col is not None
+        fields = None
+        try:
+            stored = mw.col.get_note(self.note.id)
+        except NotFoundError:
+            pass
+        else:
+            if stored.tags == self._tags:
+                fields = stored.fields
+            self._tags = list(stored.tags)
+        self.web.eval(f"window.__snappyN?.stored({json.dumps(str(self.note.id))},{json.dumps(fields)})")
+
     def adds(self) -> None:
         """Add was pressed on the page, where something runs: it asks whether to go on, and when."""
         from .add_waits import once_made
@@ -102,6 +122,7 @@ class NewEditorNote(StandIn):
             self._load, self._known = said["load"], fields
             self.note, stored = _note(int(said["id"]), int(said["mid"]), fields)
             self._due = [] if self.adding else stored
+            self._tags = None if self.note is None else list(self.note.tags)
             if self.note is None:
                 editor_glue.close(self)
             else:
@@ -175,6 +196,11 @@ def on_operation(changes: Any) -> None:
             saved(editor)
         elif changes.card and (newest := _newest_note()) > editor.newest:
             editor.newest = editor.added = newest
+
+
+def tell_what_is_stored() -> None:
+    for editor in list(_open):
+        editor.tell_what_is_stored()
 
 
 def on_undo() -> None:

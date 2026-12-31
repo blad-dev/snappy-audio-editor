@@ -11,7 +11,7 @@ export interface NoteInfo {
 }
 
 interface AnkiPage {
-  anki?: { onOperationDidExecute?(changes: { noteText?: boolean }): void };
+  anki?: { onOperationDidExecute?(changes: { noteText?: boolean; notetype?: boolean }): void };
   getNoteInfo(): NoteInfo;
   setFields(names: string[], values: string[]): void;
   saveNow(...args: unknown[]): Promise<void>;
@@ -24,6 +24,8 @@ const HOLD_MS = 3000; // no longer: a save that never ends must not keep the key
 export const LEAVE_MS = 5000; // nor may it keep a window open
 export const CALM_MS = 400; // so long without a key, and the user has stopped typing
 export const SETTLE_MS = 150; // in the Add window, whose note Anki's page cannot read anew
+export const READING_MS = 2000; // a reading of the note by Anki's page is over by then
+const OURS_MS = 5000; // Anki's page has heard of our save by then
 const TRIES = 5;
 // What the keys do to a text: the page can hold these back and do them later.
 const KEYS: Record<string, string> = {
@@ -116,6 +118,9 @@ export class NotePage {
   private last: Promise<void> = Promise.resolve();
   loading: Promise<void> | null = null; // Anki has asked for a note, perhaps the next one, and the page is reading it
   readings = 0; // that Anki has begun by itself: each ends the one before, which does not say so
+  private readAt = -Infinity; // when the last of them began
+  private ours: [at: number, fields: string][] = []; // what we have had stored lately
+  private now: { id: string; fields: string[] | null } | null = null; // what Python says is stored: about the next notice only
 
   constructor(
     private readonly anki: AnkiPage,
@@ -140,6 +145,7 @@ export class NotePage {
     this.said = [...now.fields];
     if (other) {
       this.load += 1;
+      this.ours = [];
       this.touched = false;
     }
     const { load, writes } = this;
@@ -471,8 +477,37 @@ export class NotePage {
     })));
   }
 
+  /** Is this what the page has, or has stored itself a moment ago? Then a newer notice is on its way. */
+  private has(now: { id: string; fields: string[] | null } | null): boolean {
+    const { id, fields } = this.anki.getNoteInfo();
+    if (now?.id !== id || !now.fields) return false;
+    const text = JSON.stringify(now.fields);
+    return text === JSON.stringify(fields) || this.ours.some(([at, mine]) => mine === text && performance.now() - at < OURS_MS);
+  }
+
+  /** Python's word, before Anki tells its page that a note was stored. */
+  stored(id: string, fields: string[] | null): void {
+    this.now = { id, fields };
+  }
+
+  /** Anki has stored a note, and its page would read its own anew: over what is typed until then, and with the caret put
+   * at the field's end. True if it has to, for it does not have what is stored, or an older reading is to be ended. */
+  reads(changes: { notetype?: boolean }): boolean {
+    const { now } = this;
+    this.now = null;
+    try {
+      if (this.has(now) && !changes.notetype && !this.loading && performance.now() - this.readAt > READING_MS) return false;
+    } catch {
+      // no note yet
+    }
+    this.readings += 1;
+    this.readAt = performance.now();
+    return true;
+  }
+
   /** The user has undone something in Anki: the text from before our change is no old reading then, it is to stay. */
   undid(): void {
+    this.ours = [];
     this.late = null;
   }
 
@@ -502,7 +537,7 @@ export class NotePage {
         () => true,
         () => false,
       );
-      if (whole && readings === this.readings) return;
+      if (whole && readings === this.readings) return void (this.readAt = -Infinity); // it has ended all others
     }
   }
 
@@ -517,6 +552,7 @@ export class NotePage {
       const stored = this.anki.saveNow();
       this.saving = false;
       await stored;
+      this.ours = [...this.ours.slice(-9), [performance.now(), JSON.stringify(this.anki.getNoteInfo().fields)]];
     } finally {
       this.saving = this.silent = false;
     }
@@ -553,10 +589,7 @@ export function start(page: AnkiPage & { __snappyN?: NotePage; bridgeCommand?: T
   }
   const heard = page.anki?.onOperationDidExecute;
   if (heard)
-    page.anki!.onOperationDidExecute = (changes) => {
-      if (changes.noteText) notes.readings += 1;
-      heard(changes);
-    };
+    page.anki!.onOperationDidExecute = (changes) => heard(changes.noteText && !notes.reads(changes) ? { ...changes, noteText: false } : changes);
   const save = page.saveNow;
   page.saveNow = (...args) => notes.others(() => save.apply(page, args));
   const tell = page.bridgeCommand;

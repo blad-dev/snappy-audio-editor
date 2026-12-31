@@ -72,6 +72,7 @@ class EditorSession:
         "token",
         "typed_at",
         "unseen",
+        "waiting",
     )
 
     def __init__(self, token: str, fields: dict[int, list[FieldSession]], note: Any = None) -> None:
@@ -92,6 +93,7 @@ class EditorSession:
         self.unseen: dict[int, list[tuple[list[str], str]]] = {}
         self.behind = False  # a field was changed during an operation, and is followed after it
         self.adding = False  # Add was pressed and waits for an edit (SPEC C65)
+        self.waiting = 0  # commands that have not begun: the page is still to say what the fields have
         self.failed = False  # that edit has failed, or was stopped
         self.typed_at = float("-inf")  # when the page last said that the user types
 
@@ -201,6 +203,14 @@ def once_saved(editor: Any, work: Callable[[], object]) -> None:
     take the text away. Nobody waits for the page unless somebody types."""
     session = session_of(editor)
     typed = session is not None and time.monotonic() - session.typed_at < TYPING_S
+    if session is not None:
+        session.waiting += 1
+        do = work
+
+        def work() -> object:
+            session.waiting -= 1
+            return do()
+
     if isinstance(editor, StandIn):
         editor.when_current(work, typed=typed)
     elif typed:
