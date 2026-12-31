@@ -245,6 +245,27 @@ def _windows(test: str, folder: Path) -> list[str]:
     return lines
 
 
+def _on_the_mac_screen() -> list[str]:
+    """The windows of every program from the front to the back, of which macOS tells the owner and the place."""
+    import ctypes
+    import plistlib
+
+    core = ctypes.CDLL("/System/Library/Frameworks/CoreFoundation.framework/CoreFoundation")
+    graphics = ctypes.CDLL("/System/Library/Frameworks/CoreGraphics.framework/CoreGraphics")
+    graphics.CGWindowListCopyWindowInfo.restype = ctypes.c_void_p
+    core.CFPropertyListCreateData.restype = ctypes.c_void_p
+    core.CFDataGetBytePtr.restype = ctypes.c_void_p
+    core.CFDataGetLength.restype = ctypes.c_long
+    found = ctypes.c_void_p(graphics.CGWindowListCopyWindowInfo(1, 0))  # those on the screen
+    data = ctypes.c_void_p(core.CFPropertyListCreateData(None, found, 100, 0, None))  # as XML
+    rows = plistlib.loads(ctypes.string_at(core.CFDataGetBytePtr(data), core.CFDataGetLength(data)))
+    lines = []
+    for row in rows[:25]:
+        place = [int(row["kCGWindowBounds"][side]) for side in ("X", "Y", "Width", "Height")]
+        lines.append(f"on the screen: {row.get('kCGWindowOwnerName')}, layer {row['kCGWindowLayer']}, {place}")
+    return lines
+
+
 def _screen(test: str, folder: Path) -> list[str]:
     """GitHub's Mac: what covers our window, such as a message of the system, is on no picture of the window."""
     if sys.platform != "darwin" or "CI" not in os.environ:
@@ -284,6 +305,7 @@ def collect(test: str, folder: Path) -> str:
         ("pages", _pages),
         ("windows", lambda: _windows(test, folder)),
         ("screen", lambda: _screen(test, folder)),
+        ("programs", lambda: _on_the_mac_screen() if sys.platform == "darwin" and "CI" in os.environ else []),
         ("said last", lambda: _said(now)),
     ):
         try:
