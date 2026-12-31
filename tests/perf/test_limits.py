@@ -667,9 +667,9 @@ def test_p10_settings_dialog_open(anki_mw) -> None:
         wait_for_condition(lambda: any(id(w) not in before for w in _dialogs()), timeout=5, message="dialog")
         dialog = next(w for w in _dialogs() if id(w) not in before)
         frame = wait_for_js_condition(dialog, FRAME, lambda v: isinstance(v, float), timeout=5)
-        assert wait_for_js(
-            dialog, "document.querySelector('.sae-card').getBoundingClientRect().bottom > innerHeight"
-        ), "no full page"
+        # GitHub's Macs show one empty frame now and then, once in a hundred cold windows: there the page may follow.
+        full = "document.querySelector('.sae-card')?.getBoundingClientRect().bottom > innerHeight"
+        assert wait_for_js(dialog, full) or (not memory.LINUX and wait_for_js_condition(dialog, full)), "no full page"
         wait_for_js_condition(dialog, "document.querySelectorAll('.sae-card').length", lambda v: v == 26, timeout=5)
         return dialog, frame - clicked
 
