@@ -9,6 +9,7 @@ from __future__ import annotations
 import json
 import os
 import re
+import subprocess
 import sys
 import time
 from collections import deque
@@ -16,6 +17,7 @@ from pathlib import Path
 from typing import Any
 
 from PyQt6.QtCore import Qt
+from PyQt6.QtGui import QCursor
 from PyQt6.QtWidgets import QApplication
 
 PATIENCE = 2.0  # seconds for all pages together
@@ -243,6 +245,25 @@ def _windows(test: str, folder: Path) -> list[str]:
     return lines
 
 
+def _screen(test: str, folder: Path) -> list[str]:
+    """GitHub's Mac: what covers our window, such as a message of the system, is on no picture of the window."""
+    if sys.platform != "darwin" or "CI" not in os.environ:
+        return []
+    slug = re.sub(r"\W+", "-", test.rpartition("/")[2]).strip("-")[:90]
+    path = folder / f"{slug}-screen.png"
+    if not path.exists():
+        subprocess.run(["screencapture", "-x", "-C", str(path)], capture_output=True, timeout=10, check=False)
+    at = QCursor.pos()
+    seen = [
+        f"{type(each).__name__} {each.geometry().getRect()}"
+        for each in QApplication.topLevelWidgets()
+        if each.isVisible()
+    ]
+    return [
+        f"screen: pointer at {at.x()}, {at.y()}; {'; '.join(seen)}; picture {path.name if path.exists() else 'refused'}"
+    ]
+
+
 def _said(now: float) -> list[str]:
     """Times from the failure on; what is above 0 came while this looked."""
     return [f"{at - now:+.3f} s {who}: {_short(what)}" for at, who, what in LAST if what.strip()]
@@ -262,6 +283,7 @@ def collect(test: str, folder: Path) -> str:
         ("server", _server),
         ("pages", _pages),
         ("windows", lambda: _windows(test, folder)),
+        ("screen", lambda: _screen(test, folder)),
         ("said last", lambda: _said(now)),
     ):
         try:
