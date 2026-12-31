@@ -10,7 +10,6 @@ from __future__ import annotations
 
 import importlib
 import json
-import os
 import shutil
 import statistics
 import time
@@ -36,6 +35,7 @@ from tests.e2e.helpers import (
 from tests.e2e.playback_helpers import configure
 from tests.e2e.reviewer_helpers import leave_review, prepare_reviewer, show_answer
 from tests.e2e.test_trigger_action_workflows import add_note_in_add_window, convert, converted
+from tests.perf import memory
 from tests.perf.conftest import check, record
 
 REPS = 20
@@ -128,45 +128,11 @@ def _audio_notes(anki_mw, prefix: str, count: int, seconds: float = 3.0) -> list
     return notes
 
 
-MEMORY = Path("/proc/self/smaps_rollup").exists()  # only Linux tells what a process has for itself
-
-
 def _process_rss_kb(pid: int) -> int:
     for line in Path(f"/proc/{pid}/status").read_text().splitlines():
         if line.startswith("VmRSS:"):
             return int(line.split()[1])
     return 0
-
-
-def _uss_kb(pid: int) -> int:
-    """Unique memory of a process: what it would free on exit (shared libraries excluded)."""
-    total = 0
-    for line in Path(f"/proc/{pid}/smaps_rollup").read_text().splitlines():
-        if line.startswith(("Private_Clean:", "Private_Dirty:")):
-            total += int(line.split()[1])
-    return total
-
-
-def _webengine_uss_kb() -> int:
-    """Unique memory of every QtWebEngineProcess below this process (renderers, GPU, utility)."""
-    children: dict[int, list[int]] = {}
-    for entry in Path("/proc").iterdir():
-        if entry.name.isdigit():
-            try:
-                parent = int((entry / "stat").read_text().rsplit(")", 1)[1].split()[1])
-            except (OSError, IndexError, ValueError):
-                continue
-            children.setdefault(parent, []).append(int(entry.name))
-    total, stack = 0, list(children.get(os.getpid(), []))
-    while stack:
-        pid = stack.pop()
-        stack.extend(children.get(pid, []))
-        try:
-            if "QtWebEngine" in Path(f"/proc/{pid}/comm").read_text():
-                total += _uss_kb(pid)
-        except OSError:
-            continue
-    return total
 
 
 def _open_browser(anki_mw, notes: list[Any]):
@@ -224,9 +190,10 @@ def test_p11_engine_ready_and_idle_memory(anki_mw) -> None:
         times.append((fresh.ready_at - fresh.started_at) * 1000)
         fresh.stop()
     record("P11", "engine start until ready (median)", statistics.median(times), 30)
-    if MEMORY:
-        _settle(0.5)
+    _settle(0.5)
+    if memory.LINUX:
         record("P9", "engine RSS when idle", _process_rss_kb(live.process.pid) / 1024, 30, "MB")
+    record("P9", "engine's own memory when idle (info)", memory.own_kb(live.process.pid) / 1024, float("inf"), "MB")
     check("P11", "P9")
 
 
@@ -714,13 +681,12 @@ def test_p10_settings_dialog_open(anki_mw) -> None:
     wait_for_condition(host.is_ready, timeout=10, message="host ready")
     host.discard()
     _settle(1.0)
-    before_kb = _uss_kb(os.getpid()) + _webengine_uss_kb() if MEMORY else 0
+    before_kb = memory.with_pages_kb()
     host.prepare()
     wait_for_condition(host.is_ready, timeout=10, message="host ready")
     _settle(1.0)
-    if MEMORY:
-        after_kb = _uss_kb(os.getpid()) + _webengine_uss_kb()
-        record("P10", "kept dialog window memory", (after_kb - before_kb) / 1024, 20, "MB")
+    after_kb = memory.with_pages_kb()
+    record("P10", "kept dialog window memory", (after_kb - before_kb) / 1024, 20, "MB")
 
     warm, cold = [], []
     builds = page_builds()
@@ -792,7 +758,6 @@ def test_p10_browser_dialog_open(anki_mw, name: str, opener: str, form: str) -> 
 EDIT_WARMUP = 10
 
 
-@pytest.mark.skipif(not MEMORY, reason="only Linux tells what a process has for itself")
 def test_p9_memory_stays_flat(anki_mw, load_probe) -> None:
     del load_probe
     runtime = _addon(".runtime")
@@ -809,7 +774,7 @@ def test_p9_memory_stays_flat(anki_mw, load_probe) -> None:
     def sample() -> tuple[int, int]:
         """The renderer's unique memory (KB) and the page's JS heap (bytes), after a full collection."""
         heap = _value(web, "(() => { gc(); return performance.memory.usedJSHeapSize; })()")
-        return _uss_kb(renderer), heap
+        return memory.own_kb(renderer), heap
 
     def floor_growth(samples: list[Any]) -> float:
         """Growth of the lowest value, so a sawtooth does not count; a leak does."""
@@ -842,7 +807,7 @@ def test_p9_memory_stays_flat(anki_mw, load_probe) -> None:
         for index, note in enumerate(notes, start=-EDIT_WARMUP):
             if index >= 0 and index % 10 == 0:
                 web_samples.append(sample())
-                engine_samples.append(_uss_kb(engine.process.pid))
+                engine_samples.append(memory.own_kb(engine.process.pid))
             _select(browser, note)
             _last_load(web)
             source = sound_filename(note["Front"])
@@ -852,7 +817,7 @@ def test_p9_memory_stays_flat(anki_mw, load_probe) -> None:
             )
         _settle(1.0)
         web_samples.append(sample())
-        engine_samples.append(_uss_kb(engine.process.pid))
+        engine_samples.append(memory.own_kb(engine.process.pid))
         assert web.page().renderProcessPid() == renderer
         edits = floor_growth([s[0] for s in web_samples]) / 1024
         edits_heap = floor_growth([s[1] for s in web_samples]) / 2**20

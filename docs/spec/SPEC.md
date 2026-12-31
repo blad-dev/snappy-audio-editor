@@ -442,7 +442,7 @@ Older engine versions are deleted after a new one passes `health`.
 | Acceptance: the 200 ported scenarios in real Anki | `pytest` + Anki, `xvfb-run` on Linux CI | every push; Linux from M0, all OS from M9 |
 | Differential old vs new (§8.3) | `scripts/dev.py diff` | when engine or operations change; nightly |
 | Speed (§4) | `scripts/dev.py perf` | every push on Linux, 3× slack; strict on the reference machine |
-| Speed against the last release (§8.4, suite 18) | `scripts/dev.py speed` | nightly, every system |
+| Speed and memory against the last release (§8.4, suite 19) | `scripts/dev.py speed` | nightly, every system |
 | Extra suites (§8.4) | see the table | see the table |
 
 **Static checks:** ruff, pyright, tsc, eslint, clippy, rustfmt, and a schema/codegen freshness check, on every push.
@@ -518,8 +518,8 @@ Pushes run Linux on all Anki versions, plus the other systems on latest stable. 
 | 15 | Slow computer | What guards notes, cards and files, and random users, while pages, Anki, the engine, sounds and the disk stall at random (`tests/e2e/slow.py`, repeatable by a seed); a red one is looked into, but holds up no release | nightly |
 | 16 | Long working day | One Anki for three hours: random users in window after window (`tests/e2e/test_long_day.py`). At the end no more memory, open files, threads, processes, objects of the add-on or files left over than in the morning, and opening a note and an edit take no longer; holds up no release | nightly |
 | 17 | Other add-ons | What guards notes, cards and files, while another popular add-on that changes the editor runs in the same Anki (`tests/other-add-ons.toml`: checked packages, on GitHub only, without network or keys); holds up no release | nightly, once for each commit |
-| 18 | Speed since the last release | The last release and this commit measured in turn on the same computer, on every system (`scripts/speed.py`). Red is what took clearly longer in every round; no fixed limit, as GitHub's computers differ from hour to hour. Memory is compared on Linux only by the limits of §4; holds up no release | nightly, once for each commit |
 | 18 | Typing beside edits | Real keys in the new editor, at random speeds, while sounds are edited: every letter is stored, in its place (`tests/e2e/test_typing.py`, repeatable by a seed) | every push; nightly on a slow computer with other keys |
+| 19 | Speed and memory since the last release | The last release and this commit measured in turn on the same computer, on every system (`scripts/speed.py`). Red is what took clearly longer, or clearly more memory, in every round; no fixed limit, as GitHub's computers differ from hour to hour. It holds up no release | nightly, once for each commit |
 | 19 | Full disk | Anki's whole profile on a small disk that is really full: note, files and history stay as they were, the user reads why, and what Anki could not store is stored once there is room, but never over a change made elsewhere (`tests/e2e/test_full_disk.py`, Linux only) | nightly |
 
 ### 8.5 How a feature is built

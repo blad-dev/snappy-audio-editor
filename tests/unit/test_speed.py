@@ -1,4 +1,4 @@
-"""scripts/speed.py: what counts as slower than the last release."""
+"""scripts/speed.py: what counts as worse than the last release."""
 
 from __future__ import annotations
 
@@ -10,8 +10,8 @@ import speed
 
 
 def slower(old: list[float], new: list[float]) -> bool:
-    (row,) = speed.compare({"P6 Play": old}, {"P6 Play": new})
-    return row.slower
+    (row,) = speed.compare({"P6 Play, ms": old}, {"P6 Play, ms": new})
+    return row.more
 
 
 def test_slower_is_what_took_clearly_longer_in_every_round() -> None:
@@ -22,11 +22,17 @@ def test_slower_is_what_took_clearly_longer_in_every_round() -> None:
     assert not slower([15, 16, 14], [10, 11, 12])
 
 
+def test_a_little_more_memory_is_nothing() -> None:
+    for more, told in ((12.0, False), (14.0, True)):
+        (row,) = speed.compare({"P9 engine, MB": [10.0, 10.1]}, {"P9 engine, MB": [more, more + 0.1]})
+        assert row.more is told
+
+
 def test_what_only_one_of_the_two_has_is_left_out() -> None:
-    assert speed.compare({"P6 Play": [1.0]}, {"P5 Graph": [9.0]}) == []
+    assert speed.compare({"P6 Play, ms": [1.0]}, {"P5 Graph, ms": [9.0]}) == []
 
 
-def test_the_waits_of_a_user_and_the_engines_times_are_compared() -> None:
+def test_waits_the_engines_times_and_memory_are_compared() -> None:
     def row(limit: str, what: str, unit: str = "ms") -> dict[str, object]:
         return {"id": limit, "what": what, "value": 3, "unit": unit}
 
@@ -36,12 +42,18 @@ def test_the_waits_of_a_user_and_the_engines_times_are_compared() -> None:
         row("P1", "of that in Python (info)"),
         row("P7", "longest main-thread work but one (bridge) of 17725"),
         row("P12", "editor-core.js", "KB"),
+        row("P9", "engine's own memory when idle (info)", "MB"),
+        row("P9", "JS heap growth, 500 switches, Anki alone (info)", "MB"),
     ]
-    assert list(speed.times(rows)) == ["P6 Play", "P4 Standard on a 3 s clip, the model's own time (info)"]
+    assert list(speed.measured(rows)) == [
+        "P6 Play, ms",
+        "P4 Standard on a 3 s clip, the model's own time (info), ms",
+        "P9 engine's own memory when idle (info), MB",
+    ]
 
 
 def test_the_table_begins_with_what_is_slower() -> None:
-    rows = speed.compare({"a": [1.0, 1.0], "b": [10.0, 10.0]}, {"a": [1.0, 1.0], "b": [20.0, 21.0]})
+    rows = speed.compare({"a, ms": [1.0, 1.0], "b, ms": [10.0, 10.0]}, {"a, ms": [1.0, 1.0], "b, ms": [20.0, 21.0]})
     lines = speed.table(rows, "v1", "a Mac").splitlines()
-    assert lines[0] == "### Speed on a Mac: 1 of 2 slower than v1"
-    assert lines[4] == "| b | 10.0 | 20.5 | **slower** |"
+    assert lines[0] == "### Speed and memory on a Mac: 1 of 2 worse than v1"
+    assert lines[4] == "| b, ms | 10.0 | 20.5 | **worse** |"
