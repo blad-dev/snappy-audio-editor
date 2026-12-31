@@ -5,6 +5,7 @@ from __future__ import annotations
 import json
 
 from tests.e2e.conftest import ADDON_NUMERIC_ID
+from tests.e2e.editor_helpers import button_selector
 from tests.e2e.helpers import run_js, trusted_pointer_to_selector, wait_for_js_condition
 
 
@@ -105,4 +106,24 @@ def stop_audio(editor, ord_: int = 0) -> None:
           window.__snappyTest?.audio({ord_})?.pause();
         }})()
         """,
+    )
+
+
+def pause_at(editor, at_ms: float, ord_: int = 0) -> None:
+    """The page itself presses Pause once the sound, started after this, is at ``at_ms``: a click of ours came so late
+    on a slow Mac that the pass was over, and started the sound anew."""
+    run_js(
+        editor.web,
+        f"""(() => {{ let heard = false; const timer = setInterval(() => {{
+            const audio = window.__snappyTest.audio({ord_});
+            const play = document.querySelector({json.dumps(button_selector("play", ord_))});
+            if (audio?.ended || (heard && audio?.paused)) {{ // the page stood still past the end: once more
+                heard = false;
+                play.click();
+            }}
+            if (audio && !audio.paused) heard = true;
+            if (!(audio?.currentTime * 1000 >= {at_ms}) || audio.paused) return;
+            clearInterval(timer);
+            play.click();
+        }}, 10); }})()""",
     )

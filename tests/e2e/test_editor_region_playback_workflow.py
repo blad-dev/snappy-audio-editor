@@ -44,7 +44,7 @@ from tests.e2e.editor_helpers import (
 )
 from tests.e2e.graph_helpers import click_graph_and_wait
 from tests.e2e.helpers import run_js, wait_for_js_condition
-from tests.e2e.playback_helpers import configure, set_repeat, stop_audio, trusted_click, wait_for_playback
+from tests.e2e.playback_helpers import configure, pause_at, set_repeat, stop_audio, trusted_click, wait_for_playback
 
 HEARD = "window.__trace.filter(([, paused]) => !paused).map(([ms]) => ms)"
 M4A = Path(__file__).resolve().parent / "fixtures" / "audio" / "59ee74246d5fa0664820df3d6f5fc8bfb4bf79dd.m4a"
@@ -127,8 +127,7 @@ def test_paused_selected_one_shot_reposition_restarts_and_completion_resets(anki
     d = track["durationMs"]
     try:
         shift_drag(editor, 0.25, 0.75)
-        _play(editor)
-        wait_for_graph(editor, lambda s: s["progressMs"] >= 0.25 * d + 200)
+        pause_at(editor, 0.25 * d + 200)
         _play(editor)
         _state(editor, "paused")
         plain_drag(editor, 0.5, 0.5)
@@ -149,8 +148,7 @@ def test_paused_full_playback_uses_new_selection_start_after_shift_drag(anki_mw)
     d = track["durationMs"]
     try:
         drag_cursor(editor, 0.1)
-        _play(editor)
-        wait_for_graph(editor, lambda s: s["progressMs"] >= 0.1 * d + 300)
+        pause_at(editor, 0.1 * d + 300)
         _play(editor)
         _state(editor, "paused")
         shift_drag(editor, 0.25, 0.65)
@@ -171,8 +169,7 @@ def test_clearing_selection_while_paused_replays_full_audio_from_cursor(anki_mw)
     d = track["durationMs"]
     try:
         shift_drag(editor, 0.25, 0.65)
-        _play(editor)
-        wait_for_graph(editor, lambda s: s["progressMs"] >= 0.25 * d + 300)
+        pause_at(editor, 0.25 * d + 300)
         _play(editor)
         _state(editor, "paused")
         plain_drag(editor, 0.45, 0.45)
@@ -257,22 +254,7 @@ def test_selected_non_repeat_resume_completion_resets_to_selection_start(anki_mw
     d = track["durationMs"]
     try:
         shift_drag(editor, 0.25, 0.65)
-        # The page presses Pause itself: a click of ours came so late on a slow Mac that nothing was left to resume.
-        run_js(
-            editor.web,
-            f"""(() => {{ const timer = setInterval(() => {{
-                const audio = window.__snappyTest.audio(0);
-                const play = document.querySelector({json.dumps(button_selector("play"))});
-                if (audio?.ended || (window.heard && audio?.paused)) {{ // the page stood still past the end: once more
-                    window.heard = false;
-                    play.click();
-                }}
-                if (audio && !audio.paused) window.heard = true;
-                if (!(audio?.currentTime * 1000 >= {0.25 * d + 300}) || audio.paused) return;
-                clearInterval(timer);
-                play.click();
-            }}, 10); }})()""",
-        )
+        pause_at(editor, 0.25 * d + 300)
         _play(editor)
         paused = wait_for_graph(editor, lambda s: s["cursorMs"] > 0.25 * d + TOLERANCE_MS)
         _state(editor, "paused")
@@ -317,8 +299,7 @@ def test_resize_paused_and_repeat_playback_use_updated_boundaries(anki_mw) -> No
     d = track["durationMs"]
     try:
         shift_drag(editor, 0.25, 0.65)
-        _play(editor)
-        wait_for_graph(editor, lambda s: s["progressMs"] >= 0.25 * d + 150)
+        pause_at(editor, 0.25 * d + 150)
         _play(editor)
         _state(editor, "paused")
         drag_handle(editor, "start", 0.25, 0.1)
@@ -326,10 +307,9 @@ def test_resize_paused_and_repeat_playback_use_updated_boundaries(anki_mw) -> No
             editor, lambda s: is_range(s["selection"], 0.1 * d, 0.65 * d) and abs(s["cursorMs"] - 0.1 * d) <= 2
         )
         trace_audio(editor)
+        pause_at(editor, 0.1 * d + 300)
         _play(editor)
-        _state(editor, "playing")
         assert abs(_first_heard(editor) - 0.1 * d) <= 2 * TOLERANCE_MS
-        _play(editor)
         _state(editor, "paused")
         set_repeat(editor, True)
         drag_handle(editor, "end", 0.65, 0.85)

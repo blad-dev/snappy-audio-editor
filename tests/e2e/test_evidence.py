@@ -4,6 +4,7 @@ from __future__ import annotations
 
 import sys
 import threading
+from pathlib import Path
 
 import aqt.editor
 import aqt.mediasrv
@@ -32,6 +33,11 @@ def _editor(anki_mw, tmp_path):
     return editor, window, name
 
 
+def _of_windows(folder) -> list[Path]:
+    """GitHub's Macs take one of the whole screen, too."""
+    return [path for path in folder.glob("*.png") if not path.name.endswith("-screen.png")]
+
+
 def test_a_failure_tells_what_the_page_shows_and_what_was_said_last(anki_mw, tmp_path) -> None:
     editor, window, name = _editor(anki_mw, tmp_path)
     try:
@@ -49,7 +55,7 @@ def test_a_failure_tells_what_the_page_shows_and_what_was_said_last(anki_mw, tmp
     assert "page -> Python: snappy:x?" in told
     assert "Python -> page: " in told
     assert "what a test asks" not in told
-    (picture,) = tmp_path.glob("*.png")
+    (picture,) = _of_windows(tmp_path)
     assert picture.name in told and "/" not in picture.name and "[" not in picture.name
     assert 0 < QImage(str(picture)).width() <= evidence.WIDEST
 
@@ -113,7 +119,7 @@ def test_a_scenario_that_cleans_up_after_itself_is_seen_before_it_does(anki_mw, 
         pass
     told = evidence.told("test_x", failure)
     assert name in told and "toolbar " in told
-    assert len(list(tmp_path.glob("*.png"))) == 1
+    assert len(_of_windows(tmp_path)) == 1
     assert "toolbar " not in evidence.told("test_x", failure)  # once; now the page is gone
 
 

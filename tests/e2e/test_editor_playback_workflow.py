@@ -22,7 +22,7 @@ from tests.e2e.cursor_helpers import (
 from tests.e2e.editor_helpers import basic_audio_note, button_selector, open_editor, sound_filename, status_js
 from tests.e2e.graph_helpers import click_graph_and_wait
 from tests.e2e.helpers import generate_tone, run_js, wait_for_condition, wait_for_js_condition
-from tests.e2e.playback_helpers import configure, stop_audio, trusted_click, wait_for_playback
+from tests.e2e.playback_helpers import configure, pause_at, stop_audio, trusted_click, wait_for_playback
 
 
 def test_play_without_graph_shown_uses_html_pause_button_until_playback_ends(anki_mw) -> None:
@@ -209,12 +209,12 @@ def test_cursor_drag_updates_session_and_play_uses_html_audio(anki_mw) -> None:
         drag_cursor(editor, 0.4)
         cursor = wait_for_graph(editor, lambda s: s["cursorMs"] >= 0.4 * track["durationMs"] - TOLERANCE_MS)
 
+        pause_at(editor, cursor["cursorMs"] + 300)
         trusted_click(editor, button_selector("play"))
         progressed = wait_for_graph(editor, lambda s: s["progressMs"] > cursor["cursorMs"] + 120)
         assert " Hz" in progressed["flag"] and "s" in progressed["flag"]  # the flag follows the line: time and pitch
         assert progressed["cursorMs"] == progressed["progressMs"]  # one line: it moves with the audio
 
-        trusted_click(editor, button_selector("play"))
         paused = wait_for_playback(editor, lambda state: state["state"] == "paused")
         assert paused["label"] == "Play"
         frozen_at = graph_state(editor)["progressMs"]
@@ -233,8 +233,7 @@ def test_pause_drag_then_play_restarts_from_dragged_cursor(anki_mw) -> None:
     source = real_clip(anki_mw)
     editor, parent, track = open_real_graph_editor(anki_mw, source)
     try:
-        trusted_click(editor, button_selector("play"))
-        wait_for_graph(editor, lambda s: s["progressMs"] >= 400)
+        pause_at(editor, 400)
         trusted_click(editor, button_selector("play"))
         wait_for_playback(editor, lambda state: state["state"] == "paused")
 
