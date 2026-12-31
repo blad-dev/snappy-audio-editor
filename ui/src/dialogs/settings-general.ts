@@ -96,8 +96,8 @@ const CARDS: readonly Card[] = [
   single("settings"),
 ];
 
-type NumberKey = "speed_step" | "min_speed" | "max_speed" | "volume_step_db" | "min_volume_db" | "max_volume_db" | "editor_history_size" | "repeat_pause_seconds" | "playback_speed_percent" | "chorusing_auto_advance_repeats" | "voice_recording_countdown_seconds" | "recording_reminder_minutes" | "recording_stop_minutes" | "recording_reminder_again_minutes" | "graph_connect_short_dropouts_ms";
-type SwitchKey = "enable_reviewer_editor" | "batch_warn_before_replacing" | "repeat_playback_by_default" | "chorusing_auto_advance_by_default" | "compare_after_recording" | "recording_reminder" | "selection_marker_shift_buttons_enabled" | "show_graph_by_default" | "play_on_open" | "deep_filter_post_filter";
+type NumberKey = "check_media_keeps_versions" | "speed_step" | "min_speed" | "max_speed" | "volume_step_db" | "min_volume_db" | "max_volume_db" | "editor_history_size" | "repeat_pause_seconds" | "playback_speed_percent" | "chorusing_auto_advance_repeats" | "voice_recording_countdown_seconds" | "recording_reminder_minutes" | "recording_stop_minutes" | "recording_reminder_again_minutes" | "graph_connect_short_dropouts_ms";
+type SwitchKey = "check_media_keeps_originals" | "enable_reviewer_editor" | "batch_warn_before_replacing" | "repeat_playback_by_default" | "chorusing_auto_advance_by_default" | "compare_after_recording" | "recording_reminder" | "selection_marker_shift_buttons_enabled" | "show_graph_by_default" | "play_on_open" | "deep_filter_post_filter";
 
 // The cards that fill the window at its first frame (P10): the others, far below its edge, follow right after it.
 const FIRST = 1;
@@ -372,14 +372,22 @@ export class General {
         ];
       case "volume-up":
         return [this.number("max_volume_db", t`Max volume (dB)`, { range: [-40, 40], step: 0.5, unit: "dB" })];
-      case "undo":
+      case "undo": {
+        const last = this.number("check_media_keeps_versions", t`And this many of their last versions`, { range: [0, 100], step: 1 });
+        last.append(h("span", { class: "sae-note" }, t`Anki's Tools, Check Media deletes files that no note uses any more. Undo needs them.`));
+        return [this.history(), this.toggle("check_media_keeps_originals", t`Check Media keeps the originals of edited sounds`), last];
+      }
       case "redo":
-        return [this.number("editor_history_size", t`Undo/redo history entries`, { range: [1, 100], step: 1 })];
+        return [this.history()];
       case "settings":
         return this.shows("settings") ? [] : [hiddenWarning()];
       default:
         return [];
     }
+  }
+
+  private history(): HTMLElement {
+    return this.number("editor_history_size", t`Undo/redo history entries`, { range: [1, 100], step: 1 });
   }
 
   private toggle(key: SwitchKey, name: string): HTMLElement {

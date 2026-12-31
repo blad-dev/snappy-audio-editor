@@ -34,6 +34,8 @@
   "min_volume_db": -40.0,
   "max_volume_db": 40.0,
   "show_ffmpeg_commands": false,
+  "check_media_keeps_originals": true,
+  "check_media_keeps_versions": 3,
   "editor_history_size": 100,
   "batch_files_at_once": 0,
   "batch_warn_before_replacing": true,

@@ -207,6 +207,12 @@ def _on_profile_will_close() -> None:
     runtime.shutdown(anki_asks=True)
 
 
+def _on_media_check(output: Any) -> None:
+    from .media_check import keep_for_undo
+
+    keep_for_undo(output)
+
+
 def _on_addon_will_install(_manager: Any, addon: str) -> None:
     if addon == __name__:
         from . import runtime
@@ -285,6 +291,7 @@ def _register() -> None:
         (gui_hooks.reviewer_did_show_question, "question_shown", _on_answer_gone, lambda *_: None),
         (gui_hooks.reviewer_will_end, "reviewer_end", _on_answer_gone, lambda *_: None),
         (gui_hooks.reviewer_will_show_context_menu, "reviewer_menu", _on_reviewer_menu, lambda *_: None),
+        (gui_hooks.media_check_did_finish, "media_check", _on_media_check, lambda *_: None),
         (gui_hooks.addon_manager_will_install_addon, "install", _on_addon_will_install, lambda *_: None),
         (gui_hooks.addons_dialog_will_delete_addons, "delete", _on_addons_will_delete, lambda *_: None),
         (gui_hooks.card_layout_will_show, "card_layout", _on_card_layout, lambda *_: None),

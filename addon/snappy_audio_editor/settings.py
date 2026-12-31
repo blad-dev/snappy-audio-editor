@@ -9,7 +9,7 @@ from .batch import WARN
 from .contracts import TOOLBAR_COMMAND_VALUES
 from .editor_mount import PLAY_KEYS, marker_interval, play_settings, play_value
 from .engine_client import FILES_AT_ONCE, files_at_once
-from .field_session import normalize_history_size
+from .field_session import DEFAULT_KEPT, KEEPS_ORIGINALS, KEEPS_VERSIONS, kept_at_check_media, normalize_history_size
 from .l10n import SETTING as LANGUAGE
 from .l10n import chosen_language, tr
 from .presets import KEY as PRESETS
@@ -39,6 +39,7 @@ _SWITCHES = {
     "deep_filter_post_filter": True,
     "show_graph_by_default": True,
     "play_on_open": True,
+    KEEPS_ORIGINALS: True,
     "selection_marker_shift_buttons_enabled": False,
     "enable_reviewer_editor": False,
     "debug_logging": True,
@@ -71,6 +72,8 @@ def settings_config(config: dict[str, Any]) -> SettingsConfig:
         shown[key] = default if number is None else number
     shown["chorusing_marker_interval_ms"] = marker_interval(config)
     shown["editor_history_size"] = normalize_history_size(config.get("editor_history_size"))
+    kept = kept_at_check_media(config.get(KEEPS_VERSIONS))
+    shown[KEEPS_VERSIONS] = DEFAULT_KEPT if kept is None else kept
     shown[FILES_AT_ONCE] = files_at_once(config.get(FILES_AT_ONCE)) or 0
     shown[LANGUAGE] = chosen_language(config) or ""
     shown[SIZE] = size_percent(config)
@@ -115,6 +118,8 @@ def _value(key: str, value: object) -> Any:
         return play_value(key, value)
     if key in _SWITCHES:
         return value if isinstance(value, bool) else None
+    if key == KEEPS_VERSIONS:
+        return kept_at_check_media(value)
     if key == FILES_AT_ONCE:
         return files_at_once(value)
     if key == SIZE:

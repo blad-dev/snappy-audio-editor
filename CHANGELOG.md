@@ -10,6 +10,8 @@ This is a beta: please [tell us](https://github.com/blad-dev/snappy-audio-editor
 
 - Edits you make in the Add window can be undone after the note is added, too: open the note in the browser and click Undo. Before, the history ended with Add.
 
+- Anki's Tools → Check Media no longer takes your originals away: it leaves the original of each edited sound and its last three versions, and its report says how many. Settings → General → Undo changes the number or turns it off. Versions in between can still be deleted; Undo then goes on to the next one that is there.
+
 - A selection that has played starts again where you clicked, or at the first part of it that you see when you have zoomed in, no longer always at its start. So you can trim the end of a long recording without selecting and zooming each time. Settings → General → Play has three other ways, also the old one.
 
 **Repaired**

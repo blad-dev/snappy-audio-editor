@@ -94,9 +94,11 @@ _SCHEMA = (
 
 
 class Row(Record):
-    """One row of `persistent_undo_operations`."""
+    """One row of `persistent_undo_operations`. ``passed``: the edits before it in the same step of Undo or Redo, for
+    the files they lead to are gone."""
 
-    __slots__ = _COLUMNS
+    __slots__ = (*_COLUMNS, "passed")
+    passed: tuple[Row, ...]
     id: int
     collection_id: str
     note_id: int
@@ -118,8 +120,18 @@ class Row(Record):
     expired_at_ms: int | None
 
     def __init__(self, values: Iterable[Any]) -> None:
+        self.passed = ()
         for name, value in zip(_COLUMNS, values, strict=True):
             setattr(self, name, value)
+
+    def whole(self) -> tuple[Row, ...]:
+        """All edits of the step, in the order it goes over them."""
+        return (*self.passed, self)
+
+    def label(self) -> str:
+        """What the step undoes or makes again: its first edit, and how many more."""
+        summary = self.whole()[0].status_summary.strip()
+        return f"{summary} (+{len(self.passed)})".strip() if self.passed else summary
 
 
 class Target(Record):
@@ -293,6 +305,18 @@ class Journal:
         name = safe_media_basename
         return [(id_, name(old), name(new), bool(undone)) for id_, old, new, undone in found]
 
+    def all_edits(self, collection: str) -> dict[int, list[tuple[str, str]]]:
+        """The old and the new file of every edit, oldest first, by the note."""
+        found = self._connect().execute(
+            "select note_id, old_filename, new_filename from persistent_undo_operations"
+            " where collection_id = ? and expired_at_ms is null order by id",
+            (collection,),
+        )
+        notes: dict[int, list[tuple[str, str]]] = {}
+        for note_id, old, new in found:
+            notes.setdefault(note_id, []).append((safe_media_basename(old), safe_media_basename(new)))
+        return notes
+
     def mark_undone(self, ids: list[int], at_ms: int | None) -> None:
         """Mark the rows as undone at ``at_ms``, or as made again."""
         connection = self._connect()
@@ -414,6 +438,21 @@ def restored_field_html(field_html: str, row: Row) -> str | None:
     return None
 
 
+def kept_versions(edits: list[tuple[str, str]], shown: Iterable[str], last: int) -> set[str]:
+    """Of the sounds a note shows: the file each began as, and the ``last`` ones before the one it shows (SPEC C72)."""
+    kept: set[str] = set()
+    for name in shown:
+        here = name
+        versions: dict[str, None] = {}  # the newest first, each once
+        for old, new in reversed(edits):
+            if new == here:
+                here = old
+                if old != name:
+                    versions[old] = None
+        kept.update([*versions][:last], [*versions][-1:])
+    return kept
+
+
 def _same_file(a: str, b: str) -> bool:
     return safe_media_basename(a) == safe_media_basename(b)
 
@@ -459,6 +498,19 @@ class PersistentUndo:
     def forward(self, target: Target, limit: int, done: Callable[[list[Row] | None], None]) -> None:
         """The undone rows that lead on from ``target``'s file, the next one first, or None without SQLite."""
         self._ask(lambda: self._forward(target, limit), done)
+
+    def edits(self, media_dir: Path) -> dict[int, list[tuple[str, str]]] | None:
+        """The old and the new file of every edit, oldest first, by the note; None if they cannot be read. It waits."""
+        found: list[dict[int, list[tuple[str, str]]]] = []
+        finished = threading.Event()
+
+        def read() -> None:
+            _import_sqlite()
+            found.append(self._journal.all_edits(collection_id(media_dir)))
+
+        self._submit(read, finished.set)
+        finished.wait()
+        return found[0] if found else None
 
     def settle(self, target: Target) -> None:
         """Bring the history to where the field is: Anki's own Undo and Redo change its files, too (SPEC C62)."""
@@ -629,6 +681,8 @@ class PersistentUndo:
         collection = collection_id(target.media_dir)
         rows = self._journal.recent_undoable(collection, target.note_id, target.ord)
         chain: list[Row] = []
+        passed: list[Row] = []  # edits of a file that is gone, by Check Media for example: Undo goes on behind it
+        shown = names[target.file]
         html = target.field_html
         for row in rows:
             owner = next((index for index, name in enumerate(names) if _same_file(name, row.new_filename)), None)
@@ -640,10 +694,15 @@ class PersistentUndo:
             if owner != target.file:
                 continue
             restored = restored_field_html(html, row)
-            if restored is None or not _old_media_matches(target.media_dir, row):
+            if restored is None:
                 break
-            chain.append(row)
             html = restored
+            if not _old_media_matches(target.media_dir, row) or (passed and _same_file(row.old_filename, shown)):
+                passed.append(row)
+                continue
+            row.passed, passed = tuple(passed), []
+            chain.append(row)
+            shown = row.old_filename
         return chain
 
     def _forward(self, target: Target, limit: int) -> list[Row] | None:
@@ -658,18 +717,24 @@ class PersistentUndo:
         collection = collection_id(target.media_dir)
         rows = self._journal.undone(collection, target.note_id, target.ord)
         chain: list[Row] = []
-        name = names[target.file]
+        passed: list[Row] = []
+        last: Row | None = None
+        name = shown = names[target.file]
         while len(chain) < limit:
             # Of several ways on from a file the one that was undone last, as in the open editor.
             ways = [each for each in rows if _same_file(each.old_filename, name)]
             row = max(ways, key=lambda each: (each.undone_at_ms or 0, each.id), default=None)
-            if row is None or (chain and row.id <= chain[-1].id):
+            if row is None or (last and row.id <= last.id):
                 break
             # The file shown has to be the one that Undo comes back to, too.
-            if not chain and not _old_media_matches(target.media_dir, row):
+            if not last and not _old_media_matches(target.media_dir, row):
                 break
-            if not _media_matches(target.media_dir, row.new_filename, row.new_media_sha256, row.new_media_size):
-                break
+            last, name = row, row.new_filename
+            there = _media_matches(target.media_dir, name, row.new_media_sha256, row.new_media_size)
+            if not there or (passed and _same_file(name, shown)):
+                passed.append(row)
+                continue
+            row.passed, passed = tuple(passed), []
             chain.append(row)
-            name = row.new_filename
+            shown = name
         return chain

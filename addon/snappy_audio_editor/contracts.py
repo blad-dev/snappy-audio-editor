@@ -1048,6 +1048,8 @@ if TYPE_CHECKING:
         play_on_open: bool
         selection_marker_shift_buttons_enabled: bool
         chorusing_marker_interval_ms: int
+        check_media_keeps_originals: bool
+        check_media_keeps_versions: int
         editor_history_size: int
         language: Literal["", "en", "de", "ja", "ru", "vi", "zh_CN", "zh_TW"]
         interface_size_percent: int

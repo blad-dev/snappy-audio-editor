@@ -25,6 +25,7 @@ from snappy_audio_editor.persistent_undo import (
     Row,
     Target,
     collection_id,
+    kept_versions,
     restored_field_html,
     state_from_json,
     state_to_json,
@@ -176,12 +177,33 @@ def test_the_chain_runs_newest_first_from_the_field_as_it_is(service: Service, m
     assert service.chain(Target(media, 8, 0, _html("c.mp3"))) == []
 
 
-def test_the_chain_stops_where_the_old_media_is_gone_or_changed(service: Service, media: Path) -> None:
+def _steps(service: Service, target: Target, *, forward: bool = False) -> list[tuple[str, str, int]]:
+    """Each step's file before and after it, and how many edits it passes over."""
+    found: list[tuple[str, str, int]] = []
+    ask = service.undo.forward if forward else service.undo.chain
+    ask(target, 100, lambda rows: found.extend((r.old_filename, r.new_filename, len(r.passed)) for r in rows or []))
+    service.run()
+    return found
+
+
+def test_undo_passes_over_versions_that_are_gone_or_changed(service: Service, media: Path) -> None:
+    """Check Media deletes them, and keeps the original (SPEC C72): Undo has to reach it."""
     _three_edits(service, media)
+    here = Target(media, 7, 0, _html("c.mp3"))
     (media / "a.mp3").write_bytes(b"changed")
-    assert service.chain(Target(media, 7, 0, _html("c.mp3"))) == ["c.mp3"]
+    assert _steps(service, here) == [("b.mp3", "c.mp3", 0), ("source.wav", "a.mp3", 1)]
     (media / "b.mp3").unlink()
-    assert service.chain(Target(media, 7, 0, _html("c.mp3"))) == []
+    assert _steps(service, here) == [("source.wav", "a.mp3", 2)]
+    (media / "source.wav").unlink()
+    assert _steps(service, here) == []
+
+
+def test_redo_comes_back_over_versions_that_are_gone(service: Service, media: Path) -> None:
+    _three_edits(service, media)
+    _undo(service, media, "c.mp3", 3)
+    (media / "b.mp3").unlink()
+    here = Target(media, 7, 0, _html("source.wav"))
+    assert _steps(service, here, forward=True) == [("source.wav", "a.mp3", 0), ("b.mp3", "c.mp3", 1)]
 
 
 def test_an_edit_whose_old_file_goes_while_it_is_recorded_is_passed_over(
@@ -650,15 +672,49 @@ def _edit(media: Path, old: str, new: str, note_id: int = 7) -> Edit:
     )
 
 
-def test_nothing_older_than_an_edit_that_cannot_be_undone_is_offered(service: Service, media: Path) -> None:
-    """Also when the field had the same file before that edit already."""
+def test_no_step_leads_to_the_file_that_is_there_already(service: Service, media: Path) -> None:
+    """The version between is gone, and before it the field had the file it has now."""
     for name in ("x.mp3", "a.mp3", "b.mp3"):
         _file(media, name)
     for old, new in (("x.mp3", "a.mp3"), ("a.mp3", "b.mp3"), ("b.mp3", "a.mp3")):
         service.undo.record(_edit(media, old, new))
     service.run()
     _file(media, "b.mp3", b"changed since")
-    assert service.chain(Target(media, 7, 0, _html("a.mp3"))) == []
+    assert _steps(service, Target(media, 7, 0, _html("a.mp3"))) == [("x.mp3", "a.mp3", 2)]
+
+
+def test_all_edits_are_told_by_their_note_for_check_media(service: Service, media: Path) -> None:
+    _three_edits(service, media)
+    _undo(service, media, "c.mp3", 1)
+    assert service.undo.edits(media) == {7: [("source.wav", "a.mp3"), ("a.mp3", "b.mp3"), ("b.mp3", "c.mp3")]}
+    assert service.undo.edits(media.parent) == {}
+
+
+def test_a_history_that_cannot_be_read_is_not_taken_for_an_empty_one(
+    service: Service, media: Path, monkeypatch
+) -> None:
+    def broken() -> None:
+        raise ImportError
+
+    monkeypatch.setattr(persistent_undo, "_import_sqlite", broken)
+    assert service.undo.edits(media) is None
+
+
+@pytest.mark.parametrize(
+    ("last", "kept"),
+    [(0, {"v0"}), (1, {"v0", "v4"}), (3, {"v0", "v2", "v3", "v4"}), (4, {"v0", "v1", "v2", "v3", "v4"}), (100, 5)],
+)
+def test_the_original_and_the_last_versions_are_kept(last: int, kept: set[str] | int) -> None:
+    edits = [(f"v{at}", f"v{at + 1}") for at in range(5)]
+    found = kept_versions(edits, ["v5", "another"], last)
+    assert (len(found) if isinstance(kept, int) else found) == kept
+
+
+def test_of_two_sounds_each_keeps_its_own_versions() -> None:
+    edits = [("a0", "a1"), ("b0", "b1"), ("a1", "a2"), ("gone", "nowhere")]
+    assert kept_versions(edits, ["a2", "b1"], 0) == {"a0", "b0"}
+    assert kept_versions(edits, ["a0"], 3) == set()  # nothing led to it
+    assert kept_versions([("a0", "a1"), ("a1", "a0"), ("a0", "a1")], ["a1"], 3) == {"a0"}
 
 
 def test_an_edit_that_could_not_be_undone_is_not_recorded(service: Service, media: Path, tmp_path: Path, caplog):

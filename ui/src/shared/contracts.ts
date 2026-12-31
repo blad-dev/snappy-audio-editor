@@ -974,6 +974,8 @@ export interface SettingsConfig {
   play_on_open: boolean;
   selection_marker_shift_buttons_enabled: boolean;
   chorusing_marker_interval_ms: number;
+  check_media_keeps_originals: boolean;
+  check_media_keeps_versions: number;
   editor_history_size: number;
   language: "" | "en" | "de" | "ja" | "ru" | "vi" | "zh_CN" | "zh_TW";
   interface_size_percent: number;

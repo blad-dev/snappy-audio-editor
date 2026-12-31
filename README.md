@@ -24,7 +24,7 @@
 > [!NOTE]
 > This is a beta: everything is there and tested by programs, but few people have used it so far. Make a backup first: File → Create Backup saves your notes and cards, but not the sounds, so copy the folder `collection.media` too. And please tell us [what does not work](https://github.com/blad-dev/snappy-audio-editor/issues) or [what you think of it](https://github.com/blad-dev/snappy-audio-editor/discussions).
 
-You found the perfect recording, but it is too fast, too quiet, or the word you need is in the middle of a sentence. Fix it where you are: under every field with audio there is a toolbar. Each edit makes a new file, the original stays as it is, and Undo still works after Anki was closed. Only Anki's own Tools → Check Media can remove an original: once no note uses it any more, it counts as unused, and is deleted if you say so there. An edit that takes long can be stopped.
+You found the perfect recording, but it is too fast, too quiet, or the word you need is in the middle of a sentence. Fix it where you are: under every field with audio there is a toolbar. Each edit makes a new file, the original stays as it is, and Undo still works after Anki was closed. When you delete unused files with Anki's Tools → Check Media, the originals and the last three versions of your edited sounds stay, so that you can go back to them. An edit that takes long can be stopped.
 
 ## See it
 

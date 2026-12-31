@@ -151,7 +151,10 @@ def go_in_history(
         reason = NOTHING_TO[str(direction)] if steps == 1 else HISTORY_ITEM_UNAVAILABLE
         send_status(editor, token, fs.ord, "info", reason)
         return
-    if mtime_ns(names[-1]) is None:  # deleted since, by Check Media for example
+    while steps == 1 and mtime_ns(names[-1]) is None and (more := fs.names(str(direction), len(names))):
+        names = more  # deleted since, by Check Media for example: on to the next one that is there (SPEC C72)
+    steps = len(names) - 1
+    if mtime_ns(names[-1]) is None:
         send_error(editor, token, fs.ord, PERSISTENT_UNDO_UNAVAILABLE, AQE_PERSISTENT_UNDO_UNAVAILABLE)
         return
     drop_prefetch(editor, fs)
@@ -200,8 +203,8 @@ def load_persistent(editor: Any, token: str, fs: FieldSession) -> None:
         editor = _field_for(editor_ref, token, fs, fs.generation, None)
         if editor is None or fs.undo or fs.current_filename != shown:
             return
-        fs.persistent = [row.status_summary.strip() or EMPTY_UNDO_LABEL for row in undoable]
-        fs.persistent_redo = [row.status_summary.strip() or EMPTY_REDO_LABEL for row in rows or []]
+        fs.persistent = [row.label() or EMPTY_UNDO_LABEL for row in undoable]
+        fs.persistent_redo = [row.label() or EMPTY_REDO_LABEL for row in rows or []]
         send(editor, history_event(token, fs))
 
     target = Target(media_dir(), fs.note_id, fs.ord, html, fs.index)
@@ -241,7 +244,8 @@ def _restore_persistent(
             return
         rows = (rows or [])[:steps]
         restored: str | None = html
-        for row in rows:
+        passed = [each for row in rows for each in row.whole()]
+        for row in passed:
             if not undo:
                 restored = redone_field_html(html, fs.index, row)
             elif restored is not None:
@@ -257,8 +261,8 @@ def _restore_persistent(
         )
         base_filename, state = state_from_json(state_json, filename)
         drop_prefetch(editor, fs)
-        text = fs.restore(filename, base_filename, state, row.status_summary, direction)
-        runtime.persistent_undo().mark([each.id for each in rows], undone=undo)
+        text = fs.restore(filename, base_filename, state, row.label(), direction)
+        runtime.persistent_undo().mark([each.id for each in passed], undone=undo)
         show_file(editor, fs, token, restored, text)
         load_persistent(editor, token, fs)
 

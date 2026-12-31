@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import math
 from collections.abc import Callable
 
 from .l10n import tr
@@ -26,6 +27,17 @@ def normalize_history_size(value: object) -> int:
     except ValueError:
         return DEFAULT_HISTORY_SIZE
     return min(MAX_HISTORY_SIZE, max(MIN_HISTORY_SIZE, parsed))
+
+
+KEEPS_ORIGINALS, KEEPS_VERSIONS = "check_media_keeps_originals", "check_media_keeps_versions"
+DEFAULT_KEPT = 3
+
+
+def kept_at_check_media(value: object) -> int | None:
+    """How many of a sound's last versions Check Media leaves beside its original: 0 to 100 (SPEC C72)."""
+    if isinstance(value, bool) or not isinstance(value, int | float) or not math.isfinite(value):
+        return None
+    return round(min(MAX_HISTORY_SIZE, max(0, value)))
 
 
 class HistoryEntry(Record):
