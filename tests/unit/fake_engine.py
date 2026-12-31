@@ -3,7 +3,9 @@
 Behaviour is chosen by argv[1]:
   echo          replies ok with the request's params (method "sleep" waits params.ms first;
                 method "progress" first sends a progress message carrying params.progress;
-                method "busy" says every 50 ms for params.ms that it is alive)
+                method "busy" says every 50 ms for params.ms that it is alive;
+                method "say" first says params.lines, whatever they are, with ID for the request's number;
+                params.silent leaves its own reply out)
   mute          never says that it is ready
   deaf          says that it is ready, and reads nothing
   crash         sends ready, then exits on the first request (or at once with "crash-now")
@@ -55,10 +57,17 @@ for line in sys.stdin:
         continue
     if message["method"] == "render" and "made" in message["params"]:  # a file that is made in spite of a cancel
         time.sleep(0.1)
-        with open(message["params"]["made"], "w"):
-            pass
+        if not message["params"].get("untouched"):
+            with open(message["params"]["made"], "w") as made:
+                made.write("sound")
         print(json.dumps({"id": message["id"], "ok": {"output": message["params"]["made"]}}), flush=True)
         continue
+    if message["method"] == "say":
+        for said in message["params"]["lines"]:
+            sys.stdout.buffer.write(said.replace("ID", str(message["id"])).encode("latin-1") + b"\n")
+        sys.stdout.buffer.flush()
+        if message["params"].get("silent"):
+            continue
     if message["method"] == "sleep":
         time.sleep(message["params"]["ms"] / 1000)
     if message["method"] == "busy":

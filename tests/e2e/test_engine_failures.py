@@ -58,3 +58,37 @@ def test_an_engine_killed_during_an_edit_leaves_the_note_and_the_next_click_work
     finally:
         editor.set_note(None)
         parent.close()
+
+
+def test_an_answer_that_names_another_file_costs_no_sound(anki_mw, monkeypatch) -> None:
+    """The file that the engine says it made is added to the collection and then deleted. Once it is the user's own."""
+    source = real_mp3(anki_mw, "editor_engine_wrong_file.mp3")
+    media_dir = Path(anki_mw.col.media.dir())
+    before = source.read_bytes()
+    note = basic_audio_note(anki_mw, source.name)
+    field = note.fields[0]
+    client = import_runtime_addon_module(".runtime").client()
+    take = client._take
+    wrong: list[str] = []
+
+    def take_wrongly(message: dict[str, Any]) -> None:
+        if not wrong and "output" in (message.get("ok") or {}):
+            wrong.append(message["ok"]["output"])
+            message = {**message, "ok": {**message["ok"], "output": str(source)}}
+        take(message)
+
+    editor, parent = open_editor(anki_mw, note)
+    try:
+        monkeypatch.setattr(client, "_take", take_wrongly)
+        click_selector(editor.web, button_selector("faster"), timeout=10.0)
+        wait_for_js_condition(
+            editor.web, status_js(), lambda text: "Audio processing failed" in (text or ""), timeout=10.0
+        )
+        assert wrong
+        assert source.read_bytes() == before
+        assert note.fields[0] == field
+        assert not list(media_dir.glob(f"{source.stem}__aqe_*"))
+        click_and_wait_for_new_file(editor, note, media_dir, "faster", source.name)
+    finally:
+        editor.set_note(None)
+        parent.close()

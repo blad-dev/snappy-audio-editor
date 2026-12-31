@@ -63,6 +63,29 @@ class _Request(NamedTuple):
     commands: list[list[str]]
 
 
+def _checked(request: _Request, reply: Reply) -> Reply:
+    """``reply``, or an error if it makes no sense. A file that it names is added to the collection and then deleted, so
+    it has to be the one that this job was to make: never one of the user's, and not an empty one."""
+    error, ok, params = reply.get("error"), reply.get("ok"), request.params
+    if isinstance(error, dict) and isinstance(error.get("code"), str) and isinstance(error.get("message"), str):
+        return {key: value for key, value in reply.items() if key != "ok"}
+    sense = "error" not in reply and isinstance(ok, dict)
+    if sense and "output_dir" in params and "output_stem" in params:
+        named = cast("Reply", ok).get("output")
+        made = Path(named) if isinstance(named, str) else Path()
+        sense = (
+            made.parent == Path(params["output_dir"])
+            and made.name.startswith(f"{params['output_stem']}.")
+            and made.is_file()
+            and made.stat().st_size > 0
+        )
+    if sense:
+        return reply
+    logger.warning("the engine's reply to %s makes no sense: %.500r", request.method, reply)
+    EngineClient._drop_unfinished(request)  # what it may have made nobody gets to know of
+    return _error(AQE_AUDIO_PROCESSING_FAILED, "Audio processing failed: the audio engine gave a wrong answer")
+
+
 def _why_blocked(error: OSError, program: str) -> str:
     """What to do when the system does not let the engine run (F-OPS-23); "" when it is not there."""
     # Windows: access denied, a virus or unwanted software found, blocked by a group policy.
@@ -457,6 +480,8 @@ class EngineClient:
             self._alive = math.inf  # it is our turn: what this takes is not the engine's silence
             try:
                 message = json.loads(raw)
+                if not isinstance(message, dict):
+                    raise ValueError("no object")
                 if message.get("event") == "alive":
                     continue
                 self._heard = math.inf
@@ -466,7 +491,8 @@ class EngineClient:
                     process.kill()
                     self._lines.put(None)
                     return "mismatch"
-            except ValueError:
+            except (ValueError, RecursionError) as error:  # what the engine owes stays owed: the watch sees to that
+                logger.warning("the engine said what makes no sense (%s): %.200r", error, raw)
                 continue
             finally:
                 self._alive = time.monotonic()
@@ -486,13 +512,19 @@ class EngineClient:
 
     def _take(self, message: dict[str, Any]) -> None:
         """A reply, or word of one that is under way."""
-        request_id = cast("int", message.get("id"))
+        request_id = message.get("id")
+        if not isinstance(request_id, int):
+            raise ValueError("no number of a request")
         if "progress" in message:
+            progress = message["progress"]
+            command = progress.get("ffmpeg_equivalent", []) if isinstance(progress, dict) else None
+            if not isinstance(command, list):
+                raise ValueError("no progress")
             with self._lock:
                 pending = self._pending.get(request_id)
             if pending is not None:
-                if "ffmpeg_equivalent" in message["progress"]:
-                    pending.commands.append(message["progress"]["ffmpeg_equivalent"])
+                if command:
+                    pending.commands.append(command)
                 if pending.on_progress is not None:
                     self._deliver(pending.on_progress, message["progress"])
             return
@@ -500,9 +532,10 @@ class EngineClient:
             pending = self._pending.pop(request_id, None)
             canceled = self._canceled.pop(request_id, None)
         if canceled is not None:
-            self._throw_away(canceled, message)
+            self._throw_away(canceled, _checked(canceled, message))
         if pending is None:
             return
+        message = _checked(pending, message)
         logger.debug("request %s: %s", request_id, (message.get("error") or {}).get("code", "done"))
         self._report(pending, message)
         if pending.on_reply is not None:

@@ -4,6 +4,7 @@ from __future__ import annotations
 
 import itertools
 import queue
+import random
 import sys
 import threading
 import time
@@ -232,12 +233,145 @@ def test_a_file_that_was_made_all_the_same_goes_with_the_cancelled_job(main_thre
     try:
         heard = []
         for name, on_reply in (("edit", lambda reply: heard.append(reply) or reply), ("batch", None)):
-            made = tmp_path / f"{name}.mp3"
-            engine.cancel(engine.request("render", {"made": str(made)}, callback=heard.append, on_reply=on_reply))
+            job = {"made": str(tmp_path / f"{name}.mp3"), "output_dir": str(tmp_path), "output_stem": name}
+            engine.cancel(engine.request("render", job, callback=heard.append, on_reply=on_reply))
         engine.request("probe", {}, callback=lambda _: None)
         main_thread.run_next()
         assert list(tmp_path.iterdir()) == []
         assert [reply["ok"]["output"] for reply in heard] == [str(tmp_path / "edit.mp3")]  # a preset ends its steps
+    finally:
+        engine.stop()
+
+
+GIBBERISH = [
+    "",
+    "no json at all",
+    '{"id": ID, "ok": {"params"',  # half a line
+    "\xff\xfe\x00\xe4",  # no UTF-8
+    "[" * 100_000,
+    "[]",
+    "5",
+    "null",
+    "NaN",
+    '"alive"',
+    "{}",
+    '{"event": ["alive"]}',
+    '{"ok": {}}',
+    '{"id": 999, "ok": {}}',  # of a job that nobody asked for
+    '{"id": "ID", "ok": {}}',
+    '{"id": [ID], "ok": {}}',
+    '{"id": {"a": 1}, "error": {}}',
+    '{"id": ID, "progress": 5}',
+    '{"id": ID, "progress": null}',
+    '{"id": ID, "progress": {"ffmpeg_equivalent": 5}}',
+    '{"id": [], "progress": {}}',
+]
+
+
+@pytest.mark.parametrize("line", GIBBERISH, ids=lambda line: line[:30].encode("unicode_escape").decode())
+def test_gibberish_from_the_engine_is_passed_over(main_thread, line) -> None:
+    """The reader ended at some of these: no edit was answered any more until Anki was started again."""
+    engine = client(main_thread, "echo")
+    try:
+        replies = []
+        progress = []
+        engine.request("say", {"lines": [line] * 3}, callback=replies.append, on_progress=progress.append)
+        engine.request("probe", {}, callback=replies.append)
+        main_thread.run_until(lambda: len(replies) == 2)
+        assert [sorted(reply) for reply in replies] == [["id", "ok"]] * 2
+        assert all(isinstance(each, dict) for each in progress)
+        assert engine.reader_alive() and engine.state == "ready"
+    finally:
+        engine.stop()
+
+
+@pytest.mark.parametrize(
+    "rest",
+    ["", ', "ok": 5', ', "ok": null', ', "error": "no"', ', "error": {}', ', "error": {"code": 5, "message": []}'],
+)
+def test_a_reply_without_sense_is_an_error_with_a_code_and_a_message(main_thread, rest) -> None:
+    engine = client(main_thread, "echo")
+    try:
+        replies, first = [], []
+        lines = ['{"id": ID' + rest + "}"]
+        engine.request(
+            "say", {"lines": lines, "silent": True}, callback=replies.append, on_reply=lambda r: first.append(r) or r
+        )
+        main_thread.run_until(lambda: replies)
+        assert first == replies
+        error = replies[0]["error"]
+        assert (
+            "ok" not in replies[0]
+            and error["code"] == "AQE-AUDIO-001"
+            and "Audio processing failed" in error["message"]
+        )
+    finally:
+        engine.stop()
+
+
+@pytest.mark.parametrize("canceled", [False, True])
+@pytest.mark.parametrize(
+    "named", ["original.mp3", "another job.mp3", "empty.mp3", "missing.mp3", "sub/job.mp3", "", None, 5]
+)
+def test_only_a_file_that_the_job_was_to_make_is_taken_and_deleted(main_thread, tmp_path, named, canceled) -> None:
+    """Whoever gets the reply adds the file to the collection and deletes it: one of the user's own would be gone."""
+    media, work = tmp_path / "media", tmp_path / "work"
+    (work / "sub").mkdir(parents=True)
+    media.mkdir()
+    files = [media / "original.mp3", work / "another job.mp3", work / "sub" / "job.mp3"]
+    for path in files:
+        path.write_bytes(b"sound")
+    (work / "empty.mp3").write_bytes(b"")
+    (work / "job.wav").write_bytes(b"what it made all the same")
+    output = named
+    if isinstance(named, str) and named:
+        output = str((media if named == "original.mp3" else work) / named)
+    stem = {"empty.mp3": "empty", "missing.mp3": "missing"}.get(named, "job") if isinstance(named, str) else "job"
+    engine = client(main_thread, "echo")
+    try:
+        replies, first = [], []
+        job = {"made": output, "output_dir": str(work), "output_stem": stem, "untouched": True}
+        number = engine.request(
+            "render", job, callback=replies.append, on_reply=lambda reply: first.append(reply) or reply
+        )
+        if canceled:
+            engine.cancel(number)
+            wait_for(lambda: first)
+        else:
+            main_thread.run_until(lambda: replies)
+        assert "ok" not in first[0] and first[0]["error"]["code"] == "AQE-AUDIO-001"
+        assert all(path.read_bytes() == b"sound" for path in files)
+        assert stem != "job" or not (work / "job.wav").exists()  # it would stay until Anki closes
+    finally:
+        engine.stop()
+
+
+def test_a_random_engine_neither_ends_the_reader_nor_leaves_a_request_unanswered(main_thread) -> None:
+    dice = random.Random(20261231)
+    good = [
+        '{"id": ID, "ok": {"a": [1, 2]}}',
+        '{"id": ID, "progress": {"ffmpeg_equivalent": ["ffmpeg"]}}',
+        '{"event": "alive"}',
+    ]
+
+    def spoilt(line: str) -> str:
+        letters = list(line)
+        for _ in range(dice.randint(1, 4)):
+            at = dice.randrange(len(letters))
+            letters[at : at + dice.randint(0, 6)] = dice.choice(
+                ["", "[", "{", '"', "null", "5", ":", ",", "\xff", "\0", "}"]
+            )
+        return "".join(letters).replace("ready", "")
+
+    engine = client(main_thread, "echo")
+    try:
+        replies = []
+        for _ in range(40):
+            lines = [spoilt(dice.choice(good)) for _ in range(25)]
+            engine.request("say", {"lines": lines}, callback=replies.append, on_progress=lambda _: None)
+        main_thread.run_until(lambda: len(replies) == 40, timeout=20)
+        assert all(isinstance(reply.get("ok"), dict) or isinstance(reply["error"]["message"], str) for reply in replies)
+        assert engine.reader_alive() and engine.state == "ready"
     finally:
         engine.stop()
 
