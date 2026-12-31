@@ -224,6 +224,7 @@ def test_new(args: argparse.Namespace) -> None:
 
     wanted = repeat_tests.changed_since(args.since)
     print(f"{len(wanted)} new or changed scenarios since {args.since}")
+    wanted = repeat_tests.share(wanted, args.part)
     if wanted and not repeat_tests.again(wanted, args.times, [anki_python()], _offscreen_env(args.desktop)):
         raise SystemExit(1)
 
@@ -459,6 +460,7 @@ def main() -> None:
     sub.set_defaults(func=test_full_disk)
     sub = commands.add_parser("test-new")
     sub.add_argument("since", help="the commit before the changes")
+    sub.add_argument("--part", default="1/1", help="only this part of them, as 1/2")
     sub.add_argument("--times", type=int, default=10)
     sub.add_argument("--desktop", action="store_true", help="real windows on this display, not offscreen")
     sub.set_defaults(func=test_new)

@@ -143,6 +143,34 @@ jobs:
           unit-tests: ${{ matrix.anki != 'stable' }} # `checks` has them
           new-since: ${{ matrix.anki == 'stable' && (github.event.before || github.event.pull_request.base.sha) || '' }}
 
+  # A job each: with the scenarios it made one part take twice as long as the others.
+  new:
+    name: new and changed scenarios, ten times, part ${{ matrix.part }}
+    needs: engine
+    if: ${{ !cancelled() && needs.engine.result == 'success' && inputs.what != 'random' && inputs.what != 'fresh' }}
+    runs-on: ubuntu-24.04
+    timeout-minutes: 40
+    strategy:
+      fail-fast: false
+      matrix:
+        part: ["1/2", "2/2"]
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          fetch-depth: 0 # which tests are new
+      - uses: ./.github/actions/tools
+      - uses: actions/download-artifact@v8
+        with:
+          name: engine-x86_64-linux
+          path: engine
+      - uses: ./.github/actions/e2e
+        with:
+          target: x86_64-linux
+          anki: stable
+          part: ${{ matrix.part }}
+          what: new
+          new-since: ${{ github.event.before || github.event.pull_request.base.sha || 'the last green' }}
+
   corpus:
     name: corpus beside the original
     needs: engine
@@ -194,7 +222,7 @@ jobs:
 
   # What comes next: scripts/pipeline.py.
   after:
-    needs: [checks, engine, engine-tests, e2e, corpus, perf]
+    needs: [checks, engine, engine-tests, e2e, new, corpus, perf]
     if: ${{ !cancelled() && github.event_name != 'pull_request' }}
     runs-on: ubuntu-24.04
     permissions:

@@ -81,7 +81,9 @@ def test_the_night_has_a_slow_computer_of_each_kind_and_a_red_one_holds_up_no_re
 
 def test_the_night_has_a_computer_with_little_memory() -> None:
     assert "start one -f what=little -f system=linux" in text("workflows/nightly.yml")
-    step = text("actions/e2e/action.yml").partition("- name: Notes, cards and files on a computer with little memory\n")[2]
+    step = text("actions/e2e/action.yml").partition(
+        "- name: Notes, cards and files on a computer with little memory\n"
+    )[2]
     step = step.partition("\n    - ")[0]
     assert "inputs.what == 'little'" in step and "--data-safety" in step
     given = re.search(r'SNAPPY_MEMORY_MB: "(\d+)"', step)

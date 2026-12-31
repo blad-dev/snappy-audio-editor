@@ -16,6 +16,7 @@ from pipeline import FULL, INTEL, PUSH, Part
 
 ROOT = Path(__file__).resolve().parents[2]
 SHA = "a" * 40
+ON_INTEL = [*({"anki": "stable", "part": f"{turn}/4"} for turn in (1, 2, 3, 4)), {"anki": "stable", "what": "new"}]
 REST = [part for part in FULL if part not in PUSH]
 
 
@@ -88,7 +89,8 @@ class FakeGitHub:
     def start(self, workflow: str, ref: str, **inputs: str) -> None:
         self.started.append((workflow, ref, inputs))
         part = f", part {inputs['part']}" if "part" in inputs else ""
-        title = f"Anki {inputs.get('anki', 'all')}{part}" if workflow != "release" else "release"
+        what = f", {inputs['what']}" if "what" in inputs else ""
+        title = f"Anki {inputs.get('anki', 'all')}{part}{what}" if workflow != "release" else "release"
         self.add(workflow, title, "running", ref=ref)
 
 
@@ -115,7 +117,21 @@ def test_a_push_starts_the_intel_macs_each_in_a_run_of_its_own() -> None:
     github.all(PUSH[:2], "running")
     for _ in range(2):
         pipeline.next_steps(github, SHA)
-    assert github.started == [("mac-intel", "main", {"anki": "stable", "part": f"{turn}/3"}) for turn in (1, 2, 3)]
+    assert github.started == [("mac-intel", "main", given) for given in ON_INTEL]
+
+
+def test_the_last_of_the_runs_tells_which_job_ended_last() -> None:
+    github = FakeGitHub()
+    github.all(PUSH[:-1])
+    slow = github.add(PUSH[-1].workflow, PUSH[-1].title, "running")
+    assert pipeline.next_steps(github, SHA) == ([], True)
+    for number, run in enumerate(github.listed):
+        run |= {"created_at": "2027-01-02T10:00:00Z", "status": "completed", "conclusion": "success"}
+        times = {"created_at": "2027-01-02T10:00:00Z", "started_at": "2027-01-02T10:01:00Z"}
+        github.of[run["id"]][0] |= times | {"completed_at": f"2027-01-02T10:1{number}:00Z", "conclusion": "success"}
+    assert slow == len(PUSH)
+    [line], _ = pipeline.next_steps(github, SHA)
+    assert line.startswith("the tests took 16 minutes; last ended mac-intel (Anki stable, new)")
 
 
 def test_a_push_that_a_newer_one_has_overtaken_starts_nothing() -> None:
@@ -186,7 +202,7 @@ def test_it_waits_for_a_run_that_is_only_calling_it() -> None:
 def test_the_full_set_waits_for_the_push_and_runs_only_what_is_missing() -> None:
     github = FakeGitHub(tags=("v1",))
     github.all(PUSH[:-1])
-    slow = github.add("mac-intel", "Anki stable, part 3/3", "running")
+    slow = github.add("mac-intel", "Anki stable, new", "running")
     pipeline.next_steps(github, SHA)
     assert not github.started
     github.listed[slow - 1] |= {"status": "completed", "conclusion": "success"}
@@ -205,7 +221,7 @@ def test_a_tag_on_an_untested_commit_starts_with_what_a_push_runs() -> None:
     assert github.started == [
         ("linux", "v1", {}),
         ("windows", "v1", {"anki": "stable"}),
-        *(("mac-intel", "v1", {"anki": "stable", "part": f"{turn}/3"}) for turn in (1, 2, 3)),
+        *(("mac-intel", "v1", given) for given in ON_INTEL),
     ]
 
 
@@ -224,7 +240,7 @@ def test_at_night_a_red_part_does_not_keep_the_others_from_running(tags: tuple[s
     """The night of 2026-12-30: one Intel Mac was red, and seven parts told nothing at all."""
     github = FakeGitHub(tags=tags)
     github.all(PUSH[:-1])
-    slow = github.add("mac-intel", "Anki stable, part 3/3", "running")
+    slow = github.add("mac-intel", "Anki stable, new", "running")
     github.add("pipeline", pipeline.NIGHT)
     pipeline.next_steps(github, SHA)
     assert not github.started  # what a push runs comes first, as always
@@ -240,7 +256,7 @@ def test_at_night_a_red_part_does_not_keep_the_others_from_running(tags: tuple[s
 def test_by_day_a_red_part_stops_the_full_set() -> None:
     github = FakeGitHub()
     github.all(PUSH[:-1])
-    github.add("mac-intel", "Anki stable, part 3/3", "failure")
+    github.add("mac-intel", "Anki stable, new", "failure")
     github.add("pipeline", "full set")
     pipeline.next_steps(github, SHA)
     assert not github.started
@@ -294,7 +310,7 @@ def test_the_engines_come_from_the_runs_that_tested_them() -> None:
     assert titles == [
         ("linux", "Anki all"),
         ("windows", "Anki stable"),
-        ("mac-intel", "Anki stable, part 1/3"),
+        ("mac-intel", "Anki stable, part 1/4"),
         ("mac-apple", "Anki stable"),
     ]
 

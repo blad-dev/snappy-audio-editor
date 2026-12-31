@@ -5,14 +5,14 @@ inputs:
   target: { required: true, description: "x86_64-linux, x86_64-win32, aarch64-darwin or x86_64-darwin" }
   anki: { required: true, description: "as in actions/tools" }
   part: { default: "", description: "of the scenarios, as 1/3; the first has the other tests too" }
-  what: { default: tests, description: "tests; data: only those that guard notes and files; random: only random users, others each night; one: only the scenario of `test`; slow: those of data, random users too, on a slow computer (tests/e2e/slow.py); little: those of data, on a computer with little memory (scripts/limits.py); long: one Anki for `minutes` (tests/e2e/test_long_day.py); or beside: those of data, with another add-on (tests/other-add-ons.toml)" }
+  what: { default: tests, description: "tests; new: only what is new or changed since `new-since`, ten times; data: only those that guard notes and files; random: only random users, others each night; one: only the scenario of `test`; slow: those of data, random users too, on a slow computer (tests/e2e/slow.py); little: those of data, on a computer with little memory (scripts/limits.py); long: one Anki for `minutes` (tests/e2e/test_long_day.py); or beside: those of data, with another add-on (tests/other-add-ons.toml)" }
   test: { default: "", description: "with one: its name, as test_x[new-a]" }
   times: { default: "10", description: "with one" }
   minutes: { default: "60", description: "with one, at most" }
   slow: { default: "", description: "with one: the seed of a slow computer; nothing: as fast as it is" }
   beside: { default: "", description: "with beside: the name of the other add-on" }
   unit-tests: { default: "true", description: "false: another job of the run has them, with the same Anki" }
-  new-since: { default: "", description: "tests changed since this commit, or since the last green one of main, run ten times" }
+  new-since: { default: "", description: "tests changed since this commit, or since the last green one of main, run ten times: with new, and with tests that are not in parts" }
 
 runs:
   using: composite
@@ -34,12 +34,12 @@ runs:
         engine/target/release/snappy-engine </dev/null | head -c 200; echo
         part="${{ inputs.part }}"; echo "part=${part%/*}" >> "$GITHUB_OUTPUT"
     - name: Unit tests
-      if: ${{ inputs.unit-tests == 'true' && inputs.what != 'random' && inputs.what != 'one' && inputs.what != 'slow' && inputs.what != 'little' && inputs.what != 'long' && inputs.what != 'beside' && (inputs.part == '' || startsWith(inputs.part, '1/')) }}
+      if: ${{ inputs.unit-tests == 'true' && inputs.what != 'random' && inputs.what != 'one' && inputs.what != 'new' && inputs.what != 'slow' && inputs.what != 'little' && inputs.what != 'long' && inputs.what != 'beside' && (inputs.part == '' || startsWith(inputs.part, '1/')) }}
       shell: bash
       run: python -m pytest -q --tb=short tests/unit
     - name: Acceptance scenarios
       # Also after a failed unit test: one run tells all.
-      if: ${{ !cancelled() && steps.engine.outcome == 'success' && inputs.what != 'random' && inputs.what != 'one' && inputs.what != 'slow' && inputs.what != 'little' && inputs.what != 'long' && inputs.what != 'beside' }}
+      if: ${{ !cancelled() && steps.engine.outcome == 'success' && inputs.what != 'random' && inputs.what != 'one' && inputs.what != 'new' && inputs.what != 'slow' && inputs.what != 'little' && inputs.what != 'long' && inputs.what != 'beside' }}
       shell: bash
       env:
         PART: ${{ inputs.part }}
@@ -50,18 +50,19 @@ runs:
         [ -z "$FIRST" ] || git rev-parse -q --verify "$FIRST^{commit}" >/dev/null || FIRST=HEAD~1 # "the last green"
         bash .github/on_a_display.sh python scripts/dev.py test-e2e ${PART:+--part "$PART"} ${FIRST:+--likely-first "$FIRST"} $ONLY -rfEs --tb=short
     - name: New and changed scenarios, ten times
-      if: ${{ !cancelled() && steps.engine.outcome == 'success' && inputs.what != 'random' && inputs.new-since != '' && (inputs.part == '' || startsWith(inputs.part, '1/')) }}
+      if: ${{ !cancelled() && steps.engine.outcome == 'success' && inputs.new-since != '' && (inputs.what == 'new' || inputs.what == 'tests' && inputs.part == '') }}
       shell: bash
       env:
         SINCE: ${{ inputs.new-since }}
+        PART: ${{ inputs.part }}
         GH_TOKEN: ${{ github.token }}
       # A push that was cancelled by the next one has not repeated its tests: they are still new.
       run: |
         path="repos/$GITHUB_REPOSITORY/actions/workflows/${GITHUB_WORKFLOW}.yml/runs?branch=main&status=success&per_page=50"
-        all='[.workflow_runs[] | select(.display_title | test("^Anki (all|stable, part 1/3)$"))][0].head_sha // ""'
+        all='[.workflow_runs[] | select(.display_title | test("^Anki (all|stable, new|stable, part 1/3)$"))][0].head_sha // ""'
         green="$(gh api "$path" --jq "$all" || true)"
         git merge-base --is-ancestor "${green:-none}" HEAD 2>/dev/null && SINCE="$green"
-        bash .github/on_a_display.sh python scripts/dev.py test-new "$SINCE" --times 10
+        bash .github/on_a_display.sh python scripts/dev.py test-new "$SINCE" --times 10 ${PART:+--part "$PART"}
     - name: One scenario, many times
       if: ${{ inputs.what == 'one' }}
       shell: bash
@@ -131,12 +132,12 @@ runs:
         cp {~,}/Library/Logs/DiagnosticReports/*ython*.ips e2e-artifacts/crash/ || true
     - name: Screenshots
       # Approved for this system and version.
-      if: ${{ !cancelled() && runner.os == 'Linux' && inputs.anki == 'stable' && inputs.what != 'random' && inputs.what != 'one' && inputs.what != 'slow' && inputs.what != 'little' && inputs.what != 'long' && inputs.what != 'beside' && inputs.what != 'data' && (inputs.part == '' || startsWith(inputs.part, '1/')) }}
+      if: ${{ !cancelled() && runner.os == 'Linux' && inputs.anki == 'stable' && inputs.what != 'random' && inputs.what != 'one' && inputs.what != 'new' && inputs.what != 'slow' && inputs.what != 'little' && inputs.what != 'long' && inputs.what != 'beside' && inputs.what != 'data' && (inputs.part == '' || startsWith(inputs.part, '1/')) }}
       shell: bash
       run: python scripts/dev.py screenshots -rfEs --tb=short
     - uses: actions/upload-artifact@v7
       if: always()
       with:
-        name: e2e-artifacts-${{ inputs.target }}-${{ inputs.anki }}-${{ steps.engine.outputs.part }}${{ inputs.what == 'data' && '-data' || (inputs.what == 'slow' || inputs.what == 'little' || inputs.what == 'long') && format('-{0}', inputs.what) || inputs.what == 'beside' && format('-beside-{0}', inputs.beside) || '' }}
+        name: e2e-artifacts-${{ inputs.target }}-${{ inputs.anki }}-${{ steps.engine.outputs.part }}${{ inputs.what == 'data' && '-data' || (inputs.what == 'slow' || inputs.what == 'little' || inputs.what == 'long' || inputs.what == 'new') && format('-{0}', inputs.what) || inputs.what == 'beside' && format('-beside-{0}', inputs.beside) || '' }}
         path: e2e-artifacts
         if-no-files-found: ignore

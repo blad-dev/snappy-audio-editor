@@ -8,7 +8,7 @@ on:
       os: { type: string, required: true }
       target: { type: string, required: true }
       anki: { type: string, required: true }
-      part: { type: string, default: "", description: "of the scenarios, as 1/3; the first has the checks too" }
+      part: { type: string, default: "", description: "of the scenarios, as 1/4; the first has the checks too" }
       what: { type: string, required: true }
       new-since: { type: string, default: "", description: "tests changed since this commit run ten times" }
 
@@ -31,12 +31,12 @@ jobs:
         with:
           anki: ${{ inputs.anki }}
       - name: Static checks
-        if: ${{ inputs.anki == 'stable' && inputs.what != 'random' && (inputs.part == '' || startsWith(inputs.part, '1/')) }}
+        if: ${{ inputs.anki == 'stable' && inputs.what != 'random' && inputs.what != 'new' && (inputs.part == '' || startsWith(inputs.part, '1/')) }}
         run: |
           (cd engine && rustup toolchain install)
           python scripts/dev.py check --no-rust-build
       - name: The pages' unit tests
-        if: ${{ !cancelled() && inputs.anki == 'stable' && inputs.what != 'random' && (inputs.part == '' || startsWith(inputs.part, '1/')) }}
+        if: ${{ !cancelled() && inputs.anki == 'stable' && inputs.what != 'random' && inputs.what != 'new' && (inputs.part == '' || startsWith(inputs.part, '1/')) }}
         run: cd ui && node node_modules/vitest/vitest.mjs run
       - uses: ./.github/actions/engine-mac
         if: ${{ !cancelled() }} # one run tells all
@@ -44,7 +44,7 @@ jobs:
           target: ${{ inputs.target }}
           fresh: ${{ inputs.what == 'fresh' }}
           # Of the runs that build a new engine side by side, the one that pipeline.py takes it from tests it.
-          tests: ${{ inputs.anki == 'stable' && (inputs.part == '' || startsWith(inputs.part, '1/')) }}
+          tests: ${{ inputs.anki == 'stable' && inputs.what != 'new' && (inputs.part == '' || startsWith(inputs.part, '1/')) }}
       - uses: ./.github/actions/e2e
         if: ${{ !cancelled() }}
         with:

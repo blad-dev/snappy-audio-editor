@@ -15,7 +15,7 @@ from pathlib import Path
 ROOT = Path(__file__).resolve().parents[1]
 TESTS = "tests/e2e"
 OUT = ROOT / "e2e-artifacts"
-MOST = 20  # tests at a time: more is no new test, but a change to all
+MOST = 40  # tests: more is no new test, but a change to all
 MINUTES = 15
 
 
@@ -58,6 +58,14 @@ def changed_since(commit: str) -> list[str]:
         for name, lines in sorted(changed_lines(diff).items())
         for test in tests_at((ROOT / name).read_text(encoding="utf-8"), lines)
     ]
+
+
+def share(tests: list[str], part: str) -> list[str]:
+    """Those of part ``part``, as "1/2". Tests of one file, which take about as long, go to all parts."""
+    if len(tests) > MOST:
+        print(f"{len(tests)} tests: only the first {MOST} are repeated")
+    turn, count = map(int, part.split("/"))
+    return tests[:MOST][turn - 1 :: count]
 
 
 def named(test: str) -> list[str]:
@@ -121,11 +129,9 @@ def again(
     options: list[str] | None = None,
 ) -> bool:
     """Runs them; True when all passed each time."""
-    if len(tests) > MOST:
-        print(f"{len(tests)} tests: only the first {MOST} are repeated")
-        tests = tests[:MOST]
     if not tests:
         return True
+    tests = tests[:MOST]
     order = OUT / "order.txt"
     if order.exists():  # of the run before, for the crash report
         order.replace(OUT / "order-before.txt")

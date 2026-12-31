@@ -33,6 +33,14 @@ def test_two():
 """
 
 
+def test_each_changed_test_is_in_one_part_and_a_change_to_all_is_cut() -> None:
+    tests = [f"t{number}" for number in range(repeat_tests.MOST + 5)]
+    parts = [repeat_tests.share(tests, f"{turn}/2") for turn in (1, 2)]
+    assert sorted(parts[0] + parts[1]) == sorted(tests[: repeat_tests.MOST])
+    assert repeat_tests.share(["a", "b", "c"], "1/1") == ["a", "b", "c"]
+    assert repeat_tests.share(["a"], "2/2") == []
+
+
 def test_a_test_is_found_by_its_name_alone(tmp_path, monkeypatch):
     folder = tmp_path / "tests" / "e2e"
     folder.mkdir(parents=True)

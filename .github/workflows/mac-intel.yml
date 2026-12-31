@@ -1,7 +1,7 @@
 name: mac-intel
 run-name: Anki ${{ inputs.anki || 'stable' }}${{ inputs.part && format(', part {0}', inputs.part) || '' }}${{ inputs.what && inputs.what != 'tests' && format(', {0}', inputs.what) || '' }}
 
-# See linux.yml, and mac.yml for the work. pipeline.yml starts it at a push, in three parts. One job a run: when GitHub has no Mac, pipeline.yml starts it again at once.
+# See linux.yml, and mac.yml for the work. pipeline.yml starts it at a push, in four parts, and once more for the new scenarios. One job a run: when GitHub has no Mac, pipeline.yml starts it again at once.
 
 on:
   pull_request:
@@ -9,8 +9,8 @@ on:
   workflow_dispatch:
     inputs:
       anki: { type: choice, options: ["25.9", stable, beta], default: stable }
-      part: { type: string, default: "", description: "of the scenarios, as 1/3; nothing: all" }
-      what: { type: choice, options: [tests, fresh, random], default: tests, description: "fresh: build the engine anew; random: only random users" }
+      part: { type: string, default: "", description: "of the scenarios, as 1/4; nothing: all" }
+      what: { type: choice, options: [tests, new, fresh, random], default: tests, description: "new: only what is new or changed, ten times; fresh: build the engine anew; random: only random users" }
 
 concurrency:
   group: ${{ github.workflow }}-${{ github.ref }}-${{ github.event_name }}-${{ inputs.anki }}-${{ inputs.part }}-${{ inputs.what }}

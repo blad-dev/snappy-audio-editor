@@ -20,6 +20,8 @@ from dataclasses import dataclass
 from pathlib import Path
 from typing import Any, Protocol
 
+import balance
+
 NO_MACHINE = "was not acquired by Runner"
 TRIES = 12
 FULL_SET, NIGHT = "full set", "full set at night"  # as pipeline.yml names the runs that ask for it
@@ -31,24 +33,33 @@ class Part:
     workflow: str
     anki: str
     piece: str = ""  # of the scenarios, as "1/3"
+    what: str = ""  # "new": only what is new or changed, ten times
 
     @property
     def title(self) -> str:
         """What the workflow's run-name makes of it."""
-        return f"Anki {self.anki}" + (f", part {self.piece}" if self.piece else "")
+        return (
+            f"Anki {self.anki}"
+            + (f", part {self.piece}" if self.piece else "")
+            + (f", {self.what}" if self.what else "")
+        )
 
     @property
     def inputs(self) -> dict[str, str]:
         if self.workflow == "linux":
             return {}  # all of them, always
-        return {"anki": self.anki} | ({"part": self.piece} if self.piece else {})
+        return (
+            {"anki": self.anki}
+            | ({"part": self.piece} if self.piece else {})
+            | ({"what": self.what} if self.what else {})
+        )
 
     def __str__(self) -> str:
         return f"{self.workflow} ({self.title})"
 
 
-# Intel Macs are the slowest, and GitHub has enough of them. Apple's are scarce: they test only in the full set.
-INTEL = tuple(Part("mac-intel", "stable", piece) for piece in ("1/3", "2/3", "3/3"))
+# Intel Macs are the slowest, and GitHub gives us five Macs at a time. Apple's are scarce: only in the full set.
+INTEL = (*(Part("mac-intel", "stable", f"{turn}/4") for turn in (1, 2, 3, 4)), Part("mac-intel", "stable", what="new"))
 PUSH = (Part("linux", "all"), Part("windows", "stable"), *INTEL)
 FULL = (
     *PUSH,
@@ -199,6 +210,8 @@ def next_steps(github: GitHub, sha: str) -> tuple[list[str], bool]:
         said += [f"{part}: {how}" for part, how in found.items()]
     else:
         start = [part for part in INTEL if found[part] == "missing"]  # the others start by themselves at a push
+    if not start and not any(how in ("running", "no machine") for _, how in tests):
+        said += balance.told([(run, github.jobs(run["id"])) for run, how in tests if how != "cancelled"])
     if start:
         if not tags and github.tip("main") != sha:
             return [*said, "main has gone on: nothing more for this commit"], well

@@ -125,6 +125,7 @@ jobs:
       - uses: ./.github/actions/tools
         with:
           anki: ${{ inputs.anki || 'stable' }}
+          qt: own # most users of Anki have it; the other systems test with the newest
       - uses: actions/download-artifact@v8
         with:
           name: engine-x86_64-win32

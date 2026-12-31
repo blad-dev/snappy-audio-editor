@@ -3,6 +3,7 @@ description: Python, Node, Anki and the built pages; on Linux also what Qt and C
 
 inputs:
   anki: { default: stable, description: "stable (as in requirements-dev.txt), beta, or a version of aqt on PyPI" }
+  qt: { default: newest, description: "newest: the newest that fits; own: the one that Anki's own installer brings" }
 
 runs:
   using: composite
@@ -21,6 +22,7 @@ runs:
       shell: bash
       env:
         ANKI: ${{ inputs.anki }}
+        QT: ${{ inputs.qt }}
       run: |
         case "$ANKI" in
           beta) ANKI="$(python -m pip index versions --pre aqt 2>/dev/null | sed -n '1s/.*(\(.*\)).*/\1/p')"
@@ -28,7 +30,7 @@ runs:
         esac
         week="$(date -u +%G-%V)"
         {
-          echo "python=env-${{ runner.os }}-${{ runner.arch }}-${{ steps.python.outputs.python-version }}-$ANKI-$week-${{ hashFiles('requirements-dev.txt', '.github/actions/tools/action.yml') }}"
+          echo "python=env-${{ runner.os }}-${{ runner.arch }}-${{ steps.python.outputs.python-version }}-$ANKI-$QT-$week-${{ hashFiles('requirements-dev.txt', '.github/actions/tools/action.yml') }}"
           echo "node=node-${{ runner.os }}-${{ runner.arch }}-${{ steps.node.outputs.node-version }}-${{ hashFiles('ui/package-lock.json') }}"
           echo "debs=debs-$ImageOS-$ImageVersion-$week-${{ hashFiles('.github/xvfb.sh') }}"
         } | tee -a "$GITHUB_OUTPUT"
@@ -59,6 +61,7 @@ runs:
       shell: bash
       env:
         ANKI: ${{ inputs.anki }}
+        QT: ${{ inputs.qt }}
       run: |
         python -m venv --upgrade-deps .venv # an old pip breaks a server of the tests: Anki 25.9 takes its certificates from pip
         for folder in bin Scripts; do [ ! -d ".venv/$folder" ] || PATH="$PWD/.venv/$folder:$PATH"; done
@@ -68,6 +71,10 @@ runs:
           beta) python -m pip install -q --no-cache-dir --upgrade --pre "aqt[qt6]" ;;
           *) python -m pip install -q --no-cache-dir "aqt[qt6]==$ANKI" ;;
         esac
+        if [ "$QT" = own ]; then
+          version="$(python -c 'from importlib.metadata import version; print(version("aqt"))')"
+          python -m pip install -q --no-cache-dir "aqt[qt]==$version"
+        fi
     - uses: actions/cache/save@v6
       if: steps.env.outputs.cache-hit != 'true'
       with:
