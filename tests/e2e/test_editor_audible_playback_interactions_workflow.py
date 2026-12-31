@@ -60,12 +60,13 @@ def test_audible_replacing_selection_during_repeat_cancels_the_old_region(anki_m
         wait_for_audio(editor, lambda value: value["playCalls"] == 2 and value["state"]["state"] == "stopped")
         expect_heard(
             finish_audible_capture(editor),
-            # The old pass is stopped before the new one starts: a slow machine can hear a gap between them, 50 ms on
-            # one of GitHub's Macs, which took that long to go to the new place. Its Windows machines may, too (owner,
-            # 2026-12-29).
+            # The old pass stops as the drag begins, and the browser has to load the new selection's copy (C59). On
+            # GitHub's Intel Macs that takes 40 to 100 ms, now and then hundreds, in beta 2 as in beta 3. A real drag is
+            # silent for its whole length, so a user hears none of it (owner, 2026-12-31). Its Windows machines need
+            # some time, too.
             [
                 segment(2000, dropped, 80, 130),
-                silence(0, 150 if BUSY_MAC or BUSY_WINDOWS else 40),
+                silence(0, 1000 if BUSY_MAC else 150 if BUSY_WINDOWS else 40),
                 segment(6000, 8000, 90, 130),
             ],
             durationToleranceMs=190,
