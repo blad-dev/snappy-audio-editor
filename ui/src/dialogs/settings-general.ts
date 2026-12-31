@@ -97,7 +97,7 @@ const CARDS: readonly Card[] = [
 ];
 
 type NumberKey = "check_media_keeps_versions" | "speed_step" | "min_speed" | "max_speed" | "volume_step_db" | "min_volume_db" | "max_volume_db" | "editor_history_size" | "repeat_pause_seconds" | "playback_speed_percent" | "chorusing_auto_advance_repeats" | "voice_recording_countdown_seconds" | "recording_reminder_minutes" | "recording_stop_minutes" | "recording_reminder_again_minutes" | "graph_connect_short_dropouts_ms";
-type SwitchKey = "check_media_keeps_originals" | "enable_reviewer_editor" | "batch_warn_before_replacing" | "repeat_playback_by_default" | "chorusing_auto_advance_by_default" | "compare_after_recording" | "recording_reminder" | "selection_marker_shift_buttons_enabled" | "show_graph_by_default" | "play_on_open" | "deep_filter_post_filter";
+type SwitchKey = "check_media_keeps_originals" | "enable_reviewer_editor" | "batch_warn_before_replacing" | "repeat_playback_by_default" | "chorusing_auto_advance_by_default" | "compare_after_recording" | "recording_reminder" | "selection_marker_shift_buttons_enabled" | "show_graph_by_default" | "play_on_open" | "play_on_open_in_review" | "play_on_open_in_add" | "deep_filter_post_filter";
 
 // The cards that fill the window at its first frame (P10): the others, far below its edge, follow right after it.
 const FIRST = 1;
@@ -289,6 +289,8 @@ export class General {
         return [
           this.number("playback_speed_percent", t`Playback speed`, { range: [7, 1600], step: 1, unit: "%" }),
           this.toggle("play_on_open", t`Play the sounds when a card is opened in the browser`),
+          this.toggle("play_on_open_in_review", t`Play the sounds when you edit the card under review`),
+          this.toggle("play_on_open_in_add", t`Play the sounds when a note that has some is opened in Add`),
           again,
           this.toggle("repeat_playback_by_default", t`Repeat playback by default`),
           this.number("repeat_pause_seconds", t`Pause between repeats (s)`, { range: [0, 10], step: 0.1, unit: "s" }),

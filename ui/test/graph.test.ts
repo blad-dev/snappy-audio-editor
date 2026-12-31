@@ -110,7 +110,7 @@ describe("the graph's Play button while a sound plays (F-GRA-03)", () => {
   it("does not go on showing Pause when the sound ended before the graph appeared", async () => {
     vi.spyOn(window.HTMLMediaElement.prototype, "play").mockResolvedValue();
     const runtime = await loadRuntime();
-    runtime.mount({ note: "n1", fields: [{ ord: 0, files: ["a.wav"] }], play: { repeat: false, pause: 0 }, hear: true, test: true, graph: true } as unknown as MountData);
+    runtime.mount({ note: "n1", fields: [{ ord: 0, files: ["a.wav"] }], play: { repeat: false, pause: 0 }, hear: [[0, 0]], test: true, graph: true } as unknown as MountData);
     await vi.waitFor(() => expect(analyzeCommands()).toHaveLength(1));
     expect(root().querySelector('[data-sae-command="play"]')!.textContent).toBe("Pause");
     root().querySelector("audio")!.dispatchEvent(new Event("ended"));

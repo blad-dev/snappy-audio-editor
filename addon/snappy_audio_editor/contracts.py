@@ -1046,6 +1046,8 @@ if TYPE_CHECKING:
         repeat_pause_seconds: float
         show_graph_by_default: bool
         play_on_open: bool
+        play_on_open_in_review: bool
+        play_on_open_in_add: bool
         selection_marker_shift_buttons_enabled: bool
         chorusing_marker_interval_ms: int
         check_media_keeps_originals: bool
@@ -1268,7 +1270,7 @@ if TYPE_CHECKING:
         toolbar: NotRequired[list[ToolbarButton]]
         quick: NotRequired[QuickSettings]
         presets: NotRequired[list[PresetOption]]
-        hear: NotRequired[bool]
+        hear: NotRequired[list[list[int]]]
         graph: NotRequired[bool]
         markers: NotRequired[int]
         shift: NotRequired[bool]

@@ -411,7 +411,7 @@ The default comes first. Source: `original-1.9:addon/anki_audio_quick_editor/con
 | `recording_reminder` | true | v2's own, see C40 |
 | `recording_reminder_minutes` / `recording_stop_minutes` / `recording_reminder_again_minutes` | 5 / 5 / 10 | 1–120; v2's own, see C40 |
 | `show_graph_by_default` | true | the original: false, see C56 |
-| `play_on_open` | true | v2's own, see C57 |
+| `play_on_open` / `play_on_open_in_review` / `play_on_open_in_add` | true | v2's own, see C57 |
 | `play_restarts_at` | cursor | cursor, selection, view, border; v2's own, see C71 |
 | `selection_marker_shift_buttons_enabled` | false | |
 | `editor_history_size` | 100 | 1–100 |

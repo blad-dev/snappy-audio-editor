@@ -619,7 +619,7 @@ describe("Playback (F-PLY-01..03, F-TB-06)", () => {
     afterEach(() => void vi.useRealTimers());
     const wait = (ms: number) => new Promise((resolve) => setTimeout(resolve, ms));
     const open = (runtime: Runtime, note: string, files: string[][], more = {}) =>
-      runtime.mount({ note, fields: files.map((each, ord) => ({ ord, files: each })), play: { repeat: true, pause: 0 }, hear: true, test: true, ...more });
+      runtime.mount({ note, fields: files.map((each, ord) => ({ ord, files: each })), play: { repeat: true, pause: 0 }, hear: files.flatMap((each, ord) => each.map((_, file) => [ord, file])), test: true, ...more });
     const end = (ord: number) => audio(ord).dispatchEvent(new Event("ended"));
 
     it("a slow page, whose fields come later than the sounds would start, still plays them", async () => {

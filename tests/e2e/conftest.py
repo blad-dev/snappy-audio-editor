@@ -200,7 +200,8 @@ def _canonical_default_config(mw) -> dict[str, object]:
     config = copy.deepcopy(mw.addonManager.addonConfigDefaults(ADDON_NUMERIC_ID) or {})
     config["show_graph_by_default"] = False
     config["repeat_playback_by_default"] = True
-    config["play_on_open"] = False
+    for window in ("play_on_open", "play_on_open_in_review", "play_on_open_in_add"):
+        config[window] = False
     config["play_restarts_at"] = "selection"
     config["visible_editor_buttons"] = list(E2E_VISIBLE_EDITOR_BUTTONS)
     config["editor_button_modes"] = dict(E2E_EDITOR_BUTTON_MODES)

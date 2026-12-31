@@ -192,7 +192,7 @@ class Runtime extends Playback implements MenuHost {
     this.timings.push(timing);
     if (this.timings.length > 1000) this.timings.shift();
     this.waiting = data.fields.slice();
-    if (data.hear) this.hear();
+    if (data.hear) this.hear(data.hear);
     for (const [ord, spare] of this.spare) {
       if (!this.waiting.some((field) => field.ord === ord)) {
         spare.root.remove();
@@ -212,24 +212,25 @@ class Runtime extends Playback implements MenuHost {
     for (const { ord, root } of this.fields.values()) if (!root.isConnected) this.slot(ord)?.after(root);
   }
 
-  /** A card was opened: its sounds play once, one after another (SPEC C57). Whatever the user does with playback ends it. */
-  hear(looks = 40): void {
+  /** A card was opened: these sounds of it play once, one after another (SPEC C57). Whatever the user does with playback ends it. */
+  hear(places: number[][], looks = 40): void {
     clearTimeout(this.hearing);
     this.hearing = window.setTimeout(() => {
-      const fields = Array.from(this.fields.values()).sort((one, other) => one.ord - other.ord);
-      if (this.waiting.length && looks) return this.hear(looks - 1); // a slow page has not all its fields yet
-      if (this.busy || fields.some((field) => field.state !== "stopped")) return;
-      this.hearNext(fields.flatMap((field) => field.files.map((_, file) => ({ field, file }))));
+      if (this.waiting.length && looks) return this.hear(places, looks - 1); // a slow page has not all its fields yet
+      if (this.busy || Array.from(this.fields.values()).some((field) => field.state !== "stopped")) return;
+      this.hearNext(places);
     }, BY_ITSELF_MS);
   }
 
-  private hearNext([next, ...rest]: { field: FieldControls; file: number }[]): void {
-    if (!next || this.busy || !this.shows(next.field)) return;
-    const { field, file } = next;
-    this.pickFile(field, file); // the toolbar and the graph show what is heard
+  /** ``next`` is a field and a file in it. */
+  private hearNext([next, ...rest]: number[][]): void {
+    const [ord, file] = next ?? [];
+    const field = this.fields.get(ord!);
+    if (!field || this.busy || !this.shows(field)) return;
+    this.pickFile(field, file!); // the toolbar and the graph show what is heard
     this.heard = () => {
       if (document.querySelector(".sae-menu,.sae-popover")) return; // it is about this file
-      if (rest[0]?.field !== field) this.pickFile(field, 0);
+      if (rest[0]?.[0] !== ord) this.pickFile(field, 0);
       this.hearNext(rest);
     };
     this.playOnce(field, this.heard);

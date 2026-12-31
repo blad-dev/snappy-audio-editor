@@ -39,6 +39,8 @@ _SWITCHES = {
     "deep_filter_post_filter": True,
     "show_graph_by_default": True,
     "play_on_open": True,
+    "play_on_open_in_review": True,
+    "play_on_open_in_add": True,
     KEEPS_ORIGINALS: True,
     "selection_marker_shift_buttons_enabled": False,
     "enable_reviewer_editor": False,

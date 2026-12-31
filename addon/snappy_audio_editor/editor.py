@@ -7,6 +7,7 @@ import itertools
 import json
 import time
 import weakref
+from collections.abc import Sequence
 from pathlib import Path
 from typing import TYPE_CHECKING, Any
 
@@ -15,10 +16,10 @@ from aqt import mw
 from . import new_editor, recording, reviewer, runtime, shortcuts, store_again
 from .editor_mount import (
     AGAIN_JS,
-    HEAR_JS,
     PLAY_KEYS,
     audio_fields,
     bootstrap_js,
+    hear_js,
     marker_settings,
     play_settings,
     play_value,
@@ -118,7 +119,16 @@ COMMANDS = frozenset(
 # The play, toolbar and quick settings each editor page holds, as sent (SPEC §5.3).
 PAGE_CONFIG: weakref.WeakKeyDictionary[Any, str] = weakref.WeakKeyDictionary()
 _WATCHED: weakref.WeakSet[Any] = weakref.WeakSet()
-_PLAYS: weakref.WeakSet[Any] = weakref.WeakSet()  # the browsers whose editor may play without a click
+IN_ADD = "play_on_open_in_add"
+# The windows of Anki whose notes are heard as they open, by the names of their classes, and the setting for each.
+_SWITCHES = {
+    "Browser": "play_on_open",
+    "EditCurrent": "play_on_open_in_review",
+    "NewEditCurrent": "play_on_open_in_review",
+    "AddCards": IN_ADD,
+    "NewAddCards": IN_ADD,
+}
+_PLAYS: weakref.WeakSet[Any] = weakref.WeakSet()  # those whose editor may play without a click
 _CARDS: weakref.WeakKeyDictionary[Any, int | None] = weakref.WeakKeyDictionary()  # what each browser shows
 _COMING: weakref.WeakSet[Any] = weakref.WeakSet()  # editors whose page starts to load only now
 _SOUNDS: weakref.WeakSet[Any] = weakref.WeakSet()  # the editor whose page started the newest sound
@@ -178,7 +188,7 @@ def on_will_load_note(js: str, note: Any, editor: Any) -> str:
     if _goes_on(editor, note, found):
         _changed_elsewhere(editor)
         return f"{js}\n{AGAIN_JS}"
-    hear = opened and bool(found) and _plays_by_itself(editor, getattr(note, "id", 0))
+    hear = _plays_by_itself(editor, note, found) if opened and found else []
     _token, mount = open_note(editor, note, found, hear=hear)
     if not opened:
         _changed_elsewhere(editor)
@@ -193,24 +203,31 @@ def _changed_elsewhere(editor: Any) -> None:
         session.typed_at = time.monotonic()
 
 
-def _plays_by_itself(editor: Any, note_id: int) -> bool:
-    """Whether a card's sounds are heard as it opens (SPEC C57): in Anki's browser. Those of the card under review would
-    tell the answer, there as in the window that edits it, a preview plays them itself, and a recording would have them
-    on it."""
-    from aqt.browser.browser import Browser
-
-    browser = editor.parentWindow
-    if not isinstance(browser, Browser) or browser._previewer is not None or recording.active() is not None:
-        return False
-    reviewed = mw.reviewer.card if mw is not None and mw.state == "review" else None
-    if reviewed is not None and reviewed.nid == note_id:
-        return False
-    if current_config().get("play_on_open", True) is not True:
-        return False
-    if browser not in _PLAYS:
-        _PLAYS.add(browser)
+def _plays_by_itself(editor: Any, note: Any, found: list[MountField]) -> list[list[int]]:
+    """Which sounds of ``found``, by field and place, are heard as the note opens (SPEC C57). Each kind of window has
+    its own switch. Those of a card whose question is being asked are heard only as far as that asks with them; in the
+    Add window, those that the note before had not, as pinned fields keep theirs. A preview plays them itself, and a
+    recording would have them on it."""
+    window = editor.parentWindow
+    kinds = (kind.__name__ for kind in type(window).__mro__ if kind.__module__.startswith("aqt."))
+    switch = next((_SWITCHES[kind] for kind in kinds if kind in _SWITCHES), None)
+    if switch is None or getattr(window, "_previewer", None) is not None or recording.active() is not None:
+        return []
+    if current_config().get(switch, True) is not True:
+        return []
+    places = {(field["ord"], place): name for field in found for place, name in enumerate(field["files"])}
+    reviewer = mw.reviewer if mw is not None and mw.state == "review" else None
+    card = None if reviewer is None or reviewer.state == "answer" else reviewer.card
+    if card is not None and card.nid == note.id:
+        asked = {getattr(tag, "filename", None) for tag in card.question_av_tags()}
+        places = {place: name for place, name in places.items() if name in asked}
+    if switch == IN_ADD and (before := SESSIONS.get(editor)) is not None:
+        heard = {fs.current_filename for files in before.fields.values() for fs in files}
+        places = {place: name for place, name in places.items() if name not in heard}
+    if places and window not in _PLAYS:
+        _PLAYS.add(window)
         editor.web.setPlaybackRequiresGesture(False)  # else Chromium plays nothing before the first click on the page
-    return True
+    return [list(place) for place in places]
 
 
 def on_browser_row(browser: Any) -> None:
@@ -228,9 +245,12 @@ def on_browser_row(browser: Any) -> None:
         and session.fields
         and getattr(session.note, "id", 0) == card.nid
         and not any(session.takes.values())  # the next file to be heard would take the user's attempts away
-        and _plays_by_itself(editor, card.nid)
     ):
-        editor.web.eval(HEAR_JS)
+        files: list[MountField] = [
+            {"ord": ord_, "files": [fs.current_filename for fs in field]} for ord_, field in session.fields.items()
+        ]
+        if places := _plays_by_itself(editor, session.note, files):
+            editor.web.eval(hear_js(places))
 
 
 def _goes_on(editor: Any, note: Any, found: list[MountField]) -> bool:
@@ -291,9 +311,9 @@ def _new_page_config(editor: Any, note: Any, config: dict[str, Any]) -> dict[str
     return None if known else page_config
 
 
-def open_note(editor: Any, note: Any, found: list[MountField], *, hear: bool = False) -> tuple[str, str]:
+def open_note(editor: Any, note: Any, found: list[MountField], *, hear: Sequence[list[int]] = ()) -> tuple[str, str]:
     """Start a session on ``note``'s audio fields ``found``: its token, and the script that shows it on the page and,
-    with ``hear``, plays its sounds."""
+    plays the sounds ``hear``."""
     _let_go(editor)
     previous = SESSIONS.get(editor)
     cut_short = previous is not None and previous.take is not None and _same_note(previous.note, note)
@@ -322,7 +342,7 @@ def open_note(editor: Any, note: Any, found: list[MountField], *, hear: bool = F
         prefetch(editor, config, [fs for files in fields.values() for fs in files])
     data: dict[str, Any] = {"note": token, "fields": found}
     if hear:
-        data["hear"] = True
+        data["hear"] = list(hear)
     mount = bootstrap_js(data, runtime.web_url("editor-core.js"), page_config)
     if (note := runtime.engine_note()) and found:
         # Not in the script: Anki runs that once a new page is ready, perhaps after the word that the engine is there.

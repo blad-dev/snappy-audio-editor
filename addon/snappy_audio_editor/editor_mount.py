@@ -84,7 +84,10 @@ def settings_js(config: dict[str, Any]) -> str:
 
 # The note that the page shows was loaded once more: its toolbars stay as they are.
 AGAIN_JS = "window.__snappy&&__snappy.again();"
-HEAR_JS = "window.__snappy&&__snappy.hear();"
+
+
+def hear_js(places: list[list[int]]) -> str:
+    return f"window.__snappy&&__snappy.hear({_json(places)});"
 
 
 def bootstrap_js(data: dict[str, Any], script_url: str, config: dict[str, Any] | None = None) -> str:

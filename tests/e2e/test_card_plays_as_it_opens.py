@@ -1,10 +1,17 @@
-"""A card opened in the browser plays its sounds by itself, without a click anywhere (SPEC C57)."""
+"""A card opened in the browser, in the review's Edit window or in Add plays its sounds by itself, without a click
+anywhere (SPEC C57)."""
 
 from __future__ import annotations
 
+import html
 import shutil
+from collections.abc import Iterator
+from contextlib import contextmanager
 from types import SimpleNamespace
+from typing import Any
+from urllib.parse import unquote
 
+import aqt.addcards
 import aqt.editor
 import pytest
 from PyQt6.QtTest import QTest
@@ -31,13 +38,15 @@ HEARD = """(() => { if (!window.__heard) { window.__heard = []; const play = HTM
     return play.call(this).then((done) => { __heard.push(name); return done; }); }; } return __heard; })()"""
 
 
-def _notes(anki_mw, *names: str):
+def _files(anki_mw, *names: str) -> tuple[str, ...]:
     source = real_mp3(anki_mw)
-    notes = []
     for name in names:
         shutil.copyfile(source, source.with_name(name))
-        notes.append(basic_audio_note(anki_mw, name))
-    return notes
+    return names
+
+
+def _notes(anki_mw, *names: str):
+    return [basic_audio_note(anki_mw, name) for name in _files(anki_mw, *names)]
 
 
 # For every sound that is stopped from now on, whether it had come to its end.
@@ -157,24 +166,119 @@ def test_ankis_preview_silences_the_editor(anki_mw, browse) -> None:
         browser._previewer.close()
 
 
-def test_the_card_under_review_is_silent_in_the_browser(anki_mw, browse) -> None:
-    """Browse, or B, shows it there: its sounds could tell the answer, and Anki plays them itself."""
-    name = real_mp3(anki_mw).name
-    note, deck, _names = reviewer_note(anki_mw, name)
+@pytest.fixture
+def reviewed(anki_mw):
+    """The question of a new card is shown, whose front and back have a sound each."""
+    front, back = _files(anki_mw, "asked & heard.mp3", "answers.mp3")
+    note, deck, _field = reviewer_note(anki_mw, back)
+    note["Front"] = f"Prompt [sound:{html.escape(front)}]"
+    anki_mw.col.update_note(note)
     anki_mw.col.decks.select(deck)
     anki_mw.moveToState("review")
+    wait_for_condition(lambda: anki_mw.reviewer.state == "question", timeout=10.0, message="no question")
+    yield note, front, back
+    anki_mw.moveToState("deckBrowser")
+
+
+def _answer(anki_mw) -> None:
+    anki_mw.reviewer._showAnswer()
+    wait_for_condition(lambda: anki_mw.reviewer.state == "answer", timeout=10.0, message="no answer")
+
+
+def test_the_card_under_review_keeps_its_answer_to_itself_in_the_browser(anki_mw, browse, reviewed) -> None:
+    """Browse, or B, shows it there: until the answer is shown only the question's sounds are heard."""
+    note, front, back = reviewed
+    [other] = _notes(anki_mw, "not_under_review.mp3")
+    browser = browse([note, other])
+    select_one(browser, other.card_ids()[0])
+    _playing(browser, "not_under_review.mp3")
+    wait_for_js_condition(browser.editor.web, HEARD, lambda heard: heard is not None)
+    select_one(browser, note.card_ids()[0])
+    wait_for_js_condition(browser.editor.web, HEARD, lambda heard: heard == [front], timeout=10.0)
+    wait_for_playback(browser.editor, lambda state: state["state"] == "stopped")
+    QTest.qWait(400)
+    wait_for_js_condition(browser.editor.web, HEARD, lambda heard: heard == [front])
+    _answer(anki_mw)
+    select_one(browser, other.card_ids()[0])
+    select_one(browser, note.card_ids()[0])
+    wait_for_js_condition(browser.editor.web, HEARD, lambda heard: heard[-2:] == [front, back], timeout=10.0)
+
+
+@contextmanager
+def _edit_window(anki_mw, kind: str) -> Iterator[Any]:
+    name = "NewEditCurrent" if kind == "new" else "EditCurrent"
+    window = aqt.dialogs.open(name, anki_mw)
     try:
-        wait_for_condition(lambda: anki_mw.reviewer.card is not None, timeout=10.0, message="no question")
-        [other] = _notes(anki_mw, "not_under_review.mp3")
-        browser = browse([note, other])
-        select_one(browser, other.card_ids()[0])
-        _playing(browser, "not_under_review.mp3")
-        wait_for_js_condition(browser.editor.web, HEARD, lambda heard: heard is not None)
-        select_one(browser, note.card_ids()[0])
-        QTest.qWait(800)
-        wait_for_js_condition(browser.editor.web, HEARD, lambda heard: heard == [])
+        yield window.editor
     finally:
-        anki_mw.moveToState("deckBrowser")
+        window.close()
+        wait_for_condition(lambda: aqt.dialogs._dialogs[name][1] is None, timeout=9.0, message="the window stays open")
+
+
+@pytest.mark.parametrize("kind", KINDS)
+def test_the_edit_window_plays_the_question_and_all_once_the_answer_is_shown(anki_mw, reviewed, kind: str) -> None:
+    _note, front, back = reviewed
+    configure(anki_mw, play_on_open_in_review=True)
+    with _edit_window(anki_mw, kind) as editor:
+        _listen(editor)
+        wait_for_playback(editor, lambda state: unquote(state["src"] or "") == front and state["state"] == "playing")
+        wait_for_playback(editor, lambda state: state["state"] == "stopped")
+        QTest.qWait(400)
+        assert back not in wait_for_js_condition(editor.web, HEARD, lambda heard: heard is not None)
+    _answer(anki_mw)
+    with _edit_window(anki_mw, kind) as editor:
+        _listen(editor)
+        wait_for_js_condition(editor.web, HEARD, lambda heard: heard[-1:] == [back], timeout=15.0)
+
+
+@pytest.mark.parametrize("kind", KINDS)
+def test_the_edit_window_is_silent_when_that_is_turned_off(anki_mw, reviewed, kind: str) -> None:
+    configure(anki_mw, play_on_open=True, play_on_open_in_add=True, play_on_open_in_review=False)
+    with _edit_window(anki_mw, kind) as editor:
+        _listen(editor)
+        QTest.qWait(800)
+        wait_for_js_condition(editor.web, HEARD, lambda heard: heard == [])
+
+
+def _listen(editor) -> None:
+    wait_for_js_condition(editor.web, HEARD, lambda heard: heard is not None, timeout=15.0)
+    wait_for_js_condition(editor.web, "document.querySelectorAll('.sae-controls').length", bool, timeout=15.0)
+
+
+@pytest.mark.parametrize("on", [True, False])
+@pytest.mark.parametrize("kind", KINDS)
+def test_a_note_opened_in_the_add_window_plays_once(anki_mw, kind: str, on: bool) -> None:
+    """As with Create Copy in the browser. A pinned field's sound is not heard again after each Add."""
+    name, second = _files(anki_mw, "copied.mp3", "copied_next.mp3")
+    configure(anki_mw, play_on_open_in_add=on)
+    new = kind == "new"
+    window = (aqt.addcards.NewAddCards if new else aqt.addcards.AddCards)(anki_mw)
+    deck = anki_mw.col.decks.id("Default")
+
+    def opened(*names: str) -> None:
+        note = anki_mw.col.new_note(anki_mw.col.models.by_name("Basic"))
+        note["Front"] = "copy " + " ".join(f"[sound:{each}]" for each in names)
+        anki_mw.col.add_note(note, deck)
+        window.set_note(note, deck)
+
+    try:
+        web = window.editor.web
+        opened(name)
+        _listen(window.editor)
+        if on:
+            _playing(window, name)
+            wait_for_playback(window.editor, lambda state: state["state"] == "stopped")
+        else:
+            QTest.qWait(800)
+            wait_for_js_condition(web, HEARD, lambda heard: heard == [])
+            return
+        before = len(wait_for_js_condition(web, HEARD, lambda heard: heard is not None))
+        opened(name, second)
+        wait_for_js_condition(web, HEARD, lambda heard: heard[before:] == [second], timeout=10.0)
+        QTest.qWait(400)
+        wait_for_js_condition(web, HEARD, lambda heard: heard[before:] == [second])
+    finally:
+        window._close()
 
 
 def test_the_users_attempts_stay_when_the_notes_other_card_is_selected(anki_mw, browse, microphone) -> None:  # noqa: F811
@@ -200,7 +304,7 @@ def test_the_users_attempts_stay_when_the_notes_other_card_is_selected(anki_mw, 
     wait_for_js_condition(browser.editor.web, HEARD, lambda heard: heard == [])
 
 
-def test_the_window_that_edits_a_card_is_silent(anki_mw) -> None:
+def test_another_window_with_an_editor_is_silent(anki_mw) -> None:
     [note] = _notes(anki_mw, "edited.mp3")
     anki_mw.addonManager.writeConfig(ADDON_NUMERIC_ID, anki_mw.addonManager.addonConfigDefaults(ADDON_NUMERIC_ID))
     editor, parent = open_editor(anki_mw, note)
