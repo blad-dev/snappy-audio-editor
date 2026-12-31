@@ -42,6 +42,17 @@ Earlier numbers on the `linux-support` branch, from its commit messages:
 - About 20 tooltips were set up per card (64 → 54 ms).
 - Memory grew to 147 MB over 54 card switches (fixed to 18 MB).
 
+## Original and v2 on GitHub's computers (2026-12-31)
+
+Median of three rounds in turn on the same computer, in ms, with Anki 26.11 and a real window: the original (`original-1.9`), then v2 (beta 3's state). Again with `baseline/all_systems.py`, which `one.yml` ran once for each system. GitHub's computers differ from hour to hour, so compare within a column pair only.
+
+| Original → v2 | Linux | Windows | Apple Mac | Intel Mac |
+|---|---:|---:|---:|---:|
+| A card is shown: longest page freeze beyond Anki's own | 166 → 1.0 | 208 → 1.1 | 105 → 0.4 | 211 → 0 |
+| Play: click until it plays | 29 → 7.0 | 50 → 5.9 | 123 → 5.5 | 143 → 4.8 |
+| Graph of 3 s: click until drawn | 173 → 30 | 214 → 31 | 295 → 52 | 473 → 46 |
+| Faster, 3 s: click until the field has the new file | 965 → 48 | 416 → 75 | 411 → 41 | 543 → 73 |
+
 ## Where the time goes
 
 Traced subprocesses during one editor session. Times are in ms from opening the editor.
