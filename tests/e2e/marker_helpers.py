@@ -122,15 +122,15 @@ def set_auto_advance(editor, repeats: int, *, close: bool = True) -> None:
 
 
 def end_pass(editor, start_ms: int) -> dict:
-    """The audio jumps to the end of the pass; the graph once the next pass plays from ``start_ms``."""
+    """The pass is over but for its last moment; the graph once the next pass plays from ``start_ms``. It ends by itself:
+    an event of our own came before the browser's, and Anki 25.9's Windows then counted two ends."""
     wait_for_playback(editor, lambda state: state["state"] == "playing")
     run_js(
         editor.web,
         """
         (() => {
           const audio = window.__snappyTest.audio(0), end = window.__snappyTest.graph(0).selection.endMs;
-          audio.currentTime = end / 1000;
-          audio.dispatchEvent(new Event('ended'));
+          audio.currentTime = (end - 30) / 1000;
         })()
         """,
     )
