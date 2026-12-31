@@ -6,6 +6,7 @@ import sys
 
 import pytest
 from PyQt6.QtGui import QImage
+from PyQt6.QtWidgets import QDialog
 
 from tests.e2e import evidence
 from tests.e2e.editor_helpers import basic_audio_note, button_selector, open_editor, wait_for_single_controls
@@ -100,3 +101,19 @@ def test_what_a_scenario_expects_or_a_helper_deals_with_is_no_failure(anki_mw, t
     run_js(editor.web, "1")
     window.close()
     assert not looked
+
+
+def test_a_window_that_an_earlier_scenario_left_is_named_with_that_scenario(anki_mw, tmp_path, monkeypatch) -> None:
+    monkeypatch.setattr(evidence, "_left", [])
+    window = QDialog(anki_mw)
+    window.show()
+    try:
+        evidence.remember("test_x.py::test_left_it")
+        evidence.remember("test_x.py::test_between")
+        told = evidence.collect("test_x.py::test_fails", tmp_path)
+        assert "LEFT OPEN by test_x.py::test_left_it: QDialog" in told and "test_between" not in told
+        assert "LEFT OPEN" not in evidence.collect("test_x.py::test_left_it", tmp_path)
+    finally:
+        window.close()
+    evidence.remember("test_x.py::test_later")
+    assert "LEFT OPEN" not in evidence.collect("test_x.py::test_fails", tmp_path)

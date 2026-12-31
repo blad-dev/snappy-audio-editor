@@ -2,7 +2,6 @@
 
 from __future__ import annotations
 
-import os
 import re
 import sys
 from pathlib import Path
@@ -77,12 +76,11 @@ class EditorTestParent(QWidget):
 
 
 def editor_place(parent: QWidget) -> QWidget:
-    """Where the editor goes in ``parent``. Another add-on that divides it needs a window laid out as Anki's own."""
+    """Where the editor goes in ``parent``: laid out over all of it, as in Anki's own windows."""
     place = QWidget(parent)
-    if os.environ.get("SNAPPY_BESIDE"):
-        layout = QVBoxLayout(parent)
-        layout.setContentsMargins(0, 0, 0, 0)
-        layout.addWidget(place)
+    layout = QVBoxLayout(parent)
+    layout.setContentsMargins(0, 0, 0, 0)
+    layout.addWidget(place)
     return place
 
 

@@ -70,6 +70,8 @@ def pytest_runtest_makereport(item, call):
     if call.when == "teardown" and "GITHUB_ACTIONS" in os.environ:  # read by scripts/test_history.py
         with HISTORY.open("a", encoding="utf-8") as history:
             history.write(f"{'failed' if item.failed_once else 'passed'}\t{item.took:.2f}\t{item.nodeid}\n")
+    if call.when == "teardown":
+        importlib.import_module("tests.e2e.evidence").remember(item.nodeid)
     if report.failed:  # pytest tells why at its end, which a run that stands still never reaches
         told = importlib.import_module("tests.e2e.evidence").told(item.nodeid, call.excinfo and call.excinfo.value)
         report.sections.append(("The pages and the engine then", told))
@@ -197,6 +199,7 @@ def _canonical_default_config(mw) -> dict[str, object]:
     config["show_graph_by_default"] = False
     config["repeat_playback_by_default"] = True
     config["play_on_open"] = False
+    config["play_restarts_at"] = "selection"
     config["visible_editor_buttons"] = list(E2E_VISIBLE_EDITOR_BUTTONS)
     config["editor_button_modes"] = dict(E2E_EDITOR_BUTTON_MODES)
     config["share_agreed"] = ["catbox", "litterbox"]  # else each test's first Share asks (SPEC C36)
@@ -474,6 +477,9 @@ def _isolate_process_global_state(anki_mw, request):
     for widget in left:
         widget.close()
         widget.deleteLater()
+        for name, (_creator, window) in aqt.dialogs._dialogs.items():
+            if window is widget:  # or Anki would show the next test this one, which is gone by then
+                aqt.dialogs.markClosed(name)
     QApplication.processEvents()
     newly_dead_theme_hooks = []
     for callback in list(gui_hooks.theme_did_change._hooks):

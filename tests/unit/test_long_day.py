@@ -11,7 +11,6 @@ import pytest
 from tests.e2e import long_day
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[2] / "scripts"))
-import runs
 
 
 def test_ups_and_downs_are_no_growth_and_neither_is_the_beginning() -> None:
@@ -52,21 +51,3 @@ def test_the_living_objects_of_a_module_are_counted() -> None:
 
     kept = [Kept() for _ in range(3)]
     assert long_day.objects([__name__])[f"{__name__}.{Kept.__qualname__}"] == len(kept)
-
-
-def test_what_is_known_of_it_hides_nothing_else() -> None:
-    known = runs.read_known((Path(__file__).resolve().parents[1] / "known-failures.toml").read_text(encoding="utf-8"))
-    two = "'objects of the add-on: +696.0, at most 20', 'editors and pages: +186.0, at most 2'"
-
-    def note(wrong: str) -> str | None:
-        error = f"AssertionError: after 4320 steps and 492 edited files: [{wrong}]"
-        return runs.note_for(
-            runs.Failure("tests/e2e/test_long_day.py::test_a_long_day_leaves_nothing_behind", error), known
-        )
-
-    pages = "'memory of its pages (MB): +248.7, at most 60'"
-    assert note(f"{pages}, {two}")
-    assert note(two)
-    assert note(pages) is None
-    assert note(f"{pages}, 'open files of Anki: +9.0, at most 5', {two}") is None
-    assert note(f"{pages}, {two}, 'edit (ms): 50 and then 90'") is None

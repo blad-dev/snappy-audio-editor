@@ -199,7 +199,8 @@ class User:
         saved: list[bool] = []
         self.editor.call_after_note_saved(lambda: saved.append(True))
         wait_for_condition(lambda: bool(saved))
-        note_id = self.shown.note.id  # Anki may break it meanwhile (leave_a_broken_note)
+        self.leave_a_broken_note()  # Anki may break it meanwhile
+        note_id = self.shown.note.id
         editor, parent = open_editor(self.mw, self.mw.col.get_note(note_id))
         try:
             self.wait(700)

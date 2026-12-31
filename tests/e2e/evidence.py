@@ -25,6 +25,7 @@ FOLDER = Path(__file__).resolve().parents[2] / "e2e-artifacts" / "pictures"
 LAST: deque[tuple[float, str, str]] = deque(maxlen=40)  # what Python and the pages said to each other
 _early: tuple[BaseException, str] | None = None  # the exception that was on its way, and what was seen then
 _looking = False
+_left: list[tuple[Any, str]] = []  # the windows that were there after the last scenario, and whose they are
 
 PAGE = r"""(() => {
   const short = (text, most) => (text ?? "").replace(/\s+/g, " ").trim().slice(0, most);
@@ -117,6 +118,27 @@ def told(test: str, error: BaseException | None) -> str:
             return seen[1]
         error = error.__context__
     return collect(test, FOLDER)
+
+
+def remember(test: str) -> None:
+    """At the end of ``test``: the windows that are still there. What fails later may fail because of them."""
+    import aqt
+
+    there = [each for each in QApplication.topLevelWidgets() if each.isVisible()]
+    there += [window for _creator, window in aqt.dialogs._dialogs.values() if window is not None]
+    known = {id(window): (window, by) for window, by in _left}
+    _left[:] = [known.get(id(window), (window, test)) for window in {id(each): each for each in there}.values()]
+    _left[:] = [(window, by) for window, by in _left if window is not aqt.mw]
+
+
+def _left_by_others(test: str) -> list[str]:
+    from PyQt6 import sip
+
+    return [
+        f"LEFT OPEN by {by}: {type(window).__name__}" + (", deleted since" if sip.isdeleted(window) else "")
+        for window, by in _left
+        if by != test
+    ]
 
 
 def _pages() -> list[str]:
@@ -212,6 +234,7 @@ def collect(test: str, folder: Path) -> str:
     now, _looking = time.monotonic(), True
     lines: list[str] = []
     for name, look in (
+        ("windows of others", lambda: _left_by_others(test)),
         ("engine", lambda: _engine()),
         ("slow computer", lambda: _slowness(now)),
         ("pages", _pages),

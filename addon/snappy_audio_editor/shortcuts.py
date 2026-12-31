@@ -14,7 +14,7 @@ from typing import TYPE_CHECKING, Any
 from .contracts import KEY_COMMAND_VALUES, TOOLBAR_COMMAND_VALUES
 
 if TYPE_CHECKING:
-    from collections.abc import Mapping
+    from collections.abc import Callable, Mapping
 
 KEY = "keyboard_shortcuts"
 _COMMANDS = frozenset((*TOOLBAR_COMMAND_VALUES, *KEY_COMMAND_VALUES))
@@ -87,6 +87,7 @@ def install(editor: Any, config: Mapping[str, Any]) -> None:
 
     remove(editor)
     web = editor.web
+    run = _runner(web)
     menus = {keys.toString() for action in web.window().findChildren(QAction) for keys in action.shortcuts()}
     scripts: dict[str, str] = {}
     made: list[Any] = []
@@ -97,10 +98,21 @@ def install(editor: Any, config: Mapping[str, Any]) -> None:
             shortcut = QShortcut(keys, web)
             shortcut.setContext(Qt.ShortcutContext.WindowShortcut)
             shortcut.setAutoRepeat(False)
-            qconnect(shortcut.activated, lambda script=script: web.eval(script))
+            qconnect(shortcut.activated, lambda script=script: run(script))
             made.append(shortcut)
     made.append(_page_keys(web, scripts))
     _INSTALLED[editor] = made
+
+
+def _runner(web: Any) -> Callable[[str], None]:
+    """Runs a script in ``web`` without holding it: it holds its editor, and _INSTALLED would keep both for ever."""
+    web_ref = weakref.ref(web)
+
+    def run(script: str) -> None:
+        if (web := web_ref()) is not None:
+            web.eval(script)
+
+    return run
 
 
 def latin_key(key: int, native: int, platform: str = sys.platform) -> int:
@@ -114,12 +126,15 @@ def _page_keys(web: Any, scripts: Mapping[str, str]) -> Any:
     """Runs the script of a key that is pressed in ``web``, before the page, the menus and other shortcuts get it."""
     from aqt.qt import QApplication, QEvent, QKeyCombination, QKeyEvent, QKeySequence, QObject, Qt, QWidget, qconnect
 
+    run, web_ref = _runner(web), weakref.ref(web)
+
     class PageKeys(QObject):
         # What has the focus in a web view is a widget in it, which Chromium may replace.
         watched: Any = None
 
         def watch(self, _old: QWidget | None, now: Any) -> None:
-            if now is not None and now is not self.watched and web.isAncestorOf(now):
+            web = web_ref()
+            if web is not None and now is not None and now is not self.watched and web.isAncestorOf(now):
                 self.watched = now
                 now.installEventFilter(self)
 
@@ -135,7 +150,7 @@ def _page_keys(web: Any, scripts: Mapping[str, str]) -> Any:
                 return False
             event.accept()  # as ShortcutOverride: it comes again as KeyPress, not as a shortcut
             if event.type() == QEvent.Type.KeyPress and not event.isAutoRepeat():
-                web.eval(script)
+                run(script)
             return True
 
         def setEnabled(self, _on: bool) -> None:  # noqa: N802 - like a QShortcut's, for remove()

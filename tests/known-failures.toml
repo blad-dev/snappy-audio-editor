@@ -21,9 +21,3 @@ note = "the test's own fault, follows test_it_is_silent_when: the window that di
 test = "test_audible_wav_playback_emits_the_requested_source_prefix"
 error = "expected 1555 ms"
 note = "open: 1195 ms of 1555 ms heard on Windows, 2026-12-30, run 52845807073; 0 of 10 in the repetition"
-
-[[failure]]
-test = "test_a_long_day_leaves_nothing_behind"
-# Only these: with anything else beside them it is new.
-error = "edited files: \\[('memory of its pages [^']*', )?'objects of the add-on: [^']*', 'editors and pages: [^']*'\\]$"
-note = "open, ours: a closed editor stays in memory (shortcuts._INSTALLED); on the laptop the pages grow, too; 2026-12-31"
