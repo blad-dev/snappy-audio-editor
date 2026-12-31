@@ -190,5 +190,14 @@
  "These were not imported, as they use functions that Snappy Audio Editor does not have:": "Das wurde nicht übernommen, weil es Funktionen verwendet, die der Snappy Audio Editor nicht hat:",
  "Preset: {0}": "Voreinstellung: {0}",
  "The disk is full. Nothing was changed. Make some room, and try again.": "Die Festplatte ist voll. Es wurde nichts geändert. Schaffe Platz und versuche es noch einmal.",
- "Trigger: {0}": "Auslöser: {0}"
+ "Trigger: {0}": "Auslöser: {0}",
+ "Snappy Audio Editor: something went wrong": "Snappy Audio Editor: Etwas ist schiefgegangen",
+ "The add-on hit an error it did not expect. A report helps to repair it.": "Im Add-on ist ein unerwarteter Fehler aufgetreten. Ein Bericht hilft, ihn zu beheben.",
+ "When this window opens: Settings → Diagnostics & About.": "Wann dieses Fenster erscheint: Einstellungen → Diagnose & Info.",
+ "Report on GitHub": "Auf GitHub melden",
+ "Copy": "Kopieren",
+ "Copied": "Kopiert",
+ "No error since Anki was started.": "Kein Fehler, seit Anki gestartet wurde.",
+ "This is all that a report contains. It may name audio files.": "Das ist alles, was der Bericht enthält. Namen von Audiodateien können darin stehen.",
+ "Nothing is sent by itself. “Report on GitHub” opens GitHub with this text; there you decide about posting it.": "Von selbst wird nichts gesendet: „Auf GitHub melden“ öffnet GitHub mit diesem Text, und dort entscheidest du, ob du ihn veröffentlichst."
 }

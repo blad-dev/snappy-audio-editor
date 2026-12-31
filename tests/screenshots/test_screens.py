@@ -8,6 +8,7 @@ from __future__ import annotations
 
 import copy
 import json
+import logging
 import shutil
 import sys
 from collections.abc import Iterator
@@ -347,6 +348,20 @@ def test_first_start(anki_mw, camera) -> None:
         box = next(w for w in QApplication.topLevelWidgets() if isinstance(w, QMessageBox) and w.isVisible())
         camera.widget(box, name)
         box.close()
+
+
+def test_error_window(anki_mw, camera, monkeypatch) -> None:
+    window = import_runtime_addon_module(".error_window")
+    reports = import_runtime_addon_module(".error_reports").ErrorReports()
+    monkeypatch.setattr(window, "REPORTS", reports)
+    monkeypatch.setattr(window, "_about", lambda: ["Snappy Audio Editor 1.0.0, x86_64-linux", "Anki 26.11"])
+    monkeypatch.setattr(import_runtime_addon_module(".runtime").diagnostics(), "recent", [])
+    text = "a page's error (Settings): Cannot read properties of null\n    at SettingsDialog.save (dialogs.js:1:2345)"
+    reports.hear(logging.LogRecord("", logging.ERROR, "", 0, text, None, None))
+    next(iter(reports.errors.values())).time = "12:34:56"
+    assert window.show(anki_mw)
+    camera.widget(window._window, "error-window")
+    window._window.close()
 
 
 # Dialogs

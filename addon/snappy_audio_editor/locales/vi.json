@@ -190,5 +190,14 @@
  "These were not imported, as they use functions that Snappy Audio Editor does not have:": "Những mục sau không được nhập vì dùng các chức năng mà Snappy Audio Editor không có:",
  "Preset: {0}": "Mẫu đặt sẵn: {0}",
  "The disk is full. Nothing was changed. Make some room, and try again.": "Ổ đĩa đã đầy. Không có gì bị thay đổi. Hãy giải phóng dung lượng rồi thử lại.",
- "Trigger: {0}": "Quy tắc kích hoạt: {0}"
+ "Trigger: {0}": "Quy tắc kích hoạt: {0}",
+ "Snappy Audio Editor: something went wrong": "Snappy Audio Editor: đã xảy ra lỗi",
+ "The add-on hit an error it did not expect. A report helps to repair it.": "Tiện ích gặp một lỗi không lường trước. Báo cáo sẽ giúp sửa lỗi này.",
+ "When this window opens: Settings → Diagnostics & About.": "Khi nào cửa sổ này mở: Cài đặt → Chẩn đoán & Giới thiệu.",
+ "Report on GitHub": "Báo cáo trên GitHub",
+ "Copy": "Sao chép",
+ "Copied": "Đã sao chép",
+ "No error since Anki was started.": "Không có lỗi nào từ khi mở Anki.",
+ "This is all that a report contains. It may name audio files.": "Đây là toàn bộ nội dung báo cáo. Trong đó có thể có tên tệp âm thanh.",
+ "Nothing is sent by itself. “Report on GitHub” opens GitHub with this text; there you decide about posting it.": "Không có gì được tự động gửi đi: “Báo cáo trên GitHub” mở GitHub với văn bản này, và tại đó bạn quyết định có đăng hay không."
 }

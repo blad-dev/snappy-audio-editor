@@ -588,6 +588,10 @@ export interface SourceInfoCommand {
   name?: MeantFile;
 }
 
+export type ErrorWindow = "few" | "every" | "never";
+
+export const ERROR_WINDOW_VALUES = ["few", "every", "never"] as const;
+
 export type PlayRestartsAt = "cursor" | "selection" | "view" | "border";
 
 export const PLAY_RESTARTS_AT_VALUES = ["cursor", "selection", "view", "border"] as const;
@@ -990,6 +994,7 @@ export interface SettingsConfig {
   batch_warn_before_replacing: boolean;
   enable_reviewer_editor: boolean;
   debug_logging: boolean;
+  error_window: ErrorWindow;
   show_ffmpeg_commands: boolean;
   visible_editor_buttons: Array<string>;
   editor_button_modes: Record<string, unknown>;
@@ -1074,7 +1079,7 @@ export interface SettingsChangedCommand {
 
 /** note-types: the page has shown everything and can take the note types for its Triggers tab. Reset Defaults, and the import from the original (they ask first). The Diagnostics tab's buttons. */
 export interface SettingsActionCommand {
-  cmd: "note-types" | "settings-reset" | "settings-import" | "check-media" | "health-check" | "repair-engine" | "install-engine" | "support-report" | "show-log";
+  cmd: "note-types" | "settings-reset" | "settings-import" | "check-media" | "health-check" | "repair-engine" | "install-engine" | "support-report" | "show-log" | "show-errors";
 }
 
 /** An error of our page's own that nothing caught, for the log (F-RUN-02). */
@@ -1142,7 +1147,7 @@ export interface EngineStatusEvent {
 /** How a Diagnostics button's job stands: with percent it still runs, with code it failed; report comes from the health check. */
 export interface DiagnosticsEvent {
   type: "diagnostics";
-  job: "health-check" | "repair-engine" | "install-engine" | "support-report" | "show-log";
+  job: "health-check" | "repair-engine" | "install-engine" | "support-report" | "show-log" | "show-errors";
   text: string;
   code?: string;
   percent?: number;

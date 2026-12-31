@@ -617,5 +617,12 @@
  "Toolbar edits of this sound are saved as {0}, too. A format you choose with Convert stays.": "用工具栏编辑此声音时，也会保存为 {0}。您用“转换”选择的格式会保留。",
  "Cancel selection": "取消选择",
  "The sound stays as it is, and Undo brings the selection back (Esc)": "音频保持不变，撤销可恢复所选区域 (Esc)",
- "Bring the selection back": "恢复所选区域"
+ "Bring the selection back": "恢复所选区域",
+ "A window after an unexpected error": "意外错误后的窗口",
+ "Up to 3 times": "最多 3 次",
+ "Until Anki is closed. What comes later is listed under “Show Errors”.": "直到 Anki 关闭。之后的错误列在“显示错误”中。",
+ "At every new error": "每次出现新错误时",
+ "For testers. Never more than one window a minute.": "供测试人员使用。每分钟最多一个窗口。",
+ "Never": "从不",
+ "Show Errors": "显示错误"
 }

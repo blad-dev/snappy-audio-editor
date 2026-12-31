@@ -42,6 +42,7 @@ class Diagnostics:
         self.recent: deque[Event] = deque(maxlen=EVENTS)
         self.latest_error: Event | None = None
         self.failures: dict[str, Event] = {}  # the last one of each kind of job
+        self.on_error: Callable[[logging.LogRecord], object] | None = None  # on the thread that logs
         self.unfinished: Event | None = None  # the session before, if it did not end
         self._logger = logging.getLogger(package)
         self._session_path = folder / f"{FILE}_session.json"
@@ -56,13 +57,17 @@ class Diagnostics:
         self._others = _Others(self._logger)
         self._writer = threading.Thread(target=self._write, name="snappy-log", daemon=True)
 
-    def start(self, *, debug: bool) -> None:
+    def start(self, *, debug: bool, before: Callable[[], list[logging.LogRecord]] = list) -> None:
+        """``before`` gives what was said until now. Everyone else has heard it already."""
         self.unfinished = self._read_unfinished()
         self._write_session(ended=False)
         self._writer.start()
         for handler in (self._lines, self._recorder, self._others):
             self._logger.addHandler(handler)
         self._logger.propagate = False  # `_others` passes on what is for all
+        for record in before():
+            self._lines.handle(record)
+            self._recorder.handle(record)
         self.set_debug(debug)
         self._watch_uncaught()
         if self.unfinished is not None:
@@ -200,6 +205,8 @@ class _Recorder(logging.Handler):
         self._diagnostics.recent.append(event)
         if record.levelno >= logging.ERROR:
             self._diagnostics.latest_error = event
+            if self._diagnostics.on_error is not None:
+                self._diagnostics.on_error(record)
 
 
 class _JsonFormatter(logging.Formatter):

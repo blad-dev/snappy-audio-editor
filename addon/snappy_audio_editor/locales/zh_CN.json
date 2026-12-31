@@ -190,5 +190,14 @@
  "These were not imported, as they use functions that Snappy Audio Editor does not have:": "以下内容未导入，因为它们使用了 Snappy Audio Editor 没有的功能：",
  "Preset: {0}": "预设：{0}",
  "The disk is full. Nothing was changed. Make some room, and try again.": "磁盘已满。未作任何更改。请腾出空间后重试。",
- "Trigger: {0}": "触发器：{0}"
+ "Trigger: {0}": "触发器：{0}",
+ "Snappy Audio Editor: something went wrong": "Snappy Audio Editor：出错了",
+ "The add-on hit an error it did not expect. A report helps to repair it.": "插件遇到了意外错误。报告有助于修复它。",
+ "When this window opens: Settings → Diagnostics & About.": "此窗口何时打开：设置 → 诊断与关于",
+ "Report on GitHub": "在 GitHub 上报告",
+ "Copy": "复制",
+ "Copied": "已复制",
+ "No error since Anki was started.": "自 Anki 启动以来没有错误。",
+ "This is all that a report contains. It may name audio files.": "报告的内容全部在此，其中可能包含音频文件名。",
+ "Nothing is sent by itself. “Report on GitHub” opens GitHub with this text; there you decide about posting it.": "不会自动发送任何内容：“在 GitHub 上报告”会带着这段文字打开 GitHub，由您在那里决定是否发布。"
 }

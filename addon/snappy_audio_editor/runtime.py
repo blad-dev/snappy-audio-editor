@@ -102,6 +102,26 @@ _diagnostics_lock = threading.Lock()
 logger = logging.getLogger(__name__)
 
 
+class _Early(logging.Handler):
+    """Keeps what goes wrong before the log is there, which starts late so that Anki opens fast."""
+
+    def __init__(self) -> None:
+        super().__init__(logging.WARNING)
+        self._records: list[logging.LogRecord] = []
+        logging.getLogger(PACKAGE).addHandler(self)
+
+    def emit(self, record: logging.LogRecord) -> None:
+        if len(self._records) < 100:
+            self._records.append(record)
+
+    def end(self) -> list[logging.LogRecord]:
+        logging.getLogger(PACKAGE).removeHandler(self)
+        return self._records
+
+
+_early = _Early()
+
+
 def main_thread_work(name: str) -> Callable[[F], F]:
     """Record how long a main-thread entry point runs, in test mode only."""
 
@@ -221,7 +241,8 @@ def diagnostics() -> Diagnostics:
             from .diagnostics import Diagnostics
 
             started = Diagnostics(ADDON_DIR, PACKAGE)
-            started.start(debug=bool(config().get("debug_logging")))
+            started.on_error = _tell_of_error
+            started.start(debug=bool(config().get("debug_logging")), before=_early.end)
             atexit.register(started.finish)
             _diagnostics = started
             logger.info(
@@ -238,6 +259,21 @@ def diagnostics() -> Diagnostics:
 def _start_diagnostics() -> None:
     """On a thread of its own: it reads and writes files, and a slow disk once took 49 ms (P7)."""
     threading.Thread(target=diagnostics, name="snappy-diagnostics", daemon=True).start()
+
+
+def _tell_of_error(record: logging.LogRecord) -> None:
+    """An error of ours, on any thread: the user may be told of it (SPEC C75)."""
+
+    def tell() -> None:
+        from . import error_window
+
+        try:
+            error_window.heard(record)
+        except Exception:  # an error about errors is not told of, or it would never end
+            logger.warning("the user is not told of an error", exc_info=True)
+
+    if mw is not None:
+        mw.taskman.run_on_main(tell)
 
 
 def log_path() -> Path:

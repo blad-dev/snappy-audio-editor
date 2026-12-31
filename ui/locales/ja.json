@@ -617,5 +617,12 @@
  "Toolbar edits of this sound are saved as {0}, too. A format you choose with Convert stays.": "ツールバーで編集した場合も、この音声は {0} で保存されます。「変換」で選んだ形式はそのまま残ります。",
  "Cancel selection": "選択を解除",
  "The sound stays as it is, and Undo brings the selection back (Esc)": "音声はそのままで、「元に戻す」で選択が戻ります (Esc)",
- "Bring the selection back": "選択を元に戻す"
+ "Bring the selection back": "選択を元に戻す",
+ "A window after an unexpected error": "予期しないエラーの後のウィンドウ",
+ "Up to 3 times": "3回まで",
+ "Until Anki is closed. What comes later is listed under “Show Errors”.": "Ankiを閉じるまで。それ以降のものは「エラーを表示」にあります。",
+ "At every new error": "新しいエラーごと",
+ "For testers. Never more than one window a minute.": "テスター向け。1分に1つより多くは開きません。",
+ "Never": "表示しない",
+ "Show Errors": "エラーを表示"
 }

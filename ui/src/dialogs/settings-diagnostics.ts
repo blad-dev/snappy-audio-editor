@@ -4,7 +4,7 @@ import type { DiagnosticsEvent, DialogCommand, DialogEvent, SettingsAbout, Setti
 import { svgIcon } from "../editor/icons";
 import { button, h, link } from "../editor/popover";
 import { RESOURCES } from "../editor/resources";
-import { check, coded } from "./form";
+import { check, choices, coded } from "./form";
 import { t } from "../shared/t";
 
 type Job = DiagnosticsEvent["job"];
@@ -15,7 +15,14 @@ const STARTED: Record<Job, string> = {
   "install-engine": "", // the file dialog comes first
   "support-report": t`Preparing support report...`,
   "show-log": t`Opening log file...`,
+  "show-errors": "",
 };
+
+const ERROR_WINDOWS = [
+  ["few", t`Up to 3 times`, t`Until Anki is closed. What comes later is listed under “Show Errors”.`],
+  ["every", t`At every new error`, t`For testers. Never more than one window a minute.`],
+  ["never", t`Never`, ""],
+] as const;
 
 export class DiagnosticsTab {
   readonly node: HTMLElement;
@@ -58,6 +65,7 @@ export class DiagnosticsTab {
           check(t`Enable debug logging`, "debug-logging", config.debug_logging, "", (on) => (config.debug_logging = on)),
           this.action(t`Show Log File`, "show-log-file", () => this.start("show-log")),
         ),
+        choices(t`A window after an unexpected error`, "error-window", ERROR_WINDOWS, config.error_window, (value) => (config.error_window = value)),
         check(t`Show ffmpeg commands while processing`, "show-ffmpeg-commands", config.show_ffmpeg_commands, "", (on) => (config.show_ffmpeg_commands = on)),
       ),
       h(
@@ -75,6 +83,7 @@ export class DiagnosticsTab {
           this.action(t`Repair engine`, "repair-engine", () => this.start("repair-engine")),
           this.action(t`Install engine from file…`, "install-engine", () => this.start("install-engine")),
           this.action(t`Clear unused audios`, "check-media", () => this.send({ cmd: "check-media" })),
+          this.action(t`Show Errors`, "show-errors", () => this.start("show-errors")),
           this.action(t`Reveal Support Report`, "reveal-support-report", () => this.start("support-report")),
         ),
         h("div", { class: "sae-diagnostics-status" }, this.progress, this.health, this.message),

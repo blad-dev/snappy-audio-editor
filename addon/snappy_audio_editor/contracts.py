@@ -68,6 +68,7 @@ DECLICK_MAX_CLICK_MS_RANGE = (0.1, 5)
 PAUSE_THRESHOLD_DB_RANGE = (-100, 0)
 PAUSE_THRESHOLD_RANGE = (0, 1)
 PAUSE_SECONDS_RANGE = (0.01, 10)
+ERROR_WINDOW_VALUES = ("few", "every", "never")
 PLAY_RESTARTS_AT_VALUES = ("cursor", "selection", "view", "border")
 SHARE_TARGET_VALUES = ("catbox", "litterbox")
 CONVERT_FORMAT_VALUES = ("mp3", "m4a", "wav", "flac", "source")
@@ -650,6 +651,9 @@ if TYPE_CHECKING:
         name: NotRequired[MeantFile]
 
 
+    ErrorWindow: TypeAlias = 'Literal["few", "every", "never"]'
+
+
     PlayRestartsAt: TypeAlias = 'Literal["cursor", "selection", "view", "border"]'
 
 
@@ -1064,6 +1068,7 @@ if TYPE_CHECKING:
         batch_warn_before_replacing: bool
         enable_reviewer_editor: bool
         debug_logging: bool
+        error_window: ErrorWindow
         show_ffmpeg_commands: bool
         visible_editor_buttons: list[str]
         editor_button_modes: dict[str, Any]
@@ -1156,7 +1161,7 @@ if TYPE_CHECKING:
     class SettingsActionCommand(TypedDict):
         """note-types: the page has shown everything and can take the note types for its Triggers tab. Reset Defaults, and the import from the original (they ask first). The Diagnostics tab's buttons."""
 
-        cmd: Literal["note-types", "settings-reset", "settings-import", "check-media", "health-check", "repair-engine", "install-engine", "support-report", "show-log"]
+        cmd: Literal["note-types", "settings-reset", "settings-import", "check-media", "health-check", "repair-engine", "install-engine", "support-report", "show-log", "show-errors"]
 
 
     class PageErrorCommand(TypedDict):
@@ -1234,7 +1239,7 @@ if TYPE_CHECKING:
         """How a Diagnostics button's job stands: with percent it still runs, with code it failed; report comes from the health check."""
 
         type: Literal["diagnostics"]
-        job: Literal["health-check", "repair-engine", "install-engine", "support-report", "show-log"]
+        job: Literal["health-check", "repair-engine", "install-engine", "support-report", "show-log", "show-errors"]
         text: str
         code: NotRequired[str]
         percent: NotRequired[int]

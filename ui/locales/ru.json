@@ -617,5 +617,12 @@
  "Toolbar edits of this sound are saved as {0}, too. A format you choose with Convert stays.": "Правки этого звука с панели инструментов тоже сохраняются в {0}. Формат, выбранный через «Конвертировать», остаётся.",
  "Cancel selection": "Снять выделение",
  "The sound stays as it is, and Undo brings the selection back (Esc)": "Звук не меняется, а отмена вернёт выделение (Esc)",
- "Bring the selection back": "Вернуть выделение"
+ "Bring the selection back": "Вернуть выделение",
+ "A window after an unexpected error": "Окно после непредвиденной ошибки",
+ "Up to 3 times": "До 3 раз",
+ "Until Anki is closed. What comes later is listed under “Show Errors”.": "Пока Anki не закрыт. Остальные видны в «Показать ошибки».",
+ "At every new error": "При каждой новой ошибке",
+ "For testers. Never more than one window a minute.": "Для тестировщиков. Не чаще одного окна в минуту.",
+ "Never": "Никогда",
+ "Show Errors": "Показать ошибки"
 }

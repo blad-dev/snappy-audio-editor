@@ -617,5 +617,12 @@
  "Toolbar edits of this sound are saved as {0}, too. A format you choose with Convert stays.": "Was du mit der Leiste an diesem Ton bearbeitest, wird auch als {0} gespeichert. Ein Format, das du mit „Konvertieren“ wählst, bleibt.",
  "Cancel selection": "Auswahl aufheben",
  "The sound stays as it is, and Undo brings the selection back (Esc)": "Der Ton bleibt, wie er ist, und Rückgängig holt die Auswahl zurück (Esc)",
- "Bring the selection back": "Auswahl zurückholen"
+ "Bring the selection back": "Auswahl zurückholen",
+ "A window after an unexpected error": "Ein Fenster nach einem unerwarteten Fehler",
+ "Up to 3 times": "Bis zu 3-mal",
+ "Until Anki is closed. What comes later is listed under “Show Errors”.": "Bis Anki geschlossen wird. Was danach kommt, steht unter „Fehler anzeigen“.",
+ "At every new error": "Bei jedem neuen Fehler",
+ "For testers. Never more than one window a minute.": "Für Tester. Nie mehr als ein Fenster pro Minute.",
+ "Never": "Nie",
+ "Show Errors": "Fehler anzeigen"
 }

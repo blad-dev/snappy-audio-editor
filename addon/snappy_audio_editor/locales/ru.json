@@ -190,5 +190,14 @@
  "These were not imported, as they use functions that Snappy Audio Editor does not have:": "Это не импортировано, потому что использует функции, которых нет в Snappy Audio Editor:",
  "Preset: {0}": "Пресет: {0}",
  "The disk is full. Nothing was changed. Make some room, and try again.": "Диск заполнен. Ничего не изменено. Освободите место и попробуйте ещё раз.",
- "Trigger: {0}": "Триггер: {0}"
+ "Trigger: {0}": "Триггер: {0}",
+ "Snappy Audio Editor: something went wrong": "Snappy Audio Editor: что-то пошло не так",
+ "The add-on hit an error it did not expect. A report helps to repair it.": "В дополнении произошла непредвиденная ошибка. Отчёт поможет её исправить.",
+ "When this window opens: Settings → Diagnostics & About.": "Когда открывается это окно: Настройки → Диагностика и сведения.",
+ "Report on GitHub": "Сообщить на GitHub",
+ "Copy": "Копировать",
+ "Copied": "Скопировано",
+ "No error since Anki was started.": "С запуска Anki ошибок не было.",
+ "This is all that a report contains. It may name audio files.": "Это всё, что содержит отчёт. В нём могут быть имена аудиофайлов.",
+ "Nothing is sent by itself. “Report on GitHub” opens GitHub with this text; there you decide about posting it.": "Само по себе ничего не отправляется: «Сообщить на GitHub» откроет GitHub с этим текстом, и там вы решите, публиковать ли его."
 }

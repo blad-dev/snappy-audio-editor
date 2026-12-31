@@ -617,5 +617,12 @@
  "Toolbar edits of this sound are saved as {0}, too. A format you choose with Convert stays.": "Các chỉnh sửa âm thanh này bằng thanh công cụ cũng được lưu thành {0}. Định dạng bạn chọn bằng “Chuyển đổi” được giữ nguyên.",
  "Cancel selection": "Bỏ chọn",
  "The sound stays as it is, and Undo brings the selection back (Esc)": "Âm thanh giữ nguyên, và Hoàn tác sẽ khôi phục vùng chọn (Esc)",
- "Bring the selection back": "Khôi phục vùng chọn"
+ "Bring the selection back": "Khôi phục vùng chọn",
+ "A window after an unexpected error": "Cửa sổ sau một lỗi không lường trước",
+ "Up to 3 times": "Tối đa 3 lần",
+ "Until Anki is closed. What comes later is listed under “Show Errors”.": "Cho đến khi đóng Anki. Các lỗi sau đó nằm trong “Hiện lỗi”.",
+ "At every new error": "Với mỗi lỗi mới",
+ "For testers. Never more than one window a minute.": "Dành cho người thử nghiệm. Không quá một cửa sổ mỗi phút.",
+ "Never": "Không bao giờ",
+ "Show Errors": "Hiện lỗi"
 }

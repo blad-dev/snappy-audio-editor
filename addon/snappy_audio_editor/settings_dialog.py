@@ -158,6 +158,11 @@ class SettingsController:
             self._import(dialog)
         elif name in ("health-check", "repair-engine", "support-report", "show-log"):
             self._run(dialog, name)
+        elif name == "show-errors":
+            from .error_window import show as show_errors
+
+            if not show_errors(dialog):
+                dialog.send({"type": "diagnostics", "job": name, "text": tr("No error since Anki was started.")})
         elif name == "settings-changed":
             self.unsaved = command["unsaved"]
             self.follow(dialog)

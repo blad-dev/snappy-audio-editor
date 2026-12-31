@@ -9,12 +9,14 @@ This is a beta: please [tell us](https://github.com/blad-dev/snappy-audio-editor
 **New**
 
 - A card's sounds now play by themselves also when you edit it during a review, and when a note that has sounds is opened in Add, as with Create Copy. While you see only the question, only the question's sounds play, now in the browser, too. Settings → General → Play turns it off for each window.
+- After an error that the add-on did not expect, a window shows a report that you can post on GitHub or copy. Nothing is sent by itself. It opens at most three times until Anki is closed, and never twice within a minute; Settings → Diagnostics & About changes that and lists all errors.
 - Another language chosen in Settings shows at once, also in open editors, no longer only after Anki is started again. What you have typed and the history of your edits stay.
 
 **Repaired**
 
 - Undo offers older edits of a sound again after the fields of its note type have changed their order, or after the Anki folder has been moved or renamed.
 - When the disk was full and Anki could not store what you typed or undid in a note, it is stored once there is room again, as long as Anki stays open and the note has not been changed elsewhere since. Before, it was lost as soon as the editor showed another note.
+- An error in the first moments after Anki's start is now in the log, too.
 
 **Known so far**
 

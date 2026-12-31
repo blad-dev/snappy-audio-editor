@@ -9,6 +9,8 @@ from .batch import WARN
 from .contracts import TOOLBAR_COMMAND_VALUES
 from .editor_mount import PLAY_KEYS, marker_interval, play_settings, play_value
 from .engine_client import FILES_AT_ONCE, files_at_once
+from .error_reports import KEY as ERROR_WINDOW
+from .error_reports import error_window
 from .field_session import DEFAULT_KEPT, KEEPS_ORIGINALS, KEEPS_VERSIONS, kept_at_check_media, normalize_history_size
 from .l10n import SETTING as LANGUAGE
 from .l10n import chosen_language, tr
@@ -76,6 +78,7 @@ def settings_config(config: dict[str, Any]) -> SettingsConfig:
     shown["editor_history_size"] = normalize_history_size(config.get("editor_history_size"))
     kept = kept_at_check_media(config.get(KEEPS_VERSIONS))
     shown[KEEPS_VERSIONS] = DEFAULT_KEPT if kept is None else kept
+    shown[ERROR_WINDOW] = error_window(config.get(ERROR_WINDOW))
     shown[FILES_AT_ONCE] = files_at_once(config.get(FILES_AT_ONCE)) or 0
     shown[LANGUAGE] = chosen_language(config) or ""
     shown[SIZE] = size_percent(config)
@@ -124,6 +127,8 @@ def _value(key: str, value: object) -> Any:
         return kept_at_check_media(value)
     if key == FILES_AT_ONCE:
         return files_at_once(value)
+    if key == ERROR_WINDOW:
+        return value if error_window(value) == value else None
     if key == SIZE:
         return value if size_percent({SIZE: value}) == value else None
     if key == AFTER_NOTE:

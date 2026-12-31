@@ -203,6 +203,7 @@ def _canonical_default_config(mw) -> dict[str, object]:
     for window in ("play_on_open", "play_on_open_in_review", "play_on_open_in_add"):
         config[window] = False
     config["play_restarts_at"] = "selection"
+    config["error_window"] = "never"  # many a test makes an error happen
     config["visible_editor_buttons"] = list(E2E_VISIBLE_EDITOR_BUTTONS)
     config["editor_button_modes"] = dict(E2E_EDITOR_BUTTON_MODES)
     config["share_agreed"] = ["catbox", "litterbox"]  # else each test's first Share asks (SPEC C36)

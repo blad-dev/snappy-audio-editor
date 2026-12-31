@@ -74,6 +74,34 @@ class Stuck(logging.Handler):
         self.lines.append(record.getMessage())
 
 
+def test_what_went_wrong_before_the_start_is_in_the_log_and_reported_once(tmp_path: Path) -> None:
+    logger, heard, told = logging.getLogger("a_package.early"), [], []
+    early = logging.LogRecord("a_package.early", logging.ERROR, "x.py", 1, "too early", None, None)
+    ours = Diagnostics(tmp_path, "a_package")
+    ours.on_error = heard.append
+    logging.getLogger().addHandler(others := _Told(told))
+    try:
+        ours.start(debug=False, before=lambda: [early])
+        logger.error("in time")
+        ours.flush()
+    finally:
+        ours.stop()
+        logging.getLogger().removeHandler(others)
+    assert [record.getMessage() for record in heard] == ["too early", "in time"]
+    text = ours.log_path.read_text("utf-8")
+    assert (text.count("too early"), text.count("in time")) == (1, 1)
+    assert told == ["in time"], "who listens to all loggers has heard the first one before"
+
+
+class _Told(logging.Handler):
+    def __init__(self, told: list[str]) -> None:
+        super().__init__()
+        self._told = told
+
+    def emit(self, record: logging.LogRecord) -> None:
+        self._told.append(record.getMessage())
+
+
 def test_a_slow_disk_holds_nobody_who_logs(
     made: list[Diagnostics], tmp_path: Path, monkeypatch: pytest.MonkeyPatch
 ) -> None:
