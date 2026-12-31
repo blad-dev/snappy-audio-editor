@@ -5,7 +5,7 @@
 [[failure]]
 test = "test_it_is_silent_when"
 error = 'playback\(0\) .*: None\)'
-note = "open: no toolbar for 10 s in the new editor's browser on an Intel Mac, 2026-12-29, run 52607453536; 0 of 120 there on 2026-12-31; blocks beta 3"
+note = "open: no toolbar for 10 s in the new editor's browser on an Intel Mac, 2026-12-29, run 52607453536; 0 of 120 there on 2026-12-31; the owner lets beta 3 out without the cause"
 
 [[failure]]
 test = "test_audible_wav_playback_emits_the_requested_source_prefix"

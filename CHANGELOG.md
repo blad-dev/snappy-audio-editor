@@ -19,6 +19,9 @@ This is a beta: please [tell us](https://github.com/blad-dev/snappy-audio-editor
 - Undo offers older edits of a sound again after the fields of its note type have changed their order, or after the Anki folder has been moved or renamed.
 - When the disk was full and Anki could not store what you typed or undid in a note, it is stored once there is room again, as long as Anki stays open and the note has not been changed elsewhere since. Before, it was lost as soon as the editor showed another note.
 - An error in the first moments after Anki's start is now in the log, too.
+- When Pause was pressed in the very moment a selection had finished playing, the next Play started at the beginning of the clip instead of the selection.
+- In the new editor that Anki 26 offers to try, an edit no longer writes over what came into the note from outside, for example by a sync, in the split second before it. We found this with new tests; nobody has reported it.
+- Should the audio engine ever answer with nonsense, the edit fails with a message, and the next one works. No sound file of yours can be touched by it. We found this with new tests; nobody has reported it.
 
 **Known so far**
 
