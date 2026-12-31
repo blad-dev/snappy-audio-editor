@@ -15,7 +15,7 @@ This is a beta: please [tell us](https://github.com/blad-dev/snappy-audio-editor
 
 - De-reverb and Denoise → Dialogue of Anki Audio Quick Editor 2.0 are not in it yet.
 
-## 1.0.0 beta 3 (December 2026)
+## 1.0.0 beta 3 (January 2027)
 
 This is a beta: please [tell us](https://github.com/blad-dev/snappy-audio-editor/issues) what goes wrong or could be better.
 
