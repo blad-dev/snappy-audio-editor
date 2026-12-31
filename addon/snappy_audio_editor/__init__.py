@@ -71,15 +71,22 @@ def _on_js_message(handled: tuple[bool, Any], message: str, context: Any) -> tup
 
 def _on_editor_field_changed(note: Any) -> None:
     from . import editor as editor_glue
-    from . import trigger_hooks
+    from . import store_again, trigger_hooks
 
     trigger_hooks.on_note_changed(note)
     editor_glue.on_field_changed_by_user(note)
+    store_again.being_stored(note)
 
 
 def _on_editor_did_unfocus_field(changed: bool, note: Any, _ord: int) -> bool:
     _on_editor_field_changed(note)
     return changed
+
+
+def _on_editor_did_update_tags(note: Any) -> None:
+    from . import store_again
+
+    store_again.being_stored(note)
 
 
 def _on_browser_did_change_row(browser: Any) -> None:
@@ -173,8 +180,9 @@ def _on_operation(changes: Any, initiator: Any) -> None:
 
         settings_dialog.on_note_types_changed()
     if changes.note_text:
-        from . import new_editor
+        from . import new_editor, store_again
 
+        store_again.on_stored()
         new_editor.tell_what_is_stored()
     if initiator is not None and changes.note_text:
         from . import new_editor, trigger_hooks
@@ -278,6 +286,7 @@ def _register() -> None:
         (gui_hooks.editor_did_init, "editor_did_init", _on_editor_did_init, lambda *_: None),
         (gui_hooks.webview_did_receive_js_message, "bridge", _on_js_message, lambda *_: (True, None)),
         (gui_hooks.editor_did_fire_typing_timer, "editor_typing", _on_editor_field_changed, lambda *_: None),
+        (gui_hooks.editor_did_update_tags, "editor_tags", _on_editor_did_update_tags, lambda *_: None),
         (gui_hooks.add_cards_did_init, "add_window", _on_add_cards_did_init, lambda *_: None),
         (gui_hooks.add_cards_did_add_note, "note_added", _on_note_added, lambda *_: None),
         (gui_hooks.operation_did_execute, "operation", _on_operation, lambda *_: None),

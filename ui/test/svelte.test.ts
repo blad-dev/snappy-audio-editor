@@ -733,6 +733,17 @@ describe("Anki's saves go one after the other", () => {
     expect(sent).toEqual(["field", "tag"]);
   });
 
+  it("tells of a save that Anki could not do, with all that was to be stored", async () => {
+    const failed = vi.fn();
+    const answers = [new Response("disk full", { status: 500 }), new Response(null, { status: 204 }), new Response("", { status: 500 })];
+    ask = inTurn(() => Promise.resolve(answers.shift()!), failed);
+    await save("field");
+    expect(failed.mock.calls).toEqual([["field"]]);
+    await save("tag");
+    await ask("http://127.0.0.1/_anki/getNote", { method: "POST", body: "read" });
+    expect(failed).toHaveBeenCalledTimes(1);
+  });
+
   it("not when the page is hidden, and nothing else waits", () => {
     void save("field");
     void ask(new Request("http://127.0.0.1/_anki/getNote"));

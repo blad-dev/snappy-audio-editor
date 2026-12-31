@@ -576,8 +576,8 @@ type Ask = typeof fetch;
 
 /** Anki's page sends a save while the one before is on its way, such as a field's and then the tag's, and a busy
  * computer may store the first one last: over the tag. So each waits for the answer to the one before, but not for ever,
- * and not when the window closes. */
-export function inTurn(ask: Ask): Ask {
+ * and not when the window closes. ``failed`` hears of a save that Anki answered with an error, such as on a full disk. */
+export function inTurn(ask: Ask, failed: (save: BodyInit) => void = () => undefined): Ask {
   let before: Promise<unknown> | null = null;
   return (...asked) => {
     const what = asked[0];
@@ -585,7 +585,10 @@ export function inTurn(ask: Ask): Ask {
     const send = () => ask(...asked);
     const mine = before && !document.hidden ? Promise.race([before, sleep(LEAVE_MS)]).then(send) : send();
     const over: Promise<unknown> = mine.then(
-      () => undefined,
+      (answer) => {
+        const save = asked[1]?.body;
+        if (!answer.ok && save) failed(save);
+      },
       () => undefined,
     ).then(() => before === over && (before = null));
     before = over;
@@ -610,7 +613,11 @@ export function start(page: AnkiPage & { __snappyN?: NotePage; bridgeCommand?: T
   const heard = page.anki?.onOperationDidExecute;
   if (heard)
     page.anki!.onOperationDidExecute = (changes) => heard(changes.noteText && !notes.reads(changes) ? { ...changes, noteText: false } : changes);
-  if (page.fetch) page.fetch = inTurn(page.fetch.bind(page));
+  if (page.fetch)
+    page.fetch = inTurn(page.fetch.bind(page), async (save) => {
+      const bytes = new Uint8Array(await new Response(save).arrayBuffer());
+      send({ cmd: "unstored", request: btoa(Array.from(bytes, (byte) => String.fromCharCode(byte)).join("")) });
+    });
   const save = page.saveNow;
   page.saveNow = (...args) => notes.others(() => save.apply(page, args));
   const tell = page.bridgeCommand;

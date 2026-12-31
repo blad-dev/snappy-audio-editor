@@ -53,6 +53,7 @@ EDITOR_MODULES = (
     "file_reveal",
     "file_sharing",
     "persistent_undo",
+    "store_again",
     "recording",
     "review_targets",
     "stand_in",
@@ -503,6 +504,9 @@ def shutdown(*, anki_asks: bool = False) -> None:
     recording = sys.modules.get(f"{__package__}.recording")
     if recording is not None:
         recording.shutdown()
+    unstored = sys.modules.get(f"{__package__}.store_again")
+    if unstored is not None:
+        unstored.close()
     if _persistent_undo is not None:
         _persistent_undo.close()
         _persistent_undo = None

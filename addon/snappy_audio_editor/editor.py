@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import base64
 import itertools
 import json
 import time
@@ -11,7 +12,7 @@ from typing import TYPE_CHECKING, Any
 
 from aqt import mw
 
-from . import new_editor, recording, reviewer, runtime, shortcuts
+from . import new_editor, recording, reviewer, runtime, shortcuts, store_again
 from .editor_mount import (
     AGAIN_JS,
     HEAR_JS,
@@ -456,6 +457,9 @@ def on_js_message(handled: tuple[bool, Any], message: str, context: Any) -> tupl
         return (True, None)
     if isinstance(command, dict) and command.get("cmd") == "adding" and isinstance(context, new_editor.NewEditorNote):
         context.adds()
+        return (True, None)
+    if isinstance(command, dict) and command.get("cmd") == "unstored":
+        store_again.not_stored(base64.b64decode(command["request"]))
         return (True, None)
     if session is None or not isinstance(command, dict) or command.get("note") != session.token:
         return (True, None)

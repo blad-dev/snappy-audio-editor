@@ -10,7 +10,7 @@ from typing import Any
 
 from aqt import mw
 
-from . import runtime
+from . import runtime, store_again
 from .stand_in import StandIn
 
 HIDE = "Hide audio editor"
@@ -63,6 +63,7 @@ class ReviewerEditor(StandIn):
             if card.answer() != before:
                 self.reviewer._showAnswer()
 
+        store_again.being_stored(card.note())
         update_note(parent=self.reviewer.mw, note=card.note()).success(saved).run_in_background(initiator=self.reviewer)
 
 
