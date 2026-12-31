@@ -38,7 +38,7 @@ def original(python: str) -> dict[str, float]:
         npm = shutil.which("npm") or "npm"
         run(npm, "ci", "--ignore-scripts", "--no-audit", "--no-fund", cwd=folder / "settings_ui")  # to build its pages
         if sys.platform != "linux":  # there it takes the system's ffmpeg
-            run(python, "scripts/dev.py", "runtime-install", cwd=folder)
+            run(python, "scripts/dev.py", "runtime-install", cwd=folder, ANKI_PYTHON=python)
         shutil.copy(HERE / "measure_waits.py", folder / "e2e" / "test_zz_waits.py")
         shutil.copy(HERE / "nodialog.py", folder / "e2e")
         flags = [os.environ.get("QTWEBENGINE_CHROMIUM_FLAGS", ""), "--js-flags=--expose-gc"]
