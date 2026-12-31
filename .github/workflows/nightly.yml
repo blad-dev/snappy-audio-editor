@@ -4,7 +4,8 @@ name: nightly
 # each night other random users and other damaged media, and all that guards notes and files on a slow computer
 # (tests/e2e/slow.py) and on one with little memory (scripts/limits.py), and one Anki that stays open for three hours
 # (tests/e2e/test_long_day.py). And, once for each commit, all that guards notes and files beside each of a few other
-# add-ons (tests/other-add-ons.toml). GitHub runs the schedule on the default branch only.
+# add-ons (tests/other-add-ons.toml), and the speed of the last release and of this commit on every system
+# (scripts/speed.py). GitHub runs the schedule on the default branch only.
 
 on:
   schedule:
@@ -43,6 +44,10 @@ jobs:
             -q '.[] | select(.conclusion == "success" or .conclusion == "failure") | .displayTitle')"
           for other in $(sed -n 's/^name = "\([a-z-]*\)".*/\1/p' tests/other-add-ons.toml); do
             grep -q "beside $other$" <<<"$ran" || start one -f what=beside -f system=linux -f beside="$other"
+          done
+          # Slower than the last release? On each system, as each has its own Chromium, sounds and files (scripts/speed.py).
+          for system in linux windows mac-intel mac-apple; do
+            grep -q "^$system, .*, speed$" <<<"$ran" || start one -f what=speed -f system="$system"
           done
 
   fuzz:

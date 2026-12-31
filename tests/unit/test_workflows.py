@@ -74,7 +74,7 @@ def test_whatever_a_run_does_the_next_step_waits_for_it() -> None:
 
 def test_the_night_has_a_slow_computer_of_each_kind_and_a_red_one_holds_up_no_release() -> None:
     assert "start one -f what=slow -f system=" in text("workflows/nightly.yml")
-    assert "options: [one, slow, little, long, beside]" in text("workflows/one.yml")
+    assert "options: [one, slow, little, long, beside, speed]" in text("workflows/one.yml")
     assert "inputs.what == 'slow'" in text("actions/e2e/action.yml")
     assert "one" not in {part.workflow for part in pipeline.FULL}
 
@@ -101,6 +101,14 @@ def test_the_night_has_a_long_working_day_that_may_last_as_long_as_it_says() -> 
     assert "SNAPPY_LONG_DAY_MINUTES: ${{ inputs.minutes }}" in action
     others = re.findall(r"if: (.*inputs\.what != 'slow'.*)", action)
     assert others and all("inputs.what != 'long'" in each for each in others)
+
+
+def test_the_night_compares_the_speed_on_every_system() -> None:
+    assert "for system in linux windows mac-intel mac-apple; do\n            grep -q" in text("workflows/nightly.yml")
+    assert "start one -f what=speed -f system=" in text("workflows/nightly.yml")
+    assert "fetch-depth: ${{ inputs.what != 'speed' && 1 || 0 }}" in text("workflows/one.yml")  # 0 counts as false
+    others = re.findall(r"if: (.*inputs\.what != 'slow'.*)", text("actions/e2e/action.yml"))
+    assert others and all("inputs.what != 'speed'" in each for each in others)
 
 
 def test_other_peoples_add_ons_find_no_key_and_no_network() -> None:

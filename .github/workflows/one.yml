@@ -4,12 +4,13 @@ run-name: "${{ inputs.system }}, Anki ${{ inputs.anki }}, ${{ inputs.what == 'be
 # Started by hand: one scenario many times on one system. For a failure that comes only there, and for its repair before
 # the push. nightly.yml starts it with `slow`: a slow computer, for faults that only lateness brings (tests/e2e/slow.py),
 # with `little`: one with little memory (scripts/limits.py), and with `long`: one Anki for hours
-# (tests/e2e/test_long_day.py). `beside`: all that guards notes and files, with another add-on in the same Anki (tests/other-add-ons.toml). Nothing waits for any of them, and nothing is released with it.
+# (tests/e2e/test_long_day.py). `beside`: all that guards notes and files, with another add-on in the same Anki (tests/other-add-ons.toml).
+# `speed`: is the add-on slower than its last release (scripts/speed.py). Nothing waits for any of them, and nothing is released with it.
 
 on:
   workflow_dispatch:
     inputs:
-      what: { type: choice, options: [one, slow, little, long, beside], default: one, description: "slow: all that guards notes and files, on a slow computer; little: the same with little memory, only on linux; long: one Anki for `minutes`, only on linux; beside: another add-on, only on linux" }
+      what: { type: choice, options: [one, slow, little, long, beside, speed], default: one, description: "slow: all that guards notes and files, on a slow computer; little: the same with little memory, only on linux; long: one Anki for `minutes`, only on linux; beside: another add-on, only on linux; speed: against the last release" }
       beside: { type: string, default: "", description: "with beside: its name in tests/other-add-ons.toml" }
       test: { type: string, default: "", description: "with one: its name, as test_x[new-a]" }
       slow: { type: string, default: "", description: "with one: the seed of a slow computer, as in a failure" }
@@ -37,7 +38,7 @@ jobs:
     needs: [engine-linux, engine-windows]
     if: ${{ !cancelled() && !failure() }} # the other system's engine is left out
     runs-on: ${{ fromJSON('{"linux":"ubuntu-24.04","windows":"windows-latest","mac-intel":"macos-15-intel","mac-apple":"macos-15"}')[inputs.system] }}
-    timeout-minutes: ${{ inputs.what == 'long' && 300 || 150 }}
+    timeout-minutes: ${{ inputs.what == 'long' && 300 || inputs.what == 'speed' && 240 || 150 }}
     strategy:
       fail-fast: false
       matrix:
@@ -49,6 +50,7 @@ jobs:
       - uses: actions/checkout@v7
         with:
           persist-credentials: ${{ inputs.what != 'beside' }} # foreign code finds no key
+          fetch-depth: ${{ inputs.what != 'speed' && 1 || 0 }} # the last release, too
       - uses: ./.github/actions/tools
         with:
           anki: ${{ inputs.anki }}

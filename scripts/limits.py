@@ -35,6 +35,7 @@ ANKI = Limit(2000)  # one needs up to 1200, and four side by side leave room for
 LIMITS = {
     **dict.fromkeys(("test-e2e", "test-new", "test-one", "test-full-disk", "screenshots", "readme-pictures"), ANKI),
     "perf": Limit(2000, share=50),
+    "speed": Limit(2000, share=50),
     **dict.fromkeys(("preflight", "check", "test", "diff", "fuzz", "mutants", "build"), Limit(6000)),
     **dict.fromkeys(
         ("build-ffmpeg", "build-praat", "build-rnnoise", "build-litert", "build-sherpa", "pack-engine"), Limit(6000)

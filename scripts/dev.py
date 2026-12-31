@@ -19,6 +19,7 @@ Run it with the Python of `.venv` (made by `setup`). Commands:
   preflight          before a push, ~30 s: the engine's release rule, the packed add-on in a new Anki, an update,
                      and the scenarios that were changed since the last push, on each Anki
   perf               speed limits P1-P12 in real Anki; --slack N multiplies every limit
+  speed              is the add-on slower than its last release? Both in turn on this computer
   readme-pictures    take the pictures of README.md again, into docs/images/
   screenshots        suite #7: pictures of the UI's states beside the approved ones; --approve takes them as approved
   diff               suite #1: the original's own code and the engine on every clip of tests/corpus (SPEC §8.3)
@@ -283,6 +284,14 @@ def perf(args: argparse.Namespace) -> None:
     run(anki_python(), "-m", "pytest", "-q", "-p", "no:randomly", "tests/perf", *args.rest, env=env)
 
 
+def speed(args: argparse.Namespace) -> None:
+    """Against the last release, on the same computer (each night on every system, .github/workflows/one.yml)."""
+    import speed
+
+    if speed.main(anki_python(), _offscreen_env(args.desktop), this_target(), args.rounds):
+        raise SystemExit(1)
+
+
 def screenshots(args: argparse.Namespace) -> None:
     env = dict(os.environ) | {"SNAPPY_APPROVE": "1" if args.approve else ""}
     options = ("-m", "pytest", "-q", "-p", "no:randomly", "-p", "no:cacheprovider", "-W", "ignore")
@@ -483,6 +492,12 @@ def main() -> None:
     sub.add_argument("--desktop", action="store_true", help="real windows on this display, not offscreen")
     sub.add_argument("rest", nargs=argparse.REMAINDER)
     sub.set_defaults(func=perf)
+    sub = commands.add_parser("speed")
+    sub.add_argument(
+        "--rounds", type=int, default=3, help="so often each is measured; twice as often if one seems slower"
+    )
+    sub.add_argument("--desktop", action="store_true", help="real windows on this display, not offscreen")
+    sub.set_defaults(func=speed)
     sub = commands.add_parser("try")
     sub.add_argument("--fresh", action="store_true", help="forget the last one's profile, notes and settings")
     sub.add_argument("--packed", type=Path, metavar="FOLDER", help="the release that GitHub packed")

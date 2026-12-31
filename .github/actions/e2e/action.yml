@@ -34,12 +34,12 @@ runs:
         engine/target/release/snappy-engine </dev/null | head -c 200; echo
         part="${{ inputs.part }}"; echo "part=${part%/*}" >> "$GITHUB_OUTPUT"
     - name: Unit tests
-      if: ${{ inputs.unit-tests == 'true' && inputs.what != 'random' && inputs.what != 'one' && inputs.what != 'new' && inputs.what != 'slow' && inputs.what != 'little' && inputs.what != 'long' && inputs.what != 'beside' && (inputs.part == '' || startsWith(inputs.part, '1/')) }}
+      if: ${{ inputs.unit-tests == 'true' && inputs.what != 'random' && inputs.what != 'one' && inputs.what != 'new' && inputs.what != 'slow' && inputs.what != 'little' && inputs.what != 'long' && inputs.what != 'beside' && inputs.what != 'speed' && (inputs.part == '' || startsWith(inputs.part, '1/')) }}
       shell: bash
       run: python -m pytest -q --tb=short tests/unit
     - name: Acceptance scenarios
       # Also after a failed unit test: one run tells all.
-      if: ${{ !cancelled() && steps.engine.outcome == 'success' && inputs.what != 'random' && inputs.what != 'one' && inputs.what != 'new' && inputs.what != 'slow' && inputs.what != 'little' && inputs.what != 'long' && inputs.what != 'beside' }}
+      if: ${{ !cancelled() && steps.engine.outcome == 'success' && inputs.what != 'random' && inputs.what != 'one' && inputs.what != 'new' && inputs.what != 'slow' && inputs.what != 'little' && inputs.what != 'long' && inputs.what != 'beside' && inputs.what != 'speed' }}
       shell: bash
       env:
         PART: ${{ inputs.part }}
@@ -122,6 +122,10 @@ runs:
       run: |
         python scripts/other_addons.py fetch "$SNAPPY_BESIDE" dist/beside
         bash .github/without_network.sh bash .github/on_a_display.sh python scripts/dev.py test-e2e --data-safety --part "$PART" -rfEs --tb=short
+    - name: Speed, against the last release
+      if: ${{ inputs.what == 'speed' }}
+      shell: bash
+      run: bash .github/on_a_display.sh python scripts/dev.py speed
     - name: The crash report
       if: ${{ failure() && runner.os == 'macOS' }}
       shell: bash
@@ -132,12 +136,12 @@ runs:
         cp {~,}/Library/Logs/DiagnosticReports/*ython*.ips e2e-artifacts/crash/ || true
     - name: Screenshots
       # Approved for this system and version.
-      if: ${{ !cancelled() && runner.os == 'Linux' && inputs.anki == 'stable' && inputs.what != 'random' && inputs.what != 'one' && inputs.what != 'new' && inputs.what != 'slow' && inputs.what != 'little' && inputs.what != 'long' && inputs.what != 'beside' && inputs.what != 'data' && (inputs.part == '' || startsWith(inputs.part, '1/')) }}
+      if: ${{ !cancelled() && runner.os == 'Linux' && inputs.anki == 'stable' && inputs.what != 'random' && inputs.what != 'one' && inputs.what != 'new' && inputs.what != 'slow' && inputs.what != 'little' && inputs.what != 'long' && inputs.what != 'beside' && inputs.what != 'speed' && inputs.what != 'data' && (inputs.part == '' || startsWith(inputs.part, '1/')) }}
       shell: bash
       run: python scripts/dev.py screenshots -rfEs --tb=short
     - uses: actions/upload-artifact@v7
       if: always()
       with:
-        name: e2e-artifacts-${{ inputs.target }}-${{ inputs.anki }}-${{ steps.engine.outputs.part }}${{ inputs.what == 'data' && '-data' || (inputs.what == 'slow' || inputs.what == 'little' || inputs.what == 'long' || inputs.what == 'new') && format('-{0}', inputs.what) || inputs.what == 'beside' && format('-beside-{0}', inputs.beside) || '' }}
+        name: e2e-artifacts-${{ inputs.target }}-${{ inputs.anki }}-${{ steps.engine.outputs.part }}${{ inputs.what == 'data' && '-data' || (inputs.what == 'slow' || inputs.what == 'little' || inputs.what == 'long' || inputs.what == 'new' || inputs.what == 'speed') && format('-{0}', inputs.what) || inputs.what == 'beside' && format('-beside-{0}', inputs.beside) || '' }}
         path: e2e-artifacts
         if-no-files-found: ignore

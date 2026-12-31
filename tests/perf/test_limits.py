@@ -128,6 +128,9 @@ def _audio_notes(anki_mw, prefix: str, count: int, seconds: float = 3.0) -> list
     return notes
 
 
+MEMORY = Path("/proc/self/smaps_rollup").exists()  # only Linux tells what a process has for itself
+
+
 def _process_rss_kb(pid: int) -> int:
     for line in Path(f"/proc/{pid}/status").read_text().splitlines():
         if line.startswith("VmRSS:"):
@@ -221,8 +224,9 @@ def test_p11_engine_ready_and_idle_memory(anki_mw) -> None:
         times.append((fresh.ready_at - fresh.started_at) * 1000)
         fresh.stop()
     record("P11", "engine start until ready (median)", statistics.median(times), 30)
-    _settle(0.5)
-    record("P9", "engine RSS when idle", _process_rss_kb(live.process.pid) / 1024, 30, "MB")
+    if MEMORY:
+        _settle(0.5)
+        record("P9", "engine RSS when idle", _process_rss_kb(live.process.pid) / 1024, 30, "MB")
     check("P11", "P9")
 
 
@@ -256,17 +260,23 @@ def test_p12_bundle_and_p2_first_editor(anki_mw, load_probe) -> None:
 HEARTBEAT = """(() => {
   if (!window.__hb) {
     const channel = new MessageChannel();
-    window.__hb = {last: performance.now(), longest: 0, on: false};
+    window.__hb = {last: performance.now(), longest: 0, on: false, beating: false};
     channel.port1.onmessage = () => {
       const now = performance.now(), gap = now - __hb.last;
       if (__hb.on && gap > __hb.longest) __hb.longest = gap;
       __hb.last = now;
-      setTimeout(() => channel.port2.postMessage(0), 0);
+      __hb.beating = __hb.on;
+      if (__hb.on) setTimeout(__hb.beat, 0);
     };
-    channel.port2.postMessage(0);
+    __hb.beat = () => channel.port2.postMessage(0);
   }
-  __hb.longest = 0; __hb.on = true; return 1;
+  gc();
+  __hb.longest = 0; __hb.last = performance.now(); __hb.on = true;
+  if (!__hb.beating) { __hb.beating = true; __hb.beat(); }
+  return 1;
 })()"""
+# It beats only while it measures, and what the last time left is collected before: Chromium keeps the garbage of so
+# fast a loop, 100 MB a second, until the memory is full.
 
 
 @pytest.mark.parametrize("files", ["one file each", "file count changes", "heard and drawn"])
@@ -704,12 +714,13 @@ def test_p10_settings_dialog_open(anki_mw) -> None:
     wait_for_condition(host.is_ready, timeout=10, message="host ready")
     host.discard()
     _settle(1.0)
-    before_kb = _uss_kb(os.getpid()) + _webengine_uss_kb()
+    before_kb = _uss_kb(os.getpid()) + _webengine_uss_kb() if MEMORY else 0
     host.prepare()
     wait_for_condition(host.is_ready, timeout=10, message="host ready")
     _settle(1.0)
-    after_kb = _uss_kb(os.getpid()) + _webengine_uss_kb()
-    record("P10", "kept dialog window memory", (after_kb - before_kb) / 1024, 20, "MB")
+    if MEMORY:
+        after_kb = _uss_kb(os.getpid()) + _webengine_uss_kb()
+        record("P10", "kept dialog window memory", (after_kb - before_kb) / 1024, 20, "MB")
 
     warm, cold = [], []
     builds = page_builds()
@@ -781,6 +792,7 @@ def test_p10_browser_dialog_open(anki_mw, name: str, opener: str, form: str) -> 
 EDIT_WARMUP = 10
 
 
+@pytest.mark.skipif(not MEMORY, reason="only Linux tells what a process has for itself")
 def test_p9_memory_stays_flat(anki_mw, load_probe) -> None:
     del load_probe
     runtime = _addon(".runtime")
