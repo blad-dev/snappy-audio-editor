@@ -2,7 +2,7 @@
 
 What is new for you in each version. The newest one is on top.
 
-## 1.0.0 beta 3 (December 2026)
+## 1.0.0 beta 3 (January 2027)
 
 This is a beta: please [tell us](https://github.com/blad-dev/snappy-audio-editor/issues) what goes wrong or could be better.
 
