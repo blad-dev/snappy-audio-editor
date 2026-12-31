@@ -44,13 +44,13 @@ EDITS = 5  # timed at each look
 REPORT = ROOT / "e2e-artifacts" / f"long-day-{FIRST}.txt"
 FEWEST_LOOKS = 12  # fewer say nothing about growth
 # How much more there may be at the end of the day than in the morning. The memory of Anki itself goes up and down by
-# 200 MB, and the engine keeps what it has loaded once; the rest stays the same (four users,
+# 200 MB, its open files by 18, and the engine keeps what it has loaded once; the rest stays the same (four users,
 # 17 minutes each, 2026-12-31).
 MOST = {
     "memory of Anki (MB)": 250,
     "memory of its pages (MB)": 60,
     "memory of the engine (MB)": 200,
-    "open files of Anki": 5,
+    "open files of Anki": 20,
     "open files of the engine": 2,
     "threads of Anki": 5,
     "threads of Python": 2,

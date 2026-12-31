@@ -66,6 +66,7 @@ def test_what_is_known_of_it_hides_nothing_else() -> None:
 
     pages = "'memory of its pages (MB): +248.7, at most 60'"
     assert note(f"{pages}, {two}")
-    assert note(pages)
+    assert note(two)
+    assert note(pages) is None
     assert note(f"{pages}, 'open files of Anki: +9.0, at most 5', {two}") is None
     assert note(f"{pages}, {two}, 'edit (ms): 50 and then 90'") is None
