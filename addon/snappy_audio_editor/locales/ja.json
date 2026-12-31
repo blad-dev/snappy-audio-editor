@@ -187,5 +187,6 @@
  "“{0}” will be uploaded to {1}. Everyone who has the link can hear it.": "「{0}」を {1} にアップロードします。リンクを知っている人は誰でも聞くことができます。",
  "These were not imported, as they use functions that Snappy Audio Editor does not have:": "次のものは、Snappy Audio Editor にない機能を使用しているため、取り込まれませんでした：",
  "Preset: {0}": "プリセット：{0}",
+ "The disk is full. Nothing was changed. Make some room, and try again.": "ディスクがいっぱいです。何も変更されていません。空き容量を増やしてから、もう一度お試しください。",
  "Trigger: {0}": "トリガー：{0}"
 }

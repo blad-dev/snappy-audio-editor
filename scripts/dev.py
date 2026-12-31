@@ -39,6 +39,7 @@ import re
 import shutil
 import subprocess
 import sys
+import tempfile
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[1]
@@ -252,6 +253,24 @@ def test_one(args: argparse.Namespace) -> None:
         raise SystemExit(1)
 
 
+def test_full_disk(args: argparse.Namespace) -> None:
+    """Anki with all it has on a small disk of its own, which the scenario fills (Linux)."""
+    env = _offscreen_env(False)
+    with tempfile.TemporaryDirectory(prefix="snappy-disk-") as folder:
+        mount = f"mount -t tmpfs -o size=200m,mode=777 snappy {folder}"
+        tests = [anki_python(), "-m", "pytest", "-q", "-p", "no:cacheprovider", "tests/e2e/test_full_disk.py"]
+        tests += [f"--basetemp={folder}/run", *args.rest]
+        if "GITHUB_ACTIONS" in os.environ:  # its Ubuntu lets nobody mount in a namespace of their own
+            run("sudo", *mount.split())
+            try:
+                run(*tests, env=env)
+            finally:
+                run("sudo", "umount", "--lazy", folder)
+        else:  # seen by nobody else, and gone with its last process
+            as_user = f"exec unshare --map-user={os.getuid()} --map-group={os.getgid()}"
+            run("unshare", "-rm", "sh", "-c", f'{mount} && {as_user} "$@"', "sh", *tests, env=env)
+
+
 def perf(args: argparse.Namespace) -> None:
     env = _offscreen_env(args.desktop)
     env["SNAPPY_PERF_SLACK"] = str(args.slack)
@@ -430,6 +449,9 @@ def main() -> None:
     sub.add_argument("--desktop", action="store_true", help="real windows on this display, not offscreen")
     sub.add_argument("rest", nargs=argparse.REMAINDER)
     sub.set_defaults(func=test_e2e)
+    sub = commands.add_parser("test-full-disk")
+    sub.add_argument("rest", nargs=argparse.REMAINDER)
+    sub.set_defaults(func=test_full_disk)
     sub = commands.add_parser("test-new")
     sub.add_argument("since", help="the commit before the changes")
     sub.add_argument("--times", type=int, default=10)

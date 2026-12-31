@@ -8,9 +8,11 @@ from __future__ import annotations
 from contextlib import suppress
 from datetime import datetime
 from pathlib import Path
+from shutil import disk_usage
 from typing import TYPE_CHECKING, Any
 
 from .contracts import SIZE_REDUCTION_LEVELS
+from .l10n import tr
 from .operations import (
     PAUSE_KEYS,
     SIZE_REDUCTION_CAPS,
@@ -30,6 +32,8 @@ from .toolbar import LIMIT, compress_settings, pause_settings, quick_settings, q
 
 if TYPE_CHECKING:
     from collections.abc import Callable, Mapping
+
+ROOM = 1 << 20  # what Anki needs beside the file
 
 # The operations that make a new file, by their names in the config (F-BAT-01, F-PRE-01, F-TRG-01).
 TRANSFORMS = (
@@ -138,6 +142,20 @@ def job(
         raise ValueError(f"Unsupported audio operation: {operation}")
     state = EditState().apply(operation.replace("_", "-"), EditConfig.from_config(config))
     return render_params(*where, stem, state, output_format)
+
+
+class NoRoomError(Exception):
+    """In place of what Anki says when the disk is full, which is about its database."""
+
+
+def add_file(media: Any, made: Path) -> str:
+    """``made`` in the collection's media; the name it has there."""
+    try:
+        return str(media.add_file(str(made)))
+    except Exception as error:
+        if disk_usage(media.dir()).free > made.stat().st_size + ROOM:
+            raise
+        raise NoRoomError(tr("The disk is full. Nothing was changed. Make some room, and try again.")) from error
 
 
 def discard(made: Path) -> None:

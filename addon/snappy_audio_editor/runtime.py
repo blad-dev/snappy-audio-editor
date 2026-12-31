@@ -328,6 +328,7 @@ def background_workers() -> int:
 def batch_tools(config: dict[str, Any]) -> Tools:
     """What Batch and the triggers work with, for a thread of theirs."""
     from .batch import Tools
+    from .jobs import add_file
     from .pause_artifacts import new_run
 
     assert mw is not None and mw.col is not None
@@ -338,7 +339,7 @@ def batch_tools(config: dict[str, Any]) -> Tools:
         output_dir=output_dir(),
         artifact_dir=lambda name: new_run(artifacts, name),
         call=client().call,
-        add_media=lambda path: media.add_file(str(path)),
+        add_media=lambda path: add_file(media, path),
     )
 
 

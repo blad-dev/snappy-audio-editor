@@ -19,7 +19,7 @@ from .errors import (
     SUPPORT_REPORT_HINT,
 )
 from .field_session import FieldSession
-from .jobs import discard, uses_model, with_parameters
+from .jobs import NoRoomError, add_file, discard, uses_model, with_parameters
 from .l10n import tr
 from .operations import (
     PAUSE_KEYS,
@@ -429,7 +429,9 @@ def _add_to_media(reply: dict[str, Any], fs: FieldSession, generation: int, medi
         return reply
     output = Path(reply["ok"]["output"])
     try:
-        return {**reply, "media": media.add_file(str(output)) if fs.is_current(generation) else None}
+        return {**reply, "media": add_file(media, output) if fs.is_current(generation) else None}
+    except NoRoomError as full:
+        return {"error": {"code": AQE_AUDIO_PROCESSING_FAILED, "message": str(full)}}
     finally:
         discard(output)
 

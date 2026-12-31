@@ -187,5 +187,6 @@
  "“{0}” will be uploaded to {1}. Everyone who has the link can hear it.": "「{0}」將上傳到 {1}。任何擁有連結的人都可以收聽。",
  "These were not imported, as they use functions that Snappy Audio Editor does not have:": "以下內容未匯入，因為它們使用了 Snappy Audio Editor 沒有的功能：",
  "Preset: {0}": "預設集：{0}",
+ "The disk is full. Nothing was changed. Make some room, and try again.": "磁碟已滿。未作任何變更。請騰出空間後重試。",
  "Trigger: {0}": "觸發器：{0}"
 }

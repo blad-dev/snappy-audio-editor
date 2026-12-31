@@ -187,5 +187,6 @@
  "“{0}” will be uploaded to {1}. Everyone who has the link can hear it.": "“{0}” sẽ được tải lên {1}. Bất kỳ ai có liên kết đều nghe được.",
  "These were not imported, as they use functions that Snappy Audio Editor does not have:": "Những mục sau không được nhập vì dùng các chức năng mà Snappy Audio Editor không có:",
  "Preset: {0}": "Mẫu đặt sẵn: {0}",
+ "The disk is full. Nothing was changed. Make some room, and try again.": "Ổ đĩa đã đầy. Không có gì bị thay đổi. Hãy giải phóng dung lượng rồi thử lại.",
  "Trigger: {0}": "Quy tắc kích hoạt: {0}"
 }

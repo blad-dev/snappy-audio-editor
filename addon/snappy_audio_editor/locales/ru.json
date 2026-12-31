@@ -187,5 +187,6 @@
  "“{0}” will be uploaded to {1}. Everyone who has the link can hear it.": "Файл «{0}» будет загружен на {1}. Его сможет послушать каждый, у кого есть ссылка.",
  "These were not imported, as they use functions that Snappy Audio Editor does not have:": "Это не импортировано, потому что использует функции, которых нет в Snappy Audio Editor:",
  "Preset: {0}": "Пресет: {0}",
+ "The disk is full. Nothing was changed. Make some room, and try again.": "Диск заполнен. Ничего не изменено. Освободите место и попробуйте ещё раз.",
  "Trigger: {0}": "Триггер: {0}"
 }
