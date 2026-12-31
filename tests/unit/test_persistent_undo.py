@@ -687,7 +687,29 @@ def test_all_edits_are_told_by_their_note_for_check_media(service: Service, medi
     _three_edits(service, media)
     _undo(service, media, "c.mp3", 1)
     assert service.undo.edits(media) == {7: [("source.wav", "a.mp3"), ("a.mp3", "b.mp3"), ("b.mp3", "c.mp3")]}
-    assert service.undo.edits(media.parent) == {}
+
+
+def _profile(base: Path, name: str) -> Path:
+    media = base / name / "collection.media"
+    media.mkdir(parents=True)
+    for each in ("source.wav", "a.mp3"):
+        _file(media, each)
+    return media
+
+
+def test_check_media_knows_the_edits_after_ankis_folder_was_moved(service: Service, tmp_path: Path) -> None:
+    """Otherwise it would offer the originals of all edited sounds for deletion."""
+    service.undo.record(_edit(_profile(tmp_path / "Anki2", "User 1"), "source.wav", "a.mp3"))
+    service.run()
+    (tmp_path / "Anki2").rename(tmp_path / "moved")
+    assert service.undo.edits(tmp_path / "moved" / "User 1" / "collection.media") == {7: [("source.wav", "a.mp3")]}
+
+
+def test_check_media_leaves_out_the_edits_of_another_profile(service: Service, tmp_path: Path) -> None:
+    one, two = _profile(tmp_path, "one"), _profile(tmp_path, "two")
+    service.undo.record(_edit(one, "source.wav", "a.mp3"))
+    assert service.undo.edits(two) == {}
+    assert service.undo.edits(one) == {7: [("source.wav", "a.mp3")]}
 
 
 def test_a_history_that_cannot_be_read_is_not_taken_for_an_empty_one(

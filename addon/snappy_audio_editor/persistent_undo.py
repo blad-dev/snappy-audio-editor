@@ -305,12 +305,12 @@ class Journal:
         name = safe_media_basename
         return [(id_, name(old), name(new), bool(undone)) for id_, old, new, undone in found]
 
-    def all_edits(self, collection: str) -> dict[int, list[tuple[str, str]]]:
-        """The old and the new file of every edit, oldest first, by the note."""
+    def all_edits(self, others: list[str]) -> dict[int, list[tuple[str, str]]]:
+        """The old and the new file of every edit but those of the collections ``others``, oldest first, by the note."""
         found = self._connect().execute(
             "select note_id, old_filename, new_filename from persistent_undo_operations"
-            " where collection_id = ? and expired_at_ms is null order by id",
-            (collection,),
+            f" where collection_id not in ({', '.join('?' * len(others))}) and expired_at_ms is null order by id",
+            others,
         )
         notes: dict[int, list[tuple[str, str]]] = {}
         for note_id, old, new in found:
@@ -373,6 +373,13 @@ class Journal:
 def collection_id(media_dir: Path) -> str:
     """The original's collection identity: the SHA-256 of the resolved media folder path."""
     return hashlib.sha256(str(media_dir.resolve()).encode("utf-8")).hexdigest()
+
+
+def other_collections(media_dir: Path) -> list[str]:
+    """Those of the other profiles beside this one. The rows of any other id are of a folder that is there no longer:
+    Anki's folder was moved, or the profile renamed, and they may be this collection's."""
+    own, base = collection_id(media_dir), media_dir.resolve().parent.parent
+    return [other for each in base.glob("*/collection.media") if (other := collection_id(each)) != own]
 
 
 def fingerprint(path: Path) -> tuple[str, int]:
@@ -506,7 +513,7 @@ class PersistentUndo:
 
         def read() -> None:
             _import_sqlite()
-            found.append(self._journal.all_edits(collection_id(media_dir)))
+            found.append(self._journal.all_edits(other_collections(media_dir)))
 
         self._submit(read, finished.set)
         finished.wait()

@@ -19,7 +19,7 @@ from tests.e2e.editor_helpers import (
     wait_for_single_controls,
 )
 from tests.e2e.helpers import click_selector, generate_tone, wait_for_condition
-from tests.e2e.persistent_undo_helpers import reset_persistent_undo_db
+from tests.e2e.persistent_undo_helpers import as_after_a_move, reset_persistent_undo_db
 from tests.e2e.playback_helpers import configure
 from tests.e2e.test_editor_persistent_undo_workflow import wait_for_history_button
 
@@ -113,6 +113,13 @@ def test_the_user_says_how_much_stays(anki_mw, versions, check_media, config, st
     report = check_media()
     assert ("Snappy Audio Editor" in report) is bool(stay)
     assert [name for name in names if (media / name).exists()] == [*names[:stay], names[-1]]
+
+
+def test_the_original_stays_after_ankis_folder_was_moved(anki_mw, versions, check_media) -> None:
+    _note_id, media, names = versions
+    as_after_a_move(anki_mw)
+    check_media()
+    assert [name for name in names if (media / name).exists()] == [names[0], *names[-4:]]
 
 
 def test_nothing_is_kept_for_a_note_that_was_deleted(anki_mw, versions, check_media) -> None:

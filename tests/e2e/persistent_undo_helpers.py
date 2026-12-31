@@ -24,6 +24,14 @@ def reset_persistent_undo_db(anki_mw) -> None:
         path.unlink(missing_ok=True)
 
 
+def as_after_a_move(anki_mw) -> None:
+    """The journal knows a collection by its folder's path: the edits so far look as if made before Anki's folder was
+    moved, or the profile renamed."""
+    import_runtime_addon_module(".runtime").persistent_undo().wait()
+    with closing(sqlite3.connect(persistent_undo_db_path(anki_mw))) as connection, connection:
+        assert connection.execute("update persistent_undo_operations set collection_id = 'the folder before'").rowcount
+
+
 def persistent_history_rows(anki_mw) -> list[dict[str, object]]:
     db_path = persistent_undo_db_path(anki_mw)
     if not db_path.is_file():
