@@ -122,8 +122,8 @@ def set_auto_advance(editor, repeats: int, *, close: bool = True) -> None:
 
 
 def end_pass(editor, start_ms: int) -> dict:
-    """The pass is over but for its last moment; the graph once the next pass plays from ``start_ms``. It ends by itself:
-    an event of our own came before the browser's, and Anki 25.9's Windows then counted two ends."""
+    """Goes to the last moment of the pass; the graph once the next one plays from ``start_ms``. The pass ends by
+    itself: after an event of our own the browser's came, too, and Anki 25.9 on Windows then had two ends."""
     wait_for_playback(editor, lambda state: state["state"] == "playing")
     run_js(
         editor.web,

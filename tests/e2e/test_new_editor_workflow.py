@@ -1305,7 +1305,9 @@ def test_a_number_typed_in_our_menu_while_the_note_is_stored_stays_out_of_the_no
     QTest.keyClick(page, Qt.Key.Key_Home)
     QTest.keyClicks(page, "Z")
     they_were_held(new_editor)
-    wait_for_condition(lambda: "Z" in stored(anki_mw, note)[0], timeout=15.0, message="what was typed is not stored")
+    # Anki has each field's text looked at by its server first, and saves it then: the letters now and then after the Z.
+    there = lambda: "Z" in stored(anki_mw, note)[0] and stored(anki_mw, note)[1] != "word"  # noqa: E731
+    wait_for_condition(there, timeout=15.0, message="what was typed is not stored")
     assert (stored(anki_mw, note), typed) == ([f"Z{front}", "wordabc"], ["9"])
 
 
