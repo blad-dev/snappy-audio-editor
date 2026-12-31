@@ -90,6 +90,7 @@ _SCHEMA = (
         collection_id, note_id, field_index, expired_at_ms, undone_at_ms, id
     )
     """,
+    "create index if not exists persistent_undo_note_idx on persistent_undo_operations (note_id)",
 )
 
 
@@ -137,17 +138,20 @@ class Row(Record):
 class Target(Record):
     """A file of a field as the editor shows it: the chain starts from this HTML.
 
-    ``file`` is the file's position among the field's supported files (SPEC C8).
+    ``file`` is the file's position among the field's supported files (SPEC C8); ``fields`` are all of the note.
     """
 
-    __slots__ = ("field_html", "file", "media_dir", "note_id", "ord")
+    __slots__ = ("field_html", "fields", "file", "media_dir", "note_id", "ord")
 
-    def __init__(self, media_dir: Path, note_id: int, ord: int, field_html: str, file: int = 0) -> None:
+    def __init__(
+        self, media_dir: Path, note_id: int, ord: int, field_html: str, file: int = 0, fields: Iterable[str] = ()
+    ) -> None:
         self.media_dir = media_dir
         self.note_id = note_id
         self.ord = ord
         self.field_html = field_html
         self.file = file
+        self.fields = tuple(fields)
 
 
 class Edit(Record):
@@ -305,6 +309,28 @@ class Journal:
         name = safe_media_basename
         return [(id_, name(old), name(new), bool(undone)) for id_, old, new, undone in found]
 
+    def places(self, note_id: int, others: list[str]) -> dict[tuple[str, int], list[tuple[int, str, str, bool]]]:
+        """Every edit of a note, oldest first, by collection and field; as ``edits``, and without ``others``."""
+        found = self._connect().execute(
+            "select collection_id, field_index, id, old_filename, new_filename, undone_at_ms is not null"
+            " from persistent_undo_operations where note_id = ? and expired_at_ms is null"
+            f" and collection_id not in ({', '.join('?' * len(others))}) order by id",
+            (note_id, *others),
+        )
+        places: dict[tuple[str, int], list[tuple[int, str, str, bool]]] = {}
+        for collection, ord_, id_, old, new, undone in found:
+            edit = (id_, safe_media_basename(old), safe_media_basename(new), bool(undone))
+            places.setdefault((collection, ord_), []).append(edit)
+        return places
+
+    def move(self, ids: list[int], collection: str, ord_: int) -> None:
+        connection = self._connect()
+        with connection:
+            connection.executemany(
+                "update persistent_undo_operations set collection_id = ?, field_index = ? where id = ?",
+                [(collection, ord_, id_) for id_ in ids],
+            )
+
     def all_edits(self, others: list[str]) -> dict[int, list[tuple[str, str]]]:
         """The old and the new file of every edit but those of the collections ``others``, oldest first, by the note."""
         found = self._connect().execute(
@@ -458,6 +484,36 @@ def kept_versions(edits: list[tuple[str, str]], shown: Iterable[str], last: int)
                     versions[old] = None
         kept.update([*versions][:last], [*versions][-1:])
     return kept
+
+
+def _reached(edits: list[tuple[int, str, str, bool]], names: set[str], *, back: bool) -> list[int]:
+    """Where in ``edits`` those are that led to any of the files, or with ``back`` off, that led on from them."""
+    at: dict[str, list[int]] = {}
+    for index, (_id, old, new, _undone) in enumerate(edits):
+        at.setdefault(new if back else old, []).append(index)
+    reached: list[int] = []
+    ahead = [*names]
+    while ahead:
+        for index in at.pop(ahead.pop(), ()):
+            reached.append(index)
+            ahead.append(edits[index][1] if back else edits[index][2])
+    return reached
+
+
+def edits_that_follow(edits: list[tuple[int, str, str, bool]], name: str, still_there: set[str]) -> list[int]:
+    """Of the edits made in another place, those of the sound ``name``, unless that place still shows a version of it.
+    A sound that is an earlier version there was copied from it, and takes nothing along."""
+    after = _reached(edits, {name}, back=False)
+    if any(edits[index][1] == name and not edits[index][3] for index in after):
+        return []
+    line = [edits[index] for index in {*_reached(edits, {name}, back=True), *after}]
+    if any(old in still_there or new in still_there for _id, old, new, _undone in line):
+        return []
+    return [edit[0] for edit in line]
+
+
+def _names(html: str) -> set[str]:
+    return {safe_media_basename(ref.filename) for ref in supported_sound_references(html)}
 
 
 def _same_file(a: str, b: str) -> bool:
@@ -636,7 +692,7 @@ class PersistentUndo:
             return
         collection = collection_id(media_dir)
         for ord_, html in enumerate(fields):
-            names = {safe_media_basename(ref.filename) for ref in supported_sound_references(html)}
+            names = _names(html)
             made: list[dict[str, Any]] = []
             for row in reversed(self._not_added):
                 if row["collection_id"] == collection and row["new_filename"] in names:
@@ -650,7 +706,9 @@ class PersistentUndo:
             _import_sqlite()
         except ImportError:
             return
-        names = {safe_media_basename(ref.filename) for ref in supported_sound_references(target.field_html)}
+        names = _names(target.field_html)
+        if names:
+            self._follow(target, names)
         edits = self._journal.edits(collection_id(target.media_dir), target.note_id, target.ord) if names else []
         made: set[int] = set()  # the edits that led to a file in the field
         passed = set(names)  # those files, and what they were before
@@ -671,6 +729,31 @@ class PersistentUndo:
             self._journal.mark_undone(taken_back, int(time.time() * 1000))
         if again:
             self._journal.mark_undone(again, None)
+
+    def _follow(self, target: Target, names: set[str]) -> None:
+        """The history knows a sound by its field's number and its folder's path. After a change of the note type's
+        fields, or once Anki's folder was moved, the sound is elsewhere: its edits go with it (SPEC C73)."""
+        here = (collection_id(target.media_dir), target.ord)
+        places = self._journal.places(target.note_id, [])
+        if not places.keys() - {here}:
+            return
+        others = other_collections(target.media_dir)
+        fields = dict(enumerate(target.fields))
+        elsewhere = [place for place in places if place != here and place[0] not in others]
+        while True:
+            made = places.get(here, [])
+            # Edits made here since lead back to the file that the older ones ended with.
+            shown = names | {made[index][1] for index in _reached(made, names, back=True)}
+            for place in elsewhere:
+                still_there = _names(fields.get(place[1], "")) if place[1] != target.ord else set()
+                moved = (edits_that_follow(places[place], name, still_there) for name in shown)
+                if ids := next(filter(None, moved), None):
+                    break
+            else:
+                return
+            self._journal.move(ids, *here)
+            places = self._journal.places(target.note_id, others)
+            elsewhere = [place for place in elsewhere if place in places]
 
     def _chain(self, target: Target, limit: int) -> list[Row] | None:
         try:

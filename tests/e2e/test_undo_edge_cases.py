@@ -16,7 +16,7 @@ from tests.e2e.editor_helpers import (
     wait_for_single_controls,
 )
 from tests.e2e.helpers import click_selector, generate_tone, wait_for_condition
-from tests.e2e.persistent_undo_helpers import reset_persistent_undo_db
+from tests.e2e.persistent_undo_helpers import as_after_a_move, reset_persistent_undo_db
 from tests.e2e.playback_helpers import configure
 from tests.e2e.test_editor_persistent_undo_workflow import wait_for_history_button
 
@@ -66,8 +66,8 @@ def test_a_note_deleted_and_brought_back_keeps_its_history(anki_mw, edited) -> N
         parent.close()
 
 
-def test_fields_in_another_order_since_the_edit_change_no_other_field(anki_mw, edited) -> None:
-    """The history knows a field by its place. The sound is in another one now: what is not offered cannot go wrong."""
+def test_the_history_goes_with_a_field_that_has_another_place_now(anki_mw, edited) -> None:
+    """The journal knows a field by its number (SPEC C73). No other field may change by it."""
     note_id, source, made = edited
     col = anki_mw.col
     kind = col.models.get(col.get_note(note_id).mid)
@@ -79,10 +79,11 @@ def test_fields_in_another_order_since_the_edit_change_no_other_field(anki_mw, e
         editor, parent = open_editor(anki_mw, col.get_note(note_id))
         try:
             wait_for_single_controls(editor, made)
-            wait_for_history_button(editor, "undo", disabled=True, ord_=1)
-            twice = _edit(anki_mw, editor, note_id, 1, made)
+            _edit(anki_mw, editor, note_id, 1, made)
             _undo(anki_mw, editor, note_id, 1, made)
-            assert twice != source
+            _undo(anki_mw, editor, note_id, 1, source)
+            wait_for_history_button(editor, "undo", disabled=True, ord_=1)
+            wait_for_history_button(editor, "redo", disabled=False, ord_=1)
             assert col.get_note(note_id).fields[0] == back
         finally:
             editor.set_note(None)
@@ -91,6 +92,18 @@ def test_fields_in_another_order_since_the_edit_change_no_other_field(anki_mw, e
         kind = col.models.get(col.get_note(note_id).mid)
         col.models.reposition_field(kind, kind["flds"][1], 0)
         col.models.update_dict(kind)
+
+
+def test_the_history_is_there_after_ankis_folder_was_moved(anki_mw, edited) -> None:
+    note_id, source, made = edited
+    as_after_a_move(anki_mw)
+    editor, parent = open_editor(anki_mw, anki_mw.col.get_note(note_id))
+    try:
+        wait_for_single_controls(editor, made)
+        _undo(anki_mw, editor, note_id, 0, source)
+    finally:
+        editor.set_note(None)
+        parent.close()
 
 
 def _edit(anki_mw, editor, note_id: int, ord_: int, before: str) -> str:

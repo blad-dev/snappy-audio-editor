@@ -705,6 +705,96 @@ def test_check_media_knows_the_edits_after_ankis_folder_was_moved(service: Servi
     assert service.undo.edits(tmp_path / "moved" / "User 1" / "collection.media") == {7: [("source.wav", "a.mp3")]}
 
 
+def _open(service: Service, media: Path, *fields: str) -> list[tuple[list[str] | None, list[str] | None]]:
+    """What Undo and Redo offer in each field of the note, as when an editor shows it."""
+    offered = []
+    for ord_, html in enumerate(fields):
+        target = Target(media, 7, ord_, html, fields=fields)
+        service.undo.settle(target)
+        offered.append((service.chain(target), _redo(service, target)))
+    return offered
+
+
+NOTHING: tuple[list[str], list[str]] = ([], [])
+
+
+def test_the_history_goes_with_the_sound_into_another_field(service: Service, media: Path) -> None:
+    """The fields of the note type have another order now, or one was put in front."""
+    _three_edits(service, media)
+    _undo(service, media, "c.mp3", 1)
+    before = _open(service, media, _html("b.mp3"), "text")
+    assert before[0][0] and before[0][1] and before[1] == NOTHING
+    assert _open(service, media, "text", _html("b.mp3")) == before[::-1]
+    assert _open(service, media, _html("b.mp3"), "text") == before
+
+
+def test_two_sounds_that_change_places_take_their_own_history(service: Service, media: Path) -> None:
+    for name in ("source.wav", "one.mp3", "two.mp3"):
+        _file(media, name)
+    second = _edit(media, "source.wav", "two.mp3")
+    second.ord = 1
+    service.undo.record(_edit(media, "source.wav", "one.mp3"))
+    service.undo.record(second)
+    assert _open(service, media, _html("two.mp3"), _html("one.mp3")) == [(["two.mp3"], []), (["one.mp3"], [])]
+
+
+def test_edits_made_in_the_new_place_join_the_older_ones(service: Service, media: Path) -> None:
+    """As in a journal of an earlier version, in which only the new ones were known there."""
+    _three_edits(service, media)
+    _file(media, "d.mp3")
+    later = _edit(media, "c.mp3", "d.mp3")
+    later.ord = 1
+    service.undo.record(later)
+    assert _open(service, media, "", _html("d.mp3"))[1][0] == ["d.mp3", "c.mp3", "b.mp3", "a.mp3"]
+
+
+@pytest.mark.parametrize("shown", ["a.mp3", "source.wav"])
+def test_a_copy_of_an_earlier_version_takes_nothing_away(service: Service, media: Path, shown: str) -> None:
+    _three_edits(service, media)
+    whole = ["c.mp3", "b.mp3", "a.mp3"]
+    assert _open(service, media, _html("c.mp3"), _html(shown)) == [(whole, []), NOTHING]
+    assert _open(service, media, "taken out for now", _html(shown)) == [NOTHING, NOTHING]
+    assert _open(service, media, _html("c.mp3"), _html(shown)) == [(whole, []), NOTHING]
+
+
+def test_a_sound_in_two_fields_leaves_its_history_where_it_was_made(service: Service, media: Path) -> None:
+    _three_edits(service, media)
+    assert _open(service, media, _html("c.mp3"), _html("c.mp3"))[1] == NOTHING
+    assert _open(service, media, _html("c.mp3"), "")[0][0] == ["c.mp3", "b.mp3", "a.mp3"]
+
+
+def test_the_history_is_there_after_ankis_folder_was_moved(service: Service, tmp_path: Path) -> None:
+    service.undo.record(_edit(_profile(tmp_path / "Anki2", "User 1"), "source.wav", "a.mp3"))
+    service.run()
+    (tmp_path / "Anki2").rename(tmp_path / "moved")
+    media = tmp_path / "moved" / "User 1" / "collection.media"
+    assert _open(service, media, "", _html("a.mp3")) == [NOTHING, (["a.mp3"], [])]
+    media.parent.rename(tmp_path / "moved" / "renamed")
+    media = tmp_path / "moved" / "renamed" / "collection.media"
+    assert _open(service, media, "", _html("a.mp3")) == [NOTHING, (["a.mp3"], [])]
+
+
+def test_another_profile_with_the_same_note_keeps_its_own_history(service: Service, tmp_path: Path) -> None:
+    """One is a copy of the other: the same notes and sounds."""
+    one, two = _profile(tmp_path, "one"), _profile(tmp_path, "two")
+    service.undo.record(_edit(one, "source.wav", "a.mp3"))
+    assert _open(service, two, _html("a.mp3")) == [NOTHING]
+    assert _open(service, one, _html("a.mp3")) == [(["a.mp3"], [])]
+
+
+def test_very_many_edits_go_with_the_sound_at_once(service: Service, media: Path) -> None:
+    _file(media, "v0.mp3")
+    for at in range(400):
+        _file(media, f"v{at + 1}.mp3")
+        service.undo.record(_edit(media, f"v{at}.mp3", f"v{at + 1}.mp3"))
+    service.run()
+    began = time.monotonic()
+    service.undo.settle(Target(media, 7, 1, _html("v400.mp3"), fields=("", _html("v400.mp3"))))
+    service.run()
+    assert time.monotonic() - began < 1.0
+    assert len(service.chain(Target(media, 7, 1, _html("v400.mp3"))) or []) == 100
+
+
 def test_check_media_leaves_out_the_edits_of_another_profile(service: Service, tmp_path: Path) -> None:
     one, two = _profile(tmp_path, "one"), _profile(tmp_path, "two")
     service.undo.record(_edit(one, "source.wav", "a.mp3"))

@@ -289,7 +289,7 @@ These apply to every operation (`audio_operations.py`, `audio_rendering.py`, `au
   - summary
   - created, undone and expired timestamps
 
-  It survives closing the editor and restarting Anki. A restore needs matching media fingerprints; v2 passes over files that are gone, and Check Media leaves the original and the last versions (C72). The menu shows up to 100 entries. Status "Persistent undo is unavailable…" when sqlite3 is missing.
+  It survives closing the editor and restarting Anki. A restore needs matching media fingerprints; v2 passes over files that are gone, and Check Media leaves the original and the last versions (C72). v2's history follows a sound into another field and out of a moved folder (C73). The menu shows up to 100 entries. Status "Persistent undo is unavailable…" when sqlite3 is missing.
 
 ## F-BAT: Browser batch dialog
 

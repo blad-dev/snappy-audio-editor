@@ -207,7 +207,7 @@ def load_persistent(editor: Any, token: str, fs: FieldSession) -> None:
         fs.persistent_redo = [row.label() or EMPTY_REDO_LABEL for row in rows or []]
         send(editor, history_event(token, fs))
 
-    target = Target(media_dir(), fs.note_id, fs.ord, html, fs.index)
+    target = Target(media_dir(), fs.note_id, fs.ord, html, fs.index, editor.note.fields)
     history = runtime.persistent_undo()
     history.settle(target)
     history.chain(target, fs.history_size, lambda rows: undoable.extend(rows or []))
