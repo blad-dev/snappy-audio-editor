@@ -18,6 +18,7 @@ from . import runtime
 from .stand_in import StandIn
 
 ATTRIBUTE = "_snappy_audio_editor"
+AWAKE_MS = 30_000  # no longer: a page that stays hidden needs no time
 
 
 class NewEditorNote(StandIn):
@@ -192,8 +193,29 @@ def on_editor_did_init(editor: Any) -> None:
     note = NewEditorNote(editor)
     setattr(editor, ATTRIBUTE, note)
     _open.add(note)
+    keep_awake(editor.web)
     url = json.dumps(runtime.web_url("editor-svelte.js"))
     editor.web.eval(f"(s=>{{s.src={url};document.head.append(s)}})(document.createElement('script'))")
+
+
+def keep_awake(web: Any) -> None:
+    """Anki hides a window first, and then its page stores the note. A Mac gives the page of a hidden window hardly any
+    time: the window was still open for Anki 20 s later, and letters typed last were lost. So the page is told later.
+    """
+    from aqt.qt import QEvent, QObject, QTimer, sip
+
+    def tell(visible: bool) -> None:
+        if not sip.isdeleted(web) and not web.isVisible() and (page := web.page()) is not None:
+            page.setVisible(visible)
+
+    class Hides(QObject):
+        def eventFilter(self, _web: Any, event: Any) -> bool:  # noqa: N802 - Qt's name
+            if event.type() == QEvent.Type.Hide and not event.spontaneous():
+                QTimer.singleShot(0, lambda: tell(True))
+                QTimer.singleShot(AWAKE_MS, lambda: tell(False))
+            return False
+
+    web.installEventFilter(Hides(web))
 
 
 def on_operation() -> None:

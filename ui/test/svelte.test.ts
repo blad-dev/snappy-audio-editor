@@ -621,6 +621,49 @@ describe("our change", () => {
     expect(told).toEqual(["saved"]);
   });
 
+  // Like the page of a hidden window on a Mac, which gets hardly any time (2027-01-01).
+  it.each([
+    ["the user stays, and the page reads the note for 5 s", 1000, 5, false],
+    ["the user closes, and the page reads the note for 5 s", 1000, 5, true],
+    ["the user closes, and the page hears nothing for longer than we wait", LEAVE_MS * 2, 1, true],
+    ["the user closes, and the page reads the note for long, but step by step", 1000, 12, true],
+  ])("keeps the letters typed meanwhile when %s", async (_what, ms, steps, closes) => {
+    const anki = Object.assign(page, { fetch: () => new Promise((done) => setTimeout(done, ms)) as Promise<Response> });
+    page.reloadNote = async () => {
+      for (let step = 0; step < steps; step += 1) await anki.fetch();
+      page.typed.clear(); // it reads over what was typed
+      page.note = { ...page.note!, fields: [...page.stored!] };
+    };
+    document.execCommand = (_command, _shown, text) => !!page.typed.set(1, (page.typed.get(1) ?? page.note!.fields[1]) + text);
+    start(page, (message) => said.push(message as Said));
+    page.__snappyN!.write(1, 1, ["Front", "Back"], { 0: "[sound:b.mp3]" });
+    await vi.advanceTimersByTimeAsync(10);
+    const event = { inputType: "insertText", data: "x", cancelable: true, preventDefault: () => undefined, stopImmediatePropagation: () => undefined };
+    page.__snappyN!.input(event as unknown as InputEvent);
+    let closed = false;
+    if (closes) void (page.saveNow as (focus: boolean) => Promise<void>)(false).then(() => (closed = true));
+    await vi.advanceTimersByTimeAsync(steps === 1 ? LEAVE_MS + 500 : steps * ms + 500);
+    if (closes) expect(closed).toBe(true);
+    else await page.saveNow();
+    expect(page.stored).toEqual(["[sound:b.mp3]", "backx"]);
+  });
+
+  it("gives the keys back when nothing comes from Anki any more", async () => {
+    page.saveNow = () => new Promise(() => undefined);
+    notes.look();
+    notes.write(1, 1, ["Front", "Back"], { 0: "[sound:b.mp3]" });
+    await vi.advanceTimersByTimeAsync(LEAVE_MS - 500);
+    const held = () => {
+      const event = { inputType: "insertText", data: "x", cancelable: true, preventDefault: vi.fn(), stopImmediatePropagation: () => undefined };
+      notes.input(event as unknown as InputEvent);
+      return event.preventDefault.mock.calls.length > 0;
+    };
+    document.execCommand = () => true;
+    expect(held()).toBe(true);
+    await vi.advanceTimersByTimeAsync(600);
+    expect(held()).toBe(false);
+  });
+
   it("does not wait for ever for a save of Anki's that never ends", async () => {
     void notes.others(() => new Promise(() => undefined));
     await vi.advanceTimersByTimeAsync(0);

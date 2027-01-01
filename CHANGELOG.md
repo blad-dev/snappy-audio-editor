@@ -25,6 +25,7 @@ This is a beta: please [tell us](https://github.com/blad-dev/snappy-audio-editor
 - When Pause was pressed in the very moment a selection had finished playing, the next Play started at the beginning of the clip instead of the selection.
 - In the new editor that Anki 26 offers to try, an edit no longer writes over what came into the note from outside, for example by a sync, in the split second before it. We found this with new tests; nobody has reported it.
 - In the same editor, letters are no longer lost when a trigger, a sync or another window changes the note while you type into it: both come together.
+- In the same editor, letters that you type while a sound is being edited are no longer lost on a very slow computer, nor on a Mac when you close the window at once.
 - Share uploads only the recording that you see. If another sound had just taken its place in the field, that one was uploaded.
 - Batch no longer writes the graph or the new sound of a recording that you replaced in the note while it ran. It names these notes in its log.
 - Undo no longer puts an older recording in the place of a file that another program has replaced under the same name.

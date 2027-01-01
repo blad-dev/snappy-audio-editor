@@ -697,6 +697,38 @@ def test_keys_pressed_while_an_edit_is_stored_stay_when_the_user_goes_on(anki_mw
     assert stored(anki_mw, following)[1] == "Back"
 
 
+@pytest.mark.parametrize("then", ["stays", "closes"])
+def test_keys_pressed_while_a_slow_page_reads_the_note_are_not_lost(anki_mw, then: str) -> None:
+    """A Mac gives the page of a hidden window hardly any time: it reads the note for longer than we hold the keys."""
+    name = tone(anki_mw, "new_editor_slow_reading.wav")
+    note = basic_audio_note(anki_mw, name)
+    configure(anki_mw)
+    anki_mw.reviewer.card = note.cards()[0]
+    window = aqt.dialogs.open("NewEditCurrent", anki_mw)
+    editor = window.editor
+    try:
+        wait_for_single_controls(editor, name, timeout=15.0)
+        a_moment(0.7)
+        activate(editor)
+        run_js(editor.web, "focusField(1)")
+        a_moment(0.7)
+        begin_exchange(editor, 4000)
+        QTest.keyClicks(focused(), "xyz")
+        if then == "stays":
+            a_moment(6.0)
+            text = "[...document.querySelectorAll('.rich-text-editable')].map((each) => each.shadowRoot.textContent)[1]"
+            assert "Backxyz" in wait_for_js_condition(editor.web, text, bool)
+    finally:
+        window.close()
+        a_moment(1.0)
+        if then == "closes":
+            assert wait_for_js_condition(editor.web, "document.visibilityState", bool, timeout=5.0) == "visible"
+        closed = lambda: aqt.dialogs._dialogs["NewEditCurrent"][1] is None  # noqa: E731
+        wait_for_condition(closed, timeout=20.0)
+        anki_mw.reviewer.card = None
+    wait_for_condition(lambda: stored(anki_mw, note)[1] == "Backxyz", timeout=5.0, message="letters are gone")
+
+
 def they_were_held(editor) -> None:
     held = wait_for_js_condition(editor.web, "[Array.isArray(__snappyN.held)]")
     run_js(editor.web, "window.heldUntil = 0")
