@@ -140,6 +140,8 @@ def computer(seed: int, addon: str, chance: float = CHANCE) -> Iterator[Computer
     # A test that replaced one of them in this very object leaves its original there, which would hide ours.
     for name in ("add_file", "trash_files"):
         vars(aqt.mw.col.media).pop(name, None)
+    if running := importlib.import_module(f"{addon}.runtime")._client:
+        vars(running).pop("_take", None)
     now = Computer(seed, chance)
     with (
         patch.object(AnkiWebView, "evalWithCallback", evaluated),
