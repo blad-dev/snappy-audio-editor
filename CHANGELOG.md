@@ -10,7 +10,6 @@ This is a beta: please [tell us](https://github.com/blad-dev/snappy-audio-editor
 
 - Denoise → Dialogue, known from Anki Audio Quick Editor 2.0, takes the speech in films and series out of music and noises. In our tests it does that clearly better than Voice without music. It takes about as long as the sound itself, on older computers longer, and short shouts can get lost. If it loses much of the voice, as it can with a strong echo, it says so and your sound stays as it was; **Use it anyway** takes the result all the same. The first use downloads its model once (81 MB); your audio stays on your computer.
 - De-reverb, known from Anki Audio Quick Editor 2.0, takes the echo of a room or church out of speech. Standard (DeepFilterNet) makes the pauses between the words quiet and removes noise, too; Gentle (WPE) takes out only some of the echo and changes the voice least; Strong does both. The voice stays as loud as it was; if you want the sound exactly as the method leaves it, switch off Settings → General → De-reverb → "Keep the voice as loud as before". It has a button of its own and is also in Batch, presets and triggers. Your audio stays on your computer, and nothing is downloaded.
-- On Macs with macOS 12.0 to 13.2, the audio engine starts. Until now it needed functions that macOS has only since 13.3.
 - After Denoise, the voice is as loud as before. Until now it became quieter, in recordings with a strong echo by a lot. If you want the sound exactly as the noise removal leaves it, switch off Settings → General → Denoise → "Keep the voice as loud as before".
 - The audio editor folds to one slim line: an arrow, Play and the file's name. The arrow is the first thing in the toolbar; a click on the line opens the editor again. It holds for all sounds until you change it. You can also choose it in Settings → General, and give it a key in Settings → Shortcuts.
 - When you close one of Anki's fields, its audio editor goes away with it, and the sound still plays. Both can be changed in Settings → General.
@@ -18,6 +17,7 @@ This is a beta: please [tell us](https://github.com/blad-dev/snappy-audio-editor
 **Repaired**
 
 - In the new editor that Anki 26 offers to try, no letter is lost and the caret stays where it is when something else, such as a sync or another window, changes the note just as you begin to type. Anki itself loses them there.
+- On Macs with macOS 12.0 to 13.2, the audio engine starts. Until now it needed functions that macOS has only since 13.3.
 - On Linux, the add-on's audio engine takes much less memory after Denoise: under 30 MB instead of up to 120.
 
 ## 1.0.0 beta 4 (January 2027)
