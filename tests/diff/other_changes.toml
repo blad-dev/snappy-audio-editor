@@ -1,0 +1,92 @@
+# What is different from the last release on purpose, beside the sounds (changes.toml). `scripts/dev.py changed` stops at
+# every difference that is not here, and at every pattern here that fits nothing.
+#
+# [[change]]
+# version = "1.0.0b5"     the release that brings it; entries stay, for a comparison with an older one
+# why = "..."             in a user's words
+# what = ["text: ..."]    names as the command prints them; * stands for anything. As narrow as it goes: a pattern that
+#                         fits everything would hide what nobody meant. What users see needs the owner's yes before.
+
+[[change]]
+version = "1.0.0b5"
+why = "New: De-reverb"
+what = [
+  "setting: dereverb_algorithm",
+  "text: De-reverb",
+  "text: Reduce* room*",
+  "text: Reducing room echo*",
+  "text: One after the other. Use it when Standard leaves too much echo.",
+  "text: Takes echo and noise out of speech. Start here.",
+  "text: Takes out only the echo of the room*",
+  "picture: linux/*/batch-dereverb.png",
+  "picture: linux/*/popover-dereverb.png",
+]
+
+[[change]]
+version = "1.0.0b5"
+why = "New: Denoise → Dialogue, whose model is downloaded at its first use"
+what = [
+  "text: Downloading the model for Dialogue*",
+  "text: The model for Dialogue could not be downloaded*",
+  "text: The downloaded file is damaged.",
+  "text: Separates the speech in films*",
+  "text: Use it anyway",
+  "picture: linux/*/batch-denoise.png",
+  "picture: linux/*/settings-presets*.png",
+]
+
+[[change]]
+version = "1.0.0b5"
+why = "New: the audio editor folds to one line, and goes away with a field that Anki has closed"
+what = [
+  "setting: editor_folded",
+  "setting: editor_hides_with_field",
+  "setting: play_hidden_fields",
+  "text: Anki remembers closed fields*",
+  "text: Audio editor in a note",
+  "text: Fold or open the audio editor",
+  "text: Folded to one line",
+  "text: Hide the editor while*",
+  "text: Open",
+  "text: Still play the sound of a closed field",
+  "text: The arrow at the left of the editor*",
+  "text: To one line and back, for every sound",
+  "picture: linux/*/folded*.png",
+]
+
+[[change]]
+version = "1.0.0b5"
+why = "New: Denoise keeps the voice as loud as before, and can be told not to"
+what = ["setting: denoise_keeps_loudness", "text: Keep the voice as loud as before"]
+
+[[change]]
+version = "1.0.0b5"
+why = "De-reverb is a button of the toolbar, for those who already have the add-on, too"
+what = ["setting: _config_version", "setting: editor_button_modes", "setting: visible_editor_buttons"]
+
+[[change]]
+version = "1.0.0b5"
+why = "The arrow that folds the editor, and the button De-reverb, in every picture of a toolbar"
+what = [
+  "picture: linux/*/every-button-*.png",
+  "picture: linux/*/files.png",
+  "picture: linux/*/graph*.png",
+  "picture: linux/*/help.png",
+  "picture: linux/*/playing.png",
+  "picture: linux/*/popover-*.png",
+  "picture: linux/*/recorded*.png",
+  "picture: linux/*/reviewer*.png",
+  "picture: linux/*/toolbar*.png",
+  "picture: linux/*/tooltip*.png",
+]
+
+[[change]]
+version = "1.0.0b5"
+why = "The settings of all of the above"
+what = [
+  "picture: linux/*/settings-error.png",
+  "picture: linux/*/settings-general.png",
+  "picture: linux/*/settings-hidden-warning*.png",
+  "picture: linux/*/settings-search.png",
+  "picture: linux/*/settings-shortcuts.png",
+]

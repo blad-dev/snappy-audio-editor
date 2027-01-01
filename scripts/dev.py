@@ -331,6 +331,13 @@ def diff(args: argparse.Namespace) -> None:
     raise SystemExit(differences.main(this_target(), args.against, args.clips, args.cases))
 
 
+def changed(args: argparse.Namespace) -> None:
+    """Settings, texts, stored data, libraries and pictures beside the last release: what nobody explained stops it."""
+    from changed import main
+
+    raise SystemExit(main(args.against))
+
+
 FUZZ_EXTENSIONS = ("mp3", "wav", "ogg", "opus", "flac", "m4a", "webm", "mp4")  # as in fuzz_targets/media.rs
 FUZZ_SEEDS = {
     "protocol": [
@@ -434,6 +441,9 @@ def main() -> None:
         sub = commands.add_parser(name)
         sub.add_argument("--check", action="store_true")
         sub.set_defaults(func=func)
+    sub = commands.add_parser("changed")
+    sub.add_argument("--against", default="", metavar="TAG", help="an older release")
+    sub.set_defaults(func=changed)
     sub = commands.add_parser("diff")
     sub.add_argument("--against", default="", help="a tag, as v1.0.0; else the last release")
     sub.add_argument("--clips", default="*", help="only these, as noisy*")

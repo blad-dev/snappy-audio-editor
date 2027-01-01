@@ -211,7 +211,11 @@ def checks() -> list[Part]:
         whole = [sys.executable, str(ROOT / "scripts" / "dev.py"), *command]
         return in_anki(whole, dict(os.environ), lambda code, _text: code == 0, 600)
 
-    return [("the static checks", run("check", "--no-rust-build")), ("the unit tests", run("test", "--no-rust-build"))]
+    return [
+        ("the static checks", run("check", "--no-rust-build")),
+        ("the unit tests", run("test", "--no-rust-build")),
+        ("all that differs from the last release is explained", run("changed")),
+    ]
 
 
 def remember() -> None:

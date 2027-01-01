@@ -3,7 +3,7 @@ run-name: Anki all${{ inputs.what && inputs.what != 'tests' && format(', {0}', i
 
 # SPEC §8.1, §8.2. Each system tests in a run of its own: linux.yml, windows.yml, mac-intel.yml, mac-apple.yml. A push
 # runs Linux with each supported Anki, the others with the latest stable one; scripts/pipeline.py starts the rest before a
-# release and at night. Here also the sounds beside the last release, and the speed limits with 3x slack.
+# release and at night. Here also all that differs from the last release, and the speed limits with 3x slack.
 
 on:
   push:
@@ -172,19 +172,23 @@ jobs:
           new-since: ${{ github.event.before || github.event.pull_request.base.sha || 'the last green' }}
 
   corpus:
-    name: sounds beside the last release
+    name: all that differs from the last release
     needs: engine
     if: inputs.what != 'random'
     runs-on: ubuntu-24.04
     steps:
       - uses: actions/checkout@v7
+        with:
+          fetch-depth: 0 # the last release, too
       - uses: ./.github/actions/tools
       - uses: actions/download-artifact@v8
         with:
           name: engine-x86_64-linux
           path: engine
       - run: chmod +x engine/target/release/snappy-engine engine/third_party/build/x86_64-linux/prefix/bin/*
+      - run: python scripts/dev.py changed
       - run: python scripts/dev.py diff
+        if: ${{ !cancelled() }}
         timeout-minutes: 30
         env:
           GH_TOKEN: ${{ github.token }}

@@ -180,7 +180,7 @@ def other_value(key: str, now: Any, takes: Callable[[Any], Any], words: list[str
 def other_settings(config: dict[str, Any], note_type: dict[str, Any]) -> dict[str, Any]:
     """``config`` with every setting changed, as the add-on that runs takes it."""
     settings, contracts = (sys.modules[f"{NAME}.{name}"] for name in ("settings", "contracts"))
-    words = [*dict.fromkeys(re.findall(r'"([a-z0-9_]+)"', Path(contracts.__file__).read_text("utf-8"))), "de"]
+    words = [*dict.fromkeys(re.findall(r'"([a-z0-9_]+)"', Path(str(contracts.__file__)).read_text("utf-8"))), "de"]
     shown = settings.settings_config(config)
     changed = {}
     for key, now in shown.items():
