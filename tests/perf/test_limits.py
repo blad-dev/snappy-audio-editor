@@ -370,15 +370,12 @@ def test_p3_click_until_field_holds_new_file(
 # --- P4: neural edits ------------------------------------------------------------------------------------
 
 
-@pytest.mark.parametrize(
-    ("algorithm", "label"),
-    [("standard", "Standard"), ("rnnoise", "RNNoise"), ("dpdfnet", "DPDFNet"), ("voice_only", "Spleeter")],
-)
-def test_p4_denoise_takes_the_models_own_time_and_little_more(
-    anki_mw, load_probe, monkeypatch, algorithm: str, label: str
-) -> None:
-    """Click → field holds the new file, without the model's own compute time as the engine reports it."""
-    del load_probe
+DENOISERS = {"standard": "Standard", "rnnoise": "RNNoise", "dpdfnet": "DPDFNet", "voice_only": "Spleeter"}
+
+
+def _denoise_ms(anki_mw, monkeypatch, notes: list[Any], algorithm: str, *, keep: bool) -> tuple[float, float]:
+    """The medians of the model's own compute time, as the engine reports it, and of all the rest from the click until
+    the field holds the new file."""
     module = _addon(".editor_edits")
     add_to_media, model_ms = module._add_to_media, []
 
@@ -389,24 +386,50 @@ def test_p4_denoise_takes_the_models_own_time_and_little_more(
 
     monkeypatch.setattr(module, "_add_to_media", add)
     manager = anki_mw.addonManager
-    manager.writeConfig(
-        ADDON_NUMERIC_ID, {**(manager.getConfig(ADDON_NUMERIC_ID) or {}), "denoise_algorithm": algorithm}
-    )
-    notes = _audio_notes(anki_mw, f"denoise_{algorithm}", REPS + 2, 3.0)
+    saved = manager.getConfig(ADDON_NUMERIC_ID) or {}
+    manager.writeConfig(ADDON_NUMERIC_ID, {**saved, "denoise_algorithm": algorithm, "denoise_keeps_loudness": keep})
     editor, parent = open_editor(anki_mw, notes[0])
     try:
-        times = [_edit_ms(editor, note, "denoise") for note in notes]
+        times = [_edit_ms(editor, note, "denoise", 60) for note in notes]
     finally:
         editor.set_note(None)
         parent.close()
+        manager.writeConfig(ADDON_NUMERIC_ID, saved)
     # The first edits also load the model: that counts once per session.
     beyond = [total - model for total, model in zip(times, model_ms, strict=True)][2:]
-    record("P4", f"{label} on a 3 s clip, the model's own time (info)", statistics.median(model_ms[2:]))
-    record(
-        "P4.beyond_the_model",
-        f"{label} on a 3 s clip: click → field holds new file, beyond the model (median)",
-        statistics.median(beyond),
+    return statistics.median(model_ms[2:]), statistics.median(beyond)
+
+
+@pytest.mark.parametrize("algorithm", DENOISERS)
+def test_p4_denoise_takes_the_models_own_time_and_little_more(anki_mw, load_probe, monkeypatch, algorithm: str) -> None:
+    del load_probe
+    notes = _audio_notes(anki_mw, f"denoise_{algorithm}", REPS + 2, 3.0)
+    model, beyond = _denoise_ms(anki_mw, monkeypatch, notes, algorithm, keep=False)
+    label = f"{DENOISERS[algorithm]} on a 3 s clip"
+    record("P4", f"{label}, the model's own time (info)", model)
+    record("P4.beyond_the_model", f"{label}: click → field holds new file, beyond the model (median)", beyond)
+    check("P4")
+
+
+@pytest.mark.parametrize(
+    ("algorithm", "suffix", "seconds"),
+    [
+        *((algorithm, ".mp3", 3) for algorithm in DENOISERS),
+        # With the fastest model the rest counts most: the encoders, the slowest of those without a limit of its own.
+        *(("rnnoise", suffix, seconds) for suffix in (".ogg", ".m4a") for seconds in (3, 15, 60)),
+    ],
+)
+def test_p4_denoise_that_keeps_the_loudness_takes_little_more_for_each_second(
+    anki_mw, load_probe, monkeypatch, algorithm: str, suffix: str, seconds: int
+) -> None:
+    del load_probe
+    prefix = f"loudness_{algorithm}_{seconds}"
+    notes = _audio_notes(anki_mw, prefix, REPS + 2, float(seconds), suffix)
+    _model, beyond = _denoise_ms(anki_mw, monkeypatch, notes, algorithm, keep=True)
+    what = (
+        f"{DENOISERS[algorithm]}, as loud as before, on a {seconds} s {suffix[1:].upper()}: beyond the model (median)"
     )
+    record("P4.keeps_loudness" + ("_m4a" if suffix == ".m4a" else ""), what, beyond, seconds=seconds)
     check("P4")
 
 

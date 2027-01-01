@@ -48,3 +48,6 @@ def test_another_limit_than_in_the_last_release_is_told() -> None:
     told = report.lines([row("P3.edit", 6, 15), row("P4.beyond", 15, 25)], 1, NOW, before)
     assert told[0] == "ok      60 % P4.beyond: 15 of 25 ms, x; the limit is new, it was 20"
     assert len(told) == 2
+    grows: report.Limits = {**NOW, "P4": {"beyond": {"most": 25, "per_second": 5.3, "unit": "ms"}}}
+    told = report.lines([row("P3.edit", 6, 15), row("P4.beyond", 15, 40)], 1, NOW, grows)
+    assert told[0].endswith("the limit is new, it was 25 + 5.3 per second")

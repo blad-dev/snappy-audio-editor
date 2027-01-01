@@ -36,6 +36,13 @@ def limits_of_the_last_release() -> Limits:
     return tomllib.loads(git("show", f"{tag}:docs/limits.toml")) if tag else {}
 
 
+def told_as(limit: dict[str, Any] | None) -> str:
+    if limit is None:
+        return "none"
+    grows = f" + {limit['per_second']:g} per second" if "per_second" in limit else ""
+    return f"{limit['most']:g}{grows}"
+
+
 def lines(rows: list[dict[str, Any]], slack: float, now: Limits, before: Limits) -> list[str]:
     """One line for all that is well, and one for each that is red, near its limit or has another limit."""
     limited = [row for row in rows if math.isfinite(row["limit"])]
@@ -44,11 +51,8 @@ def lines(rows: list[dict[str, Any]], slack: float, now: Limits, before: Limits)
         most = row["limit"] * (1 if row["unit"] == "KB" else slack)
         shares[id(row)] = row["value"] / most if most else float(row["value"] > 0)
         group, _, name = row["key"].partition(".")
-        was = before.get(group, {}).get(name, {}).get("most") if before else None
-        is_now = now[group][name]["most"]
-        another = (
-            "" if not before or was == is_now else f"; the limit is new, it was {was if was is not None else 'none'}"
-        )
+        was, is_now = told_as(before.get(group, {}).get(name)), told_as(now[group][name])
+        another = "" if not before or was == is_now else f"; the limit is new, it was {was}"
         near = 100 * shares[id(row)] >= NEAR
         if row["holds"] and not near and not another:
             continue

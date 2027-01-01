@@ -32,13 +32,16 @@ LIMITS = tomllib.loads((ROOT / "docs" / "limits.toml").read_text(encoding="utf-8
 RESULTS: list[dict[str, object]] = []
 
 
-def record(key: str, what: str, value: float, unit: str = "ms", *, noise: float = 0) -> bool:
+def record(key: str, what: str, value: float, unit: str = "ms", *, noise: float = 0, seconds: float = 0) -> bool:
     """Remember one measurement; True when it holds (with the slack for slow computers, but not for file sizes).
-    The key names a limit of docs/limits.toml, as P5.move, or only its group, as P5: then it is for information."""
+    The key names a limit of docs/limits.toml, as P5.move, or only its group, as P5: then it is for information.
+    ``seconds``: the clip's length, for a limit that grows with it."""
     group, _, name = key.partition(".")
     limit = float("inf")
     if name:
-        limit, unit = round(LIMITS[group][name]["most"] + noise, 2), LIMITS[group][name]["unit"]
+        own = LIMITS[group][name]
+        assert ("per_second" in own) == bool(seconds), f"{key}: does its limit grow with the clip or not?"
+        limit, unit = round(own["most"] + own.get("per_second", 0) * seconds + noise, 2), own["unit"]
     holds = value <= limit * (1 if unit == "KB" else SLACK)
     RESULTS.append(
         {"id": group, "key": key, "what": what, "value": round(value, 3), "limit": limit, "unit": unit, "holds": holds}

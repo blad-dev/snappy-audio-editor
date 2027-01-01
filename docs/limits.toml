@@ -51,6 +51,20 @@ what = "An edit with a neural model, beyond the model's own time. Loading it cou
 most = 20
 unit = "ms"
 
+[P4.keeps_loudness]
+what = "Denoise that keeps the voice as loud as before (C82), beyond the model's own time, for every format but M4A"
+most = 15
+per_second = 5.3 # of the clip: how loud the voice is, only the whole sound says, so the encoder starts after the model
+unit = "ms"
+why = "owner, 2027-01-01: the slowest, Ogg, takes 24 ms for 3 s, 80 for 15 s and 272 for 60 s, and about a fifth more"
+
+[P4.keeps_loudness_m4a]
+what = "The same for M4A, whose encoder takes longer: 47 ms for 3 s, 135 for 15 s, 415 for 60 s"
+most = 35
+per_second = 8
+unit = "ms"
+why = "owner, 2027-01-01"
+
 [P5.graph_3s]
 what = "The graph of a 3 s clip, from the click until it is drawn"
 most = 20
