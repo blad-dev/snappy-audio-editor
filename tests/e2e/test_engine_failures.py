@@ -65,6 +65,8 @@ def test_an_answer_that_names_another_file_costs_no_sound(anki_mw, monkeypatch) 
     source = real_mp3(anki_mw, "editor_engine_wrong_file.mp3")
     media_dir = Path(anki_mw.col.media.dir())
     before = source.read_bytes()
+    made = lambda: set(media_dir.glob(f"{source.stem}__aqe_*"))  # noqa: E731
+    earlier = made()  # when this runs several times in one profile
     note = basic_audio_note(anki_mw, source.name)
     field = note.fields[0]
     client = import_runtime_addon_module(".runtime").client()
@@ -87,7 +89,7 @@ def test_an_answer_that_names_another_file_costs_no_sound(anki_mw, monkeypatch) 
         assert wrong
         assert source.read_bytes() == before
         assert note.fields[0] == field
-        assert not list(media_dir.glob(f"{source.stem}__aqe_*"))
+        assert made() == earlier
         click_and_wait_for_new_file(editor, note, media_dir, "faster", source.name)
     finally:
         editor.set_note(None)

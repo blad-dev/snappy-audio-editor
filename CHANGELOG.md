@@ -40,7 +40,8 @@ This is a beta: please [tell us](https://github.com/blad-dev/snappy-audio-editor
 - When you leave a field or Anki's window while a sound is being edited and come back with the keyboard, what you type no longer lands in the sound's name. The card had lost its sound then, though no file was lost.
 - "Remove again" after Copy Region or Copy to field leaves the sound file in the media folder, so Anki's own Undo brings the sound back with it. Before, the card then had a sound whose file was in Anki's trash. Tools → Check Media finds the file when no note uses it.
 - On a busy computer, the line on the graph now stands exactly where the sound was paused.
-- When Pause was pressed in the very moment a selection had finished playing, the next Play started at the beginning of the clip instead of the selection.
+- Removing a recording from the graph leaves its file in the media folder when another note uses it, and also when Undo's history cannot be read and nobody can say whether Undo needs it. This settles the known issue of beta 3.
+- When Pause was pressed in the very moment a selection had finished playing, the next Play started at the beginning of the clip instead of the selection. On busy computers this could also happen shortly after.
 - In the new editor that Anki 26 offers to try, an edit no longer writes over what came into the note from outside, for example by a sync, in the split second before it. We found this with new tests; nobody has reported it.
 - In the same editor, letters are no longer lost when a trigger, a sync or another window changes the note while you type into it: both come together.
 - In the same editor, letters that you type while a sound is being edited are no longer lost on a very slow computer, nor on a Mac when you close the window at once.

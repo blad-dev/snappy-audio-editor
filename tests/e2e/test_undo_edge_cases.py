@@ -46,7 +46,15 @@ def edited(anki_mw):
     finally:
         editor.set_note(None)
         parent.close()
+    _ankis_saves_are_done(anki_mw)
     return note.id, source.name, made
+
+
+def _ankis_saves_are_done(anki_mw) -> None:
+    """Anki stores what the page sends one after the other in a thread: each time the whole note, as it was then."""
+    done: list[bool] = []
+    anki_mw.taskman.run_in_background(lambda: None, lambda _future: done.append(True))
+    wait_for_condition(lambda: bool(done))
 
 
 def _stored(anki_mw, note_id: int, ord_: int) -> str:
@@ -204,6 +212,8 @@ def test_a_change_from_outside_during_an_edit_is_not_written_over(
         select_one(browser, note.card_ids()[0])
         wait_for_single_controls(browser.editor, made)
         wait_for_history_button(browser.editor, "undo", disabled=False)
+        # Anki's new editor stores a note by itself 0.6 s after it shows it, over what was changed since: not our fault.
+        QTest.qWait(1000)
         client = import_runtime_addon_module(".runtime").client()
         asked = client._next_id
         click_selector(browser.editor.web, button_selector("slower"), timeout=5.0)

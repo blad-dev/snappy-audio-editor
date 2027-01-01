@@ -1574,6 +1574,9 @@ def test_a_tag_typed_right_after_a_field_stays_though_the_window_closes(
         page = into_the_tags(editor)
         QTest.keyClicks(page, "abc")
         QTest.keyClick(page, Qt.Key.Key_Return)
+        # Nobody closes a window 3 ms after a key, and under X11 Anki's call to save can overtake the key then.
+        tags = "[...document.querySelectorAll('.tag-editor .tag')].map((tag) => tag.innerText.trim())"
+        wait_for_js_condition(editor.web, tags, lambda found: "abc" in (found or []), timeout=5.0)
         window.close()
         closed = lambda: aqt.dialogs._dialogs["NewEditCurrent"][1] is None  # noqa: E731
         wait_for_condition(closed, timeout=9.0, message="the window stays open")
