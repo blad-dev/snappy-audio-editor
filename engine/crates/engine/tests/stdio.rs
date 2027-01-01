@@ -1768,6 +1768,34 @@ fn a_warmed_model_stays_loaded_until_it_is_released() {
     assert_eq!(stats(&mut engine, 4), json!([]));
 }
 
+#[cfg(target_os = "linux")] // the other systems do not count what was read of the engine's file
+#[test]
+fn what_denoise_took_goes_back_to_the_system_when_the_models_are_released() {
+    // P9. The models are in the engine's file: 60 MB of it stayed in memory after this.
+    let dir = temp_dir("given_back");
+    let source = repo_path("engine/crates/praat/tests/fixtures/vertrag_44k_stereo.mp3");
+    let (mut engine, _, _) = Engine::start();
+    let rss = |engine: &mut Engine, id| engine.call(id, "stats", json!({}))["ok"]["rss_bytes"].as_u64().unwrap() >> 20;
+    let mut params = denoise(&source, &dir, "clean", true);
+    for (id, algorithm) in [(1, "standard"), (2, "dpdfnet"), (3, "voice_only")] {
+        params["steps"][0]["algorithm"] = json!(algorithm);
+        let reply = engine.call(id, "render", params.clone());
+        assert!(reply["ok"].is_object(), "{reply}");
+    }
+    let used = rss(&mut engine, 4);
+    engine.send(json!({"control": "release"}));
+    let deadline = Instant::now() + Duration::from_secs(5); // Standard's thread ends on its own
+    while rss(&mut engine, 5) >= 30 && Instant::now() < deadline {
+        engine.send(json!({"control": "release"}));
+        std::thread::sleep(Duration::from_millis(50));
+    }
+    let left = rss(&mut engine, 6);
+    assert!(left < 30, "{left} MB are left of {used}");
+    // And it works as before.
+    let reply = engine.call(7, "render", params);
+    assert!(reply["ok"].is_object(), "{reply}");
+}
+
 #[test]
 fn two_health_checks_at_once_do_not_disturb_each_other() {
     // The window was closed during the first and opened again.

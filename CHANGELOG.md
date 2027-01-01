@@ -15,6 +15,7 @@ This is a beta: please [tell us](https://github.com/blad-dev/snappy-audio-editor
 **Repaired**
 
 - In the new editor that Anki 26 offers to try, no letter is lost and the caret stays where it is when something else, such as a sync or another window, changes the note just as you begin to type. Anki itself loses them there.
+- On Linux, the add-on's audio engine takes much less memory after Denoise: under 30 MB instead of up to 120.
 
 **Known so far**
 

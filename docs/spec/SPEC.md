@@ -255,7 +255,7 @@ The output codec rules of F-OPS-03 and F-OPS-04 live in the engine, so the edito
 - `probe` and `analyze` results are kept in an LRU of 32 entries, keyed by path, size, mtime_ns and parameters (F-GRA-10).
 - A clip of ≤ 10 s is analyzed on the background lane once its note has been shown for 300 ms, so that a Graph click finds the result in this cache (P5; owner, 2026-12-20). A note switch, an edit or a newer request cancels it.
 - Decoded PCM of the active clip is cached if the clip is ≤ 60 s long.
-- Models load on first use, or on `warm`; the UI sends `warm` when a denoise or pause menu opens. They stay loaded while an editor, reviewer or batch window with audio is open, and are freed 120 s after the last one closes. This is how the engine stays ≤ 30 MB when idle (P9).
+- Models load on first use, or on `warm`; the UI sends `warm` when a denoise or pause menu opens. They stay loaded while an editor, reviewer or batch window with audio is open, and are freed 120 s after the last one closes. What was read of the engine's own file, which holds the models, then goes back to Linux as well (the other systems do not count it as the engine's), and already after a model has loaded. This is how the engine stays ≤ 30 MB when idle (P9), also after use.
 
 #### Building the engine
 

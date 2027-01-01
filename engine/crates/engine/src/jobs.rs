@@ -679,6 +679,32 @@ fn give_back_memory() {
     unsafe {
         libc::malloc_trim(0);
     }
+    give_back_own_file();
+}
+
+/// The engine's file holds the models, and what was read of it counts as the engine's memory until something else needs
+/// the room. What is needed again comes from the system's cache of the file. Windows and macOS do not count it.
+pub(crate) fn give_back_own_file() {
+    #[cfg(target_os = "linux")]
+    // SAFETY: the function reads only what it is given, and the first object it is given is this program.
+    unsafe {
+        unsafe extern "C" fn program(info: *mut libc::dl_phdr_info, _: usize, _: *mut libc::c_void) -> libc::c_int {
+            let info = &*info;
+            let page = libc::sysconf(libc::_SC_PAGESIZE) as usize;
+            for part in std::slice::from_raw_parts(info.dlpi_phdr, info.dlpi_phnum as usize) {
+                // What can be written may differ from the file: it stays. So do the pages a part shares with the next.
+                if part.p_type == libc::PT_LOAD && part.p_flags & libc::PF_W == 0 {
+                    let start = (info.dlpi_addr as usize + part.p_vaddr as usize).next_multiple_of(page);
+                    let end = (info.dlpi_addr as usize + part.p_vaddr as usize + part.p_filesz as usize) / page * page;
+                    if start < end {
+                        libc::madvise(start as *mut libc::c_void, end - start, libc::MADV_DONTNEED);
+                    }
+                }
+            }
+            1
+        }
+        libc::dl_iterate_phdr(Some(program), std::ptr::null_mut());
+    }
 }
 
 fn file_len(path: &Path) -> u64 {

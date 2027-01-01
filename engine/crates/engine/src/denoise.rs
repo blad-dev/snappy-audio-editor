@@ -17,7 +17,7 @@ use snappy_protocol::{
     DenoiseAlgorithm, ErrorCode, Lane, NeuralModel, OutputFormat, PauseAggressiveness, RenderParams, WarmParams,
 };
 
-use crate::jobs::{encode, Failure};
+use crate::jobs::{encode, give_back_own_file, Failure};
 
 /// The loaded models (RNNoise has nothing to load). Each loads on first use, or ahead of it with `warm`, and stays
 /// until `release`.
@@ -57,13 +57,19 @@ struct Sileros {
     releases: u32,
 }
 
+/// A model just loaded: it has its own copy of what it read from the engine's file.
+fn unpacked<T>(model: T) -> T {
+    give_back_own_file();
+    model
+}
+
 impl Models {
     /// Loading holds the pool: a job that needs the model being warmed waits for it.
     fn take_deep_filter(&self, post_filter: bool) -> Result<(DeepFilter, u32), Failure> {
         let mut pool = self.deep_filter.lock().unwrap();
         let model = match pool.idle.iter().position(|(kind, _)| *kind == post_filter) {
             Some(index) => pool.idle.swap_remove(index).1,
-            None => DeepFilter::load(post_filter)?,
+            None => unpacked(DeepFilter::load(post_filter)?),
         };
         Ok((model, pool.releases))
     }
@@ -79,7 +85,7 @@ impl Models {
         let mut pool = self.dpdfnet.lock().unwrap();
         let model = match pool.fresh.take() {
             Some(model) => model,
-            None => DpdfNet::load()?,
+            None => unpacked(DpdfNet::load()?),
         };
         Ok((model, pool.releases))
     }
@@ -90,7 +96,7 @@ impl Models {
         std::thread::spawn(move || {
             let mut pool = pool.lock().unwrap();
             if pool.releases == releases && pool.fresh.is_none() {
-                pool.fresh = DpdfNet::load().ok(); // a failure shows when the next job loads it
+                pool.fresh = DpdfNet::load().ok().map(unpacked); // a failure shows when the next job loads it
             }
         });
     }
@@ -102,7 +108,7 @@ impl Models {
             let mut pool = pool.lock().unwrap();
             let model = match pool.idle.take().filter(|model| model.settings() == settings) {
                 Some(model) => model,
-                None => Silero::load(settings)?,
+                None => unpacked(Silero::load(settings)?),
             };
             Ok((model, pool.releases))
         })
@@ -119,7 +125,7 @@ impl Models {
         let mut loaded = self.spleeter.lock().unwrap();
         let model = match loaded.take() {
             Some(model) => model,
-            None => Arc::new(Spleeter::load()?),
+            None => Arc::new(unpacked(Spleeter::load()?)),
         };
         Ok(loaded.insert(model).clone())
     }
