@@ -110,7 +110,7 @@ runs:
       env:
         SNAPPY_LONG_DAY_MINUTES: ${{ inputs.minutes }}
       run: |
-        first=$(($(date +%s) / 86400 * 1000)) # not those of the other night tests, which are 20 a night
+        first=20819080 # where the open files of the night of 2027-01-01 began to grow
         export SNAPPY_RANDOM_SEEDS=$first-$first
         bash .github/on_a_display.sh python scripts/dev.py test-e2e tests/e2e/test_long_day.py -rfEs --tb=short
     - name: Notes, cards and files beside another add-on
