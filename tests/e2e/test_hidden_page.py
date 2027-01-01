@@ -8,8 +8,10 @@ from pathlib import Path
 
 import aqt
 import pytest
+from PyQt6.QtCore import QEvent, QObject, QTimer
 from PyQt6.QtTest import QTest
 
+from tests.e2e.conftest import import_runtime_addon_module
 from tests.e2e.editor_helpers import activate, basic_audio_note, focused, wait_for_single_controls
 from tests.e2e.helpers import run_js, wait_for_condition, wait_for_js_condition
 from tests.e2e.playback_helpers import configure
@@ -34,48 +36,68 @@ def processes() -> str:
     return "\n".join("    " + line[:110] for line in told.splitlines() if "WebEngineProcess" in line or "pytest" in line)
 
 
-@pytest.mark.parametrize("main", ["alone", "main window"])
-@pytest.mark.parametrize("who", ["ours", "anki"])
-def test_hidden(anki_mw, who: str, main: str) -> None:
+# As much as is left to be done after one of our edits, with nothing of ours: Anki's own page asks Anki's own server.
+WORK = """{ let working = true; const tell = window.bridgeCommand; // it says "saved" too when it loses the focus
+window.bridgeCommand = (what, ...more) => (working && what === 'saved' ? undefined : tell(what, ...more));
+const save = window.saveNow; window.saveNow = async (...a) => { for (let i = 0; i < 10; i += 1) {
+    await (await fetch('/_anki/decodeIriPaths', { method: 'POST', headers: { 'Content-Type': 'application/binary' } })).arrayBuffer();
+    if (i % 3 === 2) await new Promise((done) => setTimeout(done, 150)); }
+  working = false; return save(...a); }; }"""
+TURNS = 10
+
+
+class KeptVisible(QObject):
+    """The repair to try: the page stays visible for the browser while its window is hidden already."""
+
+    def eventFilter(self, web, event):  # noqa: N802
+        if event.type() == QEvent.Type.Hide:
+            QTimer.singleShot(0, lambda: web.page().setVisible(True))
+        return False
+
+
+@pytest.mark.parametrize("who", ["ours", "kept visible", "anki with work", "anki"])
+def test_hidden(anki_mw, monkeypatch, who: str) -> None:
+    ours = who in ("ours", "kept visible")
+    if not ours:
+        monkeypatch.setattr(import_runtime_addon_module(".new_editor"), "on_editor_did_init", lambda editor: None)
     configure(anki_mw)
-    if main == "main window":
-        anki_mw.show()
-    stood = 0
-    for turn in range(10):
-        name = tone(anki_mw, f"hidden_{who}_{main[:4]}_{turn}.wav")
+    stood, keeper = [], KeptVisible()
+    for turn in range(TURNS):
+        name = tone(anki_mw, f"hidden_{who.replace(' ', '_')}_{turn}.wav")
         note = basic_audio_note(anki_mw, name)
         anki_mw.reviewer.card = note.cards()[0]
         window = aqt.dialogs.open("NewEditCurrent", anki_mw)
         editor = window.editor
-        wait_for_single_controls(editor, name, timeout=15.0)
+        loaded = "(() => { try { return getNoteInfo().id } catch { return null } })()"
+        wait_for_js_condition(editor.web, loaded, lambda now: now == str(note.id), timeout=15.0)
+        if ours:
+            wait_for_single_controls(editor, name, timeout=15.0)
+        else:
+            assert wait_for_js_condition(editor.web, "[typeof __snappyN]") == ["undefined"]
         a_moment(0.7)
         activate(editor)
         run_js(editor.web, "focusField(1)")
         a_moment(0.7)
-        run_js(editor.web, LOG)
-        if who == "ours":
+        if ours:
             begin_exchange(editor)
+        elif who == "anki with work":
+            run_js(editor.web, WORK)
+        if who == "kept visible":
+            editor.web.installEventFilter(keeper)
         QTest.keyClicks(focused(), "xyz")
-        began, answers = time.monotonic(), []
+        began = time.monotonic()
         window.close()
         closed = lambda: aqt.dialogs._dialogs["NewEditCurrent"][1] is None  # noqa: E731
-        try:
-            while not closed() and time.monotonic() - began < 6:
-                a_moment(0.05)
-        except RuntimeError:
-            pass
+        while not closed() and time.monotonic() - began < 40:
+            a_moment(0.05)
         lasted = time.monotonic() - began
-        tell(f"{who}, {main}, {turn}: {'closed' if closed() else 'STANDS STILL'} after {lasted:.1f} s; {stored(anki_mw, note)[1]}; answers {answers}")
+        if lasted > 5:
+            stood.append(round(lasted))
         if not closed():
-            stood += 1
             tell(processes())
-            tell(f"    visible: {editor.web.isVisible()}, lifecycle {editor.web.page().lifecycleState()}, page visible {editor.web.page().isVisible()}")
             window.show()
+            wait_for_condition(closed, timeout=20.0)
             a_moment(1.0)
-            if not closed():
-                tell(f"    shown again: {wait_for_js_condition(editor.web, 'L', bool, timeout=9.0)}")
-                window.close()
-                wait_for_condition(closed, timeout=9.0)
-            tell(f"    at the end: {stored(anki_mw, note)}")
+        tell(f"{who}, {turn}: {lasted:.1f} s; {stored(anki_mw, note)}")
         anki_mw.reviewer.card = None
-    tell(f"== {who}, {main}: {stood} of 10")
+    tell(f"== {who}: {len(stood)} of {TURNS} over 5 s: {stood}")
