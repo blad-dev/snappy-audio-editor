@@ -1,7 +1,7 @@
 // Our script in Anki's new editor (SPEC C39), with a stand-in for what Anki's page offers.
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
-import { CALM_MS, inTurn, LEAVE_MS, LOOK_MS, NotePage, READING_MS, SETTLE_MS, type NoteInfo, rebased, start } from "../src/editor/svelte";
+import { CALM_MS, inTurn, LEAVE_MS, LOOK_MS, NotePage, READING_MS, SETTLE_MS, type NoteInfo, rebased, start, tellsOfAdded } from "../src/editor/svelte";
 
 type Said = { load: number; typed?: boolean; writes: number; id: string; fields: string[]; answers?: number };
 
@@ -796,6 +796,19 @@ describe("Anki's saves go one after the other", () => {
     await save("tag");
     await ask("http://127.0.0.1/_anki/getNote", { method: "POST", body: "read" });
     expect(failed).toHaveBeenCalledTimes(1);
+  });
+
+  it("Anki's answer to Add is told before the page has it, and stays whole; a refusal is not", async () => {
+    const added = vi.fn(async (answer: Response) => void order.push(await answer.text()));
+    const order: string[] = [];
+    const answers = [new Response("note 7"), new Response("no", { status: 500 }), new Response("read")];
+    ask = tellsOfAdded(() => Promise.resolve(answers.shift()!), added);
+    const answer = await ask("http://127.0.0.1/_anki/addNote", { method: "POST" });
+    order.push("page");
+    expect([...order, await answer.text()]).toEqual(["note 7", "page", "note 7"]);
+    await ask(new Request("http://127.0.0.1/_anki/addNote"));
+    await ask("http://127.0.0.1/_anki/getNote");
+    expect(added).toHaveBeenCalledTimes(1);
   });
 
   it("not when the page is hidden, and nothing else waits", () => {

@@ -188,7 +188,7 @@ def _on_operation(changes: Any, initiator: Any) -> None:
         from . import new_editor, trigger_hooks
 
         trigger_hooks.on_operation(initiator)
-        new_editor.on_operation(changes)
+        new_editor.on_operation()
 
 
 def _on_undo(_changes: Any) -> None:

@@ -25,8 +25,6 @@ class NewEditorNote(StandIn):
         self._editor = weakref.ref(editor)
         self.note: Any | None = None
         self.unsaved = False  # the page has changed a field, and Anki may not have stored it yet
-        self.newest = _newest_note()  # of the collection, for the Add window
-        self.added = 0  # a note that is new there, perhaps from this Add window
         self._known: list[str] = []  # the fields as the page has them
         self._other: tuple[int, list[str]] | None = None  # the type and tags Anki had stored when we last looked
         self._due: list[str] = []  # what Anki has stored for this note, until we change it
@@ -133,8 +131,6 @@ class NewEditorNote(StandIn):
         # anew then. What the user has typed or taken out is no such correction.
         corrected = self.note is not None and fields == self._due != self.note.fields and not said.get("typed")
         if said["load"] != self._load or self.note is None or corrected:
-            if self.added and self.note is not None and self.note.mid == int(said["mid"]):
-                _on_added(self.added)  # the page starts the next note once it has added one
             self._load, self._known = said["load"], fields
             self.note, stored = _note(int(said["id"]), int(said["mid"]), fields)
             self._due = [] if self.adding else stored
@@ -178,11 +174,6 @@ def _note(note_id: int, notetype_id: int, fields: list[str]) -> tuple[Any | None
     return note, stored
 
 
-def _newest_note() -> int:
-    assert mw is not None and mw.col is not None and mw.col.db is not None
-    return int(mw.col.db.scalar("select max(id) from notes") or 0)
-
-
 def is_new_editor(editor: Any) -> bool:
     from aqt import editor as anki
 
@@ -205,13 +196,11 @@ def on_editor_did_init(editor: Any) -> None:
     editor.web.eval(f"(s=>{{s.src={url};document.head.append(s)}})(document.createElement('script'))")
 
 
-def on_operation(changes: Any) -> None:
+def on_operation() -> None:
     """Anki stored something, perhaps for a page: it names the window that is active by then, which may be any."""
     for editor in list(_open):
         if not editor.adding:
             saved(editor)
-        elif changes.card and (newest := _newest_note()) > editor.newest:
-            editor.newest = editor.added = newest
 
 
 def tell_what_is_stored() -> None:
@@ -226,14 +215,15 @@ def on_undo() -> None:
             editor.web.eval("window.__snappyN?.undid()")
 
 
-def _on_added(note_id: int) -> None:
+def on_added(answer: bytes) -> None:
+    """The page of an Add window got this answer from Anki, which names the note that it has added."""
     from anki.errors import NotFoundError
     from anki.notes import NoteId
+    from anki.notes_pb2 import AddNoteResponse
 
     from . import trigger_hooks
 
-    for editor in _open:
-        editor.added = 0  # it is not from another Add window too
+    note_id = AddNoteResponse.FromString(answer).note_id
     assert mw is not None and mw.col is not None
     try:
         note = mw.col.get_note(NoteId(note_id))

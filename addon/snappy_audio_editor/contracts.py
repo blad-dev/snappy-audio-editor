@@ -400,6 +400,42 @@ if TYPE_CHECKING:
     BridgeCommand: TypeAlias = 'PageErrorCommand | EditCommand | LoudnessCommand | CopyFileCommand | RemoveCopyCommand | HistoryCommand | DefaultsCommand | ConvertCommand | RevealCommand | ShareCommand | CompressCommand | SourceInfoCommand | AnalyzeCommand | RegionCommand | DenoiseCommand | WarmCommand | TypingCommand | PlayingCommand | RemovePausesCommand | DeclickCommand | PitchHumCommand | PresetCommand | RecordCommand | RecordStopCommand | StopCommand | RemoveTakeCommand | SettingsCommand'
 
 
+    NewEditorCommand: TypeAlias = 'NoteCommand | AddingCommand | AddedCommand | UnstoredCommand'
+
+
+    class NoteCommand(TypedDict):
+        """The page shows another note, or other fields, or answers a question of Python's."""
+
+        cmd: Literal["note"]
+        load: int
+        writes: int
+        id: str
+        mid: str
+        fields: list[str]
+        typed: NotRequired[bool]
+        answers: NotRequired[int]
+
+
+    class AddingCommand(TypedDict):
+        """Add was pressed while something runs: Python says when to go on (SPEC C65)."""
+
+        cmd: Literal["adding"]
+
+
+    class AddedCommand(TypedDict):
+        """Anki has added the note of the Add window (SPEC C70)."""
+
+        cmd: Literal["added"]
+        answer: str
+
+
+    class UnstoredCommand(TypedDict):
+        """Anki could not store a save of the page (SPEC C74)."""
+
+        cmd: Literal["unstored"]
+        request: str
+
+
     MeantFile: TypeAlias = 'str'
 
 
@@ -783,6 +819,7 @@ if TYPE_CHECKING:
         text: str
         code: NotRequired[str]
         aside: NotRequired[bool]
+        graph: NotRequired[bool]
         copied: NotRequired[Copied]
         title: NotRequired[str]
 

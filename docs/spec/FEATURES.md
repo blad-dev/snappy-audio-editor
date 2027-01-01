@@ -71,7 +71,7 @@ The English locale `original-1.9:addon/anki_audio_quick_editor/locales/en.json` 
   - macOS: `open -R`.
   - Windows: `explorer /select,`.
   - Linux: `xdg-open` on the parent folder, falling back to QDesktopServices.
-- **F-TB-09: Share.** A split button that uploads to Catbox (permanent) or Litterbox (`time=72h`) and copies the URL to the clipboard. The note is unchanged.
+- **F-TB-09: Share.** A split button that uploads to Catbox (permanent) or Litterbox (`time=72h`) and copies the URL to the clipboard. The note is unchanged. It uploads the file that the page showed, or none.
   - Timeout 60 s, User-Agent `<addon>/1`.
   - Status: "Copied Catbox link…".
 - **F-TB-10: Preset.** A split button whose menu lists the saved presets; the primary segment runs the selected one. Status texts: "Running {preset}…" and "Preset made no changes."
@@ -290,7 +290,7 @@ These apply to every operation (`audio_operations.py`, `audio_rendering.py`, `au
   - summary
   - created, undone and expired timestamps
 
-  It survives closing the editor and restarting Anki. A restore needs matching media fingerprints; v2 passes over files that are gone, and Check Media leaves the original and the last versions (C72). v2's history follows a sound into another field and out of a moved folder (C73). The menu shows up to 100 entries. Status "Persistent undo is unavailable…" when sqlite3 is missing.
+  It survives closing the editor and restarting Anki. A restore needs matching media fingerprints, also of the file shown (one replaced under its name is another sound); v2 passes over files that are gone, and Check Media leaves the original and the last versions (C72). v2's history follows a sound into another field and out of a moved folder (C73). The menu shows up to 100 entries. Status "Persistent undo is unavailable…" when sqlite3 is missing.
 
 ## F-BAT: Browser batch dialog
 
@@ -305,7 +305,7 @@ These apply to every operation (`audio_operations.py`, `audio_rendering.py`, `au
   - Graph appends `<br><img src="<stem>__aqe_viz_<ts>.svg">` to the target field. The SVG is 620×150 and has dark-mode CSS via `prefers-color-scheme`.
   - Preset audio overwrites the audio target field with the source HTML, reference replaced.
 - **F-BAT-05: Conflicts and undo.**
-  - A field that changed during the run is skipped as a conflict.
+  - A field that changed during the run is skipped as a conflict. So is a note whose source field has another sound by then, or, where a preset copies the field, other text. The files made for nothing go to the trash of Anki's media.
   - The whole run is one merged undo entry, "… batch operation".
 - **F-BAT-06: Running UI.**
   - Runs in the background with progress "Processed x/y notes. Current audio… Failures…".

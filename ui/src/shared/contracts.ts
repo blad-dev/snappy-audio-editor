@@ -355,6 +355,37 @@ export const EDIT_OP_VALUES = ["slower", "faster", "volume-down", "volume-up"] a
 
 export type BridgeCommand = PageErrorCommand | EditCommand | LoudnessCommand | CopyFileCommand | RemoveCopyCommand | HistoryCommand | DefaultsCommand | ConvertCommand | RevealCommand | ShareCommand | CompressCommand | SourceInfoCommand | AnalyzeCommand | RegionCommand | DenoiseCommand | WarmCommand | TypingCommand | PlayingCommand | RemovePausesCommand | DeclickCommand | PitchHumCommand | PresetCommand | RecordCommand | RecordStopCommand | StopCommand | RemoveTakeCommand | SettingsCommand;
 
+export type NewEditorCommand = NoteCommand | AddingCommand | AddedCommand | UnstoredCommand;
+
+/** The page shows another note, or other fields, or answers a question of Python's. */
+export interface NoteCommand {
+  cmd: "note";
+  load: number;
+  writes: number;
+  id: string;
+  mid: string;
+  fields: Array<string>;
+  typed?: boolean;
+  answers?: number;
+}
+
+/** Add was pressed while something runs: Python says when to go on (SPEC C65). */
+export interface AddingCommand {
+  cmd: "adding";
+}
+
+/** Anki has added the note of the Add window (SPEC C70). */
+export interface AddedCommand {
+  cmd: "added";
+  answer: string;
+}
+
+/** Anki could not store a save of the page (SPEC C74). */
+export interface UnstoredCommand {
+  cmd: "unstored";
+  request: string;
+}
+
 export type MeantFile = string;
 
 /** Open the Settings window (F-TB-20). */
@@ -718,6 +749,7 @@ export interface StatusEvent {
   text: string;
   code?: string;
   aside?: boolean;
+  graph?: boolean;
   copied?: Copied;
   title?: string;
 }

@@ -523,6 +523,9 @@ def on_js_message(handled: tuple[bool, Any], message: str, context: Any) -> tupl
     if isinstance(command, dict) and command.get("cmd") == "adding" and isinstance(context, new_editor.NewEditorNote):
         context.adds()
         return (True, None)
+    if isinstance(command, dict) and command.get("cmd") == "added" and isinstance(context, new_editor.NewEditorNote):
+        new_editor.on_added(base64.b64decode(command["answer"]))
+        return (True, None)
     if isinstance(command, dict) and command.get("cmd") == "unstored":
         store_again.not_stored(base64.b64decode(command["request"]))
         return (True, None)
@@ -608,6 +611,7 @@ def _run_command(editor: Any, session: EditorSession, ord_: int, command: dict[s
         return
     # What is said is compared with the sound on the page, and with no other.
     changed = len(session.fields[ord_]) != count or command["cmd"] == "record"
+    changed = changed or (command["cmd"] == "share" and "take" not in command)  # nobody can take an upload back
     fs = _picked(session.fields[ord_], index, command.get("name"), changed=changed)
     if fs is None:
         send_error(editor, session.token, ord_, FILE_GONE(), AQE_MEDIA_CURRENT_FIELD_AUDIO_MISSING)

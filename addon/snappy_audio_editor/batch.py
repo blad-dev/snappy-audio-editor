@@ -76,6 +76,8 @@ class Result(NamedTuple):
     message: str
     audio: str = ""
     fields: dict[str, tuple[str, str]] = {}  # noqa: RUF012 (never changed)
+    source: str = ""  # the source field's content that all this was made of
+    made: tuple[str, ...] = ()  # the new files in the collection's media
 
 
 class EngineError(Exception):
@@ -159,13 +161,21 @@ def process_note(
         run, code = _graph, AQE_GRAPH_ANALYSIS_FAILED
     else:
         run, code = _transform, AQE_AUDIO_PROCESSING_FAILED
+    made: list[str] = []
+
+    def add_media(path: Path) -> str:
+        made.append(tools.add_media(path))
+        return made[-1]
+
     try:
-        status, message, changed = run(fields, reference, source, request, tools, put_image)
+        keeping = tools._replace(add_media=add_media)
+        status, message, changed = run(fields, reference, source, request, keeping, put_image)
     except Exception as error:
         if isinstance(error, EngineError) and error.unchanged and request.preset is None:
             return Result(note_id, "skipped", str(error), audio)
-        return Result(note_id, "failed", coded(code, str(error) or COMMAND_FAILED()), audio)
-    return Result(note_id, status, message, audio, changed)
+        message = coded(code, str(error) or COMMAND_FAILED())
+        return Result(note_id, "failed", message, audio, made=tuple(made))
+    return Result(note_id, status, message, audio, changed, html, tuple(made))
 
 
 Outcome = tuple[str, str, dict[str, tuple[str, str]]]
@@ -323,8 +333,13 @@ def run(
     undo = _UndoEntry(col)
     for _, result in in_order(note_ids, lambda note_id: _process(col, note_id, request, tools), workers, canceled):
         if result.status == "written":
-            result, changes = _write(col, result, undo)
+            result, changes = _write(col, request, result, undo)
             report.changes = changes or report.changes
+        if result.status == "failed" and result.made:
+            try:
+                col.media.trash_files(list(result.made))
+            except Exception as error:
+                logger.warning("files that no note uses stay in Anki's media: %s", error)
         report.processed += 1
         report.written += result.status == "written"
         report.skipped += result.status == "skipped"
@@ -414,10 +429,12 @@ class _UndoEntry:
         return None
 
 
-def _write(col: Any, result: Result, undo: _UndoEntry) -> tuple[Result, Any | None]:
+def _write(col: Any, request: Request, result: Result, undo: _UndoEntry) -> tuple[Result, Any | None]:
     """Put the new content into the note, unless one of its fields has changed since (F-BAT-05)."""
     try:
         note = col.get_note(result.note_id)
+        if not _still_about(note[request.source_field], request, result):
+            raise ValueError(f"source field {request.source_field!r} changed during batch processing")
         for name, (old, _new) in result.fields.items():
             if note[name] != old:
                 raise ValueError(f"target field {name!r} changed during batch processing")
@@ -429,6 +446,19 @@ def _write(col: Any, result: Result, undo: _UndoEntry) -> tuple[Result, Any | No
         message = str(error) or f"failed to update target field {next(iter(result.fields))!r}"
         return result._replace(status="failed", message=coded(AQE_BATCH_INVALID_REQUEST, message)), None
     return result, undo.end() or changes
+
+
+def _still_about(html: str, request: Request, result: Result) -> bool:
+    """Text beside the sound may change, but not where a preset copies it into another field."""
+    if html == result.source or (request.source_field in result.fields):  # which is compared as a target
+        return True
+    if request.preset is not None and request.audio_target_field in result.fields:
+        return False
+    try:
+        reference = select_first_sound_reference(html).selected
+    except AudioEditorError:
+        return False
+    return reference is not None and safe_media_basename(reference.filename) == result.audio
 
 
 def _result_line(result: Result) -> str:

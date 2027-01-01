@@ -178,6 +178,15 @@ def test_nothing_goes_on_once_anki_has_closed_the_collection(anki: Anki) -> None
     assert anki.names() == ["a.wav"]
 
 
+def test_a_later_try_takes_nothing_from_another_profile(anki: Anki) -> None:
+    """Its collection can have a file of the same name."""
+    anki.add("a.wav")
+    anki.held["a.wav"] = 1
+    anki.meanwhile = lambda: setattr(anki, "col", SimpleNamespace(**vars(anki.col)))
+    media_trash.move(["a.wav"])
+    assert anki.names() == ["a.wav"]
+
+
 def test_another_error_is_told_at_once(anki: Anki) -> None:
     def broken(_query: str) -> list[int]:
         raise ValueError("broken")

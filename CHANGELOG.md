@@ -37,6 +37,12 @@ This is a beta: please [tell us](https://github.com/blad-dev/snappy-audio-editor
 - When Pause was pressed in the very moment a selection had finished playing, the next Play started at the beginning of the clip instead of the selection.
 - In the new editor that Anki 26 offers to try, an edit no longer writes over what came into the note from outside, for example by a sync, in the split second before it. We found this with new tests; nobody has reported it.
 - In the same editor, letters are no longer lost when a trigger, a sync or another window changes the note while you type into it: both come together.
+- Share uploads only the recording that you see. If another sound had just taken its place in the field, that one was uploaded.
+- Batch no longer writes the graph or the new sound of a recording that you replaced in the note while it ran. It names these notes in its log.
+- Undo no longer puts an older recording in the place of a file that another program has replaced under the same name.
+- A graph that fails while the same sound is being edited no longer unlocks the toolbar before the edit has ended.
+- In the same editor's Add window, the edits of an added note can be undone also when the collection holds a note whose number lies in the future, such as from a computer with a wrong clock.
+- An edit that hangs in the audio engine ends with a message after 20 minutes also while other edits go on.
 - Should the audio engine ever answer with nonsense, the edit fails with a message, and the next one works. No sound file of yours can be touched by it. We found this with new tests; nobody has reported it.
 
 **Known so far**

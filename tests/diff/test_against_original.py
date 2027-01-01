@@ -12,6 +12,7 @@ from datetime import UTC, datetime
 from pathlib import Path
 from typing import Any, NamedTuple
 
+import numpy as np
 import pytest
 from snappy_audio_editor.operations import (
     PAUSE_KEYS,
@@ -33,6 +34,8 @@ WITHOUT_LENGTH = {"adts.aac"}
 # late in this Ogg and jump at the damaged places. engine/crates/engine/tests/stdio.rs says what the Ogg's cuts hold.
 CUT_BY_SAMPLES = {"speech.ogg", "damaged/flipped.flac", "damaged/flipped.mp3"}
 LAST_BLOCKS = 48000 * 2 * 3 // 5  # bytes: 0.1 s or more, in which an encoder hides one sample more
+SAME_SOUND = 0.05  # of the sound's energy
+QUIET = 10 ** (-70 / 20)
 LEVELS = ("gentle", "normal", "aggressive")
 GRAPH = {
     "voice_range": ("general", "bass", "low", "high", "child"),
@@ -171,8 +174,32 @@ def pcm(path: Path) -> bytes:
 
 def but_for_the_end(old: bytes, new: bytes) -> bool:
     """C59: a part up to the clip's end has its last samples, less than 1 ms, where the original stops at a whole ms."""
-    size = max(0, min(len(old), len(new)) - LAST_BLOCKS)
-    return old[100:size] == new[100:size] and abs(len(old) - len(new)) <= LAST_BLOCKS  # 100: the length in the header
+    both = min(len(old), len(new))
+    size = max(0, both - LAST_BLOCKS)
+    if old[100:size] != new[100:size] or abs(len(old) - len(new)) > LAST_BLOCKS:  # 100: the length in the header
+        return False
+    before, now = samples(old[100:both]), samples(new[100:both])
+    # The end is another encoding of the same sound: what differs is far softer than the sound itself.
+    return bool(np.sum((before - now) ** 2) <= max(np.sum(before**2) * SAME_SOUND, len(before) * QUIET**2))
+
+
+def samples(data: bytes) -> np.ndarray:
+    """Of 24 bits, from -1 to 1."""
+    raw = np.frombuffer(data[: len(data) // 3 * 3], np.uint8).reshape(-1, 3)
+    padded = np.zeros((len(raw), 4), np.uint8)
+    padded[:, 1:] = raw
+    return padded.view("<i4")[:, 0] / 2**31
+
+
+def test_the_end_of_a_short_clip_is_compared_too() -> None:
+    def sound(level: float) -> bytes:
+        wave = (np.sin(np.arange(15_000) / 9) * level * 2**31).astype("<i4")
+        return bytes(100) + wave.view(np.uint8).reshape(-1, 4)[:, 1:].tobytes()
+
+    loud = sound(0.5)
+    assert but_for_the_end(loud, sound(0.4999)) and but_for_the_end(loud, loud[:-144])
+    assert not but_for_the_end(loud, sound(0)) and not but_for_the_end(sound(0), loud)
+    assert but_for_the_end(sound(0), sound(0.000001))
 
 
 def difference(case: Case, engine: Engine, original: Any) -> str | None:

@@ -198,6 +198,16 @@ def test_undo_passes_over_versions_that_are_gone_or_changed(service: Service, me
     assert _steps(service, here) == []
 
 
+def test_a_file_that_was_replaced_under_its_name_is_not_undone(service: Service, media: Path) -> None:
+    """It is another sound now: Undo would put the older one in its place."""
+    _three_edits(service, media)
+    here = Target(media, 7, 0, _html("c.mp3"))
+    (media / "c.mp3").write_bytes(b"x" * (media / "c.mp3").stat().st_size)
+    assert _steps(service, here) == []
+    (media / "c.mp3").unlink()  # one that is gone is no other sound: the one before it can come back
+    assert _steps(service, here)[0] == ("b.mp3", "c.mp3", 0)
+
+
 def test_redo_comes_back_over_versions_that_are_gone(service: Service, media: Path) -> None:
     _three_edits(service, media)
     _undo(service, media, "c.mp3", 3)

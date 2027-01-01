@@ -143,7 +143,9 @@ def check(args: argparse.Namespace) -> None:
 
 def test(args: argparse.Namespace) -> None:
     run(sys.executable, "-m", "pytest", "-q", "tests/unit")
-    run(*node_tool("vitest", "vitest.mjs"), "run", cwd=UI)
+    ffmpeg = next((ENGINE / "third_party/build").glob("*/prefix/bin/ffmpeg*"), None)  # some of the tests want it
+    found = {"SAE_E2E_FFMPEG": str(ffmpeg)} if ffmpeg else {}
+    run(*node_tool("vitest", "vitest.mjs"), "run", cwd=UI, env={**found, **os.environ})
     if not args.no_rust_build:
         run("cargo", "test", "--locked", "-q", cwd=ENGINE)
 

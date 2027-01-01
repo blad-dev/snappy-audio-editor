@@ -34,7 +34,7 @@ import { seekableCopy } from "./seekable";
 import { FieldGraph } from "./graph";
 import { DROPOUTS, GRAPH_CHOICES, GRAPH_TEXT, clampDropouts } from "./graph-options";
 import { icon } from "./icons";
-import { VIDEOS } from "./links";
+import { errorPage, VIDEOS } from "./links";
 import { button, h, link, placePopover, slider, syncPin } from "./popover";
 import {
   named,
@@ -716,6 +716,16 @@ class SplitMenus implements Menus {
     anchor.style.top = `${event.clientY / size - top}px`;
     plot.append(anchor);
     this.open(field, "region", anchor);
+  }
+
+  explained(field: FieldControls, code: string): void {
+    const page = errorPage(code);
+    if (page === null || !field.status.textContent?.startsWith(code)) return; // another status by now
+    const help = document.createElement("a");
+    help.href = page;
+    help.rel = "noopener noreferrer";
+    help.textContent = t`Help`;
+    field.status.append(help);
   }
 
   offerRemoval(field: FieldControls, copied: Copied): void {

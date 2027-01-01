@@ -24,6 +24,7 @@ if TYPE_CHECKING:
         GraphEvent,
         GraphSettings,
         RecordingEvent,
+        StatusEvent,
         TakeEvent,
     )
 from .editor_edits import CANCELLED
@@ -78,7 +79,8 @@ def analyze(editor: Any, session: EditorSession, fs: FieldSession, requested: ob
 
 def graph_failed(editor: Any, session: EditorSession, ord_: int, error: dict[str, Any]) -> None:
     text, code = str(error.get("message") or GRAPH_FAILED()), str(error.get("code") or AQE_GRAPH_ANALYSIS_FAILED)
-    send_error(editor, session.token, ord_, text, code, edit=False)
+    status: StatusEvent = {"type": "status", "note": session.token, "ord": ord_, "kind": "error", "text": text}
+    send(editor, {**status, "code": code, "graph": True})
 
 
 def _request_series(
@@ -106,8 +108,10 @@ def _request_series(
         return {"script": events_script([series])}
 
     def answered(reply: dict[str, Any]) -> None:
-        if session.requests.get(key) == request_id:
-            session.requests.pop(key)
+        if session.requests.get(key) != request_id:  # stopped, or a newer one has taken its place
+            done(None, None)
+            return
+        session.requests.pop(key)
         editor = editor_ref()
         if editor is None or session_of(editor) is not session:
             done(None, None)

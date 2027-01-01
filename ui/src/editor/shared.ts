@@ -205,6 +205,8 @@ export interface Menus {
   asks(field: FieldControls): boolean;
   /** After a copy its status offers to remove it again (SPEC C18). */
   offerRemoval(field: FieldControls, copied: Copied): void;
+  /** A coded error in the status links to its help page (F-STA-01). */
+  explained(field: FieldControls, code: string): void;
   /** A click anywhere: closes the menu when outside it; true when the click belonged to the menu. */
   click(event: Event, target: Element | null): boolean;
   /** New defaults (F-SPL-06): an open popover shows the field's values again. */
