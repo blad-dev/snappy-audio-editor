@@ -781,6 +781,7 @@ if TYPE_CHECKING:
         text: str
         code: NotRequired[str]
         aside: NotRequired[bool]
+        graph: NotRequired[bool]
         copied: NotRequired[Copied]
         title: NotRequired[str]
 

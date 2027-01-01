@@ -306,6 +306,8 @@ class Collection:
         self.entries: list[str] = []
         self.names: dict[int, str] = {}
         self.next = 0
+        self.trashed: list[str] = []
+        self.media = SimpleNamespace(trash_files=self.trashed.extend)
 
     def get_note(self, note_id: int) -> Note:
         if note_id not in self.notes:
@@ -384,6 +386,50 @@ def test_a_field_changed_during_the_run_stays_as_it_is_now(world: World) -> None
     assert "FAIL note 1 (1.mp3): AQE-BATCH-001: target field 'Front' changed during batch processing" in lines[1]
     assert lines[2].startswith("FAIL note 9: AQE-BATCH-001: 'no such note'")
     assert (report.written, report.failures) == (1, 2)
+
+
+@pytest.mark.parametrize("what", ["graph", "preset"])
+def test_a_sound_replaced_during_the_run_gets_no_result_of_the_old_one(world: World, what: str) -> None:
+    """The graph or the audio goes into another field, which nobody has changed."""
+    col = many(world, 1)
+    col.notes[1] |= {"Back": "old", "Image": ""}
+    other, call = world.clip("other.mp3"), world.call
+    before = {path.name for path in world.media.iterdir()}
+
+    def replaced_meanwhile(method: str, params: dict[str, Any]) -> dict[str, Any]:
+        col.notes[1]["Front"] = other
+        return call(method, params)
+
+    request = (
+        Request("graph", "Front", "Back")
+        if what == "graph"
+        else with_preset(
+            world,
+            preset("p", ("faster", {"speed_step": 1.5}), graph=True),
+            audio_target_field="Back",
+            graph_target_field="Image",
+        )
+    )
+    lines: list[str] = []
+    tools = world.tools._replace(call=replaced_meanwhile)
+    run(col, [1], request, tools, lambda: False, lambda line, _: lines.append(line))
+    assert col.notes[1] == {"Front": other, "Back": "old", "Image": ""}
+    assert "FAIL note 1 (1.mp3)" in lines[1]
+    assert {path.name for path in world.media.iterdir()} - before == set(col.trashed) != set()  # no note uses them
+
+
+def test_text_typed_beside_the_sound_does_not_cost_a_graph(world: World) -> None:
+    col = many(world, 1)
+    col.notes[1]["Back"] = ""
+    call = world.call
+
+    def typed_meanwhile(method: str, params: dict[str, Any]) -> dict[str, Any]:
+        col.notes[1]["Front"] += " typed"
+        return call(method, params)
+
+    tools = world.tools._replace(call=typed_meanwhile)
+    report = run(col, [1], Request("graph", "Front", "Back"), tools, lambda: False, lambda *_: None)
+    assert report.written == 1 and "__aqe_viz_" in col.notes[1]["Back"] and col.trashed == []
 
 
 def replacing(world: World, *backs: str | None, **request: str) -> Any:

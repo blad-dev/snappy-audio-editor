@@ -608,6 +608,7 @@ def _run_command(editor: Any, session: EditorSession, ord_: int, command: dict[s
         return
     # What is said is compared with the sound on the page, and with no other.
     changed = len(session.fields[ord_]) != count or command["cmd"] == "record"
+    changed = changed or (command["cmd"] == "share" and "take" not in command)  # nobody can take an upload back
     fs = _picked(session.fields[ord_], index, command.get("name"), changed=changed)
     if fs is None:
         send_error(editor, session.token, ord_, FILE_GONE(), AQE_MEDIA_CURRENT_FIELD_AUDIO_MISSING)

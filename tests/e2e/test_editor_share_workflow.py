@@ -240,3 +240,22 @@ def test_an_upload_that_hangs_does_not_hold_up_ankis_own_work(anki_mw, monkeypat
         answer.set()
         editor.set_note(None)
         parent.close()
+
+
+def test_a_file_that_took_the_place_of_the_shown_one_is_not_uploaded(anki_mw, monkeypatch) -> None:
+    """The page has not read the note yet: the user would send a recording they have not seen here."""
+    uploads = fake_uploads(monkeypatch, lambda path, _target: f"https://files.test/{path.name}")
+    media_dir = Path(anki_mw.col.media.dir())
+    for name in ("shown.wav", "other.wav"):
+        generate_tone(media_dir / name, 0.5)
+    note = basic_audio_note(anki_mw, "shown.wav")
+    configure(anki_mw)
+    editor, parent = open_editor(anki_mw, note)
+    try:
+        wait_for_single_controls(editor, "shown.wav")
+        editor.note.fields[0] = editor.note.fields[0].replace("shown.wav", "other.wav")
+        click_selector(editor.web, button_selector("share"), timeout=5.0)
+        wait_for_js_condition(editor.web, status_js(), lambda value: "no longer" in str(value), timeout=5.0)
+        assert uploads == []
+    finally:
+        parent.close()

@@ -716,6 +716,7 @@ export interface StatusEvent {
   text: string;
   code?: string;
   aside?: boolean;
+  graph?: boolean;
   copied?: Copied;
   title?: string;
 }

@@ -530,6 +530,13 @@ def _old_media_matches(media_dir: Path, row: Row) -> bool:
     return _media_matches(media_dir, row.old_filename, row.old_media_sha256, row.old_media_size)
 
 
+def _replaced(media_dir: Path, row: Row) -> bool:
+    """One that is gone is not replaced: Undo brings back the one before it."""
+    path = _media_path(media_dir, row.new_filename)
+    there = path is not None and path.is_file()
+    return there and not _media_matches(media_dir, row.new_filename, row.new_media_sha256, row.new_media_size)
+
+
 def _media_matches(media_dir: Path, filename: str, sha256: str, size: int) -> bool:
     path = _media_path(media_dir, filename)
     try:
@@ -798,6 +805,9 @@ class PersistentUndo:
             names[owner] = row.old_filename
             if owner != target.file:
                 continue
+            # Another file under the name of the one shown is another sound: nothing led to it.
+            if not chain and not passed and _replaced(target.media_dir, row):
+                break
             restored = restored_field_html(html, row)
             if restored is None:
                 break

@@ -3043,6 +3043,23 @@ describe("Stop (SPEC C32)", () => {
     expect(stop()).not.toBeNull();
   });
 
+  it("a graph that fails beside an edit does not end the edit's lock", async () => {
+    const runtime = await mounted();
+    const status = (more: object) => runtime.receive({ type: "status", note: "n1", ord: 0, ...more } as Parameters<typeof runtime.receive>[0]);
+    const line = () => controls()[0].querySelector(".sae-status")!.textContent;
+    button(0, "faster").click();
+    const working = line();
+    status({ kind: "error", text: "No voice found.", graph: true });
+    expect([button(0, "faster").disabled, line()]).toEqual([true, working]);
+    status({ kind: "error", text: "The edit failed." });
+    expect([button(0, "faster").disabled, line()]).toEqual([false, "The edit failed."]);
+    button(0, "graph").click(); // its own lock ends with it
+    vi.advanceTimersByTime(1000);
+    expect(button(0, "faster").disabled).toBe(true);
+    status({ kind: "error", text: "No voice found.", graph: true });
+    expect([button(0, "faster").disabled, line()]).toEqual([false, "No voice found."]);
+  });
+
   it("a word on something beside the work ends no lock", async () => {
     const runtime = await mounted();
     const aside = { type: "status", note: "n1", ord: 0, kind: "info", text: "Closed settings.", aside: true } as const;

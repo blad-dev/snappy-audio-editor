@@ -27,7 +27,6 @@ import type {
   KeyCommand,
   ToolbarCommand,
 } from "../shared/contracts";
-import { errorPage } from "./links";
 import { NO_SEEK, Playback } from "./playback";
 import {
   type AudioCopy,
@@ -60,7 +59,6 @@ const LAZY_URL = ((document.currentScript as HTMLScriptElement | null)?.src || "
 );
 
 const TEXT = {
-  help: t`Help`,
   processing: t`Processing...`,
   noAudio: t`No [sound:...] reference found in the current field.`,
   analyzing: t`Analyzing...`,
@@ -827,11 +825,17 @@ class Runtime extends Playback implements MenuHost {
       this.drawNext();
     } else if (asked) {
       this.follow(field); // its sound changed while the lock kept the new one waiting
-    } else if (this.drawing === field && this.busy) {
-      this.drawing = null; // likewise: its turn comes again after the lock
-      field.graph = false;
-      this.undrawn.unshift(field);
+    } else if (this.busy) {
+      this.drawLater(field); // likewise
     }
+  }
+
+  // The graph that came by itself has its turn again after the lock.
+  private drawLater(field: FieldControls): void {
+    if (this.drawing !== field) return;
+    this.drawing = null;
+    field.graph = false;
+    this.undrawn.unshift(field);
   }
 
   // A shortcut (SPEC C20): the menus know which field it is for.
@@ -1038,17 +1042,14 @@ class Runtime extends Playback implements MenuHost {
     field.status.textContent = code ? `${code}: ${text}` : text;
     field.status.title = title;
     (busy ? this.loadMenus() : this.menus)?.working(field, busy);
-    const page = code ? errorPage(code) : null;
-    if (page === null) return;
-    const help = document.createElement("a");
-    help.href = page;
-    help.rel = "noopener noreferrer";
-    help.textContent = TEXT.help;
-    field.status.append(help);
+    if (code) this.withMenus(field, (menus) => menus.explained(field, code));
   }
 
   private applyStatus(field: FieldControls, event: StatusEvent): void {
-    if (event.aside && this.busy === field) return;
+    if (this.busy === field && (event.aside || (event.graph && this.analyzing !== field))) {
+      if (event.graph) this.drawLater(field);
+      return;
+    }
     this.setStatus(field, event.kind, event.text, { code: event.code, title: event.title });
     const { copied } = event;
     if (copied) this.withMenus(field, (menus) => menus.offerRemoval(field, copied));
