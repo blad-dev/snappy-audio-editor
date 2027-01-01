@@ -606,6 +606,22 @@ describe("Playback (F-PLY-01..03, F-TB-06)", () => {
     return document.querySelector<HTMLElement>(`.sae-controls[data-sae-ord="${ord}"] .sae-menu`)!;
   }
 
+  it("does not play by itself what an edit made far too loud, and plays the next edit again (C85)", async () => {
+    fakeAudio();
+    const runtime = await mounted(false);
+    const edited = (filename: string, more: object) =>
+      runtime.receive({ type: "field", note: "n1", ord: 0, file: 0, filename, html: `[sound:${filename}]`, text: "Increased speed to x1.5.", ...more });
+    button(0, "faster").click();
+    edited("loud.mp3", { too_loud: "This result is 18 dB louder" });
+    expect(status(0).textContent).toBe("This result is 18 dB louder");
+    expect(status(0).dataset.kind).toBe("error");
+    expect(api().playback(0)!.state).toBe("stopped");
+    button(0, "faster").click();
+    edited("fine.mp3", {});
+    expect(status(0).textContent).toBe("Increased speed to x1.5.");
+    expect(api().playback(0)!.state).toBe("playing");
+  });
+
   it("a shortcut plays from the beginning again: what plays, before the field one types in (SPEC C58)", async () => {
     const { calls, setTime } = fakeAudio();
     const runtime = await mounted(false);

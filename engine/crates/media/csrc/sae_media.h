@@ -55,4 +55,7 @@ void sae_quiet_logs(void);
 int sae_probe(const char *path, SaeProbe *out, char *err, int errlen);
 int sae_decode(const char *path, const volatile int32_t *cancel, SaePcm *out, char *err, int errlen);
 void sae_pcm_free(SaePcm *pcm);
+
+// The mean power of the loudest 400 ms of the first audio stream, of all its channels; 1 is a full-scale square wave.
+int sae_loudest(const char *path, const volatile int32_t *cancel, double *power, char *err, int errlen);
 int sae_render(const SaeRenderSpec *spec, SaeRenderOut *out, char *err, int errlen);

@@ -1111,9 +1111,10 @@ class Runtime extends Playback implements MenuHost {
       this.select(field, event.file);
     }
     this.showSounds(field, event.html, old);
-    this.setStatus(field, "info", event.text ?? "");
+    this.setStatus(field, event.too_loud ? "error" : "info", event.too_loud ?? event.text ?? "");
     this.unlock(field);
-    this.startPlayback(field, true, true); // play after an edit, undo or redo (F-PLY-03, F-HIS-01)
+    if (event.too_loud) this.stopPlayback(field); // nobody is startled: it waits for Play (C85)
+    else this.startPlayback(field, true, true); // play after an edit, undo or redo (F-PLY-03, F-HIS-01)
     this.follow(field);
   }
 }

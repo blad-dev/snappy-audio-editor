@@ -280,8 +280,39 @@ static int append_frame(SaePcm *out, int64_t *capacity, const AVFrame *f, char *
     return 0;
 }
 
+// The loudest 400 ms of a sound, without keeping any of it: the power of pieces of 100 ms, the last four of them.
+#define METER_PIECES 4
+typedef struct Meter {
+    double last[METER_PIECES], sum, loudest;
+    int next, filled, piece;
+} Meter;
+
+static void meter_piece(Meter *m) {
+    m->last[m->next] = m->sum / m->piece;
+    m->next = (m->next + 1) % METER_PIECES;
+    double power = 0;
+    for (int i = 0; i < METER_PIECES; i++) power += m->last[i];
+    m->loudest = FFMAX(m->loudest, power / METER_PIECES);
+    m->sum = m->filled = 0;
+}
+
+static void meter_frame(Meter *m, const AVFrame *f) {
+    int channels = f->ch_layout.nb_channels;
+    if (!m->piece) m->piece = FFMAX(f->sample_rate / 10, 1);
+    for (int i = 0; i < f->nb_samples; i++) {
+        double power = 0;
+        for (int c = 0; c < channels; c++) {
+            double sample = sample_at(f, (enum AVSampleFormat)f->format, c, i);
+            power += sample * sample;
+        }
+        m->sum += power / channels;
+        if (++m->filled == m->piece) meter_piece(m);
+    }
+}
+
+// Into `out`, or only through `meter`.
 static int decode_into(AVCodecContext *dec, const AVPacket *pkt, AVFrame *frame, Uniform *format, SaePcm *out, int64_t *capacity,
-                       const volatile int32_t *cancel, char *err, int errlen) {
+                       Meter *meter, const volatile int32_t *cancel, char *err, int errlen) {
     int ret = avcodec_send_packet(dec, pkt);
     if (ret < 0 && ret != AVERROR_EOF && ret != AVERROR_INVALIDDATA) return ret;
     for (;;) {
@@ -291,13 +322,14 @@ static int decode_into(AVCodecContext *dec, const AVPacket *pkt, AVFrame *frame,
         if (ret < 0) continue;  // as ffmpeg: a damaged frame is skipped
         AVFrame *even = frame;
         ret = uniform(format, &even);
-        if (ret >= 0) ret = append_frame(out, capacity, even, err, errlen);
+        if (ret >= 0 && meter) meter_frame(meter, even);
+        else if (ret >= 0) ret = append_frame(out, capacity, even, err, errlen);
         av_frame_unref(frame);
         if (ret < 0) return ret;
     }
 }
 
-int sae_decode(const char *path, const volatile int32_t *cancel, SaePcm *out, char *err, int errlen) {
+static int decode_all(const char *path, const volatile int32_t *cancel, SaePcm *out, Meter *meter, char *err, int errlen) {
     memset(out, 0, sizeof(*out));
     AVFormatContext *ic = NULL;
     AVCodecContext *dec = NULL;
@@ -344,12 +376,12 @@ int sae_decode(const char *path, const volatile int32_t *cancel, SaePcm *out, ch
             else set_err(err, errlen, "Could not read the input", ret);
             goto done;
         }
-        if (pkt->stream_index == idx) ret = decode_into(dec, pkt, frame, &format, out, &capacity, cancel, err, errlen);
+        if (pkt->stream_index == idx) ret = decode_into(dec, pkt, frame, &format, out, &capacity, meter, cancel, err, errlen);
         av_packet_unref(pkt);
         if (ret < 0) goto done;
     }
-    ret = decode_into(dec, NULL, frame, &format, out, &capacity, cancel, err, errlen);
-    if (ret >= 0 && !out->planes) {
+    ret = decode_into(dec, NULL, frame, &format, out, &capacity, meter, cancel, err, errlen);
+    if (ret >= 0 && !out->planes && !(meter && meter->piece)) {
         set_err(err, errlen, "The audio stream has no samples", 0);
         ret = AVERROR_INVALIDDATA;
     }
@@ -366,6 +398,19 @@ done:
     av_packet_free(&pkt);
     avformat_close_input(&ic);
     return ret < 0 ? ret : 0;
+}
+
+int sae_decode(const char *path, const volatile int32_t *cancel, SaePcm *out, char *err, int errlen) {
+    return decode_all(path, cancel, out, NULL, err, errlen);
+}
+
+int sae_loudest(const char *path, const volatile int32_t *cancel, double *power, char *err, int errlen) {
+    SaePcm none;
+    Meter meter = {0};
+    int ret = decode_all(path, cancel, &none, &meter, err, errlen);
+    if (ret >= 0 && meter.filled) meter_piece(&meter);  // what is left of a piece, with silence after it
+    *power = meter.loudest;
+    return ret;
 }
 
 // ---- render ------------------------------------------------------------------------

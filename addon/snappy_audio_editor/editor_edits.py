@@ -63,13 +63,13 @@ from .sound_refs import (
 from .toolbar import LIMIT, graph_settings, pause_settings, quick_settings, quick_value
 
 if TYPE_CHECKING:
-    from collections.abc import Callable, Generator
+    from collections.abc import Callable, Generator, Sequence
 
     from .contracts import (
         DrawEvent,
     )
 from .editor import GRAPH_STALE, RECOVERY_STALE
-from .editor_fields import add_beside, add_to, show_file
+from .editor_fields import add_beside, add_to, remember_too_loud, show_file
 from .editor_session import (
     NO_AUDIO,
     REFERENCED_AUDIO_MISSING,
@@ -396,8 +396,11 @@ def _render(
     show_commands = bool(current_config().get("show_ffmpeg_commands", False))
 
     key = fs.key
+    louder: list[float] = []  # by fault, each step of a preset (SPEC C85)
 
     def answered(reply: dict[str, Any]) -> dict[str, Any]:  # reader thread
+        if (louder_db := reply.get("ok", {}).get("louder_db")) is not None:
+            louder.append(louder_db)
         if steps is not None and "ok" in reply:
             output = Path(reply["ok"]["output"])
             if not fs.is_current(generation):
@@ -433,6 +436,7 @@ def _render(
             preset=steps is not None,
             draw=draw,
             to=to,
+            louder=louder,
         )
 
     def progress(update: dict[str, Any]) -> None:
@@ -453,6 +457,8 @@ def _render(
         if steps_with_it(params) and not model.ready():
             _with_dialogue(lambda: request(params), failed, still=still, tell=tell)
             return
+        if any(step["op"] == "loudness" for step in params["steps"]):
+            louder.clear()  # it finds the right level again
         session.requests[key] = runtime.client().request(
             "render", model.into(params), key=key, callback=done, on_reply=answered, on_progress=progress
         )
@@ -535,6 +541,7 @@ def _on_render_done(
     preset: bool = False,
     draw: DrawEvent | None = None,
     to: int | None = None,
+    louder: Sequence[float] = (),
 ) -> None:
     editor = editor_ref()
     session = session_of(editor)
@@ -560,6 +567,8 @@ def _on_render_done(
 
     def apply() -> None:
         if _is_current(editor_ref, token, fs, generation):
+            if louder:
+                remember_too_loud(reply["media"], max(louder))
             if to is None:
                 _apply_output(editor, fs, generation, reply["media"], token, summary)
             elif to == fs.ord:

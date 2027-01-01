@@ -305,13 +305,14 @@
     },
     "RenderResult": {
       "type": "object",
-      "required": ["output", "duration_ms", "format", "ffmpeg_equivalent", "compute_ms", "model_ms"],
+      "required": ["output", "duration_ms", "format", "ffmpeg_equivalent", "louder_db", "compute_ms", "model_ms"],
       "additionalProperties": false,
       "properties": {
         "output": { "type": "string" },
         "duration_ms": { "type": "integer", "minimum": 0 },
         "format": { "type": "string" },
         "ffmpeg_equivalent": { "type": "array", "items": { "type": "string" }, "description": "argv of an ffmpeg command that reproduces the output (C5); the program name is 'ffmpeg'. For a denoise step, the original's noise removal program." },
+        "louder_db": { "type": ["number", "null"], "description": "By how much the loudest 400 ms are louder than the source's, if the edit is not meant to do that and it is far too much (C85); only in the interactive lane, else null." },
         "compute_ms": { "type": "number", "minimum": 0 },
         "model_ms": { "type": ["number", "null"], "minimum": 0, "description": "The model's own share of compute_ms, without loading it (P4); null for an edit without one." }
       }

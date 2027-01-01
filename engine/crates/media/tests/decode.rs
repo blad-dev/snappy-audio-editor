@@ -150,3 +150,38 @@ fn a_clip_that_is_cancelled_while_it_is_opened_is_never_said_to_be_broken() {
     assert!(cancelled > 0);
     std::fs::remove_dir_all(&dir).unwrap();
 }
+
+/// A sine at 1/8 of full scale (the filter's own) has -21.07 dB; only its loudest 400 ms count, and of stereo the mean.
+#[test]
+fn the_loudest_moment_is_measured() {
+    let dir = temp_dir().join("loudest"); // its own: the tests run at once
+    std::fs::create_dir_all(&dir).unwrap();
+    let tone = "sine=frequency=500:duration=3:sample_rate=48000";
+    let measure = |name: &str, filter: &str| {
+        let path = dir.join(name);
+        ffmpeg(&["-f", "lavfi", "-i", tone, "-af", filter, path.to_str().unwrap()]);
+        snappy_media::loudest_db(&path, &AtomicI32::new(0)).unwrap()
+    };
+    for (name, filter, expected) in [
+        ("loudest-all.wav", "anull", -21.07),
+        ("loudest-start.flac", "volume=0.01:enable='gte(t,0.5)'", -21.07),
+        ("loudest-short.wav", "atrim=0:0.2", -24.08),
+        ("loudest-loud.flac", "volume=4", -9.03),
+    ] {
+        let db = measure(name, filter);
+        assert!((db - expected).abs() < 0.3, "{name}: {db}");
+    }
+    assert!(measure("loudest-none.wav", "volume=0") < -100.0);
+
+    // 16-bit stereo, a square wave of 1/4 of full scale on the left: the mean of both.
+    let samples = (0..8000).flat_map(|n| [if n % 40 < 20 { 8192_i16 } else { -8192 }, 0]);
+    let mut file = b"RIFF\0\0\0\0WAVEfmt \x10\0\0\0\x01\0\x02\0".to_vec();
+    file.extend([8000_u32, 32000, 0x0010_0004].into_iter().flat_map(u32::to_le_bytes));
+    file.extend(b"data\0\x7d\0\0");
+    file.extend(samples.flat_map(i16::to_le_bytes));
+    let wav = dir.join("loudest-left.wav");
+    std::fs::write(&wav, file).unwrap();
+    let db = snappy_media::loudest_db(&wav, &AtomicI32::new(0)).unwrap();
+    assert!((db + 15.05).abs() < 0.1, "{db}");
+    std::fs::remove_dir_all(dir).ok();
+}

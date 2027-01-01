@@ -62,6 +62,13 @@ extern "C" {
         errlen: c_int,
     ) -> c_int;
     fn sae_pcm_free(pcm: *mut SaePcm);
+    fn sae_loudest(
+        path: *const c_char,
+        cancel: *const AtomicI32,
+        power: *mut f64,
+        err: *mut c_char,
+        errlen: c_int,
+    ) -> c_int;
     fn sae_probe(path: *const c_char, out: *mut SaeProbe, err: *mut c_char, errlen: c_int) -> c_int;
     fn sae_render(spec: *const SaeRenderSpec, out: *mut SaeRenderOut, err: *mut c_char, errlen: c_int) -> c_int;
 }
@@ -198,6 +205,19 @@ pub fn decode(path: &Path, cancel: &AtomicI32) -> Result<Pcm, MediaError> {
     };
     unsafe { sae_pcm_free(&mut raw) };
     Ok(pcm)
+}
+
+/// How loud the loudest 400 ms of a clip are, in dB of full scale; -infinity for silence. Keeps nothing of the clip.
+pub fn loudest_db(path: &Path, cancel: &AtomicI32) -> Result<f64, MediaError> {
+    let path = c_path(path)?;
+    let mut power = 0.0;
+    let mut err = [0 as c_char; 512];
+    let ret = unsafe { sae_loudest(path.as_ptr(), cancel, &mut power, err.as_mut_ptr(), err.len() as c_int) };
+    match ret {
+        AVERROR_EXIT => Err(MediaError::Cancelled),
+        ret if ret < 0 => Err(MediaError::Failed(message(&err))),
+        _ => Ok(10.0 * power.log10()),
+    }
 }
 
 /// Renders; returns the number of output samples and their rate. Polls `cancel`.

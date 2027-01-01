@@ -24,6 +24,7 @@ use crate::dereverb::without_echo;
 use crate::export::export;
 use crate::health::health;
 use crate::hum::pitch_hum;
+use crate::levels::{too_loud, wanted_db, LOUD_DB};
 use crate::loudness::level;
 use crate::pauses::shorten_pauses;
 use crate::{emit_error, emit_ok, emit_progress};
@@ -517,6 +518,7 @@ fn encode_as(
 /// Convert and Compress take the whole clip as it is (F-OPS-17, F-OPS-18); an ffmpeg without `-filter:a` does this.
 const UNFILTERED: &str = "anull";
 
+/// Makes the edit, and tells of one that the user hears at once how much louder it came out, if that is a fault.
 pub(crate) fn render(
     id: u64,
     lane: Lane,
@@ -524,6 +526,43 @@ pub(crate) fn render(
     cancel: &AtomicI32,
     shared: &Shared,
 ) -> Result<RenderResult, Failure> {
+    let make = || make(id, lane, p, cancel, shared);
+    match lane {
+        Lane::Interactive => measured(p, cancel, make),
+        _ => make(),
+    }
+}
+
+fn measured(
+    p: &RenderParams,
+    cancel: &AtomicI32,
+    make: impl FnOnce() -> Result<RenderResult, Failure>,
+) -> Result<RenderResult, Failure> {
+    let Some(wanted_db) = wanted_db(&p.steps) else {
+        return make();
+    };
+    let source = Path::new(&p.source);
+    let enough = AtomicI32::new(0);
+    std::thread::scope(|scope| {
+        let before = scope.spawn(|| snappy_media::loudest_db(source, &enough));
+        let made = make().map(|mut result| {
+            // A file that cannot be measured is no reason to throw the edit away.
+            result.louder_db = match snappy_media::loudest_db(Path::new(&result.output), cancel) {
+                Ok(after) if after > LOUD_DB => before
+                    .join()
+                    .ok()
+                    .and_then(Result::ok)
+                    .and_then(|before| too_loud(before + wanted_db, after)),
+                _ => None,
+            };
+            result
+        });
+        enough.store(1, Ordering::SeqCst); // what still measures the source is asked no more
+        made
+    })
+}
+
+fn make(id: u64, lane: Lane, p: &RenderParams, cancel: &AtomicI32, shared: &Shared) -> Result<RenderResult, Failure> {
     let source = Path::new(&p.source);
     let probed = shared.probes.get(source)?;
     if let [Step::Denoise {
@@ -553,6 +592,7 @@ pub(crate) fn render(
             duration_ms: finished_ms(&denoised.output)?,
             format: denoised.format,
             ffmpeg_equivalent: denoised.command,
+            louder_db: None,
             compute_ms,
             model_ms: Some(denoised.model_ms),
         });
@@ -572,6 +612,7 @@ pub(crate) fn render(
             duration_ms: shortened.duration_ms,
             format: shortened.format,
             ffmpeg_equivalent: shortened.command,
+            louder_db: None,
             compute_ms: started.elapsed().as_secs_f64() * 1000.0,
             model_ms: shortened.model_ms,
         });
@@ -586,6 +627,7 @@ pub(crate) fn render(
             duration_ms: finished_ms(&hummed.output)?,
             format: hummed.format,
             ffmpeg_equivalent: hummed.command,
+            louder_db: None,
             compute_ms,
             model_ms: None,
         });
@@ -608,6 +650,7 @@ pub(crate) fn render(
             duration_ms: finished_ms(&repaired.output)?,
             format: repaired.format,
             ffmpeg_equivalent: repaired.command,
+            louder_db: None,
             compute_ms,
             model_ms: None,
         });
@@ -630,6 +673,7 @@ pub(crate) fn render(
             duration_ms: finished_ms(&clean.output)?,
             format: clean.format,
             ffmpeg_equivalent: clean.command,
+            louder_db: None,
             compute_ms,
             model_ms: None,
         });
@@ -644,6 +688,7 @@ pub(crate) fn render(
             duration_ms: finished_ms(&levelled.output)?,
             format: levelled.format,
             ffmpeg_equivalent: levelled.command,
+            louder_db: None,
             compute_ms,
             model_ms: None,
         });
@@ -702,6 +747,7 @@ pub(crate) fn render(
         duration_ms,
         format: policy.format,
         ffmpeg_equivalent: argv,
+        louder_db: None,
         compute_ms,
         model_ms: None,
     })
@@ -862,5 +908,58 @@ mod tests {
         queue.work(1000, job);
         assert_eq!(queue.lane.lock().unwrap().threads, MOST_WORKERS);
         (0..4).for_each(|_| finish.send(()).unwrap());
+    }
+
+    /// A second of a square wave, 16-bit mono.
+    fn wav(path: &Path, height: i16) {
+        let data: Vec<u8> = (0..8000)
+            .flat_map(|n| if n % 40 < 20 { height } else { -height }.to_le_bytes())
+            .collect();
+        let mut file = b"RIFF\0\0\0\0WAVEfmt \x10\0\0\0\x01\0\x01\0".to_vec();
+        for number in [8000, 16000, 0x0010_0002] {
+            file.extend(u32::to_le_bytes(number));
+        }
+        file.extend(b"data");
+        file.extend((data.len() as u32).to_le_bytes());
+        file.extend(data);
+        std::fs::write(path, file).unwrap();
+    }
+
+    #[test]
+    fn a_result_that_is_far_too_loud_by_fault_says_by_how_much() {
+        let dir = std::env::temp_dir().join(format!("snappy-louder-{}", std::process::id()));
+        std::fs::create_dir_all(&dir).unwrap();
+        let (source, output) = (dir.join("source.wav"), dir.join("output.wav"));
+        let told = |before: i16, after: i16, steps: Vec<Step>| {
+            wav(&source, before);
+            wav(&output, after);
+            let text = |path: &Path| path.to_str().unwrap().to_owned();
+            let p = RenderParams {
+                format: snappy_protocol::OutputFormat::Wav,
+                source: text(&source),
+                output_dir: text(&dir),
+                output_stem: "output".into(),
+                steps,
+            };
+            let result = RenderResult {
+                output: text(&output),
+                duration_ms: 1000,
+                format: "wav".into(),
+                ffmpeg_equivalent: vec![],
+                louder_db: None,
+                compute_ms: 0.0,
+                model_ms: None,
+            };
+            let made = measured(&p, &AtomicI32::new(0), || Ok(result)).ok().unwrap();
+            made.louder_db.map(f64::round)
+        };
+        let speed = || vec![Step::Speed { speed: 1.5 }];
+        assert_eq!(told(2000, 20000, speed()), Some(20.0));
+        assert_eq!(told(0, 20000, speed()), Some(60.0)); // of a silent source
+        assert_eq!(told(12000, 20000, speed()), None); // a little louder
+        assert_eq!(told(20, 2000, speed()), None); // and still soft
+        assert_eq!(told(4000, 20000, vec![Step::Volume { db: 15.0 }]), None); // as it was asked for
+        assert_eq!(told(2000, 20000, vec![Step::Loudness { always: false }]), None);
+        std::fs::remove_dir_all(dir).unwrap();
     }
 }

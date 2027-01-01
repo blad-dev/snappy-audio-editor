@@ -206,5 +206,6 @@
  "Dialogue": "對白",
  "The model for Dialogue could not be downloaded: {0}": "無法下載「對白」所需的模型：{0}",
  "The downloaded file is damaged.": "下載的檔案已損毀。",
- "Downloading the model for Dialogue… {0}%": "正在下載「對白」所需的模型… {0}%"
+ "Downloading the model for Dialogue… {0}%": "正在下載「對白」所需的模型… {0}%",
+ "This result is {0} dB louder than the original. Lower your volume before you play it.": "處理結果比原音訊大聲 {0} 分貝。播放前請先調低音量。"
 }

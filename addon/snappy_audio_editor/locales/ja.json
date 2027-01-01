@@ -206,5 +206,6 @@
  "Dialogue": "セリフ",
  "The model for Dialogue could not be downloaded: {0}": "「セリフ」用のモデルをダウンロードできませんでした: {0}",
  "The downloaded file is damaged.": "ダウンロードしたファイルが破損しています。",
- "Downloading the model for Dialogue… {0}%": "「セリフ」用のモデルをダウンロード中… {0}%"
+ "Downloading the model for Dialogue… {0}%": "「セリフ」用のモデルをダウンロード中… {0}%",
+ "This result is {0} dB louder than the original. Lower your volume before you play it.": "この結果は元の音声より {0} dB 大きくなっています。再生する前に音量を下げてください。"
 }

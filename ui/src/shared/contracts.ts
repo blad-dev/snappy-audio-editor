@@ -302,6 +302,7 @@ export interface RenderResult {
   duration_ms: number;
   format: string;
   ffmpeg_equivalent: Array<string>;
+  louder_db: number | null;
   compute_ms: number;
   model_ms: number | null;
 }
@@ -804,6 +805,7 @@ export interface FieldEvent {
   filename: string;
   html: string;
   text?: string;
+  too_loud?: string;
 }
 
 /** The labels of a field's undo and redo menus, newest first; an empty list disables the button (F-HIS). */

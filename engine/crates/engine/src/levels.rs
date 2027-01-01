@@ -1,6 +1,7 @@
 //! How loud a cleaned sound has to be, of Denoise and De-reverb (SPEC C82, C83, C84).
 
 use snappy_ops::loudness::from_db;
+use snappy_protocol::Step;
 
 /// Where a model leaves next to nothing, that is not made loud. A strong echo takes up to 13 dB from a voice.
 const MOST_GAIN_DB: f64 = 15.0;
@@ -68,9 +69,54 @@ impl Levels {
     }
 }
 
+/// An edit that is not meant to make a clip louder, and yet does by more than this, is not played by itself (SPEC C85),
+const LOUDER_BY_FAULT_DB: f64 = 6.0;
+/// if it is loud in itself, too: about as a voice is in a usual recording.
+pub(crate) const LOUD_DB: f64 = -20.0;
+/// What is told of a source that was silent.
+const MOST_TOLD_DB: f64 = 60.0;
+
+/// By how much an edit is meant to be louder; `None` if it is not to be measured: Loudness finds its own level, and with
+/// "Keep the voice as loud as before" nothing gets louder (above).
+pub(crate) fn wanted_db(steps: &[Step]) -> Option<f64> {
+    let mut wanted = 0.0;
+    for step in steps {
+        match step {
+            Step::Loudness { .. } => return None,
+            Step::Denoise { keep_loudness, .. } | Step::Dereverb { keep_loudness, .. } if *keep_loudness => {
+                return None
+            }
+            Step::Volume { db } => wanted += db,
+            _ => {}
+        }
+    }
+    Some(wanted.max(0.0))
+}
+
+/// By how much the loudest moment of an edit is louder than it should be, if that is by far too much.
+pub(crate) fn too_loud(wanted: f64, after: f64) -> Option<f64> {
+    (after > LOUD_DB && after > wanted + LOUDER_BY_FAULT_DB).then(|| (after - wanted).min(MOST_TOLD_DB))
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn only_what_is_far_too_loud_and_loud_in_itself_is_told() {
+        assert_eq!(too_loud(-40.0, -10.0), Some(30.0));
+        assert_eq!(too_loud(-40.0, -21.0), None); // much louder, but still soft
+        assert_eq!(too_loud(-15.0, -10.0), None); // loud, but little louder
+        assert_eq!(too_loud(f64::NEG_INFINITY, -3.0), Some(MOST_TOLD_DB));
+    }
+
+    #[test]
+    fn who_wants_it_louder_is_not_warned() {
+        assert_eq!(wanted_db(&[Step::Loudness { always: false }]), None);
+        assert_eq!(wanted_db(&[Step::Volume { db: 15.0 }]), Some(15.0));
+        assert_eq!(wanted_db(&[Step::Volume { db: -15.0 }]), Some(0.0));
+        assert_eq!(wanted_db(&[]), Some(0.0)); // Convert
+    }
 
     /// A second of a voice: `after` is `before` times each piece's factor.
     fn gain(factors: [f64; 10]) -> f64 {

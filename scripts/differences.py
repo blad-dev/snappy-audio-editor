@@ -36,7 +36,7 @@ ROOT = release.ROOT
 CHANGES = ROOT / "tests" / "diff" / "changes.toml"
 KEPT = ROOT / "e2e-artifacts" / "differences"
 KEPT_CLIPS = 3  # of each case, to be heard
-NOT_COMPARED = ("output", "compute_ms", "model_ms", "cached")
+NOT_COMPARED = ("output", "compute_ms", "model_ms", "cached", "louder_db")
 NUMBERED = (".ogg", ".oga", ".opus", ".webm", ".mkv")  # FFmpeg gives each such file a number by chance
 EXE = ".exe" if sys.platform == "win32" else ""
 Requests = dict[str, dict[str, tuple[str, dict[str, Any]]]]  # of each clip and case: the method and its parameters

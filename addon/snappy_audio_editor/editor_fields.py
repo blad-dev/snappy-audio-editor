@@ -389,6 +389,14 @@ def write_field(editor: Any, ord_: int, new_html: str) -> None:
         editor.web.evalWithCallback(script, lambda _: changes.pop(0))
 
 
+# The files of this session that an edit made far too loud by fault, and by how many dB; also for Redo (SPEC C85).
+_too_loud: dict[str, float] = {}
+
+
+def remember_too_loud(name: str, louder_db: float) -> None:
+    _too_loud[name] = louder_db
+
+
 def show_file(editor: Any, fs: FieldSession, token: str, new_html: str, text: str) -> None:
     """Put ``fs.current_filename`` in the field and the page, with ``text`` as status and the new history."""
     trigger_hooks.on_toolbar_edit(editor.note, fs.current_filename)
@@ -404,5 +412,9 @@ def show_file(editor: Any, fs: FieldSession, token: str, new_html: str, text: st
         "html": new_html,
         "text": text,
     }
+    if (louder_db := _too_loud.get(name)) is not None:
+        field["too_loud"] = tr(
+            "This result is {0} dB louder than the original. Lower your volume before you play it.", round(louder_db)
+        )
     send(editor, field, history_event(token, fs))
     prefetch(editor, current_config(), [fs])

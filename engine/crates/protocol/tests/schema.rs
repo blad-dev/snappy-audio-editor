@@ -76,6 +76,7 @@ fn engine_messages_match_the_schema() {
         duration_ms: 2000,
         format: "mp3".into(),
         ffmpeg_equivalent: vec!["ffmpeg".into()],
+        louder_db: Some(12.5),
         compute_ms: 9.5,
         model_ms: Some(4.5),
     };

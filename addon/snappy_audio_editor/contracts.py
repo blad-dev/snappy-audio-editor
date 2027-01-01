@@ -343,6 +343,7 @@ if TYPE_CHECKING:
         duration_ms: int
         format: str
         ffmpeg_equivalent: list[str]
+        louder_db: float | None
         compute_ms: float
         model_ms: float | None
 
@@ -878,6 +879,7 @@ if TYPE_CHECKING:
         filename: str
         html: str
         text: NotRequired[str]
+        too_loud: NotRequired[str]
 
 
     class HistoryEvent(TypedDict):

@@ -328,6 +328,7 @@ pub struct RenderResult {
     pub duration_ms: u64,
     pub format: String,
     pub ffmpeg_equivalent: Vec<String>,
+    pub louder_db: Option<f64>,
     pub compute_ms: f64,
     pub model_ms: Option<f64>,
 }

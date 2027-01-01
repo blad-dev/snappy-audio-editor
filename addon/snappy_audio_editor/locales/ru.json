@@ -206,5 +206,6 @@
  "Dialogue": "Диалог",
  "The model for Dialogue could not be downloaded: {0}": "Не удалось загрузить модель для «Диалога»: {0}",
  "The downloaded file is damaged.": "Загруженный файл повреждён.",
- "Downloading the model for Dialogue… {0}%": "Загрузка модели для «Диалога»… {0}%"
+ "Downloading the model for Dialogue… {0}%": "Загрузка модели для «Диалога»… {0}%",
+ "This result is {0} dB louder than the original. Lower your volume before you play it.": "Результат на {0} дБ громче оригинала. Убавьте громкость, прежде чем его включить."
 }
