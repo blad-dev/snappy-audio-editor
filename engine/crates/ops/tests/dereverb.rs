@@ -72,3 +72,17 @@ fn it_ends_soon_when_told_to() {
     assert_eq!(dereverb(&[golden("echo")], 8000, 2, &stop), None);
     assert!(asked.into_inner() < 8);
 }
+
+#[test]
+fn a_long_sound_in_pieces_has_no_seam() {
+    // The same speech again and again: wherever the seams are, each round sounds like the one before.
+    let echo = golden("echo");
+    let long: Vec<f64> = echo.iter().copied().cycle().take(8000 * 150).collect();
+    let clean = clean(&long, 8000, 2);
+    assert_eq!(clean.len(), long.len());
+    let settled = 2 * echo.len();
+    let end = long.len() - 8000;
+    let apart = farthest(&clean[settled..end], &clean[settled - echo.len()..end - echo.len()]);
+    let loudest = echo.iter().fold(0.0, |most: f64, s| most.max(s.abs()));
+    assert!(apart < 0.05 * loudest, "{apart} of {loudest}");
+}

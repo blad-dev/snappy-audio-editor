@@ -13,6 +13,10 @@ const TAPS: usize = 10;
 const DELAY: usize = 3;
 const ROUNDS: usize = 3;
 const WINDOW_S: f64 = 0.032;
+/// A long sound is cleaned in pieces of at most this, or the memory would grow with it: 1.5 MB for each second at
+/// 48 kHz. Each piece fades into the next.
+const PIECE_S: usize = 60;
+const FADE_S: usize = 1;
 
 /// `channels` with less echo, each as long as before; None once `stop` says so. `threads` work at once.
 pub fn dereverb(
@@ -28,6 +32,27 @@ pub fn dereverb(
 }
 
 fn channel(samples: &[f64], sample_rate: u32, threads: usize, stop: &(dyn Fn() -> bool + Sync)) -> Option<Vec<f64>> {
+    let (longest, fade) = (PIECE_S * sample_rate as usize, FADE_S * sample_rate as usize);
+    if samples.len() <= longest {
+        return piece(samples, sample_rate, threads, stop);
+    }
+    // All of about the same length, so that the last is long enough to learn its echo from.
+    let pieces = (samples.len() - fade).div_ceil(longest - fade);
+    let step = (samples.len() - fade).div_ceil(pieces);
+    let mut whole: Vec<f64> = Vec::with_capacity(samples.len());
+    for start in (0..pieces).map(|n| n * step) {
+        let end = (start + step + fade).min(samples.len());
+        let clean = piece(&samples[start..end], sample_rate, threads, stop)?;
+        let shared = whole.len() - start;
+        for (n, (old, new)) in whole[start..].iter_mut().zip(&clean).enumerate() {
+            *old += (new - *old) * (n as f64 + 0.5) / shared as f64;
+        }
+        whole.extend_from_slice(&clean[shared..]);
+    }
+    Some(whole)
+}
+
+fn piece(samples: &[f64], sample_rate: u32, threads: usize, stop: &(dyn Fn() -> bool + Sync)) -> Option<Vec<f64>> {
     let size = (f64::from(sample_rate) * WINDOW_S) as usize / 4 * 4;
     let hop = size / 4;
     let window: Vec<f64> = (0..size)
