@@ -146,6 +146,12 @@ def acceptance(args: argparse.Namespace) -> None:
         raise SystemExit("\n".join(["The scenarios:", *wrong]))
 
 
+def settings_table(args: argparse.Namespace) -> None:
+    from settings_table import main
+
+    raise SystemExit(main(args.check))
+
+
 def check(args: argparse.Namespace) -> None:
     run(sys.executable, "-m", "ruff", "check", ".")
     run(sys.executable, "-m", "ruff", "format", "--check", ".")
@@ -445,7 +451,12 @@ def main() -> None:
         ("outdated", outdated),
     ]:
         commands.add_parser(name).set_defaults(func=func)
-    for name, func in (("architecture", architecture), ("acceptance", acceptance), ("versions", versions)):
+    for name, func in (
+        ("architecture", architecture),
+        ("acceptance", acceptance),
+        ("versions", versions),
+        ("settings-table", settings_table),
+    ):
         sub = commands.add_parser(name)
         sub.add_argument("--check", action="store_true")
         sub.set_defaults(func=func)

@@ -12,11 +12,11 @@ These are the repository instructions; CLAUDE.md points here.
 Linux comes first.
 
 The specification is the source of truth. Read the part you are working on before you change code:
-- [docs/spec/SPEC.md](docs/spec/SPEC.md): decisions D1–D16, changes C1–C78, speed limits P1–P12, architecture, tests, milestones.
+- [docs/spec/SPEC.md](docs/spec/SPEC.md): decisions D1–D16, architecture, distribution, tests. The speed limits P1–P12: [docs/limits.toml](docs/limits.toml).
 - [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md): every module, what it is for and who uses whom, written from the code. Its rules are in [docs/architecture.toml](docs/architecture.toml); a module added, merged or removed needs a reason there, and the owner is told.
-- [docs/spec/FEATURES.md](docs/spec/FEATURES.md): every feature of the original, with IDs.
+- [docs/spec/BEHAVIOR.md](docs/spec/BEHAVIOR.md): what the add-on does today, with the numbers that code and tests name (F-…, C1 and up), and all settings. A change of it goes in with the code.
 - [docs/spec/ACCEPTANCE.md](docs/spec/ACCEPTANCE.md): all scenarios in real Anki, written from the tests. Those in `tests/e2e/promised.txt` are never removed or weakened without the owner's yes.
-- [docs/spec/HISTORY.md](docs/spec/HISTORY.md): how it came to be: the milestones of the rewrite, and measurements of the original. No rules.
+- [docs/spec/HISTORY.md](docs/spec/HISTORY.md): how it came to be: the milestones of the rewrite, what was otherwise before, and measurements of the original. No rules.
 - [docs/spec/KNOWLEDGE.md](docs/spec/KNOWLEDGE.md): traps in Anki, Qt and the browser, ways that were given up, how to read a red run, open ideas and questions.
 
 **Status:** M0 to M8 (HISTORY.md) are built; M9 (Windows, macOS, polishing, the first release) is in progress.
@@ -25,7 +25,7 @@ The specification is the source of truth. Read the part you are working on befor
 
 Never do these on your own:
 - relax a speed limit;
-- change anything a user can see beyond SPEC §3: the UI looks like the original's, and an improvement on it is proposed to the owner first;
+- change anything a user can see beyond BEHAVIOR.md: the UI looks like the original's, and an improvement on it is proposed to the owner first;
 - drop a test scenario;
 - change a decision in SPEC §2.
 
@@ -80,6 +80,7 @@ The layout (SPEC §10):
 - An experimental release (SPEC §8.2): GitHub → Actions → experimental → Run workflow, on main. `runtime.py` must have the next, unreleased version, and CHANGELOG.md its section: `scripts/experimental.py`. `-f trial=true` publishes nothing.
 - `scripts/test_history.py`: the slow and the weak scenarios of the last runs on GitHub; `weekly.yml` prints them.
 - `changed`: settings, texts, stored data, libraries and pictures that differ from the last release; each needs its reason in `tests/diff/other_changes.toml`. `diff` (below) does the same for sounds and graphs, `speed` each night for time and memory. GitHub runs both before every release, and the release waits for them.
+- `settings-table`: the settings in BEHAVIOR.md, from `config.json` and the contracts.
 - `versions`: Anki, Python, Qt and Chromium: writes the table in `docs/spec/KNOWLEDGE.md` from the installed Ankis, and tells where another version stands than in its one source.
 - `outdated`: newer fix releases of the C libraries in `engine/third_party/sources.lock`; `weekly.yml` runs it. An update: new version and sha256 there (check the signature), rebuild, then `diff` and the cargo tests must stay as they are. GitHub's Dependabot alerts watch Rust, npm and Python.
 - `codegen`: regenerate after a schema change: Python and TS types and constants, and Rust constants from `common.schema.json` (`engine/crates/protocol/src/contracts.rs`). `architecture` and `acceptance`: write docs/ARCHITECTURE.md and docs/spec/ACCEPTANCE.md from the code; run them after adding a module or a scenario. ported tests.

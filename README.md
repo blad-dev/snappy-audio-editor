@@ -183,7 +183,7 @@ python3 scripts/dev.py setup
 .venv/bin/python scripts/dev.py test-e2e
 ```
 
-[SPEC.md](docs/spec/SPEC.md) has the design and the speed limits that the tests enforce, [FEATURES.md](docs/spec/FEATURES.md) every feature, and [AGENTS.md](AGENTS.md) says how to work on the code.
+[SPEC.md](docs/spec/SPEC.md) has the design and the speed limits that the tests enforce, [BEHAVIOR.md](docs/spec/BEHAVIOR.md) everything it does, and [AGENTS.md](AGENTS.md) says how to work on the code.
 
 ## Contributing
 

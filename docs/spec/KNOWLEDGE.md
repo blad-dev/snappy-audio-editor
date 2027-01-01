@@ -2,7 +2,7 @@
 
 What you learn here is not obvious from the code. It is for people and their AI tools. State: January 2027.
 
-Read [AGENTS.md](../../AGENTS.md) first. It has the layout, the commands and the working rules. [SPEC.md](SPEC.md) has the decisions ("C72" means a row of its §3). This file does not repeat them.
+Read [AGENTS.md](../../AGENTS.md) first. It has the layout, the commands and the working rules. [SPEC.md](SPEC.md) has the decisions and [BEHAVIOR.md](BEHAVIOR.md) what the add-on does ("C72"). This file does not repeat them.
 
 Read only the section that you need:
 

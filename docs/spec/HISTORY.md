@@ -1,6 +1,6 @@
 # History
 
-How the add-on came to be what it is. Nothing here is a rule for today: that is in [SPEC.md](SPEC.md), [FEATURES.md](FEATURES.md) and [limits.toml](../limits.toml).
+How the add-on came to be what it is. Nothing here is a rule for today: that is in [SPEC.md](SPEC.md), [BEHAVIOR.md](BEHAVIOR.md) and [limits.toml](../limits.toml).
 
 ## Milestones of the rewrite (2026-12)
 
@@ -69,7 +69,7 @@ Every milestone ends with its acceptance scenarios passing on Linux, every limit
 
 - Engine builds for all targets.
 - Acceptance and every suite on all OS and Anki versions.
-- Then the parity review against FEATURES.md, the owner's hands-on feedback and fixes, and the release.
+- Then the parity review against the inventory of the original (now in BEHAVIOR.md), the owner's hands-on feedback and fixes, and the release.
 
 ## Baseline measurements (2026-12-17)
 
@@ -166,3 +166,92 @@ The packs exist for macOS arm64/x86_64 and Windows x86_64 only. Each is about 15
 | Silero model | 0.6 MB |
 
 Pinned sources: `original-1.9:release_assets.lock.json` and `original-1.9:runtime_release.lock.json`.
+
+## What was otherwise before
+
+Sentences about the original, and about our own earlier state, that stood beside today's behavior until 2027-01-01, when the inventory of the original and the list of agreed changes became [BEHAVIOR.md](BEHAVIOR.md). By number; what holds now stands there.
+
+- **C1:** The unused `enabled` config key is dropped.
+- **C2:** Correct internal names: `chorusing-back` and `chorusing-forward`. In the original, `chorusing-next` means Back. No visible change: the original's labels and icons were already right.
+- **C5:** `ffmpeg_path` is dropped, because FFmpeg is inside the engine. "Show ffmpeg commands" stays and shows
+- **C6:** The links of D13. The managed runtime (F-RUN-01) becomes the engine pack of §7. The fallback analyzer and its warning disappear (D7).
+- **C7:** as .ogg already did. The original asked libopus for the source's rate, which Opus can't encode at 44.1 kHz, so such files could not be edited.
+- **C8:** Persistent undo keeps the original's schema: a … Batch, triggers, reviewer and export keep the first file until their milestones decide. … fields with one file look as before
+- **C9:** (the original: at the selection's start) … (the original: at 25 ms per pixel, about 15 s) … which the original's latest version leaves out … as the original did (owner, 2026-12-22)
+- **C10:** The original asked the encoder for 768 or 353 kbit/s, which Vorbis and Opus refuse, so both failed on them.
+- **C11:** Clips the original failed on or shortened now work: MP3 … (96 kHz or 5.1 sources could not be converted)
+- **C12:** A new card at the end of Settings → General … The original worked on one after another.
+- **C13:** Unlike the original, the text of
+- **C14:** A further button … Settings taken over from the original get the button if they show one of the two delete buttons.
+- **C15:** "Like Anki", as the original does, or
+- **C16:** Unlike the original: an error
+- **C23:** as in the original. Its line
+- **C24:** as it did the one; their files stay in the media folder, as in the original.
+- **C25:** The original dropped the changes silently.
+- **C41:** The language still waits for Anki's next start (C15).
+- **C46:** The original saved it.
+- **C48:** The original starts on the first field, whose content, often the headword, is then lost under the audio.
+- **C49:** In the original "Faster" was applied once more after each click, and Undo was empty.
+- **C51:** Presets and rules that use a function only the original has (De-reverb, since its 1.9.0rc4) stay there
+- **C54:** everything in it, as in the original. … The original allowed it.
+- **C56:** New defaults: the graph … is off (the original: on) … the original has it off.
+- **C59:** and a cut of an Ogg Vorbis file with all its sound on one Ogg page is no longer 128 samples early and short. So these files differ from the original's on purpose.
+- **C60:** The original forgets it, and its Redo passes over a version after such an Undo.
+- **C61:** Praat's own MP3 reader drops 625 samples of every file, an estimate of its authors, whatever the file's header says of its lead-in. So the original's graph lies 34 to 66 ms after the sound in a file with a header (37 at 44.1 kHz) and 14 to 28 ms before it in one without, and a border set by eye sat that far off. FFmpeg decodes MP3s for Praat now … In every other format the graph already lay on the sound.
+- **C62:** In the original, and here until now, our Undo and Redo were empty after it. Now the file
+- **C64:** the original kept only a to z (`audio__aqe_….wav`) … stay as they were
+- **C65:** the original adds the note with the old sound
+- **C68:** The original waited 20 minutes for its slowest tools; that stays the limit for
+- **C69:** The original's function of version 2.0, after the inventory. Its three filters … the original writes it again
+- **C70:** The original, and here until now, kept a history only for notes in the collection, so after Add the sound could not be taken back any more. Now the edits
+- **C71:** (`selection`, as the original)
+- **C72:** Now the original of each … In the original, and here until now, Undo ended at the first file that was gone.
+- **C73:** as in the original. So Undo was empty once the fields of the note type had another order, or one was put in front, and once Anki's folder was moved or a profile renamed. Now, when
+- **C74:** In the original, and here until now, an Undo or a typed text could be lost that way. Now the add-on
+- **C79:** The original's function of version 2.0: Bandit v2 … It was checked against the original's own result.
+- **C81:** The original's function of version 2.0 with other methods: DeepFilterNet3 … LocalVQE is not here: measured, it takes a voice in a strong echo for noise; nor is Cathar, a program of its own. … the original's mix is not needed for that
+- **F-ENT-01:** Startup order. On `main_window_did_init`, the add-on runs these steps in order: 1. Config migration: deep-merge the defaults and stamp `_config_version`. 2. File logging. 3. Diagnostics. 4. Log level. 5. Engine/runtime check. 6. Editor integration. 7. Browser integration. 8. Reviewer integration. 9. Trigger integration. 10. Tools menu. Each step is wrapped so that a crash is recorded in diagnostics and the remaining steps still run (`__init__.py`).
+- **F-ENT-05:** - Both first wait for the Browser editor's `saveNow`: retry every 50 ms, up to 100 times.
+- **F-ENT-08:** No global shortcuts. Keyboard handling exists only inside the graph (F-GRA).
+- **F-FLD-02:** Only the first reference counts. Only the first supported reference is edited and replaced; unsupported references before it are skipped. If no reference has a supported extension, the field gets no controls. v2 lets the user pick any supported file instead (SPEC C8).
+- **F-TB-01:** play, analyze (Graph), chorusing back/forward, show-file (Folder), share, preset, reduce-size, remove-pauses, denoise, slower, faster, delete-selection, delete-rest, undo, redo, settings.
+- **F-TB-02:** convert, pitch-hum, volume-down, volume-up, and the Record / Play yours panel.
+- **F-TB-14:** A split button with algorithm Standard / RNNoise / DPDFNet / Spleeter and the DPDFNet aggressiveness (with plain names: SPEC C28). It dispatches denoise-standard, rnnoise, dpdfnet or voice-only.
+- **F-TB-18:** v2 has a third, Copy Region: the selection as a further file (SPEC C14), with an arrow beside it for another field (SPEC C18).
+- **v2's own buttons.:** - v2's own buttons. Same Loudness (SPEC C17) and Copy to field (SPEC C18).
+- **F-TB-20:** The editor controls refresh after Save (v2: in everything that is open, see C41).
+- **F-TB-21:** It needs a drawn graph.
+- **F-TB-25:** v2's own (owner, 2026-12-26 and 27).
+- **F-TB-26:** v2's own. Our editor
+- **F-SPL:** These rules are in `original-1.9:EDITOR_MODIFICATION_BUTTON_BEHAVIOR_RULES.md`. Port that document's per-command rules as tests.
+- **F-GRA-01:** - an analyzer warning
+- **F-GRA-02:** In v2 its voice starts where the clip's does, and it can be dragged sideways or moved with Alt and an arrow key (SPEC C23). Earlier attempts stay, drawn faintly (SPEC C24).
+- **F-GRA-04:** (C9; the original stops at 25 ms per pixel)
+- **F-CHO-03:** - In the original, the internal command `chorusing-next` means Back and `chorusing-previous` means Forward. The visible labels and icons are correct.
+- **F-CHO-04:** (`chorusing_pause_seconds` is read but never used.)
+- **F-REC-01:** - Recording needs a drawn graph. - It stops target playback, clears the old overlay, shows the countdown overlay, then records.
+- **F-OPS-01:** `<ascii-safe-stem>__aqe_<YYYYmmdd_HHMMSS_ffffff>_<8hex><ext>`, at most 120 characters.
+- **F-OPS-04:** opus/webm: libopus (also oga; v2 keeps libvorbis for a Vorbis source in oga/webm, SPEC C7).
+- **F-OPS-10:** - Files: `audio_pause_*.py`, `audio_pipeline.py`.
+- **F-OPS-11:** See change C3.
+- **F-OPS-15:** The original's click at both ends of the result, and the up to 23 ms missing at its end, are not taken over.
+- **F-OPS-15a:** (Bandit v2; the original's 2.0). 48 kHz mono → the speech stem → encode. SPEC C79.
+- **F-OPS-18:** - File: `audio_size_reduction.py`.
+- **F-OPS-23:** - MEDIA-001/002 - RUNTIME-001–003 - AUDIO-001 - FILE-001 - SHARE-001 - PLAYBACK-001/002 - GRAPH-001 - RECORDING-001 - UNDO-001 - BATCH-001 - SETTINGS-001 - FRONTEND-001/002/999
+- **F-HIS-01:** The history resets when the source file or its mtime changes.
+- **F-HIS-02:** v2 passes over files that are gone, and Check Media leaves the original and the last versions (C72). v2's history follows a sound into another field and out of a moved folder (C73).
+- **F-BAT-01:** graph, convert, reduce_size, denoise, remove_pauses, slower, faster, volume_down, volume_up, preset.
+- **F-BAT-03:** denoise algorithm plus DPDFNet aggressiveness, size-reduction level and caps.
+- **F-EXP-05:** (owner, 2026-12-22; the original stopped)
+- **F-PRE-01:** convert, denoise, remove_pauses, slower, faster, volume_down, volume_up. reduce_size is not a step.
+- **F-SET-01:** Tabs General, Presets, Triggers, Diagnostics & About. Footer: Reset Defaults (with confirmation), Cancel, Save. Save validates
+- **F-SET-02:** The per-button fields are listed in [§ Config keys](#config-keys). - Animated GIF demos for
+- **F-SET-03:** add, move up/down, remove
+- **F-SET-05:** show ffmpeg commands, ffmpeg path (see C5). … - Install/Repair Runtime
+- **F-RUN-01:** Managed runtime. A checksum-verified download per platform, with an installer dialog that shows progress and has Cancel, plus Repair. v2 replaces this with the engine pack ([SPEC.md §7](SPEC.md#7-distribution-and-engine-install)).
+- **F-RUN-02:** - A faulthandler crash log. - A session marker that detects a dirty exit. - Process exception hooks.
+- **F-RUN-03:** - the latest denoise, RNNoise, Spleeter and pause incidents with the commands they tried
+- **F-RUN-04:** Checks every audio tool and model.
+- **F-UX-01:** (SPEC C15)
+- **F-UX-04:** This comes from fix 6e15a85 and the e2e test `test_editor_closed_during_work_workflow`, both only on the `linux-support` branch.
+- **Config keys:** (the table of the original's keys: `git show original-1.9:addon/anki_audio_quick_editor/config.json`)
