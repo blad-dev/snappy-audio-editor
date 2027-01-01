@@ -43,6 +43,8 @@ This is a beta: please [tell us](https://github.com/blad-dev/snappy-audio-editor
 - Removing a recording from the graph leaves its file in the media folder when another note uses it, and also when Undo's history cannot be read and nobody can say whether Undo needs it. This settles the known issue of beta 3.
 - When Pause was pressed in the very moment a selection had finished playing, the next Play started at the beginning of the clip instead of the selection. On busy computers this could also happen shortly after.
 - In the new editor that Anki 26 offers to try, an edit no longer writes over what came into the note from outside, for example by a sync, in the split second before it. We found this with new tests; nobody has reported it.
+- In the same editor, a tag typed right after a field is no longer lost when you close the window at once on a slow computer. Anki itself can lose it there; our protection against that had a gap.
+- On a slow computer, Redo no longer stays gray now and then after you undo an edit from an earlier session.
 - In the same editor, letters are no longer lost when a trigger, a sync or another window changes the note while you type into it: both come together.
 - In the same editor, letters that you type while a sound is being edited are no longer lost on a very slow computer, nor on a Mac when you close the window at once.
 - Share uploads only the recording that you see. If another sound had just taken its place in the field, that one was uploaded.

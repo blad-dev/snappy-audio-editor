@@ -9,6 +9,7 @@ import threading
 from pathlib import Path
 
 import pytest
+from aqt import gui_hooks
 from PyQt6.QtCore import Qt, QTimer
 from PyQt6.QtTest import QTest
 
@@ -25,7 +26,7 @@ from tests.e2e.editor_helpers import (
     sound_filename,
     wait_for_single_controls,
 )
-from tests.e2e.helpers import click_selector, generate_tone, wait_for_condition, wait_for_js_condition
+from tests.e2e.helpers import click_selector, generate_tone, run_js, wait_for_condition, wait_for_js_condition
 from tests.e2e.persistent_undo_helpers import reset_persistent_undo_db
 from tests.e2e.test_new_editor_workflow import all_is_written
 
@@ -66,6 +67,56 @@ def test_persistent_undo_restores_last_edit_after_reopening_editor(anki_mw) -> N
         )
         assert generated != source.name
         assert (media_dir / generated).is_file()
+    finally:
+        reopened.set_note(None)
+        reopened_parent.close()
+
+
+def test_redo_comes_though_anki_stores_the_old_text_at_that_moment(anki_mw, monkeypatch) -> None:
+    """Anki's page saves a field 600 ms after it changed: also after our Undo, when it has not made that yet. Anki then
+    has the old text in the note for a moment, and the answer on what Redo can do came just then (a slow Mac,
+    2027-01-01)."""
+    reset_persistent_undo_db(anki_mw)
+    media_dir = Path(anki_mw.col.media.dir())
+    source = media_dir / "editor_persistent_undo_late.wav"
+    generate_tone(source, 2.0)
+    note = basic_audio_note(anki_mw, source.name)
+    editor, parent = open_editor(anki_mw, note)
+    try:
+        wait_for_single_controls(editor, source.name)
+        click_and_wait_for_new_file(editor, note, media_dir, "faster", source.name)
+    finally:
+        editor.set_note(None)
+        parent.close()
+
+    old = note.fields[0]
+    fields = import_runtime_addon_module(".editor_fields")
+    history = import_runtime_addon_module(".runtime").persistent_undo()
+    show_file, forward = fields.show_file, history.forward
+    came: list[bool] = []
+
+    def show(editor, *args) -> None:
+        run_js(editor.web, "for (const end = performance.now() + 400; performance.now() < end; );")
+        show_file(editor, *args)
+
+    def read(target, limit, done) -> None:
+        def answer(rows) -> None:
+            came.append(any(fields.session_of(reopened).unseen.values()))
+            note.fields[0] = old
+            done(rows)
+            gui_hooks.editor_did_fire_typing_timer(note)
+
+        forward(target, limit, answer)
+
+    reopened, reopened_parent = open_editor(anki_mw, note)
+    try:
+        wait_for_history_button(reopened, "undo", disabled=False)
+        monkeypatch.setattr(fields, "show_file", show)
+        monkeypatch.setattr(history, "forward", read)
+        click_selector(reopened.web, button_selector("undo"), timeout=5.0)
+        wait_for_condition(lambda: came == [True], timeout=5.0, message="the page had made the Undo already")
+        wait_for_history_button(reopened, "redo", disabled=False)
+        assert sound_filename(note.fields[0]) == source.name
     finally:
         reopened.set_note(None)
         reopened_parent.close()

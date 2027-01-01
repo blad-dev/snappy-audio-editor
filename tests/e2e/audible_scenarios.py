@@ -83,30 +83,36 @@ def stood_still_ms(editor) -> int:
     return late
 
 
-# From now on, how long the browser itself needs to load a sound, to go to a place in it and to start it. What is loaded
-# twice counts once: that would be ours.
-WATCH_THE_BROWSER = """
-window.__browserSpans = {};
-for (const [from, until] of [["loadstart", "loadedmetadata"], ["seeking", "seeked"], ["play", "playing"]]) {
-  let since = null;
+# From the moment the add-on pauses the old sound until it asks for the new one, without the time in which the browser
+# loads that one: what a slow computer's browser needs is not ours, and neither is the way from there to the speaker.
+WATCH_OUR_SHARE = """
+window.__ourShare = null;
+{
   const audio = window.__snappyTest.audio(0);
-  audio.addEventListener(from, () => { since = performance.now(); });
-  audio.addEventListener(until, () => {
-    if (since !== null) __browserSpans[from] = [since, performance.now()];
-    since = null;
-  });
+  const { pause, play, load, setAttribute } = audio;
+  let paused = null, asked = null, loading = 0;
+  const loads = () => { asked ??= performance.now(); };
+  audio.addEventListener("loadedmetadata", () => {
+    if (asked !== null) loading += performance.now() - asked;
+    asked = null;
+  }, { capture: true });
+  audio.pause = () => { paused ??= performance.now(); pause.call(audio); };
+  audio.load = () => { loads(); load.call(audio); };
+  audio.setAttribute = (name, value) => { if (name === "src") loads(); setAttribute.call(audio, name, value); };
+  audio.play = () => {
+    const now = performance.now();
+    const waited = loading + (asked === null ? 0 : now - asked);
+    if (paused !== null) window.__ourShare ??= { ms: now - paused - waited, loading: waited };
+    return play.call(audio);
+  };
 }
 """
 
 
-def browser_took_ms(editor) -> int:
-    spans = sorted(wait_for_js(editor.web, "__browserSpans").values())
-    took = reached = 0.0
-    for since, until in spans:
-        took += max(0.0, until - max(since, reached))
-        reached = max(reached, until)
-    print(f"the browser took {took:.0f} ms: {spans}")
-    return round(took)
+def our_share_ms(editor) -> float:
+    share = wait_for_js(editor.web, "__ourShare")
+    print(f"between the two sounds: ours {share['ms']:.1f} ms, the browser loaded for {share['loading']:.0f} ms")
+    return share["ms"]
 
 
 def wait_for_frames(editor, since: int, seconds: float) -> None:

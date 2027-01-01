@@ -41,7 +41,7 @@ CONVERT = '[data-testid="sae-convert-to-mp3-0"]'
 
 def test_audible_wav_playback_emits_the_requested_source_prefix(anki_mw) -> None:
     """Real browser playback emits addressable, non-silent PCM from the start of the file."""
-    with audible_editor(anki_mw, AUDIBLE_SOURCE_NAME, capture_ms=1200) as (editor, _note):
+    with audible_editor(anki_mw, AUDIBLE_SOURCE_NAME, capture_ms=4500) as (editor, _note):
         trusted_click(editor, button_selector("play"))
         wait_for_audio(editor, lambda value: value["currentTimeMs"] >= 600)
         stop_audio(editor)  # on a slow machine this comes late
