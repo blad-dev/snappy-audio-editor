@@ -318,6 +318,39 @@ def test_what_a_dead_sound_server_delivered_is_written(tmp_path: Path, monkeypat
     assert heard == [None] and recording.length_ms(tmp_path / "take.wav") == 1700
 
 
+def test_a_take_that_cannot_be_written_is_told_and_leaves_no_file(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """A full disk, in the middle of the file: no half take may stay in the collection's folder."""
+    import aqt
+
+    path, told = tmp_path / "take.wav", []
+
+    def full(path: Path, *_sound: object) -> None:
+        path.write_bytes(b"RIFF")
+        raise OSError("No space left on device")
+
+    def at_once(work: Callable[[], object], done: Callable[[object], None], **_more: object) -> None:
+        with pytest.raises(OSError) as failed:
+            work()
+        done(SimpleNamespace(exception=lambda: failed.value))
+
+    monkeypatch.setattr(recording, "write_wav", full)
+    monkeypatch.setattr(aqt, "mw", SimpleNamespace(taskman=SimpleNamespace(run_in_background=at_once)))
+    recorder: Any = _qt_recorder(path, GoneDevice(), "StoppedState", "NoError")
+    recorder.start = lambda: None
+    recorder.stop = recorder._end  # without the 300 ms after Stop
+    take = Recording(path, recorder, FakeTimer(), lambda: True)
+
+    def stopped(error: str | None) -> None:
+        told.append(error)
+        take.cancel()  # as editor_graph._drop_take does
+
+    take.stop(stopped)
+    assert told == ["Unable to write voice recording: No space left on device"]
+    assert recording.active() is None and not path.exists()
+
+
 def test_a_microphone_that_delivers_nothing_for_two_seconds_is_gone(tmp_path: Path) -> None:
     """Qt 6.12 calls it active for ever. Before its first sound it has all the time: a headset takes a while."""
     recorder: Any = _qt_recorder(tmp_path / "take.wav", object(), "ActiveState", "NoError")
