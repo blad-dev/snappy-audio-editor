@@ -105,17 +105,17 @@ export class SettingsDialog {
       this.search.input.value = typed;
       this.search.search();
     }
-    const { input } = this.search;
-    // On the window: a key that no control has the focus for goes to the body, past the page.
-    window.addEventListener("keydown", function find(event) {
-      if (!page.isConnected) return window.removeEventListener("keydown", find);
-      if (event.key.toLowerCase() !== "f" || !(event.ctrlKey || event.metaKey) || event.altKey || event.shiftKey || event.defaultPrevented) return;
-      event.preventDefault();
-      input.focus();
-      input.select();
-      input.scrollIntoView?.({ block: "nearest" });
-    });
     this.compare();
+  }
+
+  /** Ctrl+F. */
+  find(event: KeyboardEvent): void {
+    if (event.key.toLowerCase() !== "f" || !(event.ctrlKey || event.metaKey) || event.altKey || event.shiftKey || event.defaultPrevented) return;
+    event.preventDefault();
+    const { input } = this.search;
+    input.focus();
+    input.select();
+    input.scrollIntoView?.({ block: "nearest" });
   }
 
   /** What the user changed here and has not saved: a window that is sent new values keeps it. */

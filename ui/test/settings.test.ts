@@ -57,6 +57,17 @@ describe("The Settings window (F-SET-01)", () => {
     expect(document.querySelector('[role="tab"][aria-selected="true"]')!.textContent).toBe("General");
   });
 
+  it("leaves nothing that listens once it is closed, or the whole page would stay in memory", async () => {
+    const added = [window, document].map((target) => vi.spyOn(target, "addEventListener"));
+    const removed = [window, document].map((target) => vi.spyOn(target, "removeEventListener"));
+    await show();
+    (window as unknown as { __snappyDialogClosed(): void }).__snappyDialogClosed();
+    const calls = (spies: typeof added) => spies.flatMap((spy) => spy.mock.calls.map(([type]) => type)).sort();
+    const [came, went] = [calls(added), calls(removed)];
+    vi.restoreAllMocks();
+    expect(came).toEqual(went);
+  });
+
   describe("its search", () => {
     const search = (typed: string): void => type(box("settings-search"), typed);
     const seen = (id: string): boolean => !!find(id) && !find(id).closest(".sae-unmatched");
