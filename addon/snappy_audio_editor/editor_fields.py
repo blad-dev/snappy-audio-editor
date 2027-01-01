@@ -156,7 +156,7 @@ def go_in_history(
         names = more  # deleted since, by Check Media for example: on to the next one that is there (SPEC C72)
     steps = len(names) - 1
     if mtime_ns(names[-1]) is None:
-        send_error(editor, token, fs.ord, PERSISTENT_UNDO_UNAVAILABLE(), AQE_PERSISTENT_UNDO_UNAVAILABLE)
+        send_error(editor, token, fs.ord, REFERENCED_AUDIO_MISSING(), AQE_MEDIA_REFERENCED_AUDIO_MISSING)
         return
     drop_prefetch(editor, fs)
     text = fs.jump(str(direction), steps)

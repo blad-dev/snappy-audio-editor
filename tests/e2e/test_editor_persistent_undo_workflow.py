@@ -127,8 +127,9 @@ def test_files_deleted_as_unused_are_neither_brought_back_nor_needed(anki_mw) ->
 
         wait_for_condition(removed, message="the original to be free")
         click_selector(editor.web, button_selector("undo"))
-        status = "document.querySelector('.sae-status').dataset.kind"
-        wait_for_js_condition(editor.web, status, lambda kind: kind == "error")
+        status = "(({dataset, textContent}) => [dataset.kind, textContent])(document.querySelector('.sae-status'))"
+        _kind, said = wait_for_js_condition(editor.web, status, lambda now: now[0] == "error")
+        assert said.startswith("AQE-MEDIA-002: The referenced audio file was not found"), said
         assert sound_filename(note.fields[0]) == made
 
         again = click_and_wait_for_new_file(editor, note, media_dir, "faster", made)
