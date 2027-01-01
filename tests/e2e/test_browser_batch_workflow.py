@@ -277,7 +277,7 @@ def test_a_run_that_cannot_start_says_so_and_can_be_tried_again(anki_mw, monkeyp
     folder.rmdir()  # the system cleans its temporary folder up
     assert runtime.output_dir().is_dir()
 
-    def full(_config: object) -> None:
+    def full(*_args: object) -> None:
         raise OSError(28, "No space left on device")
 
     with browser_dialog(anki_mw, basic_audio_note(anki_mw, "batch_no_room.wav")) as dialog:
