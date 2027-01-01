@@ -21,11 +21,13 @@ from concurrent.futures import ThreadPoolExecutor
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[1]
+CHECKED = "snappy-checked"  # in .git: the trees that passed, one a line
 PUBLISHED = ROOT / "dist" / "published"
 MOMENTS = (0.0, 0.1, 0.25, 0.5, 1.0)  # seconds after the window was opened
 AT_ONCE = 3
 SECONDS = 45  # for one installation, which takes about 10
-SCENARIO_SECONDS = 420  # for all changed scenarios on one Anki
+SCENARIOS = 100  # as many on each Anki; of more, the nearest to the change, and all of them on one Anki
+SCENARIO_SECONDS = 6  # for one of them, which takes 2 to 3
 Part = tuple[str, Callable[[], str]]  # its name; what is wrong, or nothing
 
 
@@ -154,8 +156,23 @@ def scenarios(tests: list[str], pythons: list[Path], env: dict[str, str]) -> lis
             print(f"      NOT tried {where}, which is not installed here", flush=True)
             continue
         command = [str(python), "-m", "pytest", "-q", "-p", "no:cacheprovider", "-rfE", "--tb=short", *tests]
-        parts.append((f"{len(tests)} changed scenarios {where}", in_anki(command, env, passed, SCENARIO_SECONDS)))
+        parts.append(
+            (
+                f"{len(tests)} scenarios that the changes reach {where}",
+                in_anki(command, env, passed, 120 + SCENARIO_SECONDS * len(tests)),
+            )
+        )
     return parts
+
+
+def reached_scenarios(tests: list[str], python: Path, others: list[Path], env: dict[str, str]) -> list[Part]:
+    """What a change reaches, on each Anki. A change to what all scenarios use can break any one of them, and the last
+    in the list as well as the first (2027-01-01, a button too many): then all run, in shares, on the Anki of most."""
+    if len(tests) <= SCENARIOS:
+        return scenarios(tests, [python, *others], env)
+    print(f"      the changes reach {len(tests)} scenarios: about {len(tests) // 45 + 3} minutes", flush=True)
+    shares = [part for share in range(AT_ONCE) for part in scenarios(tests[share::AT_ONCE], [python], env)]
+    return [*shares, *scenarios(tests[:SCENARIOS], others, env)]
 
 
 def told(parts: list[Part]) -> bool:
@@ -177,12 +194,36 @@ def told(parts: list[Part]) -> bool:
     return well
 
 
+def _git(*args: str) -> str:
+    return subprocess.run(["git", *args], cwd=ROOT, capture_output=True, text=True, check=True).stdout.strip()
+
+
+def checks() -> list[Part]:
+    """What GitHub's first job would find within minutes."""
+
+    def run(*command: str) -> Callable[[], str]:
+        whole = [sys.executable, str(ROOT / "scripts" / "dev.py"), *command]
+        return in_anki(whole, dict(os.environ), lambda code, _text: code == 0, 600)
+
+    return [("the static checks", run("check", "--no-rust-build")), ("the unit tests", run("test", "--no-rust-build"))]
+
+
+def remember() -> None:
+    """.githooks/pre-push lets these files through from now on, unless what was checked is not what is committed."""
+    if _git("status", "--porcelain", "--untracked-files=no"):
+        print("      not everything is committed: a push of this stays locked", flush=True)
+        return
+    record = Path(_git("rev-parse", "--path-format=absolute", "--git-common-dir")) / CHECKED
+    with record.open("a", encoding="utf-8") as file:
+        file.write(_git("rev-parse", "HEAD^{tree}") + "\n")
+
+
 def main(python: list[str], env: dict[str, str], target: str, others: list[Path]) -> bool:
     import repeat_tests
 
     started = time.monotonic()
     with tempfile.TemporaryDirectory(prefix="snappy-preflight-") as folder:
-        well = told([("the engine is the released one, or has a new version", engine_rule)])
+        well = told([("the engine is the released one, or has a new version", engine_rule), *checks()])
         addon, engine = packed(Path(folder), target)
         env = {**env, "TMPDIR": folder, "TEMP": folder}  # what an Anki that hangs leaves goes with it
         fresh, update = (str(ROOT / "scripts" / name) for name in ("fresh_install.py", "update_install.py"))
@@ -201,7 +242,9 @@ def main(python: list[str], env: dict[str, str], target: str, others: list[Path]
         since = last_push()
         if not since:
             print("      what was changed since the last push is not known: no scenario tried", flush=True)
-        changed = repeat_tests.changed_since(since) if since else []
-        well &= told(scenarios(changed, [Path(python[0]), *others], env))
+        reached = repeat_tests.affected_since(since) if since else []
+        well &= told(reached_scenarios(reached, Path(python[0]), others, env))
+    if well:
+        remember()
     print(f"{'ready to push' if well else 'NOT ready to push'}, {time.monotonic() - started:.0f} s")
     return well

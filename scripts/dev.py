@@ -20,8 +20,8 @@ Run it with the Python of `.venv` (made by `setup`). Commands:
   try                an Anki of its own (dist/try) with the add-on as it is now, to use by hand
   test-e2e           acceptance scenarios in real Anki (pytest args pass through)
   test-new COMMIT    the scenarios written or changed since then, ten times each
-  preflight          before a push, ~30 s: the engine's release rule, the packed add-on in a new Anki, an update,
-                     and the scenarios that were changed since the last push, on each Anki
+  preflight          before a push: static checks, unit tests, the packed add-on in a new Anki, an update,
+                     and the scenarios that the changes reach, on each Anki; .githooks/pre-push asks for it
   perf               speed limits P1-P12 in real Anki; --slack N multiplies every limit
   speed              is the add-on slower than its last release? Both in turn on this computer
   readme-pictures    take the pictures of README.md again, into docs/images/
@@ -82,6 +82,7 @@ def anki_python() -> str:
 
 
 def setup(_: argparse.Namespace) -> None:
+    run("git", "config", "core.hooksPath", ".githooks")  # no push that `preflight` has not found good
     venv = ROOT / ".venv"
     if not venv_python(venv).exists():
         if shutil.which("uv"):

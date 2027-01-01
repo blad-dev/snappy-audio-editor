@@ -58,7 +58,7 @@ def test_changed_scenarios_run_on_each_anki_and_a_missing_one_is_told(tmp_path, 
     here, missing = Path(sys.executable), tmp_path / "2509" / "bin" / "python"
     ((name, run),) = preflight.scenarios([str(test)], [here, missing], dict(os.environ))
     assert "NOT tried on the Anki of 2509" in capsys.readouterr().out
-    assert "1 changed scenarios" in name and run() == ""
+    assert "1 scenarios that" in name and run() == ""
     test.write_text("def test_a(): assert 1 == 2\n", encoding="utf-8")
     assert "assert 1 == 2" in run()
     test.write_text("", encoding="utf-8")
@@ -97,3 +97,20 @@ def test_the_engine_rule_is_the_one_that_a_release_uses(monkeypatch) -> None:
     assert "the engine changed" in preflight.engine_rule()
     assert seen["command"] == ["bash", ".github/version.sh"]
     assert seen["env"]["GITHUB_REF_TYPE"] == "branch" and seen["env"]["GH_REPO"].endswith("snappy-audio-editor")
+
+
+def test_a_change_that_reaches_every_scenario_runs_them_all(monkeypatch, tmp_path) -> None:
+    """2027-01-01: one of 597 was red, far down the list; the nearest hundred would have been green."""
+    asked: list[tuple[int, str]] = []
+
+    def scenarios(tests: list[str], pythons: list[Path], _env: dict[str, str]) -> list[preflight.Part]:
+        asked.extend((len(tests), python.name) for python in pythons)
+        return [("", lambda: "")]
+
+    monkeypatch.setattr(preflight, "scenarios", scenarios)
+    stable, others = Path("stable"), [Path("oldest"), Path("next")]
+    preflight.reached_scenarios([f"t{number}" for number in range(301)], stable, others, {})
+    assert asked == [(101, "stable"), (100, "stable"), (100, "stable"), (100, "oldest"), (100, "next")]
+    asked.clear()
+    preflight.reached_scenarios(["t"], stable, others, {})
+    assert asked == [(1, "stable"), (1, "oldest"), (1, "next")]

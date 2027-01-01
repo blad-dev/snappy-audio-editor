@@ -1,0 +1,15 @@
+#!/bin/sh
+# No push to main or next, and no release tag, that `scripts/dev.py preflight` has not found good: it writes the checked
+# tree into .git/snappy-checked. `scripts/dev.py setup` turns this on. Other branches, for a trial on GitHub, are free.
+checked="$(git rev-parse --path-format=absolute --git-common-dir)/snappy-checked"
+while read -r _ commit remote _; do
+    case "$remote" in
+    refs/heads/main | refs/heads/next | refs/tags/v*) ;;
+    *) continue ;;
+    esac
+    case "$commit" in *[!0]*) ;; *) continue ;; esac # it is deleted there
+    if ! grep -qxF "$(git rev-parse "$commit^{tree}")" "$checked" 2>/dev/null; then
+        echo "$remote is not pushed: scripts/dev.py preflight has not found $(git rev-parse --short "$commit") good." >&2
+        exit 1
+    fi
+done

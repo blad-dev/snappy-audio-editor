@@ -136,3 +136,45 @@ def test_the_repetition_is_told_how_slow_the_computer_is(tmp_path, monkeypatch):
     monkeypatch.setattr(repeat_tests.subprocess, "run", run)
     assert repeat_tests.again(["tests/e2e/a::b"], 1, ["python"], {}, options=["--slow", "7"])
     assert asked[0][-3:] == ["--slow", "7", "tests/e2e/a::b"]
+
+
+HELPERS = """BUTTONS = ["play"]
+OTHER = 1
+
+
+def shown():
+    return BUTTONS
+
+
+@pytest.fixture
+def editor():
+    return shown()
+
+
+def pytest_runtest_setup():
+    return OTHER
+"""
+TESTS = """def test_far(editor):
+    pass
+
+
+def test_near():
+    assert BUTTONS
+
+
+def test_apart():
+    pass
+"""
+
+
+def test_a_changed_helper_reaches_the_tests_that_use_it() -> None:
+    """2027-01-01: a list in conftest.py was wrong, no test file had changed, and GitHub was the first to see it."""
+    sources = {"conftest.py": HELPERS, "test_a.py": TESTS, "test_b.py": "def test_b():\n    pass\n"}
+    assert repeat_tests.affected(sources, {"conftest.py": {1}}) == ["test_a.py::test_near", "test_a.py::test_far"]
+    assert repeat_tests.affected(sources, {"conftest.py": {3}}) == []
+    assert repeat_tests.affected(sources, {"test_a.py": {9, 10}}) == ["test_a.py::test_apart"]
+
+
+def test_what_all_tests_use_unnamed_is_tried_once_in_each_file() -> None:
+    sources = {"conftest.py": HELPERS, "test_a.py": TESTS, "test_b.py": "def test_b():\n    pass\n"}
+    assert repeat_tests.affected(sources, {"conftest.py": {2}}) == ["test_a.py::test_far", "test_b.py::test_b"]

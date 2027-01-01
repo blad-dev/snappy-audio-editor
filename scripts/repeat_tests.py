@@ -60,6 +60,80 @@ def changed_since(commit: str) -> list[str]:
     ]
 
 
+def _names(node: ast.AST) -> set[str]:
+    """All that it mentions: names, attributes, fixtures (by their argument or as text)."""
+    found = set()
+    for each in ast.walk(node):
+        if isinstance(each, ast.Name):
+            found.add(each.id)
+        elif isinstance(each, ast.Attribute):
+            found.add(each.attr)
+        elif isinstance(each, ast.arg):
+            found.add(each.arg)
+        elif isinstance(each, ast.Constant) and isinstance(each.value, str) and each.value.isidentifier():
+            found.add(each.value)
+    return found
+
+
+def _for_all(node: ast.stmt) -> bool:
+    """A hook of pytest, or a fixture that every test gets without naming it."""
+    if not isinstance(node, ast.FunctionDef):
+        return False
+    return node.name.startswith("pytest_") or any("autouse" in ast.unparse(each) for each in node.decorator_list)
+
+
+def affected(sources: dict[str, str], lines: dict[str, set[int]]) -> list[str]:
+    """The tests that a change reaches, through whatever helpers, the nearest first. After a change to what every test
+    uses unnamed, the first test of each file, too."""
+    nodes = [(file, node) for file, source in sources.items() for node in ast.parse(source).body]
+    defines = []
+    for _, node in nodes:
+        if isinstance(node, ast.FunctionDef | ast.ClassDef):
+            defines.append({node.name})
+        elif isinstance(node, ast.Assign | ast.AnnAssign):
+            targets = node.targets if isinstance(node, ast.Assign) else [node.target]
+            defines.append({each.id for target in targets for each in ast.walk(target) if isinstance(each, ast.Name)})
+        else:
+            defines.append(set())
+    uses = [_names(node) for _, node in nodes]
+
+    def first(node: ast.stmt) -> int:
+        return min([node.lineno, *(each.lineno for each in getattr(node, "decorator_list", []))])
+
+    reached = [
+        index
+        for index, (file, node) in enumerate(nodes)
+        if defines[index] and lines.get(file, set()) & set(range(first(node), (node.end_lineno or node.lineno) + 1))
+    ]
+    everywhere = any(_for_all(nodes[index][1]) for index in reached)
+    at = 0
+    while at < len(reached):
+        names = defines[reached[at]]
+        reached += [
+            index for index in range(len(nodes)) if index not in reached and defines[index] and names & uses[index]
+        ]
+        everywhere = everywhere or _for_all(nodes[reached[at]][1])
+        at += 1
+
+    def name(index: int) -> str:
+        file, node = nodes[index]
+        return f"{file}::{getattr(node, 'name', '')}"
+
+    found = [name(index) for index in reached if name(index).partition("::")[2].startswith("test_")]
+    if everywhere:
+        tests = [name(index) for index in range(len(nodes)) if name(index).partition("::")[2].startswith("test_")]
+        found += list({test.partition("::")[0]: test for test in reversed(tests)}.values())[::-1]
+    return list(dict.fromkeys(found))
+
+
+def affected_since(commit: str) -> list[str]:
+    diff = _git("diff", "-U0", "--diff-filter=d", commit, "HEAD", "--", f"{TESTS}/*.py")
+    sources = {
+        path.relative_to(ROOT).as_posix(): path.read_text("utf-8") for path in sorted((ROOT / TESTS).glob("*.py"))
+    }
+    return affected(sources, changed_lines(diff))
+
+
 def share(tests: list[str], part: str) -> list[str]:
     """Those of part ``part``, as "1/2". Tests of one file, which take about as long, go to all parts."""
     if len(tests) > MOST:
