@@ -3,7 +3,7 @@ resolver = "2"
 members = ["crates/protocol", "crates/media", "crates/praat", "crates/ops", "crates/neural", "crates/engine"]
 
 [workspace.package]
-version = "0.3.0"
+version = "0.4.0"
 edition = "2021"
 license = "AGPL-3.0-or-later"
 publish = false
