@@ -51,6 +51,7 @@ This is a beta: please [tell us](https://github.com/blad-dev/snappy-audio-editor
 - Undo no longer puts an older recording in the place of a file that another program has replaced under the same name.
 - A graph that fails while the same sound is being edited no longer unlocks the toolbar before the edit has ended.
 - In the same editor's Add window, the edits of an added note can be undone also when the collection holds a note whose number lies in the future, such as from a computer with a wrong clock.
+- The graph says that it records on time also while Anki is busy storing a note. Until now your voice was recorded already, and the graph still looked as if it waited.
 - An edit that hangs in the audio engine ends with a message after 20 minutes also while other edits go on.
 - Should the audio engine ever answer with nonsense, the edit fails with a message, and the next one works. No sound file of yours can be touched by it. We found this with new tests; nobody has reported it.
 

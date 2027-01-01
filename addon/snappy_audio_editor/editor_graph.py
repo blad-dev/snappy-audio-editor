@@ -7,8 +7,6 @@ from collections.abc import Callable
 from pathlib import Path
 from typing import TYPE_CHECKING, Any, cast
 
-from aqt import mw
-
 from . import recording, runtime
 from .errors import (
     AQE_GRAPH_ANALYSIS_FAILED,
@@ -182,9 +180,11 @@ def record(editor: Any, session: EditorSession, fs: FieldSession, requested: obj
         if session_of(editor) is session and session.take is take:  # not closed, failed or given up by now
             send(editor, running)
 
-    assert mw is not None
-    # Only now, as what is said before is not part of the take.
-    mw.progress.single_shot(int(recording.LEAD_IN_S * 1000), begin, False)
+    from aqt.qt import QTimer
+
+    # Only now, as what is said before is not part of the take. Not with Anki's timer, which waits for as long as Anki
+    # stores something, while the words count already.
+    QTimer.singleShot(int(recording.LEAD_IN_S * 1000), runtime.main_thread_work("recording-begins")(begin))
 
 
 def stop_recording(editor: Any, session: EditorSession, ord_: int, why: str = "") -> None:

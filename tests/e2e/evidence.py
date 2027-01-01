@@ -11,7 +11,9 @@ import os
 import re
 import subprocess
 import sys
+import threading
 import time
+import traceback
 from collections import deque
 from pathlib import Path
 from typing import Any
@@ -200,6 +202,25 @@ def _server() -> list[str]:
     return [f"Anki's server: {work.active_count} of {len(work.threads)} threads busy, {len(work.queue)} requests wait"]
 
 
+def _anki() -> list[str]:
+    """Whether Anki is storing something, for how long, and where its threads are: its timers wait until then."""
+    from aqt import mw
+
+    if mw is None or not mw.progress.busy():
+        return []
+    since = time.monotonic() - getattr(mw.progress, "_firstTime", time.monotonic())
+    names = {thread.ident: thread.name for thread in threading.enumerate()}
+    lines = [f"Anki is busy since {since:.1f} s, {mw.progress._levels} deep"]
+    for ident, frame in sys._current_frames().items():
+        if ident == threading.get_ident():
+            continue
+        where = " < ".join(
+            f"{Path(f.filename).name}:{f.lineno} {f.name}" for f in traceback.extract_stack(frame)[:-7:-1]
+        )
+        lines.append(f"thread {names.get(ident, ident)}: {where}")
+    return lines
+
+
 def _engine() -> list[str]:
     # Under the number AnkiWeb gives it, or its own name (scripts/fresh_install.py).
     names = [name for name in list(sys.modules) if re.fullmatch(r"(\d+|snappy_audio_editor)\.runtime", name)]
@@ -299,6 +320,7 @@ def collect(test: str, folder: Path) -> str:
     lines: list[str] = []
     for name, look in (
         ("windows of others", lambda: _left_by_others(test)),
+        ("Anki", _anki),
         ("engine", lambda: _engine()),
         ("slow computer", lambda: _slowness(now)),
         ("server", _server),

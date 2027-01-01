@@ -156,3 +156,23 @@ def test_a_window_that_an_earlier_scenario_left_is_named_with_that_scenario(anki
         window.close()
     evidence.remember("test_x.py::test_later")
     assert "LEFT OPEN" not in evidence.collect("test_x.py::test_fails", tmp_path)
+
+
+def test_a_failure_says_that_anki_was_storing_something_and_what(anki_mw, tmp_path) -> None:
+    """GitHub's Mac, 2027-01-01: Anki's timers waited for 10 s, and nothing said for what."""
+    begun, stored = threading.Event(), threading.Event()
+
+    def storing_for_long() -> None:
+        begun.set()
+        stored.wait(20.0)
+
+    anki_mw.taskman.with_progress(storing_for_long)
+    try:
+        assert begun.wait(10.0)
+        told = evidence.collect("test_x", tmp_path)
+    finally:
+        stored.set()
+        wait_for_condition(lambda: not anki_mw.progress.busy(), timeout=5.0)
+    assert "Anki is busy since " in told
+    assert "storing_for_long" in told
+    assert "Anki is busy" not in evidence.collect("test_x", tmp_path)
