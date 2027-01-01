@@ -629,8 +629,16 @@ def test_a_sound_replaced_a_moment_ago_is_not_recorded_against_the_old_graph(ank
     media = Path(anki_mw.col.media.dir())
     shutil.copy2(media / "editor_voice_recording_old.wav", media / "editor_voice_recording_new.wav")
     try:
+        # The page clicks by itself: on a slow Mac a click of ours came after Anki had taken the new name, and the new
+        # sound's graph was there.
+        run_js(
+            editor.web,
+            f"""window.addEventListener("input", (event) => {{
+              if (!event.composedPath()[0].textContent.includes("recording_new.wav]")) return;
+              document.querySelector({button_selector("record-voice")!r}).click();
+            }})""",
+        )
         type_into_field(editor, "[sound:editor_voice_recording_new.wav]")
-        trusted_click(editor, button_selector("record-voice"))
         wait_for_graph(editor, lambda s: s["statusKind"] == "error", timeout=5.0)
         assert microphone.calls == []
         assert wait_for_js(editor.web, f"document.querySelector({button_selector('record-voice')!r}).disabled") is False
