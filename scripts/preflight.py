@@ -3,7 +3,7 @@
 - the engine's rule of a release (.github/version.sh): what is committed fits the engine that is released;
 - the packed add-on in a new Anki, with the engine of engine/target/release. The engine comes while the user opens a
   note, each time at another moment: on 2026-12-29 the buttons stayed locked when it came just then;
-- the update from the last published version (update_install.py). Its files are fetched once, into dist/published;
+- the update from every published version (update_install.py). Its files are fetched once, into dist/published;
 - the scenarios that were written or changed since the last push, once on each Anki version: on 2026-12-31 one waited
   for a page that Anki 25.09 does not have, and GitHub was red for it."""
 
@@ -66,26 +66,32 @@ def packed(folder: Path, target: str) -> tuple[Path, Path]:
     return release.pack_addon(lock, folder), engine
 
 
+def _gh(*args: str) -> str:
+    import release
+
+    where = ["-R", release.REPOSITORY.removeprefix("https://github.com/")]
+    return subprocess.run(
+        ["gh", "release", *args, *where], capture_output=True, text=True, check=True, timeout=300
+    ).stdout
+
+
+def releases() -> list[str]:
+    """The tags of all published versions, the newest first; other releases are engines and trials."""
+    tags = _gh("list", "-L", "500", "--json", "tagName", "-q", ".[].tagName").splitlines()
+    return [tag for tag in tags if tag.startswith("v")]
+
+
 def published(target: str, tag: str = "") -> tuple[Path, Path]:
     """The add-on that users have now, or that of ``tag``, and its engine."""
-    import release
     from update_install import constant
 
-    def gh(*args: str) -> str:
-        where = ["-R", release.REPOSITORY.removeprefix("https://github.com/")]
-        return subprocess.run(
-            ["gh", "release", *args, *where], capture_output=True, text=True, check=True, timeout=300
-        ).stdout
-
-    if not tag:
-        tags = [line.split("\t")[0] for line in gh("list", "--json", "tagName", "-q", ".[].tagName").splitlines()]
-        tag = next(tag for tag in tags if tag.startswith("v"))  # the newest first; others are engines and trials
+    tag = tag or releases()[0]
     PUBLISHED.mkdir(parents=True, exist_ok=True)
 
     def fetched(name: str, page: str) -> Path:
         if not (PUBLISHED / name).is_file():
             print(f"{name} is fetched once from {page}", flush=True)
-            gh("download", page, "-p", name, "-D", str(PUBLISHED))
+            _gh("download", page, "-p", name, "-D", str(PUBLISHED))
         return PUBLISHED / name
 
     addon = fetched(f"snappy-audio-editor-{tag[1:]}.ankiaddon", tag)
@@ -232,12 +238,10 @@ def main(python: list[str], env: dict[str, str], target: str, others: list[Path]
             command = [*python, fresh, str(addon), "--engine", str(engine), "--arrives", str(moment)]
             parts.append((f"a new Anki, its engine comes {moment} s after the note", in_anki(command, env)))
 
-        def updated() -> str:
-            old, its_engine = published(target)
-            packs = ["--engines", str(its_engine), str(engine)]
-            return in_anki([*python, update, str(old), str(addon), *packs], env)()
-
-        parts.insert(0, ("the update from the last published version keeps everything", updated))
+        for tag in reversed(releases()):  # users skip versions
+            old, its_engine = published(target, tag)
+            command = [*python, update, str(old), str(addon), "--engines", str(its_engine), str(engine)]
+            parts.insert(0, (f"the update from {tag} keeps everything", in_anki(command, env)))
         well &= told(parts)
         since = last_push()
         if not since:

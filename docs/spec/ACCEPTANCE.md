@@ -2,7 +2,7 @@
 
 Written by `scripts/dev.py acceptance` from `tests/e2e/`. Do not edit: `scripts/dev.py check` fails when it differs.
 
-617 scenarios run in real Anki, many of them in several forms. The 443 with a ★ are promised to the owner: they
+620 scenarios run in real Anki, many of them in several forms. The 443 with a ★ are promised to the owner: they
 may not be removed, nor check less, without the owner's yes (`tests/e2e/promised.txt`).
 
 ## add waits for the edit
@@ -729,6 +729,7 @@ Recording the user's voice over a graph (F-REC-01..03, F-TB-21..24, F-GRA-02). F
 - ★ `test_a_silent_take_says_why_it_has_no_line`
 - ★ `test_record_in_a_second_window_says_where_the_microphone_is`
 - ★ `test_recording_is_said_only_once_the_words_count`: The first 0.3 s are left out of the take: who is told "Recording..." then would lose the first sound.
+- `test_recording_is_said_also_while_anki_stores_something`: Anki's own timers wait until it is no longer busy; the words count from 0.3 s on (GitHub's Mac, 2027-01-01).
 - ★ `test_a_window_closed_as_the_recording_starts_is_no_error`: The word that it records comes 0.3 s later; pytest-qt fails the test for an error in the event loop.
 - ★ `test_a_sound_replaced_a_moment_ago_is_not_recorded_against_the_old_graph`
 - ★ `test_several_cards_selected_during_a_recording_lock_nothing`
@@ -781,6 +782,8 @@ What a failure tells of itself (evidence.py): on 2026-12-29 the page said "Downl
 - `test_a_scenario_that_cleans_up_after_itself_is_seen_before_it_does`
 - `test_what_a_scenario_expects_or_a_helper_deals_with_is_no_failure`
 - `test_a_window_that_an_earlier_scenario_left_is_named_with_that_scenario`
+- `test_a_failure_says_that_anki_was_storing_something_and_what`: GitHub's Mac, 2027-01-01: Anki's timers waited for 10 s, and nothing said for what.
+- `test_this_anki_never_goes_online_by_itself`: Two red runs on GitHub's Mac, 2027-01-01: Anki asked for updates of its add-ons, and stored no note for 23 s.
 
 ## exact sound
 
