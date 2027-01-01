@@ -1555,6 +1555,47 @@ def test_a_tag_typed_right_after_a_field_stays_though_the_window_closes(
 
 
 @pytest.mark.usefixtures("another_window")
+@pytest.mark.parametrize("html", [False, True], ids=["field", "HTML view"])
+@pytest.mark.parametrize("wait", [0, 60, 120, 180])
+def test_letters_typed_while_a_change_from_elsewhere_is_read_stay_where_they_are_typed(
+    anki_mw, new_editor, wait: int, html: bool
+) -> None:
+    """The user has only put the caret there, when a sync or another window changes the note, and types just then."""
+    from aqt.operations.note import update_note
+
+    name = tone(anki_mw, f"new_editor_elsewhere_{wait}_{html}.wav")
+    note = basic_audio_note(anki_mw, name)
+    note["Back"] = "word"
+    anki_mw.col.update_note(note)
+    configure(anki_mw)
+    new_editor.set_note(note)
+    wait_for_single_controls(new_editor, name, timeout=15.0)
+    activate(new_editor)
+    if html:
+        open_html_view(new_editor, "word")
+    else:
+        run_js(new_editor.web, "focusField(1)")
+    a_moment(1.0)
+    QTest.keyClick(focused(), Qt.Key.Key_End)
+    for _ in range(2):
+        QTest.keyClick(focused(), Qt.Key.Key_Left)
+    a_moment()
+    run_js(new_editor.web, SLOW_NOTE)
+    theirs = anki_mw.col.get_note(note.id)
+    theirs["Front"] = f"theirs [sound:{name}]"
+    update_note(parent=anki_mw, note=theirs).run_in_background()
+    QTest.qWait(wait)
+    for letter in "1234":
+        QTest.keyClicks(focused(), letter)
+        QTest.qWait(50)
+    wanted = [theirs["Front"], "wo1234rd"]
+    with suppress(AssertionError):
+        wait_for_condition(lambda: stored(anki_mw, note) == wanted, timeout=4.0)
+    a_moment(1.0)
+    assert stored(anki_mw, note) == wanted
+    wait_for_js_condition(new_editor.web, FIELDS, lambda fields: fields == wanted, timeout=3.0)
+
+
 def test_a_trigger_takes_no_letter_away_that_is_typed_meanwhile(anki_mw, new_editor) -> None:
     """It changes the sound a moment after a save, when the user types again already."""
     name = tone(anki_mw, "new_editor_trigger_typing.wav")

@@ -369,6 +369,30 @@ describe("our change", () => {
     expect(heard).toHaveBeenLastCalledWith({ noteText: true });
   });
 
+  it.each([
+    ["a trigger has changed the note", { noteText: true }, "7", true],
+    ["another note was stored", { noteText: true }, "8", false],
+    ["the note type has changed", { noteText: true, notetype: true }, "7", false],
+  ])("holds the keys while Anki's page reads the note: %s", async (_what, changes, id, holds) => {
+    const anki = { onOperationDidExecute: (changes: { noteText?: boolean }) => void (changes.noteText && page.reloadNote()) };
+    start(Object.assign(page, { anki }), (message) => said.push(message as Said));
+    const notes = page.__snappyN!;
+    notes.look();
+    const { reloadNote } = page;
+    page.reloadNote = async () => {
+      await new Promise((done) => setTimeout(done, 100));
+      await reloadNote.call(page);
+    };
+    const held = () => (notes as unknown as { held: unknown }).held !== null;
+    page.stored = ["[sound:t.mp3]", "back"];
+    notes.stored(id, page.stored);
+    anki.onOperationDidExecute(changes as never);
+    await vi.advanceTimersByTimeAsync(50);
+    expect(held()).toBe(holds);
+    await vi.advanceTimersByTimeAsync(400);
+    expect([held(), page.note!.fields[0]]).toEqual([false, "[sound:t.mp3]"]);
+  });
+
   it("lets Anki read the note as long as an older reading may still be on its way", async () => {
     const heard = vi.fn();
     const anki = { onOperationDidExecute: heard };

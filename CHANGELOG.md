@@ -10,6 +10,10 @@ This is a beta: please [tell us](https://github.com/blad-dev/snappy-audio-editor
 
 - Denoise → Dialogue, known from Anki Audio Quick Editor 2.0, takes the speech in films and series out of music and noises. In our tests it does that clearly better than Voice without music. It takes about as long as the sound itself, on older computers longer, and short shouts can get lost. The first use downloads its model once (81 MB); your audio stays on your computer.
 
+**Repaired**
+
+- In the new editor that Anki 26 offers to try, no letter is lost and the caret stays where it is when something else, such as a sync or another window, changes the note just as you begin to type. Anki itself loses them there.
+
 **Known so far**
 
 - De-reverb of Anki Audio Quick Editor 2.0 is not in it yet.

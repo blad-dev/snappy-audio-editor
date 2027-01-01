@@ -513,6 +513,10 @@ export class NotePage {
     }
     this.readings += 1;
     this.readAt = performance.now();
+    // The keys wait for it. Ours ends Anki's own, which says to nobody when it is over.
+    const { load, shown } = this;
+    if (shown && shown.id === now?.id && shown.id !== NEW && !changes.notetype && !this.loading && !this.waiting)
+      this.next(() => this.holding(() => this.reread(load)));
     return true;
   }
 
