@@ -11,6 +11,8 @@ from __future__ import annotations
 import json
 from pathlib import Path
 
+from PyQt6.QtTest import QTest
+
 from tests.e2e.conftest import import_runtime_addon_module
 from tests.e2e.editor_helpers import (
     basic_audio_note,
@@ -245,7 +247,8 @@ def test_still_processing_status_is_replaced_after_mid_render_undo_request(anki_
 def test_a_button_pressed_while_another_field_is_worked_on_does_not_lock_the_toolbars_for_good(
     anki_mw, monkeypatch
 ) -> None:
-    """The first field's graph failed after its edit was asked for: the page took that for the edit's end."""
+    """The page took an error for the edit's end and unlocked itself, while Python still worked on it. The failure of a
+    graph was such an error once."""
     names = ("editor_busy_one.wav", "editor_busy_two.wav", "editor_busy_three.wav")
     for name in names:
         generate_tone(Path(anki_mw.col.media.dir()) / name, 1.0)
@@ -259,6 +262,9 @@ def test_a_button_pressed_while_another_field_is_worked_on_does_not_lock_the_too
         click_selector(editor.web, button_selector("volume-up"), timeout=5.0)
         held.wait_arrived()
         glue.graph_failed(editor, session.session_of(editor), 0, {})
+        QTest.qWait(300)
+        wait_for_js_condition(editor.web, busy, lambda now: now == ["true"] * 3, timeout=5.0)
+        session.send_status(editor, session.session_of(editor).token, 0, "error", "something else")
         wait_for_js_condition(editor.web, busy, lambda now: now == ["", "", ""], timeout=5.0)
         click_selector(editor.web, button_selector("volume-up", 1), timeout=5.0)
         wait_for_js_condition(

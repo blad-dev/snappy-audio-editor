@@ -21,8 +21,8 @@ interface AnkiPage {
 }
 
 export const LOOK_MS = 250;
-const HOLD_MS = 3000; // no longer: a save that never ends must not keep the keys
-export const LEAVE_MS = 5000; // nor may it keep a window open
+export const LEAVE_MS = 5000; // no longer: a save that never ends must not keep the keys, nor a window open
+const TURN_MS = 250;
 export const CALM_MS = 400; // so long without a key, and the user has stopped typing
 export const SETTLE_MS = 150; // in the Add window, whose note Anki's page cannot read anew
 export const READING_MS = 2000; // a reading of the note by Anki's page is over by then
@@ -105,6 +105,7 @@ export class NotePage {
   private releasing = false; // it is we who move the caret
   private composing = false; // an input method is at work
   private waiting = 0; // so much is still to be done
+  private free: (() => Promise<void>) | null = null; // lets the keys go that are held
   private leaving = 0; // the user goes on: what waits for a pause waits no longer
   private hurry = (): void => undefined;
   private passing = 0; // Anki's saves that have waited for us
@@ -118,6 +119,7 @@ export class NotePage {
   private late: ((fields: string[]) => boolean) | null = null; // Anki has put back what was there before our change
   private last: Promise<void> = Promise.resolve();
   loading: Promise<void> | null = null; // Anki has asked for a note, perhaps the next one, and the page is reading it
+  heard = 0; // answers of Anki to its page
   readings = 0; // that Anki has begun by itself: each ends the one before, which does not say so
   private readAt = -Infinity; // when the last of them began
   private ours: [at: number, fields: string][] = []; // what we have had stored lately
@@ -183,12 +185,13 @@ export class NotePage {
     this.typedNow = this.moved = false;
     this.where = document.activeElement;
     let released: Promise<void> | null = null;
-    const release = (): Promise<void> => (released ??= this.release());
-    const limit = setTimeout(() => void release(), HOLD_MS);
+    const release = (this.free = (): Promise<void> => (released ??= this.release()));
+    // A reading of the note that is still on its way would take away what we let go now. finish() lets go itself.
+    const limit = (): Promise<void> => this.stuck().then(() => (this.leaving && !released ? limit() : release()));
+    void limit();
     try {
       await work();
     } finally {
-      clearTimeout(limit);
       await release();
     }
   }
@@ -263,10 +266,21 @@ export class NotePage {
     }
   }
 
+  /** Nothing has come from Anki for LEAVE_MS. That counts how often the page has had its turn, not the clock: the page of a
+   * hidden window on a Mac hardly gets any time, and a reading that it has not ended would take away what was typed. */
+  private async stuck(): Promise<void> {
+    const turns = LEAVE_MS / TURN_MS;
+    for (let all = turns * 4, left = turns; all > 0 && left > 0; all -= 1, left -= 1) {
+      const { heard } = this;
+      await sleep(TURN_MS);
+      if (heard !== this.heard) left = turns;
+    }
+  }
+
   /** What is still to be done for this note, now: it is the last moment. True if it took too long. */
   private async finish(): Promise<boolean> {
     let late = false;
-    const limit = sleep(LEAVE_MS).then(() => void (late = true));
+    const limit = this.stuck().then(() => void (late = true));
     this.leaving += 1;
     this.hurry();
     try {
@@ -279,6 +293,7 @@ export class NotePage {
         this.silent = false;
       }
     }
+    if (late) await this.free?.();
     return late;
   }
 
@@ -659,11 +674,14 @@ export function start(page: AnkiPage & { __snappyN?: NotePage; bridgeCommand?: T
   const heard = page.anki?.onOperationDidExecute;
   if (heard)
     page.anki!.onOperationDidExecute = (changes) => heard(changes.noteText && !notes.reads(changes) ? { ...changes, noteText: false } : changes);
-  if (page.fetch)
+  if (page.fetch) {
+    const ask = page.fetch.bind(page);
+    const counted: Ask = (...asked) => ask(...asked).finally(() => (notes.heard += 1));
     page.fetch = tellsOfAdded(
-      inTurn(page.fetch.bind(page), async (save) => send({ cmd: "unstored", request: await coded(new Response(save)) })),
+      inTurn(counted, async (save) => send({ cmd: "unstored", request: await coded(new Response(save)) })),
       async (answer) => send({ cmd: "added", answer: await coded(answer) }),
     );
+  }
   const save = page.saveNow;
   page.saveNow = (...args) => notes.others(() => save.apply(page, args));
   const tell = page.bridgeCommand;
