@@ -219,16 +219,15 @@ export abstract class Playback {
     }
     const copy = this.copyOf(field);
     if (copy !== null && audio.getAttribute("src") !== copy) this.setSource(field, audio, copy);
-    const seeks = audio.readyState >= LOADED && Math.abs(audio.currentTime * 1000 - ms) > 1;
-    if (copy !== audio.getAttribute("src") && (field.exhausted || (seeks && NO_SEEK.test(field.filename ?? "")))) audio.load?.();
+    // Of a sound that is over the browser can still tell an older place, and would play it from 0.
+    const away = () => audio.readyState >= LOADED && (audio.ended || Math.abs(audio.currentTime * 1000 - ms) > 1);
+    if (copy !== audio.getAttribute("src") && (field.exhausted || (away() && NO_SEEK.test(field.filename ?? "")))) audio.load?.();
     field.exhausted = false;
     if (audio.readyState < LOADED && (afterEdit || ms > 0)) {
       this.playWhenLoaded(field, audio, ms);
       return;
     }
-    if (audio.readyState >= LOADED && Math.abs(audio.currentTime * 1000 - ms) > 1) {
-      audio.currentTime = ms / 1000;
-    }
+    if (away()) audio.currentTime = ms / 1000;
     this.playAudio(field, audio);
   }
 

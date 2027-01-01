@@ -904,6 +904,21 @@ describe("Playback (F-PLY-01..03, F-TB-06)", () => {
       expect(api().playback(0).state).toBe(how === "Pause" ? "playing" : "stopped");
     });
 
+    it.each([false, true])("is sent back to the part's start also when the browser still tells that of a sound that is over, repeat: %s", async (repeats) => {
+      // Chromium on a busy computer: play() would start an ended sound from 0, whatever currentTime says.
+      await graph("a.mp3");
+      select(500, 900);
+      await copied();
+      field.repeat = repeats;
+      button(0, "play").click();
+      button(0, "play").click();
+      let over = true;
+      Object.defineProperty(audio(0), "ended", { configurable: true, get: () => over });
+      Object.defineProperty(audio(0), "currentTime", { configurable: true, get: () => 0.5, set: () => (over = false) });
+      button(0, "play").click();
+      expect([api().playback(0).state, over]).toEqual(["playing", false]);
+    });
+
     it("Pause and Play before the copy is there wait for it again", async () => {
       await graph("a.mp3");
       select(500, 900);
