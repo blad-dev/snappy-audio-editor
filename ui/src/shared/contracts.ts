@@ -560,10 +560,11 @@ export interface TypingCommand {
   note: string;
 }
 
-/** The page starts a sound, a clip or an attempt: Python silences the other pages and Anki's own player (SPEC C63). */
+/** The page starts a sound, a clip or an attempt: Python silences the other pages and Anki's own player (SPEC C63). filename: of a clip; one that an edit made far too loud may play by itself from now on (C85). */
 export interface PlayingCommand {
   cmd: "playing";
   note: string;
+  filename?: string;
 }
 
 /** The Denoise or Shorten Pauses popover shows a choice that needs this model: the engine loads it meanwhile (P4). */

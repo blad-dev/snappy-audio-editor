@@ -2,7 +2,7 @@
 
 Written by `scripts/dev.py acceptance` from `tests/e2e/`. Do not edit: `scripts/dev.py check` fails when it differs.
 
-621 scenarios run in real Anki, many of them in several forms. The 443 with a ★ are promised to the owner: they
+624 scenarios run in real Anki, many of them in several forms. The 443 with a ★ are promised to the owner: they
 may not be removed, nor check less, without the owner's yes (`tests/e2e/promised.txt`).
 
 ## add waits for the edit
@@ -93,6 +93,7 @@ A selection cancelled in the real page (SPEC C67): with the X, and with Escape, 
 A card opened in the browser, in the review's Edit window or in Add plays its sounds by itself, without a click anywhere (SPEC C57).
 
 - `test_each_card_plays_once_and_silences_the_one_before`
+- `test_a_sound_that_is_far_too_loud_by_fault_is_passed_over_until_it_was_played`: SPEC C85.
 - `test_the_other_card_of_the_note_plays_too_and_several_cards_are_silent`
 - `test_it_is_silent_when`
 - `test_an_open_menu_keeps_its_file`: The next sound would change the file under it: "Copy to field" then copied another one than the user saw.
@@ -225,7 +226,7 @@ Convert and Folder: a new file in another format, the playback recovery, and rev
 
 - ★ `test_editor_convert_split_button_creates_selected_format_without_changing_settings`
 - ★ `test_editor_convert_same_extension_notifies_and_leaves_field_unchanged`
-- ★ `test_unplayable_audio_offers_convert_to_mp3_which_plays_and_undoes`: F-PLY-05 without the M2 graph: the page cannot play AAC, so it offers the MP3; undo brings the M4A back.
+- ★ `test_unplayable_audio_offers_convert_to_mp3_which_plays_and_undoes`: F-PLY-05 without the M2 graph: no Chromium plays ALAC, so it offers the MP3; undo brings the M4A back. (PyPI's does not play AAC either, but that of Fedora, Arch and openSUSE does.)
 - ★ `test_folder_button_reveals_the_current_audio_file`
 
 ## editor copy and loudness workflow
@@ -880,6 +881,13 @@ Anki in another language (F-UX-01): the pages come in it.
 One Anki that stays open for a long working day: random users one after another, in window after window, thousands of steps.
 
 - `test_a_long_day_leaves_nothing_behind`
+
+## loud result workflow
+
+A result that an edit made far too loud by fault does not play by itself (SPEC C85).
+
+- `test_a_result_far_too_loud_waits_for_play`: It waits after the edit and after Redo; Play plays it, and Undo plays the old sound as always.
+- `test_a_step_of_a_preset_far_too_loud_counts_unless_loudness_follows`
 
 ## mouth declick workflow
 

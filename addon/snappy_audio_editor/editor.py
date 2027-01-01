@@ -53,6 +53,8 @@ from .editor_fields import (
     load_persistent,
     new_toolbar,
     remove_copy,
+    user_plays,
+    waits_for_play,
 )
 from .editor_session import (
     NO_AUDIO,
@@ -222,6 +224,7 @@ def _plays_by_itself(editor: Any, note: Any, found: list[MountField]) -> list[li
     if current_config().get(switch, True) is not True:
         return []
     places = {(field["ord"], place): name for field in found for place, name in enumerate(field["files"])}
+    places = {place: name for place, name in places.items() if not waits_for_play(name)}
     reviewer = mw.reviewer if mw is not None and mw.state == "review" else None
     card = None if reviewer is None or reviewer.state == "answer" else reviewer.card
     if card is not None and card.nid == note.id:
@@ -539,6 +542,7 @@ def on_js_message(handled: tuple[bool, Any], message: str, context: Any) -> tupl
         session.typed_at = time.monotonic()
         return (True, None)
     if command.get("cmd") == "playing":
+        user_plays(command.get("filename", ""))
         on_sound(context)
         return (True, None)
     log.debug("command: %s", message)

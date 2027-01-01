@@ -9,6 +9,8 @@ from pathlib import Path
 from typing import Any
 
 import pytest
+from anki.sound import SoundOrVideoTag
+from aqt import gui_hooks
 from PyQt6.QtTest import QTest
 
 from tests.e2e.conftest import import_runtime_addon_module
@@ -28,6 +30,13 @@ from tests.e2e.test_editor_undo_redo_workflow import wait_for_status
 FASTER = ("faster", {"speed_step": 1.25})
 CONVERT = ("convert", {"target_format": "flac"})
 WARNING = "This result is 18 dB louder than the original. Lower your volume before you play it."
+
+
+def anki_plays(*names: str) -> list[str]:
+    """Which of these sounds Anki plays as it shows a side that has them."""
+    tags = [SoundOrVideoTag(name) for name in names]
+    gui_hooks.av_player_will_play_tags(tags, "answer", None)
+    return [tag.filename for tag in tags]
 
 
 @pytest.fixture
@@ -74,8 +83,10 @@ def test_a_result_far_too_loud_waits_for_play(anki_mw, faulty) -> None:
         wait_for_condition(lambda: sound_filename(note.fields[0]) != source.name, timeout=10.0)
         loud = sound_filename(note.fields[0])
         waits()
+        assert anki_plays(loud, source.name) == [source.name]  # in the review and in a preview
         trusted_click(editor, button_selector("play"))
         wait_for_playback(editor, lambda state: state["src"] == loud and state["state"] == "playing")
+        wait_for_condition(lambda: anki_plays(loud, source.name) == [loud, source.name], timeout=5.0)
 
         trusted_click(editor, button_selector("undo"))
         shows(source.name)

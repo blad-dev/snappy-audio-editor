@@ -305,12 +305,13 @@
     },
     "PlayingCommand": {
       "type": "object",
-      "description": "The page starts a sound, a clip or an attempt: Python silences the other pages and Anki's own player (SPEC C63).",
+      "description": "The page starts a sound, a clip or an attempt: Python silences the other pages and Anki's own player (SPEC C63). filename: of a clip; one that an edit made far too loud may play by itself from now on (C85).",
       "required": ["cmd", "note"],
       "additionalProperties": false,
       "properties": {
         "cmd": { "const": "playing" },
-        "note": { "type": "string" }
+        "note": { "type": "string" },
+        "filename": { "type": "string" }
       }
     },
     "WarmCommand": {

@@ -17,12 +17,12 @@ import pytest
 from PyQt6.QtTest import QTest
 
 from tests.e2e.browser_helpers import close_browser, open_browser, select_one
-from tests.e2e.conftest import ADDON_NUMERIC_ID
+from tests.e2e.conftest import ADDON_NUMERIC_ID, import_runtime_addon_module
 from tests.e2e.cursor_helpers import real_mp3, wait_for_graph
 from tests.e2e.editor_helpers import basic_audio_note, button_selector, open_editor, wait_for_single_controls
 from tests.e2e.graph_helpers import click_graph_and_wait
 from tests.e2e.helpers import click_selector, wait_for_condition, wait_for_js_condition
-from tests.e2e.playback_helpers import configure, wait_for_playback
+from tests.e2e.playback_helpers import configure, trusted_click, wait_for_playback
 from tests.e2e.reviewer_helpers import reviewer_note
 from tests.e2e.test_editor_voice_recording_comparison_workflow import (
     PANEL,
@@ -91,6 +91,27 @@ def test_each_card_plays_once_and_silences_the_one_before(anki_mw, browse) -> No
     wait_for_playback(browser.editor, lambda state: state["state"] == "stopped")
     QTest.qWait(400)
     wait_for_js_condition(browser.editor.web, HEARD, lambda heard: heard == ["opens_two.mp3"])
+
+
+def test_a_sound_that_is_far_too_loud_by_fault_is_passed_over_until_it_was_played(anki_mw, browse) -> None:
+    """SPEC C85."""
+    fields = import_runtime_addon_module(".editor_fields")
+    first, second = _notes(anki_mw, "loud_by_fault.mp3", "loud_other.mp3")
+    fields.remember_too_loud("loud_by_fault.mp3", 18.2)
+    browser = browse([first, second])
+    select_one(browser, second.card_ids()[0])
+    _playing(browser, "loud_other.mp3")
+    wait_for_js_condition(browser.editor.web, HEARD, lambda heard: heard is not None)
+    select_one(browser, first.card_ids()[0])
+    wait_for_single_controls(browser.editor, "loud_by_fault.mp3")
+    QTest.qWait(600)
+    wait_for_js_condition(browser.editor.web, HEARD, lambda heard: heard == [])
+    trusted_click(browser.editor, button_selector("play"))
+    _playing(browser, "loud_by_fault.mp3")
+    select_one(browser, second.card_ids()[0])
+    _playing(browser, "loud_other.mp3")
+    select_one(browser, first.card_ids()[0])
+    _playing(browser, "loud_by_fault.mp3")
 
 
 def test_the_other_card_of_the_note_plays_too_and_several_cards_are_silent(anki_mw, browse) -> None:

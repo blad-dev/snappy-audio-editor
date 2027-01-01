@@ -195,7 +195,7 @@ export abstract class Playback {
       this.playFrom(field, audio, field.passStart, afterEdit);
     } else if (field.awaited !== null) this.playFrom(field, audio, field.awaited, false); // paused before it could start
     else this.playAudio(field, audio);
-    this.send({ cmd: "playing", note: this.note });
+    this.send({ cmd: "playing", note: this.note, filename: field.filename });
     this.tick(field);
   }
 

@@ -391,10 +391,21 @@ def write_field(editor: Any, ord_: int, new_html: str) -> None:
 
 # The files of this session that an edit made far too loud by fault, and by how many dB; also for Redo (SPEC C85).
 _too_loud: dict[str, float] = {}
+_unplayed: set[str] = set()  # those of them that the user has not played yet
 
 
 def remember_too_loud(name: str, louder_db: float) -> None:
     _too_loud[name] = louder_db
+    _unplayed.add(name)
+
+
+def user_plays(name: str) -> None:
+    _unplayed.discard(name)
+
+
+def waits_for_play(name: str | None) -> bool:
+    """Nothing plays it before the user does: neither a card that opens nor Anki in the review."""
+    return name in _unplayed
 
 
 def show_file(editor: Any, fs: FieldSession, token: str, new_html: str, text: str) -> None:

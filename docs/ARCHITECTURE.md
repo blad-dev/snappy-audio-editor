@@ -37,7 +37,7 @@ flowchart TB
   n_basics["<b>basics</b><br/>contracts, errors, l10n<br/>records, sound_refs, text_size<br/>stand_in, windows_job, models<br/>pause_artifacts"]
   n_sounds ==>|all layers| n_basics
   n_start -->|3| n_windows
-  n_start -->|4| n_editor
+  n_start -->|5| n_editor
   n_start -->|1| n_settings
   n_start -->|3| n_runtime
   n_start -->|1| n_sounds
@@ -101,7 +101,7 @@ flowchart LR
 
 | Module | What it is for | Uses |
 |---|---|---|
-| `__init__` | Snappy Audio Editor | add_waits, browser_menu, card_templates, editor, media_check, new_editor, review_targets, reviewer, runtime, settings_dialog, store_again, trigger_hooks |
+| `__init__` | Snappy Audio Editor | add_waits, browser_menu, card_templates, editor, editor_fields, media_check, new_editor, review_targets, reviewer, runtime, settings_dialog, store_again, trigger_hooks |
 
 **windows**: What is opened from the browser and from Anki's menus.
 

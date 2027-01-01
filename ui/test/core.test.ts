@@ -1363,7 +1363,7 @@ describe("Playback (F-PLY-01..03, F-TB-06)", () => {
     button(1, "play").click();
     expect(controls()[1].querySelector("audio")!.playbackRate).toBe(1);
     // Nothing but each start, for the other windows (SPEC C63).
-    expect(sent).toEqual(Array(3).fill('snappy:{"cmd":"playing","note":"n1"}'));
+    expect(sent).toEqual(["a", "a", "b"].map((name) => `snappy:{"cmd":"playing","note":"n1","filename":"${name}.mp3"}`));
   });
 
   const ADVANCE = { chorusing_auto_advance_by_default: false, chorusing_auto_advance_repeats: 3, playback_speed_percent: 100 };
@@ -2268,7 +2268,7 @@ describe("Convert and Folder (F-TB-08, F-TB-11, F-PLY-05)", () => {
       expect(status(0).textContent).toContain("AQE-PLAYBACK-002");
       action.click();
       const convert = { cmd: "convert", note: "n1", ord: 0, file: 0, format: "mp3", source: "a.wav" };
-      expect(commands()).toEqual([{ cmd: "playing", note: "n1" }, convert]);
+      expect(commands()).toEqual([{ cmd: "playing", note: "n1", filename: "a.wav" }, convert]);
       expect(status(0).textContent).toBe("Converting to MP3...");
       expect(document.querySelector('[data-testid="sae-convert-to-mp3-0"]')).toBeNull();
       runtime.receive({ type: "status", note: "n1", ord: 0, kind: "error", text: "The audio changed before conversion." });

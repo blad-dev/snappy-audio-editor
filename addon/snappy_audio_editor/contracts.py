@@ -622,10 +622,11 @@ if TYPE_CHECKING:
 
 
     class PlayingCommand(TypedDict):
-        """The page starts a sound, a clip or an attempt: Python silences the other pages and Anki's own player (SPEC C63)."""
+        """The page starts a sound, a clip or an attempt: Python silences the other pages and Anki's own player (SPEC C63). filename: of a clip; one that an edit made far too loud may play by itself from now on (C85)."""
 
         cmd: Literal["playing"]
         note: str
+        filename: NotRequired[str]
 
 
     class WarmCommand(TypedDict):
