@@ -57,16 +57,10 @@ def test_hidden(anki_mw, who: str, main: str) -> None:
             begin_exchange(editor)
         QTest.keyClicks(focused(), "xyz")
         began, answers = time.monotonic(), []
-        run_js(editor.web, "L.push([Math.round(performance.now()), 'close'])")
         window.close()
         closed = lambda: aqt.dialogs._dialogs["NewEditCurrent"][1] is None  # noqa: E731
-        asked = 0.0
         try:
             while not closed() and time.monotonic() - began < 6:
-                if time.monotonic() - began > asked:
-                    asked += 1.0
-                    at = time.monotonic() - began
-                    run_js(editor.web, "performance.now()", lambda now, at=at: answers.append((round(at, 1), round(time.monotonic() - began, 1), now)))
                 a_moment(0.05)
         except RuntimeError:
             pass
