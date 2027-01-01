@@ -90,6 +90,14 @@ The English locale `original-1.9:addon/anki_audio_quick_editor/locales/en.json` 
 - **F-TB-22: Play yours / Pause yours.** Plays the learner's take. Disabled until a take exists.
 - **F-TB-23: Share yours.** Uploads the learner's take to the field's share target.
 - **F-TB-24: Show yours.** Reveals the learner's WAV in the file manager.
+- **F-TB-25: Folded to one line.** v2's own (owner, 2026-12-26 and 27). The arrow first in the toolbar folds the editor to
+  one line: arrow, Play, the file's name (or the file chip) and the status. A click on the line opens it. It holds for
+  every sound until it is changed, also after a restart: the arrow and Settings → General are one switch
+  (`editor_folded`). Play, Undo, Redo and the edits work from their shortcuts; what needs the graph or a menu opens the
+  editor first. No graph is drawn by itself while it is folded. The shortcut "Fold or open the audio editor" has no key
+  at first.
+- **F-TB-26: A closed field of Anki.** v2's own. Our editor goes away with the field (`editor_hides_with_field`) and comes
+  back with it. Its sound still plays by itself, unless `play_hidden_fields` is off.
 
 ## F-SPL: Split-button rules
 
@@ -398,6 +406,9 @@ The default comes first. Source: `original-1.9:addon/anki_audio_quick_editor/con
 | `debug_logging` | true | |
 | `show_ffmpeg_commands` | false | |
 | `enable_reviewer_editor` | false | |
+| `editor_folded` | false | bool; v2's own, see F-TB-25 |
+| `editor_hides_with_field` | true | bool; v2's own, see F-TB-26 |
+| `play_hidden_fields` | true | bool; v2's own, see F-TB-26 |
 | `repeat_playback_by_default` | false | the original: true, see C56 |
 | `repeat_pause_seconds` | 0 | 0–10 |
 | `chorusing_pause_seconds` | 0 | 0–10; no Settings UI |

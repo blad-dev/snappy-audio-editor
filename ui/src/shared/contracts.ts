@@ -353,7 +353,7 @@ export type EditOp = "slower" | "faster" | "volume-down" | "volume-up";
 
 export const EDIT_OP_VALUES = ["slower", "faster", "volume-down", "volume-up"] as const;
 
-export type BridgeCommand = PageErrorCommand | EditCommand | LoudnessCommand | CopyFileCommand | RemoveCopyCommand | HistoryCommand | DefaultsCommand | ConvertCommand | RevealCommand | ShareCommand | CompressCommand | SourceInfoCommand | AnalyzeCommand | RegionCommand | DenoiseCommand | WarmCommand | TypingCommand | PlayingCommand | RemovePausesCommand | DeclickCommand | PitchHumCommand | PresetCommand | RecordCommand | RecordStopCommand | StopCommand | RemoveTakeCommand | SettingsCommand;
+export type BridgeCommand = PageErrorCommand | EditCommand | LoudnessCommand | CopyFileCommand | RemoveCopyCommand | HistoryCommand | DefaultsCommand | ConvertCommand | RevealCommand | ShareCommand | CompressCommand | SourceInfoCommand | AnalyzeCommand | RegionCommand | DenoiseCommand | WarmCommand | TypingCommand | PlayingCommand | RemovePausesCommand | DeclickCommand | PitchHumCommand | PresetCommand | RecordCommand | RecordStopCommand | StopCommand | RemoveTakeCommand | SettingsCommand | FoldCommand;
 
 export type NewEditorCommand = NoteCommand | AddingCommand | AddedCommand | UnstoredCommand;
 
@@ -393,6 +393,14 @@ export interface SettingsCommand {
   cmd: "settings";
   note: string;
   ord: number;
+}
+
+/** The editor was folded to one line, or opened: for every sound, until it is changed (F-TB-25). Python keeps it and tells the other open editors. */
+export interface FoldCommand {
+  cmd: "fold";
+  note: string;
+  ord: number;
+  folded: boolean;
 }
 
 /** Record the user's voice for the field's graph (F-REC-01); the take is analyzed with these settings, the field's own. Python answers with recording events, then a take or an error status. */
@@ -954,9 +962,9 @@ export interface TriggerConfig {
   parameters: Record<string, unknown>;
 }
 
-export type KeyCommand = "play-from-start" | "compare-recording" | "copy-recording" | "stop";
+export type KeyCommand = "play-from-start" | "compare-recording" | "copy-recording" | "stop" | "fold";
 
-export const KEY_COMMAND_VALUES = ["play-from-start", "compare-recording", "copy-recording", "stop"] as const;
+export const KEY_COMMAND_VALUES = ["play-from-start", "compare-recording", "copy-recording", "stop", "fold"] as const;
 
 export type RecordingsAfterNote = "ask" | "trash" | "keep";
 
@@ -1028,6 +1036,9 @@ export interface SettingsConfig {
   batch_files_at_once: 0 | 1 | 2 | 4 | 8;
   batch_warn_before_replacing: boolean;
   enable_reviewer_editor: boolean;
+  editor_folded: boolean;
+  editor_hides_with_field: boolean;
+  play_hidden_fields: boolean;
   debug_logging: boolean;
   error_window: ErrorWindow;
   show_ffmpeg_commands: boolean;
@@ -1219,6 +1230,9 @@ export interface MountData {
   graph?: boolean;
   markers?: number;
   shift?: boolean;
+  folded?: boolean;
+  away?: boolean;
+  mute?: boolean;
   names?: Array<string>;
   keys?: Shortcuts;
   size?: number;

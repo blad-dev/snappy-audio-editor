@@ -88,7 +88,7 @@ export function createTemplate(toolbar: readonly RowButton[]): HTMLTemplateEleme
     '<span class="sae-split" data-sae-split="file" hidden>' +
     '<button type="button" class="sae-button" data-sae-menu="file" aria-haspopup="menu" aria-expanded="false"></button></span>';
   const help = `<button type="button" class="sae-help" aria-expanded="false">${icon("circle-help")}${t`Help`}</button>`;
-  template.innerHTML = `<div class="sae-controls" role="toolbar">${picker}${html}${help}<span class="sae-status" role="status" aria-live="polite"></span></div>`;
+  template.innerHTML = `<div class="sae-controls" role="toolbar"><button type="button" class="sae-fold"></button>${picker}${html}${help}<span class="sae-status" role="status" aria-live="polite"></span></div>`;
   return template;
 }
 
@@ -108,11 +108,17 @@ export const STYLE =
   ".sae-controls :is(.sae-button,.sae-graph-zoom button):disabled{opacity:.45;cursor:not-allowed;color:inherit!important;background:transparent!important;" +
   "border-bottom-color:var(--sae-border)!important}" +
   // Help has its row: the triangle before it turns when the panel is open (F-STA-03).
-  ".sae-controls .sae-help{display:flex;flex:1 0 100%;align-items:center;gap:5px;margin:0;padding:0;border:0;background:transparent;color:inherit;font:inherit;font-weight:700;cursor:pointer}" +
-  'button.sae-help::before{content:"";border:solid transparent;border-width:4px 0 4px 6px;border-left-color:currentColor;transform-origin:35% 50%;transition:transform .12s}' +
+  ".sae-controls :is(.sae-help,.sae-fold){display:flex;flex:1 0 100%;align-items:center;gap:5px;margin:0;padding:0;border:0;background:transparent;color:inherit;font:inherit;font-weight:700;cursor:pointer}" +
+  'button:is(.sae-help,.sae-fold)::before{content:"";border:solid transparent;border-width:4px 0 4px 6px;border-left-color:currentColor;transform-origin:35% 50%;transition:transform .12s}' +
   ".sae-status{flex:1 0 100%;white-space:pre-wrap}" +
-  '.sae-status[data-kind="error"]{font-weight:700}' +
-  ".sae-status :is(a,button){margin:0 0 0 6px;padding:0;border:0;background:none;color:inherit;font:inherit;text-decoration:underline;text-underline-offset:2px;cursor:pointer}" +
+  // One line: the arrow, Play, the file and the status (F-TB-25).
+  ".sae-controls .sae-fold{flex:none;padding:7px 4px}html:not(.sae-folded) .sae-fold::before{transform:rotate(90deg)}" +
+  ".sae-folded .sae-controls{contain:inline-size;flex-wrap:nowrap;margin-top:4px;padding:1px 4px;cursor:pointer}" +
+  ".sae-folded :is(.sae-controls>:not(.sae-fold,.sae-status,[data-sae-split=play],[data-sae-split=file]),[data-sae-split=play]>.sae-split-toggle)," +
+  ".sae-away .field-container:has(.collapse-badge.collapsed)+.sae-controls{display:none}" +
+  ".sae-folded .sae-controls:not([data-files])::after{content:attr(data-sae-source)}" +
+  ".sae-folded .sae-status{order:2;flex:1;text-align:end}.sae-folded .sae-controls::after,.sae-folded .sae-status{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}" +
+  ".sae-folded [data-sae-split=file]{order:1;position:static!important}.sae-folded [data-sae-split=play]>.sae-button{border-width:1px!important;border-radius:7px!important}" +
   ".sae-button>svg{display:block}" +
   ".sae-split,.sae-pair{display:inline-flex}.sae-pair{gap:5px}.sae-split[hidden]{display:none}" +
   ".sae-panel{display:inline-flex;align-items:center;gap:3px;padding:3px;border-radius:9px;background:color-mix(in srgb,Canvas 94%,var(--sae-border))}" +
@@ -123,7 +129,4 @@ export const STYLE =
   '.sae-controls [data-sae-split="file"]>.sae-button{height:auto;padding:1px 6px;font-size:11px;line-height:13px;border-radius:4px}' +
   ".sae-controls .sae-split>.sae-button:not(:last-of-type){border-right-width:0;border-top-right-radius:0;border-bottom-right-radius:0;padding:4px 6px}" +
   ".sae-controls .sae-split>.sae-button:not(:first-of-type){border-top-left-radius:0;border-bottom-left-radius:0}" +
-  ".sae-controls .sae-split>.sae-split-toggle{width:16px;padding:0 1px}.sae-split-toggle>svg{width:12px;height:12px}" +
-  ".sae-spin::before{content:'';display:inline-block;width:9px;height:9px;margin-right:6px;vertical-align:-1px;" +
-  "border:2px solid currentColor;border-right-color:transparent;border-radius:50%;animation:sae-spin .8s linear infinite}" +
-  "@keyframes sae-spin{to{transform:rotate(360deg)}}";
+  ".sae-controls .sae-split>.sae-split-toggle{width:16px;padding:0 1px}.sae-split-toggle>svg{width:12px;height:12px}";

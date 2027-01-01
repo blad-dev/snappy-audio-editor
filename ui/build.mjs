@@ -8,6 +8,7 @@ import { LANGUAGES, catalog, l10n } from "./l10n.mjs";
 const here = dirname(fileURLToPath(import.meta.url));
 const outdir = join(here, "..", "addon", "snappy_audio_editor", "web");
 const bundles = { "editor-core": "src/editor/core.ts", "editor-lazy": "src/editor/lazy.ts", "editor-help": "src/editor/help.ts", "editor-rating": "src/editor/rating.ts", "editor-review": "src/editor/review.ts", "editor-svelte": "src/editor/svelte.ts", dialogs: "src/dialogs/host.ts" };
+const LATER = ["editor-lazy", "editor-help"]; // editor-core.js is there before them, and lends them its icons (P12)
 const test = { "editor-test": "src/editor/test-api.ts" };
 const once = { "editor-handover": "src/editor/handover.ts" }; // without texts: one for all languages
 
@@ -20,9 +21,17 @@ const privates = [...new Set(Array.from(source.matchAll(new RegExp(`${PRIVATE}(\
   (name) => count(`(?<![\\w$])${name}(?![\\w$])`) === count(`\\bthis\\.${name}(?![\\w$])`) + count(`${PRIVATE}${name}(?![\\w$])`),
 );
 
-const bundle = (entries, folder, texts) =>
+const lent = {
+  name: "lent",
+  setup: ({ onResolve }) => onResolve({ filter: /^\.\/icons$/ }, () => ({ path: join(here, "src/editor/icons-lent.ts") })),
+};
+const bundle = (entries, folder, texts) => {
+  const [later, others] = [true, false].map((wanted) => Object.entries(entries).filter(([name]) => LATER.includes(name) === wanted));
+  return Promise.all([bundled(others, folder, [l10n(texts)]), bundled(later, folder, [lent, l10n(texts)])]);
+};
+const bundled = (entries, folder, plugins) =>
   build({
-    entryPoints: Object.fromEntries(Object.entries(entries).map(([name, path]) => [name, join(here, path)])),
+    entryPoints: Object.fromEntries(entries.map(([name, path]) => [name, join(here, path)])),
     bundle: true,
     minify: true,
     format: "iife",
@@ -32,7 +41,7 @@ const bundle = (entries, folder, texts) =>
     legalComments: "none",
     mangleProps: new RegExp(`^(${privates.join("|")})$`),
     logLevel: "warning",
-    plugins: [l10n(texts)],
+    plugins,
   });
 
 rmSync(outdir, { recursive: true, force: true }); // what is not built any more must not reach a release

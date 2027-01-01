@@ -19,6 +19,7 @@ from .editor_mount import (
     PLAY_KEYS,
     audio_fields,
     bootstrap_js,
+    fold_settings,
     hear_js,
     marker_settings,
     play_settings,
@@ -116,6 +117,7 @@ COMMANDS = frozenset(
         "stop",
         "remove-take",
         "settings",
+        "fold",
     }
 )
 # The play, toolbar and quick settings each editor page holds, as sent (SPEC §5.3).
@@ -280,6 +282,7 @@ def _page_config(note: Any, config: dict[str, Any]) -> dict[str, Any]:
         "toolbar": toolbar,
         "quick": quick_settings(config),
         **marker_settings(config),
+        **fold_settings(config),
         "names": list(note.keys()),
         "keys": shortcuts.shortcuts(config),
         "size": size_percent(config) / 100,
@@ -567,6 +570,11 @@ def _run_command(editor: Any, session: EditorSession, ord_: int, command: dict[s
         return
     if command["cmd"] == "settings":
         _open_settings(editor, session, ord_)
+        return
+    if command["cmd"] == "fold":
+        folded = command.get("folded")
+        if isinstance(folded, bool):
+            runtime.save_config({**current_config(), "editor_folded": folded})  # the other open editors follow
         return
     if command["cmd"] == "warm":
         warm(command.get("model"))

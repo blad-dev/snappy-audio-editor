@@ -210,10 +210,10 @@ describe("Recording (F-REC-01)", () => {
     expect(commands("record")).toEqual([
       { cmd: "record", note: "n1", ord: 0, file: 0, settings: { voice_range: "general", recording_condition: "auto", smoothness: "very_smooth", voice_lock: "balanced", connect_short_dropouts_ms: 240 } },
     ]);
-    expect(document.querySelectorAll(".sae-controls :is(button:not(.sae-help),select,input):enabled")).toHaveLength(0);
+    expect(document.querySelectorAll(".sae-controls :is(button:not(.sae-help,.sae-fold),select,input):enabled")).toHaveLength(0);
     receive({ type: "recording", state: "recording" });
     expect(graph()).toMatchObject({ status: "Recording...", take: { phase: "recording", startMs: 900 } });
-    const left = Array.from(document.querySelectorAll<HTMLElement>(".sae-controls :is(button:not(.sae-help),select,input):enabled"));
+    const left = Array.from(document.querySelectorAll<HTMLElement>(".sae-controls :is(button:not(.sae-help,.sae-fold),select,input):enabled"));
     expect(left).toEqual([button("record-voice")]);
     expect([left[0].textContent, left[0].title]).toEqual(["Stop", "Stop recording your voice"]);
   });

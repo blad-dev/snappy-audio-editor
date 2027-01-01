@@ -97,7 +97,11 @@ const CARDS: readonly Card[] = [
 ];
 
 type NumberKey = "check_media_keeps_versions" | "speed_step" | "min_speed" | "max_speed" | "volume_step_db" | "min_volume_db" | "max_volume_db" | "editor_history_size" | "repeat_pause_seconds" | "playback_speed_percent" | "chorusing_auto_advance_repeats" | "voice_recording_countdown_seconds" | "recording_reminder_minutes" | "recording_stop_minutes" | "recording_reminder_again_minutes" | "graph_connect_short_dropouts_ms";
-type SwitchKey = "check_media_keeps_originals" | "enable_reviewer_editor" | "batch_warn_before_replacing" | "repeat_playback_by_default" | "chorusing_auto_advance_by_default" | "compare_after_recording" | "recording_reminder" | "selection_marker_shift_buttons_enabled" | "show_graph_by_default" | "play_on_open" | "play_on_open_in_review" | "play_on_open_in_add" | "deep_filter_post_filter";
+const FOLDS: ReadonlyArray<readonly [number, string, string]> = [
+  [0, t`Open`, ""],
+  [1, t`Folded to one line`, ""],
+];
+type SwitchKey = "editor_hides_with_field" | "play_hidden_fields" | "check_media_keeps_originals" | "enable_reviewer_editor" | "batch_warn_before_replacing" | "repeat_playback_by_default" | "chorusing_auto_advance_by_default" | "compare_after_recording" | "recording_reminder" | "selection_marker_shift_buttons_enabled" | "show_graph_by_default" | "play_on_open" | "play_on_open_in_review" | "play_on_open_in_add" | "deep_filter_post_filter";
 
 // The cards that fill the window at its first frame (P10): the others, far below its edge, follow right after it.
 const FIRST = 1;
@@ -147,10 +151,26 @@ export class General {
           h("p", {}, t`Choose which quick editor buttons are shown beside audio fields.`),
         ),
         this.toggle("enable_reviewer_editor", t`Show editor controls while reviewing`),
+        this.folding(),
         this.toolbar,
         cards,
       ),
     );
+  }
+
+  /** One line or all of it, and what happens to it with a closed field of Anki (F-TB-25, F-TB-26). */
+  private folding(): HTMLElement {
+    const { config } = this;
+    const say = (text: string): HTMLElement => h("span", { class: "sae-note" }, text);
+    const editor = choices(t`Audio editor in a note`, "editor-folded", FOLDS, Number(config.editor_folded), (value) => (config.editor_folded = value === 1));
+    editor.append(say(t`The arrow at the left of the editor changes this too, for every sound at once.`));
+    const play = this.toggle("play_hidden_fields", t`Still play the sound of a closed field`);
+    const hides = this.toggle("editor_hides_with_field", t`Hide the editor while Anki's field is closed`);
+    hides.title = t`Anki remembers closed fields for each note type. The editor comes back when you open the field.`;
+    const follow = (): void => void (play.hidden = !config.editor_hides_with_field);
+    hides.addEventListener("change", follow);
+    follow();
+    return h("div", { class: "sae-stack" }, editor, hides, play);
   }
 
   /** The window has a new size, which was just saved; another one may be chosen by now. */
@@ -215,7 +235,7 @@ export class General {
     });
     const bar = createTemplate(row).content.firstElementChild!;
     bar.classList.replace("sae-controls", "sae-preview-bar");
-    for (const node of bar.querySelectorAll(".sae-help,.sae-status,[data-sae-split=file]")) node.remove();
+    for (const node of bar.querySelectorAll(".sae-fold,.sae-help,.sae-status,[data-sae-split=file]")) node.remove();
     for (const node of bar.querySelectorAll<HTMLButtonElement>("button")) node.disabled = false;
     if (cuts.length) bar.append(h("span", { class: "sae-panel" }, h("span", {}, t`Selected region`), ...cuts));
     if (!bar.childElementCount) bar.append(t`No buttons`);

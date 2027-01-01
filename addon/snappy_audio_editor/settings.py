@@ -7,7 +7,7 @@ from typing import TYPE_CHECKING, Any, cast
 
 from .batch import WARN
 from .contracts import TOOLBAR_COMMAND_VALUES
-from .editor_mount import PLAY_KEYS, marker_interval, play_settings, play_value
+from .editor_mount import FOLDING, PLAY_KEYS, marker_interval, play_settings, play_value
 from .engine_client import FILES_AT_ONCE, files_at_once
 from .error_reports import KEY as ERROR_WINDOW
 from .error_reports import error_window
@@ -46,6 +46,7 @@ _SWITCHES = {
     KEEPS_ORIGINALS: True,
     "selection_marker_shift_buttons_enabled": False,
     "enable_reviewer_editor": False,
+    **FOLDING,
     "debug_logging": True,
     "show_ffmpeg_commands": False,
     REMIND: True,

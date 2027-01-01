@@ -207,6 +207,19 @@ def test_files(anki_mw, camera) -> None:
         camera.elements(editor.web, "popover-file", f".sae-menu,.sae-menu-arrow,{toggle}")
 
 
+def test_folded(anki_mw, camera) -> None:
+    """One slim line: with one sound, with several, and with an error, which is there in full (F-TB-25)."""
+    with editor_page(anki_mw, camera, "word.wav", editor_folded=True) as editor:
+        camera.elements(editor.web, "folded")
+        session = import_runtime_addon_module(".editor_session")
+        token = session.session_of(editor).token
+        session.send_error(editor, token, 0, "The audio could not be processed.", "AQE-RENDER-001")
+        wait_for_selector(editor.web, '.sae-status[data-kind="error"]', timeout=5.0)
+        camera.elements(editor.web, "folded-error")
+    with editor_page(anki_mw, camera, "first.wav", "a_long_name_of_the_second_clip.wav", editor_folded=True) as editor:
+        camera.elements(editor.web, "folded-files")
+
+
 def test_graph(anki_mw, camera) -> None:
     config = {"selection_marker_shift_buttons_enabled": True, "repeat_playback_by_default": False}
     with editor_page(anki_mw, camera, "word.wav", **config) as editor:

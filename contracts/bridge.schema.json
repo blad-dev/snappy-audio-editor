@@ -42,7 +42,8 @@
         { "$ref": "#/$defs/RecordStopCommand" },
         { "$ref": "#/$defs/StopCommand" },
         { "$ref": "#/$defs/RemoveTakeCommand" },
-        { "$ref": "#/$defs/SettingsCommand" }
+        { "$ref": "#/$defs/SettingsCommand" },
+        { "$ref": "#/$defs/FoldCommand" }
       ]
     },
     "NewEditorCommand": {
@@ -110,6 +111,18 @@
         "cmd": { "const": "settings" },
         "note": { "type": "string" },
         "ord": { "type": "integer", "minimum": 0 }
+      }
+    },
+    "FoldCommand": {
+      "type": "object",
+      "description": "The editor was folded to one line, or opened: for every sound, until it is changed (F-TB-25). Python keeps it and tells the other open editors.",
+      "required": ["cmd", "note", "ord", "folded"],
+      "additionalProperties": false,
+      "properties": {
+        "cmd": { "const": "fold" },
+        "note": { "type": "string" },
+        "ord": { "type": "integer", "minimum": 0 },
+        "folded": { "type": "boolean" }
       }
     },
     "RecordCommand": {
@@ -894,7 +907,7 @@
     "KeyCommand": {
       "type": "string",
       "description": "What a shortcut can run besides the toolbar's buttons (SPEC C20, C31).",
-      "enum": ["play-from-start", "compare-recording", "copy-recording", "stop"]
+      "enum": ["play-from-start", "compare-recording", "copy-recording", "stop", "fold"]
     },
     "RecordingsAfterNote": {
       "type": "string",
@@ -908,7 +921,7 @@
     "SettingsConfig": {
       "type": "object",
       "description": "Every setting the Settings window edits (F-SET-02..05), by its key in the config.",
-      "required": ["speed_step", "volume_step_db", "output_format", "share_target", "size_reduction_mode", "size_reduction_bitrate_kbps", "size_reduction_sample_rate_hz", "size_reduction_channels", "denoise_algorithm", "dpdfnet_attn_limit_db", "pause_aggressiveness", "pause_detection_algorithm", "pause_silencedetect_threshold_db", "pause_silencedetect_min_silence_seconds", "pause_silencedetect_min_speech_seconds", "pause_silencedetect_preprocess_denoise", "pause_silero_threshold", "pause_silero_min_silence_seconds", "pause_silero_min_speech_seconds", "pause_silero_preprocess_denoise", "declick_algorithm", "declick_sensitivity", "declick_strength", "declick_max_click_ms", "pitch_hum_mode", "chorusing_auto_advance_by_default", "chorusing_auto_advance_repeats", "play_restarts_at", "playback_speed_percent", "voice_recording_countdown_seconds", "compare_after_recording", "graph_voice_range", "graph_recording_condition", "graph_smoothness", "graph_voice_lock", "graph_connect_short_dropouts_ms", "deep_filter_post_filter", "min_speed", "max_speed", "min_volume_db", "max_volume_db", "repeat_playback_by_default", "repeat_pause_seconds", "show_graph_by_default", "play_on_open", "play_on_open_in_review", "play_on_open_in_add", "selection_marker_shift_buttons_enabled", "chorusing_marker_interval_ms", "check_media_keeps_originals", "check_media_keeps_versions", "editor_history_size", "language", "interface_size_percent", "recordings_after_note", "recording_reminder", "recording_reminder_minutes", "recording_stop_minutes", "recording_reminder_again_minutes", "batch_files_at_once", "batch_warn_before_replacing", "enable_reviewer_editor", "error_window", "debug_logging", "show_ffmpeg_commands", "visible_editor_buttons", "editor_button_modes", "keyboard_shortcuts", "audio_processing_presets", "audio_trigger_rules"],
+      "required": ["speed_step", "volume_step_db", "output_format", "share_target", "size_reduction_mode", "size_reduction_bitrate_kbps", "size_reduction_sample_rate_hz", "size_reduction_channels", "denoise_algorithm", "dpdfnet_attn_limit_db", "pause_aggressiveness", "pause_detection_algorithm", "pause_silencedetect_threshold_db", "pause_silencedetect_min_silence_seconds", "pause_silencedetect_min_speech_seconds", "pause_silencedetect_preprocess_denoise", "pause_silero_threshold", "pause_silero_min_silence_seconds", "pause_silero_min_speech_seconds", "pause_silero_preprocess_denoise", "declick_algorithm", "declick_sensitivity", "declick_strength", "declick_max_click_ms", "pitch_hum_mode", "chorusing_auto_advance_by_default", "chorusing_auto_advance_repeats", "play_restarts_at", "playback_speed_percent", "voice_recording_countdown_seconds", "compare_after_recording", "graph_voice_range", "graph_recording_condition", "graph_smoothness", "graph_voice_lock", "graph_connect_short_dropouts_ms", "deep_filter_post_filter", "min_speed", "max_speed", "min_volume_db", "max_volume_db", "repeat_playback_by_default", "repeat_pause_seconds", "show_graph_by_default", "play_on_open", "play_on_open_in_review", "play_on_open_in_add", "selection_marker_shift_buttons_enabled", "chorusing_marker_interval_ms", "check_media_keeps_originals", "check_media_keeps_versions", "editor_history_size", "language", "interface_size_percent", "recordings_after_note", "recording_reminder", "recording_reminder_minutes", "recording_stop_minutes", "recording_reminder_again_minutes", "batch_files_at_once", "batch_warn_before_replacing", "enable_reviewer_editor", "editor_folded", "editor_hides_with_field", "play_hidden_fields", "error_window", "debug_logging", "show_ffmpeg_commands", "visible_editor_buttons", "editor_button_modes", "keyboard_shortcuts", "audio_processing_presets", "audio_trigger_rules"],
       "additionalProperties": false,
       "properties": {
         "speed_step": { "type": "number", "minimum": 1.01, "maximum": 5 },
@@ -973,6 +986,9 @@
         "batch_files_at_once": { "type": "integer", "enum": [0, 1, 2, 4, 8], "description": "Files that Batch and Export work on at once; 0: half the cores, at most 4." },
         "batch_warn_before_replacing": { "type": "boolean", "description": "Whether Batch asks before audio takes the place of what a field holds (SPEC C53)." },
         "enable_reviewer_editor": { "type": "boolean" },
+        "editor_folded": { "type": "boolean", "description": "Our editor is one line: arrow, Play and the file's name (F-TB-25)." },
+        "editor_hides_with_field": { "type": "boolean", "description": "Our editor goes away while Anki's field is closed (F-TB-26)." },
+        "play_hidden_fields": { "type": "boolean", "description": "The sound of a closed field plays by itself all the same (F-TB-26)." },
         "debug_logging": { "type": "boolean" },
         "error_window": { "$ref": "#/$defs/ErrorWindow" },
         "show_ffmpeg_commands": { "type": "boolean" },
@@ -1272,6 +1288,9 @@
           "description": "The graph's markers are so many ms apart at first (F-CHO-01). Its marker strip shows with the shift buttons or with both Back and Forward."
         },
         "shift": { "type": "boolean", "description": "The buttons at the selection's edges that move it to a marker (F-GRA-07)." },
+        "folded": { "type": "boolean", "description": "The toolbars are one line each (F-TB-25)." },
+        "away": { "type": "boolean", "description": "A toolbar goes away while Anki's field is closed (F-TB-26)." },
+        "mute": { "type": "boolean", "description": "Nor does its sound play by itself then." },
         "names": { "type": "array", "items": { "type": "string" }, "description": "All fields of the note in order: where a copy can go (SPEC C18)." },
         "keys": { "$ref": "#/$defs/Shortcuts", "description": "Every button's shortcut, for the tooltips (SPEC C20)." },
         "size": { "type": "number", "minimum": 1, "maximum": 2, "description": "How much larger the toolbar and its menus are (SPEC C21)." },

@@ -629,5 +629,14 @@
  "Nothing found.": "Nichts gefunden.",
  "Auto (experimental)": "Automatisch (experimentell)",
  "Finds the range of the voice by itself.": "Findet den Bereich der Stimme selbst.",
- "Separates the speech in films and series from music and noises with Bandit v2. Short shouts can get lost.\nTakes about as long as the sound itself, on older computers longer. The first use downloads 81 MB; your audio stays on this computer.": "Trennt die Sprache in Filmen und Serien mit Bandit v2 von Musik und Geräuschen. Kurze Rufe können verloren gehen.\nDauert etwa so lange wie der Ton selbst, auf älteren Computern länger. Beim ersten Mal werden 81 MB heruntergeladen; dein Audio bleibt auf diesem Computer."
+ "Separates the speech in films and series from music and noises with Bandit v2. Short shouts can get lost.\nTakes about as long as the sound itself, on older computers longer. The first use downloads 81 MB; your audio stays on this computer.": "Trennt die Sprache in Filmen und Serien mit Bandit v2 von Musik und Geräuschen. Kurze Rufe können verloren gehen.\nDauert etwa so lange wie der Ton selbst, auf älteren Computern länger. Beim ersten Mal werden 81 MB heruntergeladen; dein Audio bleibt auf diesem Computer.",
+ "Open": "Offen",
+ "Folded to one line": "Zu einer Zeile eingeklappt",
+ "Audio editor in a note": "Audio-Editor in einer Notiz",
+ "The arrow at the left of the editor changes this too, for every sound at once.": "Der Pfeil links am Editor ändert das auch, für alle Töne zugleich.",
+ "Hide the editor while Anki's field is closed": "Editor ausblenden, solange Ankis Feld zugeklappt ist",
+ "Anki remembers closed fields for each note type. The editor comes back when you open the field.": "Anki merkt sich zugeklappte Felder für jeden Notiztyp. Der Editor kommt zurück, wenn Sie das Feld aufklappen.",
+ "Still play the sound of a closed field": "Den Ton eines zugeklappten Feldes trotzdem abspielen",
+ "Fold or open the audio editor": "Audio-Editor ein- oder ausklappen",
+ "To one line and back, for every sound": "Zu einer Zeile und zurück, für alle Töne"
 }

@@ -58,7 +58,7 @@ import {
   pauseNumbersOf,
   pausePreset,
 } from "./options";
-import { Voices } from "./recording";
+import { Voices, isTake } from "./recording";
 import { REGION_BUTTONS } from "./region-buttons";
 import { boxOf, sizeNow } from "./size";
 import { Tooltips } from "./tooltip";
@@ -77,6 +77,8 @@ import {
   CLICK_KEYS,
   PAUSE_KEYS,
   TITLES,
+  FOLDED,
+  PAGE,
   isChoice,
   isEdit,
   levelLabel,
@@ -89,6 +91,8 @@ import { keyText } from "../shared/keys";
 import { t } from "../shared/t";
 import { TEXT, SAVED_MS, GRAPH_KEYS, CHOICES, NumberKind, NUMBERS, COUNTDOWN, numberKey, COMPARE, STOPPABLE_MS, ADVANCE, AFTER, PACE, PACES, QUICK, clampNumber, isNumberKind, STYLE, OpenMenu, SourceInfo, LISTS, pageConfig } from "./menu-specs";
 
+// What makes no sense without the graph, or opens a menu, opens the folded editor.
+const NEEDS_ROOM = /^(graph|copy-.*|.*record.*|chorusing.*|delete-.*)$/;
 const MISSING_MS = 100; // at a clip's two ends decoders differ by less
 const win = window as Window & { __snappyLazy?: MenusFactory; __snappyHelp?: (ord: number) => HTMLElement };
 
@@ -583,14 +587,35 @@ class SplitMenus implements Menus {
     }
   }
 
+  fold(): void {
+    const folded = PAGE.toggle(FOLDED);
+    this.close(false);
+    this.tooltips.hide();
+    const field = this.host.fieldFor(document.querySelector(".sae-controls"));
+    if (field) this.host.send({ cmd: "fold", note: this.host.note, ord: field.ord, folded });
+    this.host.drawNext();
+  }
+
+  press(field: FieldControls, { dataset: { saeCommand: command = "", saeRecover } }: HTMLElement): void {
+    const at = { note: this.host.note, ord: field.ord };
+    if (saeRecover !== undefined) this.commands.convert(field, "mp3", saeRecover);
+    else if (command === "show-file") this.host.send({ cmd: "reveal", ...at, file: field.file });
+    else if (command === "settings") this.host.send({ cmd: "settings", ...at });
+    else if (isTake(command)) this.record(field, command);
+    else if (command in REGION_BUTTONS) this.commands.cut(field, command as RegionOp);
+    else if (isChoice(command) || command === "loudness" || command === "preset") this.commands.run(field, command);
+  }
+
   key(command: ToolbarCommand | KeyCommand): void {
     if (command === "stop") {
       this.stopWork();
       return;
     }
+    if (command === "fold" || (NEEDS_ROOM.test(command) && PAGE.contains(FOLDED))) this.fold();
+    if (command === "fold") return;
     const active = document.activeElement;
     const fields = Array.from(document.querySelectorAll(".sae-controls"), (root) => this.host.fieldFor(root)).filter((field) => field?.filename);
-    const field = fields.find((each) => each!.root.contains(active) || each!.root.previousElementSibling?.contains(active)) ?? fields[0];
+    const field = fields.find((each) => each!.root.contains(active) || each!.root.previousElementSibling?.contains(active)) ?? fields.find((each) => each!.root.offsetParent) ?? fields[0];
     if (!field) return;
     if (command === "play-from-start") {
       const heard = fields.find((each) => each!.state === "playing") ?? fields.find((each) => each!.state === "paused");

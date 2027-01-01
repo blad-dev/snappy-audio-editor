@@ -9,6 +9,8 @@ This is a beta: please [tell us](https://github.com/blad-dev/snappy-audio-editor
 **New**
 
 - Denoise → Dialogue, known from Anki Audio Quick Editor 2.0, takes the speech in films and series out of music and noises. In our tests it does that clearly better than Voice without music. It takes about as long as the sound itself, on older computers longer, and short shouts can get lost. The first use downloads its model once (81 MB); your audio stays on your computer.
+- The audio editor folds to one slim line: an arrow, Play and the file's name. The arrow is the first thing in the toolbar; a click on the line opens the editor again. It holds for all sounds until you change it. You can also choose it in Settings → General, and give it a key in Settings → Shortcuts.
+- When you close one of Anki's fields, its audio editor goes away with it, and the sound still plays. Both can be changed in Settings → General.
 
 **Repaired**
 

@@ -5,7 +5,7 @@ import type {
   QuickKey,
 } from "../shared/contracts";
 import { DROPOUTS, GRAPH_CHOICES, GRAPH_STYLE } from "./graph-options";
-import { HELP_STYLE } from "./help-style";
+import { HELP_STYLE, STATUS_STYLE } from "./help-style";
 import { VIDEOS } from "./links";
 import { POPOVER_STYLE } from "./popover";
 import { MARKERS_STYLE } from "./markers";
@@ -176,7 +176,7 @@ export function isNumberKind(kind: MenuKind): kind is NumberKind {
   return kind === "speed" || kind === "volume" || kind === "play" || kind === "record-voice";
 }
 
-export const STYLE = POPOVER_STYLE + HELP_STYLE + TOOLTIP_STYLE + GRAPH_STYLE + SELECTION_TOOLBAR_STYLE + MARKERS_STYLE + RECORDING_STYLE;
+export const STYLE = STATUS_STYLE + POPOVER_STYLE + HELP_STYLE + TOOLTIP_STYLE + GRAPH_STYLE + SELECTION_TOOLBAR_STYLE + MARKERS_STYLE + RECORDING_STYLE;
 
 export interface OpenMenu {
   field: FieldControls;

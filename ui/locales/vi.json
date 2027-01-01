@@ -629,5 +629,14 @@
  "Nothing found.": "Không tìm thấy gì.",
  "Auto (experimental)": "Tự động (thử nghiệm)",
  "Finds the range of the voice by itself.": "Tự tìm khoảng giọng.",
- "Separates the speech in films and series from music and noises with Bandit v2. Short shouts can get lost.\nTakes about as long as the sound itself, on older computers longer. The first use downloads 81 MB; your audio stays on this computer.": "Tách lời thoại trong phim khỏi nhạc và tiếng động bằng Bandit v2. Những tiếng hét ngắn có thể bị mất.\nMất khoảng bằng thời lượng âm thanh, lâu hơn trên máy cũ. Lần đầu sử dụng sẽ tải xuống 81 MB; âm thanh của bạn vẫn ở trên máy tính này."
+ "Separates the speech in films and series from music and noises with Bandit v2. Short shouts can get lost.\nTakes about as long as the sound itself, on older computers longer. The first use downloads 81 MB; your audio stays on this computer.": "Tách lời thoại trong phim khỏi nhạc và tiếng động bằng Bandit v2. Những tiếng hét ngắn có thể bị mất.\nMất khoảng bằng thời lượng âm thanh, lâu hơn trên máy cũ. Lần đầu sử dụng sẽ tải xuống 81 MB; âm thanh của bạn vẫn ở trên máy tính này.",
+ "Open": "Mở",
+ "Folded to one line": "Thu gọn thành một dòng",
+ "Audio editor in a note": "Trình sửa âm thanh trong ghi chú",
+ "The arrow at the left of the editor changes this too, for every sound at once.": "Mũi tên bên trái trình sửa cũng thay đổi điều này, cho mọi âm thanh cùng lúc.",
+ "Hide the editor while Anki's field is closed": "Ẩn khi trường của Anki đang đóng",
+ "Anki remembers closed fields for each note type. The editor comes back when you open the field.": "Anki nhớ các trường đã đóng theo từng loại ghi chú. Trình sửa sẽ trở lại khi bạn mở trường.",
+ "Still play the sound of a closed field": "Vẫn phát âm thanh của trường đang đóng",
+ "Fold or open the audio editor": "Thu gọn hoặc mở trình sửa âm thanh",
+ "To one line and back, for every sound": "Thành một dòng và ngược lại, cho mọi âm thanh"
 }

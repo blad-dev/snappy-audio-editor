@@ -61,6 +61,9 @@ export function addTitles(root: ParentNode): void {
   for (const [command, title] of Object.entries(BUTTON_TITLES)) button(command)?.setAttribute("title", title);
   for (const [command, title] of Object.entries(PANELS)) button(command)?.closest(".sae-panel")?.firstElementChild?.setAttribute("title", title);
   root.querySelector(".sae-help")?.setAttribute("title", t`Show editor help`);
+  const fold = root.querySelector(".sae-fold");
+  fold?.setAttribute("aria-label", t`Fold or open the audio editor`);
+  fold?.setAttribute("title", t`To one line and back, for every sound`);
 }
 
 /** Convert, Compress, Denoise and Preset name the field's choice (F-TB-11, F-TB-12), Graph what it does by now; written

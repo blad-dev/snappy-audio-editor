@@ -629,5 +629,14 @@
  "Nothing found.": "見つかりませんでした。",
  "Auto (experimental)": "自動（試験的）",
  "Finds the range of the voice by itself.": "声の範囲を自動で見つけます。",
- "Separates the speech in films and series from music and noises with Bandit v2. Short shouts can get lost.\nTakes about as long as the sound itself, on older computers longer. The first use downloads 81 MB; your audio stays on this computer.": "映画やドラマのセリフを Bandit v2 で音楽や効果音から分離します。短い叫び声は消えることがあります。\n音声の長さと同じくらいの時間がかかり、古いパソコンではさらに長くなります。初回は 81 MB をダウンロードします。音声はこのパソコンの中だけで処理します。"
+ "Separates the speech in films and series from music and noises with Bandit v2. Short shouts can get lost.\nTakes about as long as the sound itself, on older computers longer. The first use downloads 81 MB; your audio stays on this computer.": "映画やドラマのセリフを Bandit v2 で音楽や効果音から分離します。短い叫び声は消えることがあります。\n音声の長さと同じくらいの時間がかかり、古いパソコンではさらに長くなります。初回は 81 MB をダウンロードします。音声はこのパソコンの中だけで処理します。",
+ "Open": "開く",
+ "Folded to one line": "1 行に折りたたむ",
+ "Audio editor in a note": "ノート内の音声エディター",
+ "The arrow at the left of the editor changes this too, for every sound at once.": "エディター左端の矢印でも、すべての音声をまとめて切り替えられます。",
+ "Hide the editor while Anki's field is closed": "Anki のフィールドが閉じている間は隠す",
+ "Anki remembers closed fields for each note type. The editor comes back when you open the field.": "Anki は閉じたフィールドをノートタイプごとに記憶します。フィールドを開くとエディターも戻ります。",
+ "Still play the sound of a closed field": "閉じたフィールドの音声も再生する",
+ "Fold or open the audio editor": "音声エディターを折りたたむ／開く",
+ "To one line and back, for every sound": "1 行表示との切り替え（すべての音声）"
 }

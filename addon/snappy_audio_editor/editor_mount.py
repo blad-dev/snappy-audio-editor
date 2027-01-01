@@ -15,6 +15,7 @@ from .sound_refs import supported_sound_references
 if TYPE_CHECKING:
     from .contracts import MountField, PlaySettings
 
+FOLDING = {"editor_folded": False, "editor_hides_with_field": True, "play_hidden_fields": True}
 PLAY_KEYS = ("repeat_playback_by_default", "repeat_pause_seconds")
 MAX_REPEAT_PAUSE_SECONDS = 10.0
 
@@ -48,6 +49,15 @@ def marker_settings(config: dict[str, Any]) -> dict[str, Any]:
     """The graph's markers: auto-advance needs them without a button too (F-CHO-01, F-CHO-04, F-GRA-07)."""
     shift = bool(config.get("selection_marker_shift_buttons_enabled", False))
     return {"markers": marker_interval(config), **({"shift": True} if shift else {})}
+
+
+def fold_settings(config: dict[str, Any]) -> dict[str, bool]:
+    """One line instead of the whole editor, and what a closed field of Anki does to it; what is off is left out."""
+    folded, away, plays = (
+        value if isinstance(value := config.get(key), bool) else default for key, default in FOLDING.items()
+    )
+    chosen = {"folded": folded, "away": away, "mute": away and not plays}
+    return {name: on for name, on in chosen.items() if on}
 
 
 def marker_interval(config: dict[str, Any]) -> int:

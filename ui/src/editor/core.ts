@@ -27,6 +27,7 @@ import type {
   KeyCommand,
   ToolbarCommand,
 } from "../shared/contracts";
+import { icon, svgIcon } from "./icons";
 import { NO_SEEK, Playback } from "./playback";
 import {
   type AudioCopy,
@@ -40,14 +41,15 @@ import {
   type RegionButton,
   type RegionOp,
   addStyle,
-  isChoice,
+  FOLDED,
+  PAGE,
   isEdit,
   mediaUrl,
   needsEngine,
   on,
 } from "./shared";
 import { setSize } from "./size";
-import { BACK, createTemplate, isHistory, isOwn, isStep, isTake, RECORD, type RowButton, STYLE } from "./toolbar";
+import { BACK, createTemplate, isHistory, isOwn, isStep, RECORD, type RowButton, STYLE } from "./toolbar";
 import { BUTTONS, type RowCommand } from "./buttons";
 import { t } from "../shared/t";
 
@@ -96,6 +98,7 @@ type SnappyWindow = Window & {
   __snappyTest?: unknown; // e2e only: editor-test.js
   __snappyTestApi?: (runtime: unknown) => unknown;
   __snappyLazy?: MenusFactory;
+  __snappyIcons?: unknown;
   pycmd?: Pycmd;
 };
 
@@ -146,6 +149,7 @@ class Runtime extends Playback implements MenuHost {
   private undrawn: FieldControls[] = [];
   private drawing: FieldControls | null = null;
   private drawsGraphs = false;
+  private mute = false; // a closed field's sound does not play by itself
   private hearing = 0; // the timer of a card's sounds, and what follows the one that plays
   private heard: (() => void) | null = null;
   // What arrived before its field's toolbar: Python reads the history while the page loads, for one.
@@ -159,7 +163,7 @@ class Runtime extends Playback implements MenuHost {
     on("click", (event) => this.onClick(event), true);
     // A press on a command keeps the caret in the field being typed in, as the original's buttons.
     on("mousedown", (event) => {
-      if (event.target instanceof Element && event.target.closest(".sae-controls :is([data-sae-command],[data-sae-recover])")) event.preventDefault();
+      if (event.target instanceof Element && event.target.closest(".sae-controls :is([data-sae-command],[data-sae-recover],.sae-fold)")) event.preventDefault();
     });
     on("input", (event) => this.onTyping(event.target), true);
     on("pointerover", (event) => this.prepareFrom(event.target));
@@ -226,6 +230,7 @@ class Runtime extends Playback implements MenuHost {
     const [ord, file] = next ?? [];
     const field = this.fields.get(ord!);
     if (!field || this.busy || !this.shows(field)) return;
+    if (this.mute && !field.root.offsetParent) return this.hearNext(rest);
     this.pickFile(field, file!); // the toolbar and the graph show what is heard
     this.heard = () => {
       if (document.querySelector(".sae-menu,.sae-popover")) return; // it is about this file
@@ -251,6 +256,9 @@ class Runtime extends Playback implements MenuHost {
     this.markerShift = data.shift === true;
     this.markerStrip = this.markerShift || toolbar.filter((item) => isStep(item.command)).length === 2;
     this.drawsGraphs = data.graph === true;
+    this.mute = !!data.mute;
+    PAGE.toggle("sae-away", !!data.away);
+    PAGE.toggle(FOLDED, !!data.folded);
   }
 
   // Settings were saved: the toolbars get their new buttons; what is drawn, recorded, chosen and heard stays (F-TB-20).
@@ -666,6 +674,7 @@ class Runtime extends Playback implements MenuHost {
   private onClick(event: Event): void {
     const target = event.target instanceof Element ? event.target : null;
     if (this.menus?.click(event, target)) return;
+    if (target?.closest(".sae-fold") || (PAGE.contains(FOLDED) && target?.closest(".sae-controls") && !target.closest("button,a"))) return this.withMenus(this.fieldFor(target)!, (menus) => menus.fold());
     const button = target?.closest<HTMLButtonElement>("[data-sae-command],[data-sae-menu],[data-sae-recover],.sae-help") ?? null;
     if (!button) return;
     const field = this.fieldFor(button);
@@ -685,31 +694,18 @@ class Runtime extends Playback implements MenuHost {
       this.withMenus(field, (menus) => this.busy || menus.open(field, menuKind as MenuKind));
       return;
     }
-    const unplayable = button.dataset.saeRecover;
-    if (unplayable !== undefined) {
-      this.withMenus(field, (menus) => menus.commands.convert(field, "mp3", unplayable));
-      return;
-    }
     if (isHistory(command)) {
       this.sendHistory(field, command, 1);
     } else if (command === "play") {
       this.playPause(field);
     } else if (isEdit(command)) {
       this.startEdit(field, command);
-    } else if (isChoice(command) || command === "loudness" || command === "preset") {
-      this.withMenus(field, (menus) => menus.commands.run(field, command));
-    } else if (command === "show-file") {
-      this.send({ cmd: "reveal", note: this.note, ord: field.ord, file: field.file });
     } else if (isStep(command)) {
       this.menus?.step(field, command === BACK ? "previous" : "next");
-    } else if (isTake(command)) {
-      this.withMenus(field, (menus) => menus.record(field, command));
     } else if (command === "graph") {
       if (!this.menus?.asks(field)) this.analyze(field, true);
-    } else if (command === "settings") {
-      this.send({ cmd: "settings", note: this.note, ord: field.ord });
-    } else if (isRegion(command)) {
-      this.withMenus(field, (menus) => menus.commands.cut(field, command));
+    } else {
+      this.withMenus(field, (menus) => menus.press(field, button));
     }
   }
 
@@ -762,8 +758,8 @@ class Runtime extends Playback implements MenuHost {
 
   // F-GRA-09: one field's graph after another. The user did not ask for them, so they lock and stop nothing; an
   // operation of the user's goes first, and its end goes on here.
-  private drawNext(): void {
-    if (this.drawing || this.busy || this.engine) return;
+  drawNext(): void {
+    if (this.drawing || this.busy || this.engine || PAGE.contains(FOLDED)) return;
     const field = this.undrawn.find((each) => !each.graph && each.filename !== null);
     this.undrawn = field ? this.undrawn.slice(this.undrawn.indexOf(field) + 1) : [];
     if (!field) return;
@@ -992,7 +988,7 @@ class Runtime extends Playback implements MenuHost {
     }
     // Only real changes are written (P1): even a write of the same value dirties the toolbar's style. Undo and
     // redo are set by updateHistoryButtons, so unlocking does not enable them just to disable them again.
-    field.root.querySelectorAll<HTMLButtonElement | HTMLInputElement | HTMLSelectElement>("button:not(.sae-help),input,select").forEach((node) => {
+    field.root.querySelectorAll<HTMLButtonElement | HTMLInputElement | HTMLSelectElement>("button:not(.sae-help,.sae-fold),input,select").forEach((node) => {
       const off = locked || (this.engine !== "" && needsEngine(node));
       if (!off && isOwn(node.dataset.saeCommand)) return;
       if (node.disabled !== off) node.disabled = off;
@@ -1116,6 +1112,7 @@ class Runtime extends Playback implements MenuHost {
 
 const runtime = new Runtime();
 win.__snappy = runtime;
+win.__snappyIcons = { icon, svgIcon }; // for the scripts that come later (icons-lent.ts)
 const queued = win.__snappyQ ?? [];
 win.__snappyQ = [];
 const last = queued[queued.length - 1];

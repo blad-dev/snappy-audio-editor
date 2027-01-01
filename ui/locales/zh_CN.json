@@ -629,5 +629,14 @@
  "Nothing found.": "未找到任何内容。",
  "Auto (experimental)": "自动（实验性）",
  "Finds the range of the voice by itself.": "自动找出声音的音域。",
- "Separates the speech in films and series from music and noises with Bandit v2. Short shouts can get lost.\nTakes about as long as the sound itself, on older computers longer. The first use downloads 81 MB; your audio stays on this computer.": "使用 Bandit v2 将影视中的对白与音乐和杂音分离。短促的喊声可能会丢失。\n所需时间与音频时长大致相同，在较旧的电脑上更久。首次使用需下载 81 MB；音频只在本机处理。"
+ "Separates the speech in films and series from music and noises with Bandit v2. Short shouts can get lost.\nTakes about as long as the sound itself, on older computers longer. The first use downloads 81 MB; your audio stays on this computer.": "使用 Bandit v2 将影视中的对白与音乐和杂音分离。短促的喊声可能会丢失。\n所需时间与音频时长大致相同，在较旧的电脑上更久。首次使用需下载 81 MB；音频只在本机处理。",
+ "Open": "展开",
+ "Folded to one line": "折叠为一行",
+ "Audio editor in a note": "笔记中的音频编辑器",
+ "The arrow at the left of the editor changes this too, for every sound at once.": "编辑器左侧的箭头也会更改此项，对所有声音同时生效。",
+ "Hide the editor while Anki's field is closed": "Anki 的字段折叠时隐藏编辑器",
+ "Anki remembers closed fields for each note type. The editor comes back when you open the field.": "Anki 会按笔记类型记住折叠的字段。展开字段后，编辑器会重新出现。",
+ "Still play the sound of a closed field": "仍然播放已折叠字段的声音",
+ "Fold or open the audio editor": "折叠或展开音频编辑器",
+ "To one line and back, for every sound": "折叠为一行或恢复，对所有声音生效"
 }

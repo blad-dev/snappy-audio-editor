@@ -13,3 +13,14 @@ export const HELP_STYLE =
   "color:inherit;line-height:1.2;text-decoration:none;overflow-wrap:anywhere}a.sae-help-command:hover{text-decoration:underline}" +
   ".sae-help-icon{display:inline-flex;flex:0 0 auto}.sae-help-links{display:flex;flex-wrap:wrap;gap:8px 12px}.sae-help-links>a{gap:6px}" +
   ".sae-help-video{margin-left:4px;color:inherit;text-decoration:underline;text-underline-offset:2px}.sae-help-video:hover{color:LinkText}";
+
+// Of the status line, as soon as something runs or there is something to press in it: editor-core.js has no room for it.
+export const STATUS_STYLE =
+  '.sae-status[data-kind="error"]{font-weight:700}' +
+  // Folded to one line, the name makes room for the message, and an error is there in full (F-TB-25).
+  ".sae-folded .sae-status{flex:1 1 auto}.sae-folded .sae-controls::after{flex:0 99 auto;min-width:3em}" +
+  ".sae-folded .sae-status[data-kind=error]{white-space:normal;text-align:start}" +
+  ".sae-status :is(a,button){margin:0 0 0 6px;padding:0;border:0;background:none;color:inherit;font:inherit;text-decoration:underline;text-underline-offset:2px;cursor:pointer}" +
+  ".sae-spin::before{content:'';display:inline-block;width:9px;height:9px;margin-right:6px;vertical-align:-1px;" +
+  "border:2px solid currentColor;border-right-color:transparent;border-radius:50%;animation:sae-spin .8s linear infinite}" +
+  "@keyframes sae-spin{to{transform:rotate(360deg)}}";

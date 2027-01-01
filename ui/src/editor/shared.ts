@@ -122,7 +122,12 @@ export interface RegionButton {
 }
 
 // What the menus may ask of the runtime in editor-core.js.
+export const PAGE = document.documentElement.classList;
+export const FOLDED = "sae-folded";
+
 export interface MenuHost {
+  /** The graphs that are still to be drawn by themselves, one after another (F-GRA-09). */
+  drawNext(): void;
   readonly note: string;
   /** The field whose command runs: every toolbar is locked until it ends (F-OPS-22). */
   readonly busy: FieldControls | null;
@@ -199,6 +204,10 @@ export interface Menus {
   key(command: ToolbarCommand | KeyCommand): void;
   /** ``field``'s status says that something runs, or no longer: a long one can be stopped (SPEC C32). */
   working(field: FieldControls, busy: boolean): void;
+  /** One line for every sound, or all of it again, until it is changed (F-TB-25). */
+  fold(): void;
+  /** A button of the toolbar that core.ts leaves to us: none of those one waits for. */
+  press(field: FieldControls, button: HTMLElement): void;
   /** No tooltip until the pointer or the focus reaches something again. */
   untip(): void;
   /** Whether Redraw waits for an answer first, as there are attempts on the graph (SPEC C45). */

@@ -79,7 +79,7 @@ STATUS_KIND_VALUES = ("idle", "processing", "info", "error")
 TOOLBAR_COMMAND_VALUES = ("play", "graph", "show-file", "share", "copy-file", "preset", "denoise", "declick", "remove-pauses", "slower", "faster", "volume-down", "volume-up", "loudness", "chorusing-back", "chorusing-forward", "record-voice", "play-recording", "share-recording", "show-recording-file", "pitch-hum", "convert", "reduce-size", "undo", "redo", "settings", "copy-selection", "delete-selection", "delete-rest")
 BATCH_OPERATION_VALUES = ("graph", "convert", "reduce_size", "denoise", "declick", "remove_pauses", "slower", "faster", "volume_down", "volume_up", "loudness", "preset")
 EXPORT_MODE_VALUES = ("zip", "combined_mp3")
-KEY_COMMAND_VALUES = ("play-from-start", "compare-recording", "copy-recording", "stop")
+KEY_COMMAND_VALUES = ("play-from-start", "compare-recording", "copy-recording", "stop", "fold")
 RECORDINGS_AFTER_NOTE_VALUES = ("ask", "trash", "keep")
 
 if TYPE_CHECKING:
@@ -397,7 +397,7 @@ if TYPE_CHECKING:
     EditOp: TypeAlias = 'Literal["slower", "faster", "volume-down", "volume-up"]'
 
 
-    BridgeCommand: TypeAlias = 'PageErrorCommand | EditCommand | LoudnessCommand | CopyFileCommand | RemoveCopyCommand | HistoryCommand | DefaultsCommand | ConvertCommand | RevealCommand | ShareCommand | CompressCommand | SourceInfoCommand | AnalyzeCommand | RegionCommand | DenoiseCommand | WarmCommand | TypingCommand | PlayingCommand | RemovePausesCommand | DeclickCommand | PitchHumCommand | PresetCommand | RecordCommand | RecordStopCommand | StopCommand | RemoveTakeCommand | SettingsCommand'
+    BridgeCommand: TypeAlias = 'PageErrorCommand | EditCommand | LoudnessCommand | CopyFileCommand | RemoveCopyCommand | HistoryCommand | DefaultsCommand | ConvertCommand | RevealCommand | ShareCommand | CompressCommand | SourceInfoCommand | AnalyzeCommand | RegionCommand | DenoiseCommand | WarmCommand | TypingCommand | PlayingCommand | RemovePausesCommand | DeclickCommand | PitchHumCommand | PresetCommand | RecordCommand | RecordStopCommand | StopCommand | RemoveTakeCommand | SettingsCommand | FoldCommand'
 
 
     NewEditorCommand: TypeAlias = 'NoteCommand | AddingCommand | AddedCommand | UnstoredCommand'
@@ -445,6 +445,15 @@ if TYPE_CHECKING:
         cmd: Literal["settings"]
         note: str
         ord: int
+
+
+    class FoldCommand(TypedDict):
+        """The editor was folded to one line, or opened: for every sound, until it is changed (F-TB-25). Python keeps it and tells the other open editors."""
+
+        cmd: Literal["fold"]
+        note: str
+        ord: int
+        folded: bool
 
 
     class RecordCommand(TypedDict):
@@ -1033,7 +1042,7 @@ if TYPE_CHECKING:
         parameters: dict[str, Any]
 
 
-    KeyCommand: TypeAlias = 'Literal["play-from-start", "compare-recording", "copy-recording", "stop"]'
+    KeyCommand: TypeAlias = 'Literal["play-from-start", "compare-recording", "copy-recording", "stop", "fold"]'
 
 
     RecordingsAfterNote: TypeAlias = 'Literal["ask", "trash", "keep"]'
@@ -1107,6 +1116,9 @@ if TYPE_CHECKING:
         batch_files_at_once: Literal[0, 1, 2, 4, 8]
         batch_warn_before_replacing: bool
         enable_reviewer_editor: bool
+        editor_folded: bool
+        editor_hides_with_field: bool
+        play_hidden_fields: bool
         debug_logging: bool
         error_window: ErrorWindow
         show_ffmpeg_commands: bool
@@ -1319,6 +1331,9 @@ if TYPE_CHECKING:
         graph: NotRequired[bool]
         markers: NotRequired[int]
         shift: NotRequired[bool]
+        folded: NotRequired[bool]
+        away: NotRequired[bool]
+        mute: NotRequired[bool]
         names: NotRequired[list[str]]
         keys: NotRequired[Shortcuts]
         size: NotRequired[float]

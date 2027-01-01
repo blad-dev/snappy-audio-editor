@@ -1,6 +1,9 @@
 {
   "_config_version": 4,
   "enable_reviewer_editor": false,
+  "editor_folded": false,
+  "editor_hides_with_field": true,
+  "play_hidden_fields": true,
   "debug_logging": true,
   "error_window": "few",
   "output_format": "source",

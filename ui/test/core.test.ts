@@ -462,7 +462,7 @@ describe("One operation at a time (F-OPS-22)", () => {
   it("an edit in one field locks every field's controls, marked busy, and other clicks send nothing", async () => {
     const runtime = await threeFields();
     button(0, "faster").click();
-    expect(allButtons().every((node) => node.disabled)).toBe(true);
+    expect(allButtons().filter((node) => !node.disabled && !node.matches(".sae-fold"))).toEqual([]);
     expect(controls().map((node) => node.dataset.busy)).toEqual(["true", "true", "true"]);
     button(1, "faster").click();
     button(2, "volume-up").click();
@@ -621,6 +621,20 @@ describe("Playback (F-PLY-01..03, F-TB-06)", () => {
     const open = (runtime: Runtime, note: string, files: string[][], more = {}) =>
       runtime.mount({ note, fields: files.map((each, ord) => ({ ord, files: each })), play: { repeat: true, pause: 0 }, hear: files.flatMap((each, ord) => each.map((_, file) => [ord, file])), test: true, ...more });
     const end = (ord: number) => audio(ord).dispatchEvent(new Event("ended"));
+
+    it.each([
+      ["plays all the same", {}, ["play a.mp3 at 0", "play b.mp3 at 0"]],
+      ["does not play with the setting off", { mute: true }, ["play b.mp3 at 0"]],
+    ])("the sound of a closed field %s (F-TB-26)", async (_what, more, heard) => {
+      const { calls } = fakeAudio();
+      const runtime = await loadRuntime();
+      open(runtime, "n1", [["a.mp3"], ["b.mp3"]], more);
+      Object.defineProperty(controls()[1], "offsetParent", { value: document.body }); // the other one is not shown
+      await wait(130);
+      if (heard.length > 1) end(0);
+      await wait(130);
+      expect(calls).toEqual(heard);
+    });
 
     it("a slow page, whose fields come later than the sounds would start, still plays them", async () => {
       const { calls } = fakeAudio();
@@ -2714,7 +2728,7 @@ describe("Several files in one field (SPEC C8)", () => {
     expect(chip()!.textContent).toBe("1/2 a.mp3 ▾");
     expect(chip()!.title).toBe("a.mp3");
     expect(chip()!.getAttribute("aria-haspopup")).toBe("menu");
-    expect(root.firstElementChild!.contains(chip())).toBe(true);
+    expect(root.children[1].contains(chip())).toBe(true); // after the arrow that folds it
   });
 
   it("a long name is cut in the middle; the tooltip has it whole", async () => {
@@ -3135,5 +3149,75 @@ describe("Keyboard shortcuts (SPEC C20)", () => {
     controls()[0].dispatchEvent(new Event("pointerover", { bubbles: true }));
     button(0, "play").dispatchEvent(new Event("pointerover", { bubbles: true }));
     expect(document.querySelector(".sae-tooltip")!.textContent).toContain("(Ctrl+Shift+Space)");
+  });
+});
+
+describe("The editor folded to one line (F-TB-25)", () => {
+  const page = document.documentElement.classList;
+  const open = async (more: Partial<MountData> = {}): Promise<Runtime> => {
+    const runtime = await loadRuntime();
+    runtime.mount({ note: "n1", fields: [{ ord: 0, files: ["a.mp3"] }, { ord: 1, files: ["b.mp3"] }], test: true, ...more } as MountData);
+    sent.length = 0;
+    return runtime;
+  };
+  const arrow = (ord: number) => controls()[ord].querySelector<HTMLButtonElement>(".sae-fold")!;
+  const commands = (cmd: string) => sent.map((message) => JSON.parse(message.slice("snappy:".length)) as Record<string, unknown>).filter((each) => each.cmd === cmd);
+
+  afterEach(() => page.remove("sae-folded", "sae-away"));
+
+  it("folds and opens with the arrow of any sound, for all of them, and tells Python", async () => {
+    await open();
+    arrow(1).click();
+    expect(page.contains("sae-folded")).toBe(true);
+    arrow(0).click();
+    expect(page.contains("sae-folded")).toBe(false);
+    expect(commands("fold").map(({ note, folded }) => [note, folded])).toEqual([["n1", true], ["n1", false]]);
+  });
+
+  it("a click anywhere on the line opens it, but not one on a button; open, such a click does nothing", async () => {
+    await open({ folded: true } as Partial<MountData>);
+    button(0, "play").click();
+    expect(page.contains("sae-folded")).toBe(true);
+    controls()[0].click();
+    expect(page.contains("sae-folded")).toBe(false);
+    controls()[0].click();
+    expect(commands("fold")).toHaveLength(1);
+  });
+
+  it("is as the settings say, for each note and when they are saved", async () => {
+    const runtime = await open({ folded: true, away: true } as Partial<MountData>);
+    expect([page.contains("sae-folded"), page.contains("sae-away")]).toEqual([true, true]);
+    (runtime as unknown as { adopt(data: object): void }).adopt({});
+    expect([page.contains("sae-folded"), page.contains("sae-away")]).toEqual([false, false]);
+  });
+
+  it("can be opened while an edit runs, and the edit goes on", async () => {
+    await open({ folded: true } as Partial<MountData>);
+    button(0, "faster").click();
+    expect(arrow(0).disabled).toBe(false);
+    arrow(0).click();
+    expect([page.contains("sae-folded"), controls()[0].dataset.busy]).toEqual([false, "true"]);
+  });
+
+  it("draws no graph by itself until it is opened", async () => {
+    const runtime = await open({ folded: true, graph: true } as Partial<MountData>);
+    runtime.mount({ note: "n1", fields: [{ ord: 0, files: ["a.mp3"] }], graph: true, folded: true } as MountData);
+    await new Promise((done) => setTimeout(done, 50));
+    expect(commands("analyze")).toEqual([]);
+    arrow(0).click();
+    await vi.waitFor(() => expect(commands("analyze")).toHaveLength(1));
+  });
+
+  it.each([
+    ["volume-up", true],
+    ["play-from-start", true],
+    ["fold", false],
+    ["graph", false],
+    ["record-voice", false],
+    ["copy-file", false],
+  ] as const)("the shortcut of %s leaves it folded: %s", async (command, folded) => {
+    const runtime = await open({ folded: true } as Partial<MountData>);
+    runtime.key(command);
+    expect(page.contains("sae-folded")).toBe(folded);
   });
 });

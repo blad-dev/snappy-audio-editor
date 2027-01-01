@@ -8,6 +8,7 @@ import pytest
 from snappy_audio_editor.editor_mount import (
     audio_fields,
     bootstrap_js,
+    fold_settings,
     marker_settings,
     play_settings,
     play_value,
@@ -117,6 +118,20 @@ def test_the_markers_are_always_there_and_the_shift_buttons_when_the_setting_tur
     assert marker_settings({}) == {"markers": 500}
     config = {"selection_marker_shift_buttons_enabled": False, "chorusing_marker_interval_ms": 200}
     assert marker_settings(config) == {"markers": 200}
+
+
+@pytest.mark.parametrize(
+    ("config", "told"),
+    [
+        ({}, {"away": True}),
+        ({"editor_folded": True}, {"folded": True, "away": True}),
+        ({"play_hidden_fields": False}, {"away": True, "mute": True}),
+        ({"editor_hides_with_field": False, "play_hidden_fields": False}, {}),
+        ({"editor_folded": "yes", "editor_hides_with_field": None}, {"away": True}),
+    ],
+)
+def test_the_page_is_told_whether_the_editor_is_folded_and_goes_with_a_closed_field(config, told) -> None:
+    assert fold_settings(config) == told
 
 
 @pytest.mark.parametrize(
