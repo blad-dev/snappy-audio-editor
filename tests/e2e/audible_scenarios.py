@@ -67,6 +67,34 @@ def wait_for_audio(editor, predicate, timeout: float = 6.0) -> dict[str, Any]:
     )
 
 
+def page_does(editor, when: str, what: str) -> None:
+    """The page does ``what`` itself as soon as ``when`` holds: on a busy computer Python came up to 2 s too late."""
+    run_js(
+        editor.web,
+        f"""{{
+          const playback = () => window.__snappyTest.playback(0);
+          const audio = () => window.__snappyTest.audio(0);
+          const timer = setInterval(() => {{
+            if (!({when})) return;
+            clearInterval(timer);
+            {what};
+          }}, 5);
+        }}""",
+    )
+
+
+_CONTROLS = ".sae-controls[data-sae-ord='0']"
+PRESS_PLAY = f"""document.querySelector("{_CONTROLS} [data-sae-command='play']").click()"""
+# As set_repeat does it, whose menu has been open before.
+UNTICK_REPEAT = f"""{{
+  const menu = document.querySelector("{_CONTROLS} [data-sae-menu='play']");
+  menu.click();
+  const repeat = document.querySelector("{_CONTROLS} [data-sae-repeat]");
+  if (repeat.checked) repeat.click();
+  menu.click();
+}}"""
+
+
 def watch_for_a_stall(editor) -> None:
     """Measure from now on how long the whole page stood still at most, as on a busy Mac of GitHub's: no timer or frame
     of ours can end a sound meanwhile."""
@@ -83,35 +111,45 @@ def stood_still_ms(editor) -> int:
     return late
 
 
-# From the moment the add-on pauses the old sound until it asks for the new one, without the time in which the browser
-# loads that one: what a slow computer's browser needs is not ours, and neither is the way from there to the speaker.
+# From the moment the add-on pauses the old sound until it asks for the new one, without the time the browser needs to
+# make that one's address and to load it: that is not ours, and neither is the way from there to the speaker. (On
+# GitHub's Intel Macs the address alone takes 4 to 490 ms, and all of ours 4 to 8.)
 WATCH_OUR_SHARE = """
 window.__ourShare = null;
-{
+window.__watchShare ??= (() => {
   const audio = window.__snappyTest.audio(0);
   const { pause, play, load, setAttribute } = audio;
-  let paused = null, asked = null, loading = 0;
+  const address = URL.createObjectURL;
+  let paused = null, asked = null, browser = 0;
   const loads = () => { asked ??= performance.now(); };
   audio.addEventListener("loadedmetadata", () => {
-    if (asked !== null) loading += performance.now() - asked;
+    if (asked !== null) browser += performance.now() - asked;
     asked = null;
   }, { capture: true });
+  URL.createObjectURL = (blob) => {
+    const began = performance.now();
+    const url = address.call(URL, blob);
+    browser += performance.now() - began;
+    return url;
+  };
   audio.pause = () => { paused ??= performance.now(); pause.call(audio); };
   audio.load = () => { loads(); load.call(audio); };
   audio.setAttribute = (name, value) => { if (name === "src") loads(); setAttribute.call(audio, name, value); };
   audio.play = () => {
     const now = performance.now();
-    const waited = loading + (asked === null ? 0 : now - asked);
-    if (paused !== null) window.__ourShare ??= { ms: now - paused - waited, loading: waited };
+    const waited = browser + (asked === null ? 0 : now - asked);
+    if (paused !== null) window.__ourShare ??= { ms: now - paused - waited, browser: waited };
     return play.call(audio);
   };
-}
+  return () => { paused = asked = null; browser = 0; };
+})();
+window.__watchShare();
 """
 
 
 def our_share_ms(editor) -> float:
     share = wait_for_js(editor.web, "__ourShare")
-    print(f"between the two sounds: ours {share['ms']:.1f} ms, the browser loaded for {share['loading']:.0f} ms")
+    print(f"between the two sounds: ours {share['ms']:.1f} ms, the browser's {share['browser']:.0f} ms")
     return share["ms"]
 
 
