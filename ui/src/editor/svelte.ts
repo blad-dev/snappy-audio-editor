@@ -602,6 +602,7 @@ export class NotePage {
 
 type Tell = (message: string, ...more: unknown[]) => unknown;
 type Ask = typeof fetch;
+const urlOf = (what: RequestInfo | URL): string => (what instanceof Request ? what.url : String(what));
 
 /** Anki's page sends a save while the one before is on its way, such as a field's and then the tag's, and a busy
  * computer may store the first one last: over the tag. So each waits for the answer to the one before, but not for ever,
@@ -609,8 +610,7 @@ type Ask = typeof fetch;
 export function inTurn(ask: Ask, failed: (save: BodyInit) => void = () => undefined): Ask {
   let before: Promise<unknown> | null = null;
   return (...asked) => {
-    const what = asked[0];
-    if (!(what instanceof Request ? what.url : String(what)).endsWith("/updateNotes")) return ask(...asked);
+    if (!urlOf(asked[0]).endsWith("/updateNotes")) return ask(...asked);
     const send = () => ask(...asked);
     const mine = before && !document.hidden ? Promise.race([before, sleep(LEAVE_MS)]).then(send) : send();
     const over: Promise<unknown> = mine.then(
@@ -622,6 +622,18 @@ export function inTurn(ask: Ask, failed: (save: BodyInit) => void = () => undefi
     ).then(() => before === over && (before = null));
     before = over;
     return mine;
+  };
+}
+
+const coded = async (body: Response): Promise<string> =>
+  btoa(Array.from(new Uint8Array(await body.arrayBuffer()), (byte) => String.fromCharCode(byte)).join(""));
+
+/** Anki's answer to Add names the new note: Python hears of it before the page goes on to the next one. */
+export function tellsOfAdded(ask: Ask, added: (answer: Response) => Promise<void>): Ask {
+  return async (...asked) => {
+    const answer = await ask(...asked);
+    if (urlOf(asked[0]).endsWith("/addNote") && answer.ok) await added(answer.clone());
+    return answer;
   };
 }
 
@@ -643,10 +655,10 @@ export function start(page: AnkiPage & { __snappyN?: NotePage; bridgeCommand?: T
   if (heard)
     page.anki!.onOperationDidExecute = (changes) => heard(changes.noteText && !notes.reads(changes) ? { ...changes, noteText: false } : changes);
   if (page.fetch)
-    page.fetch = inTurn(page.fetch.bind(page), async (save) => {
-      const bytes = new Uint8Array(await new Response(save).arrayBuffer());
-      send({ cmd: "unstored", request: btoa(Array.from(bytes, (byte) => String.fromCharCode(byte)).join("")) });
-    });
+    page.fetch = tellsOfAdded(
+      inTurn(page.fetch.bind(page), async (save) => send({ cmd: "unstored", request: await coded(new Response(save)) })),
+      async (answer) => send({ cmd: "added", answer: await coded(answer) }),
+    );
   const save = page.saveNow;
   page.saveNow = (...args) => notes.others(() => save.apply(page, args));
   const tell = page.bridgeCommand;

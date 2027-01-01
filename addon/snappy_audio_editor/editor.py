@@ -523,6 +523,9 @@ def on_js_message(handled: tuple[bool, Any], message: str, context: Any) -> tupl
     if isinstance(command, dict) and command.get("cmd") == "adding" and isinstance(context, new_editor.NewEditorNote):
         context.adds()
         return (True, None)
+    if isinstance(command, dict) and command.get("cmd") == "added" and isinstance(context, new_editor.NewEditorNote):
+        new_editor.on_added(base64.b64decode(command["answer"]))
+        return (True, None)
     if isinstance(command, dict) and command.get("cmd") == "unstored":
         store_again.not_stored(base64.b64decode(command["request"]))
         return (True, None)

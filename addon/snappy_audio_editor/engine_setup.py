@@ -17,7 +17,7 @@ from .engine_install import InstallError, StoppedError, install, intact, load_pa
 from .l10n import tr
 
 RETRY_SECONDS = (60.0, 300.0, 900.0)
-READY_SECONDS = 60.0
+READY_SECONDS = 130.0  # the client gives a start 120, as a virus scanner may take long over a new program
 Tell = Callable[[int, str], None]
 logger = logging.getLogger(__name__)
 

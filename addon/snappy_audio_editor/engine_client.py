@@ -154,7 +154,7 @@ class EngineClient:
         self._start_seconds = start_seconds
         self._hang_seconds = hang_seconds
         self._alive = 0.0  # when the engine last said anything, or was first asked
-        self._heard = 0.0  # when it last said more than that it is alive
+        self._heard: dict[int, float] = {}  # since when each request could have got on, without a word of it
         self._hung = False
         self._thread: threading.Thread | None = None
         self._restarts: deque[float] = deque()
@@ -213,9 +213,9 @@ class EngineClient:
             if key is not None:
                 message["key"] = key
             logger.debug("request %s: %s", request_id, method)
+            self._heard[request_id] = time.monotonic()
             if not self._pending:
-                self._heard = time.monotonic()
-                self._alive = max(self._alive, self._heard)
+                self._alive = max(self._alive, self._heard[request_id])
             self._pending[request_id] = _Request(method, params, callback, on_reply, on_progress, [])
             self._send_locked(json.dumps(message))
             return request_id
@@ -395,14 +395,22 @@ class EngineClient:
                 if slept:  # the computer did, and the engine with it
                     started = now
                     self._alive = max(self._alive, now)
-                    self._heard = max(self._heard, now)
+                    self._got_on_locked(0)
                 starts = self.state != "ready"
                 silent = now - started > self._start_seconds if starts else now - self._alive > self._silent_seconds
-                self._hung = bool(self._pending) and (silent or now - self._heard > self._hang_seconds)
+                # While we read, which can take long, nothing is known of the others.
+                reading = self._alive == math.inf
+                since = now if reading else min((self._heard[each] for each in self._pending), default=now)
+                self._hung = bool(self._pending) and (silent or now - since > self._hang_seconds)
             if self._hung:
                 logger.warning("the engine gave no sign of life: %s", "starting" if starts else "at work")
                 process.kill()
                 return
+
+    def _got_on_locked(self, request_id: int) -> None:
+        """Word of a request. Those after it may have waited for it; one before it that hangs does so still."""
+        now = time.monotonic()
+        self._heard = {each: now if each >= request_id else self._heard[each] for each in self._pending}
 
     def _log_stderr(self, stream: IO[bytes]) -> None:
         with stream:
@@ -484,7 +492,6 @@ class EngineClient:
                     raise ValueError("no object")
                 if message.get("event") == "alive":
                     continue
-                self._heard = math.inf
                 if message.get("event") != "ready":
                     self._take(message)
                 elif not self._on_ready(message):
@@ -496,7 +503,6 @@ class EngineClient:
                 continue
             finally:
                 self._alive = time.monotonic()
-                self._heard = min(self._heard, self._alive)
         exit_code = process.wait()
         self._lines.put(None)
         with self._lock:
@@ -522,6 +528,7 @@ class EngineClient:
                 raise ValueError("no progress")
             with self._lock:
                 pending = self._pending.get(request_id)
+                self._got_on_locked(request_id)
             if pending is not None:
                 if command:
                     pending.commands.append(command)
@@ -531,6 +538,7 @@ class EngineClient:
         with self._lock:
             pending = self._pending.pop(request_id, None)
             canceled = self._canceled.pop(request_id, None)
+            self._got_on_locked(request_id)
         if canceled is not None:
             self._throw_away(canceled, _checked(canceled, message))
         if pending is None:
@@ -556,6 +564,7 @@ class EngineClient:
                 )
                 return False
             self._set_state("ready")
+            self._got_on_locked(0)
             unsent, self._unsent = self._unsent, []
             for line in unsent:
                 self._send_locked(line)

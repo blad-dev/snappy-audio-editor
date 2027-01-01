@@ -419,14 +419,14 @@ The packs are published on GitHub Releases as `engine-v<ver>`.
 2. It checks the sha256 of the zip and of every file.
 3. It extracts into a temporary folder and renames that to `user_files/engine/<ver>-<target>/`.
 4. It sets the executable bit. macOS's quarantine attribute needs no removing: only browsers and the like set it, Python does not.
-5. It runs `health`.
+5. It starts the engine, which says its version and protocol.
 
 While the engine is missing:
 - Open editors show "Downloading audio engine… NN%".
 - Playback works.
 - Edit and graph buttons are disabled, with that reason in their tooltip.
 
-Older engine versions are deleted after a new one passes `health`.
+Older engine versions are deleted after the new one has started and said so: the add-on uses no engine but its own version's, so an older one is of no use to it either way.
 
 **Diagnostics:**
 - "Repair engine" checks the installed files again and downloads again if needed.

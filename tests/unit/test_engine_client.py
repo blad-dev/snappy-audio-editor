@@ -458,6 +458,35 @@ def test_an_engine_that_hangs_is_replaced(main_thread) -> None:
         subject.stop()
 
 
+def test_a_job_that_hangs_is_found_while_others_are_answered(main_thread) -> None:
+    subject = client(main_thread, "echo", silent_seconds=60, hang_seconds=2.0, backoff=(0.05,))
+    try:
+        stuck: list = []
+        subject.request("say", {"lines": [], "silent": True}, callback=stuck.append)
+        started, answered = time.monotonic(), 0
+        while not stuck and time.monotonic() - started < 15:
+            replies: list = []
+            subject.request("sleep", {"ms": 100}, callback=replies.append)
+            main_thread.run_until(lambda now=replies: now)
+            answered += "ok" in replies[0]
+        assert stuck and "did not respond" in stuck[0]["error"]["message"]
+        assert time.monotonic() - started > 1.9 and answered > 5
+    finally:
+        subject.stop()
+
+
+def test_waiting_behind_others_is_no_hang(main_thread) -> None:
+    subject = client(main_thread, "echo", silent_seconds=60, hang_seconds=2.0, backoff=(0.05,))
+    try:
+        replies: list = []
+        for _ in range(4):  # one after the other: the last one waits for 2.4 s
+            subject.request("sleep", {"ms": 800}, callback=replies.append)
+        main_thread.run_until(lambda: len(replies) == 4)
+        assert all("ok" in reply for reply in replies)
+    finally:
+        subject.stop()
+
+
 def test_an_engine_that_says_it_is_alive_may_take_its_time_but_not_for_ever(main_thread) -> None:
     subject = client(main_thread, "echo", silent_seconds=1.0, hang_seconds=4.0, backoff=(0.05,))
     try:
