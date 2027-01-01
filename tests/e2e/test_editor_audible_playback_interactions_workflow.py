@@ -11,13 +11,15 @@ import pytest
 
 from tests.e2e.audible_capture import AUDIBLE_SOURCE_NAME, finish_audible_capture
 from tests.e2e.audible_scenarios import (
-    BUSY_MAC,
+    PRESS_PLAY,
     SELECTION_PLAY,
+    UNTICK_REPEAT,
     WATCH_OUR_SHARE,
     audible_editor,
     audio_probe_js,
     expect_heard,
     our_share_ms,
+    page_does,
     segment,
     silence,
     stood_still_ms,
@@ -27,7 +29,7 @@ from tests.e2e.audible_scenarios import (
 from tests.e2e.cursor_helpers import pointer_js
 from tests.e2e.editor_helpers import button_selector, wait_for_generated_file
 from tests.e2e.helpers import click_selector, run_js, wait_for_js
-from tests.e2e.playback_helpers import set_repeat, stop_audio, trusted_click
+from tests.e2e.playback_helpers import trusted_click, wait_for_playback
 
 pytestmark = [pytest.mark.shared_desktop]
 
@@ -52,15 +54,14 @@ def test_audible_replacing_selection_during_repeat_cancels_the_old_region(anki_m
             }}, 10);
             """,
         )
+        page_does(editor, "__saeAudioProbe.playCalls === 2 && audio().currentTime >= 6.1", UNTICK_REPEAT)
         trusted_click(editor, SELECTION_PLAY)
-        # A slow Mac needs a second to untick Repeat: this pass must not be over by then.
-        wait_for_audio(editor, lambda value: value["playCalls"] == 2 and 6000 <= value["currentTimeMs"] < 7000)
+        wait_for_audio(editor, lambda value: value["playCalls"] == 2 and value["state"]["state"] == "stopped")
+        assert wait_for_playback(editor, lambda state: not state["repeat"])
         dropped = round(wait_for_js(editor.web, "__dropped")["currentTimeMs"])
         print(f"the drag ended at {dropped} ms")
         assert 2500 <= dropped < 2950  # still in the old selection
         ours = our_share_ms(editor)
-        set_repeat(editor, False)
-        wait_for_audio(editor, lambda value: value["playCalls"] == 2 and value["state"]["state"] == "stopped")
         expect_heard(
             finish_audible_capture(editor),
             # The old pass stops as the drag begins, and the browser has to load the new selection's copy (C59). On
@@ -96,32 +97,26 @@ def test_audible_selection_ends_where_it_should_in_a_hidden_window(anki_mw) -> N
 
 def test_audible_transform_during_repeat_stops_old_audio_and_autoplays_new_source(anki_mw) -> None:
     """An edit silences the old file at once, and the new file plays from its start."""
-    late = 1500 if BUSY_MAC else 350
     with audible_editor(
         anki_mw, AUDIBLE_SOURCE_NAME, capture_ms=5000, selection=(0.2, 0.3), repeat=True, repeat_pause_seconds=0.15
     ) as (editor, note):
+        new_one = f"playback().state === 'playing' && playback().src !== {AUDIBLE_SOURCE_NAME!r}"
+        page_does(editor, f"{new_one} && audio().currentTime >= 0.35", PRESS_PLAY)
         trusted_click(editor, SELECTION_PLAY)
         wait_for_audio(editor, lambda value: value["currentTimeMs"] >= 2400)
         click_selector(editor.web, button_selector("volume-down"), timeout=5.0)
         generated = wait_for_generated_file(note, Path(anki_mw.col.media.dir()), AUDIBLE_SOURCE_NAME)
         wait_for_audio(
             editor,
-            lambda value: (
-                value["state"]["src"] == generated
-                and value["state"]["state"] == "playing"
-                and value["currentTimeMs"] >= 350
-            ),
+            lambda value: value["state"]["src"] == generated and value["state"]["state"] == "paused",
             timeout=12.0,
         )
-        set_repeat(editor, False)
-        stop_audio(editor)
         expect_heard(
             finish_audible_capture(editor),
             [
                 segment(2000, 2400, 80, 700, minDurationMs=250, maxDurationMs=1100),
                 silence(0, 3500),  # the original's edits took 100 ms or more; these a few tens (P3), or less than 10
-                # GitHub's Mac presses Stop late now and then: 1450 ms were heard, all of them right.
-                segment(0, 500, 90, late, minDurationMs=250, maxDurationMs=850 + late),
+                segment(0, 500, 90, 350, minDurationMs=250, maxDurationMs=1200),
             ],
             oracle={"transitionMaxMs": 40},
             durationToleranceMs=190,

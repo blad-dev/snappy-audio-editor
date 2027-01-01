@@ -19,8 +19,10 @@ from tests.e2e.audible_capture import (
 from tests.e2e.audible_scenarios import (
     BUSY_MAC,
     SELECTION_PLAY,
+    UNTICK_REPEAT,
     audible_editor,
     expect_heard,
+    page_does,
     segment,
     silence,
     stood_still_ms,
@@ -32,7 +34,7 @@ from tests.e2e.conftest import ADDON_NUMERIC_ID
 from tests.e2e.cursor_helpers import drag_cursor, wait_for_graph
 from tests.e2e.editor_helpers import button_selector, sound_filename, status_js, wait_for_generated_file
 from tests.e2e.helpers import click_selector, wait_for_condition, wait_for_js_condition
-from tests.e2e.playback_helpers import set_repeat, stop_audio, trusted_click
+from tests.e2e.playback_helpers import stop_audio, trusted_click
 
 pytestmark = [pytest.mark.shared_desktop]
 M4A = "addressable-timecode.m4a"
@@ -77,9 +79,8 @@ def test_audible_selected_repeat_has_bounded_passes_gap_and_terminal_silence(ank
         anki_mw, AUDIBLE_SOURCE_NAME, capture_ms=3400, selection=(0.4, 0.5), repeat=True, repeat_pause_seconds=0.2
     ) as (editor, _note):
         watch_for_a_stall(editor)
+        page_does(editor, "__saeAudioProbe.playCalls === 2 && audio().currentTime >= 4.3", UNTICK_REPEAT)
         trusted_click(editor, SELECTION_PLAY)
-        wait_for_audio(editor, lambda value: value["playCalls"] == 2 and value["currentTimeMs"] >= 4300)
-        set_repeat(editor, False)
         wait_for_audio(editor, lambda value: value["playCalls"] == 2 and value["state"]["state"] == "stopped")
         starts, stood = 100 if BUSY_MAC else 70, stood_still_ms(editor)
         once = segment(4000, 5000, None, starts + stood)

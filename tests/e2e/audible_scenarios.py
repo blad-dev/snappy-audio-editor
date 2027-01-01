@@ -67,6 +67,34 @@ def wait_for_audio(editor, predicate, timeout: float = 6.0) -> dict[str, Any]:
     )
 
 
+def page_does(editor, when: str, what: str) -> None:
+    """The page does ``what`` itself as soon as ``when`` holds: on a busy computer Python came up to 2 s too late."""
+    run_js(
+        editor.web,
+        f"""{{
+          const playback = () => window.__snappyTest.playback(0);
+          const audio = () => window.__snappyTest.audio(0);
+          const timer = setInterval(() => {{
+            if (!({when})) return;
+            clearInterval(timer);
+            {what};
+          }}, 5);
+        }}""",
+    )
+
+
+_CONTROLS = ".sae-controls[data-sae-ord='0']"
+PRESS_PLAY = f"""document.querySelector("{_CONTROLS} [data-sae-command='play']").click()"""
+# As set_repeat does it, whose menu has been open before.
+UNTICK_REPEAT = f"""{{
+  const menu = document.querySelector("{_CONTROLS} [data-sae-menu='play']");
+  menu.click();
+  const repeat = document.querySelector("{_CONTROLS} [data-sae-repeat]");
+  if (repeat.checked) repeat.click();
+  menu.click();
+}}"""
+
+
 def watch_for_a_stall(editor) -> None:
     """Measure from now on how long the whole page stood still at most, as on a busy Mac of GitHub's: no timer or frame
     of ours can end a sound meanwhile."""
