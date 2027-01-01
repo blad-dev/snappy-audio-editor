@@ -529,6 +529,7 @@ pub(crate) fn render(
             post_filter: *post_filter,
             limit_db: *limit_db,
             model_file: model_file.as_deref(),
+            on_part: &|part| emit_progress(id, json!({ "fraction": part })),
         };
         let started = Instant::now();
         let announce = |argv: &[String]| emit_progress(id, json!({ "ffmpeg_equivalent": argv }));

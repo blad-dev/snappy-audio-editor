@@ -946,6 +946,9 @@ fn dialogue_gives_the_speech_with_the_model_it_is_told() {
     let loud = wav_samples(&output).iter().fold(0.0f64, |peak, s| peak.max(s.abs()));
     assert!((1000.0..32_767.0).contains(&loud), "{loud}");
     assert_eq!(progress[1]["ffmpeg_equivalent"][0], "bandit-v2");
+    // A long clip takes longer than the add-on waits for a job that says nothing.
+    let parts: Vec<f64> = progress.iter().filter_map(|word| word["fraction"].as_f64()).collect();
+    assert!(parts.is_sorted() && parts.last() == Some(&1.0), "{progress:?}");
     assert_eq!(file_names(&dir), ["speech.wav"], "files between the stages stay");
 }
 

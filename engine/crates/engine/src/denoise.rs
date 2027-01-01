@@ -268,6 +268,8 @@ pub(crate) struct Tool<'a> {
     pub(crate) limit_db: f64,
     /// Dialogue's.
     pub(crate) model_file: Option<&'a str>,
+    /// Hears how much of a long job is done: the add-on ends one that says nothing for 20 minutes.
+    pub(crate) on_part: &'a dyn Fn(f64),
 }
 
 /// The original's command lines, the names of the files between them, and how the result is encoded.
@@ -464,7 +466,15 @@ pub(crate) fn denoise(
         DenoiseAlgorithm::Dialogue => {
             let mixed = samples()?;
             let model = models.dialogue(tool.model_file)?;
-            run(form, |sink| model.extract(&mixed, cancel, sink), encoder, &encoding)?
+            let extract = |sink: Sink<'_>| {
+                let mut done = 0;
+                model.extract(&mixed, cancel, &mut |piece| {
+                    sink(piece);
+                    done += piece.len();
+                    (tool.on_part)(done as f64 / mixed.len() as f64);
+                })
+            };
+            run(form, extract, encoder, &encoding)?
         }
     };
     Ok(Denoised {
