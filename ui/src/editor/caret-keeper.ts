@@ -112,7 +112,7 @@ function caretNow(): Back | null {
     if (!may(evenIfElsewhere)) return;
     placed(root, () => {
       const [from, to] = [anchor(), focus()];
-      if (from && to) shadow!.getSelection!()?.setBaseAndExtent(...from, ...to);
+      if (from && to) shadow!.getSelection!()?.setBaseAndExtent(from[0], from[1], to[0], to[1]);
     });
   };
 }

@@ -76,7 +76,7 @@ function goOn(were: Were, now: Runtime): void {
     const { view } = last;
     if (view) {
       const drawn = () => field.filename !== filename || !now.fields.has(ord) || (field.track !== null && !!now.menus?.graphState(field)?.hasTrack);
-      when(drawn, () => field.filename === filename && field.track && now.menus?.setViewport(field, ...view));
+      when(drawn, () => field.filename === filename && field.track && now.menus?.setViewport(field, view[0], view[1]));
     }
   }
 }

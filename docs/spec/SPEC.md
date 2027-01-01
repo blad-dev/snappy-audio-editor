@@ -325,7 +325,7 @@ Each module hides a lot behind a small interface.
 
 #### Build
 
-- **Tooling.** TypeScript compiled with esbuild for Chromium 90, the engine of Qt 6.2, the oldest Qt that Anki accepts. No framework.
+- **Tooling.** TypeScript compiled with esbuild for Chromium 90, the engine of Qt 6.2, the oldest Qt that Anki accepts. `?.` stays as it is in the bundles (1.7 KB less in the core, P12), so the linter forbids it in a call with spread arguments, which Chromium 90 gets wrong. No framework.
 - **Bundles:**
   - `editor-core.js`: mounting, toolbar, status and playback.
   - `editor-lazy.js`: graph, popovers, tooltips, recording and chorusing.

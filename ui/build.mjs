@@ -36,6 +36,7 @@ const bundled = (entries, folder, plugins) =>
     minify: true,
     format: "iife",
     target: "chrome90",
+    supported: { "optional-chain": true }, // all of it but what eslint.config.js forbids; without it 1.7 KB more (P12)
     charset: "utf8",
     outdir: folder,
     legalComments: "none",
