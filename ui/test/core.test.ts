@@ -2546,6 +2546,23 @@ describe("menus load on first use (P12, SPEC §5.3)", () => {
   });
 });
 
+describe("Dialogue that lost much of the voice (SPEC C79)", () => {
+  it("is offered all the same, and only once it is asked for", async () => {
+    const runtime = await loadRuntime();
+    runtime.mount({ note: "n1", fields: [{ ord: 0, files: ["a.mp3"] }], quick: { ...DEFAULT_QUICK, denoise_algorithm: "rnnoise" } } as unknown as MountData);
+    const commands = () => sent.map((message) => JSON.parse(message.slice("snappy:".length)));
+    button(0, "denoise").click();
+    runtime.receive({ type: "status", note: "n1", ord: 0, kind: "error", text: "Dialogue lost much of the voice.", insist: true });
+    const insist = document.querySelector<HTMLButtonElement>("[data-testid=sae-anyway-0]")!;
+    expect(insist.textContent).toBe("Use it anyway");
+    sent.length = 0;
+    insist.click();
+    insist.click(); // it runs already
+    expect(commands()).toEqual([{ cmd: "denoise", note: "n1", ord: 0, file: 0, algorithm: "dialogue", limit_db: 12, anyway: true }]);
+    expect(document.querySelector(".sae-status")!.textContent).toContain("Denoising: Dialogue...");
+  });
+});
+
 describe("De-reverb (SPEC C81)", () => {
   const part = (name: string) => document.querySelector<HTMLElement>(`[data-testid="sae-split-0-dereverb-${name}"]`)!;
 

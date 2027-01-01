@@ -1,7 +1,7 @@
 // What the toolbar's commands with choices of their own ask of Python (Convert, Compress, Denoise, Pitch Hum, Shorten
 // Pauses, Share, the presets, the region's cuts), and why a clip cannot be played. Part of editor-lazy.js: none of it is needed
 // before the user presses something.
-import type { ConvertFormat, ShareTarget } from "../shared/contracts";
+import type { ConvertFormat, DenoiseAlgorithm, ShareTarget } from "../shared/contracts";
 import { t } from "../shared/t";
 import { CLICK_KEYS, type ChoiceKind, DENOISE_NAMES, type FieldControls, type MenuHost, PAUSE_KEYS, type RegionOp, formatLabel, levelLabel, mediaUrl, presetTitle } from "./shared";
 
@@ -12,6 +12,13 @@ export class Commands {
   sharing = false;
 
   constructor(private readonly host: MenuHost) {}
+
+  denoise(field: FieldControls, algorithm: DenoiseAlgorithm, anyway?: true): void {
+    const { host } = this;
+    if (host.busy) return;
+    this.start(field, algorithm === "voice_only" ? t`Separating the voice from the music...` : t`Denoising: ${DENOISE_NAMES[algorithm]}...`);
+    host.send({ cmd: "denoise", note: host.note, ord: field.ord, file: field.file, algorithm, limit_db: host.quickValue(field.ord, "dpdfnet_attn_limit_db"), anyway });
+  }
 
   run(field: FieldControls, kind: ChoiceKind | "loudness" | "preset"): void {
     const { host } = this;
@@ -40,9 +47,7 @@ export class Commands {
       this.start(field, t`Measuring loudness...`);
       host.send({ cmd: "loudness", ...at });
     } else if (kind === "denoise") {
-      const algorithm = host.quickValue(ord, "denoise_algorithm");
-      this.start(field, algorithm === "voice_only" ? t`Separating the voice from the music...` : t`Denoising: ${DENOISE_NAMES[algorithm]}...`);
-      host.send({ cmd: "denoise", ...at, algorithm, limit_db: host.quickValue(ord, "dpdfnet_attn_limit_db") });
+      this.denoise(field, host.quickValue(ord, "denoise_algorithm"));
     } else if (kind === "dereverb") {
       this.start(field, t`Reducing room echo...`);
       host.send({ cmd: "dereverb", ...at, method: host.quickValue(ord, "dereverb_algorithm") });

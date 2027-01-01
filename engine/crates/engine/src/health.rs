@@ -183,6 +183,7 @@ impl Bench<'_> {
             post_filter: false,
             model_file: None,
             limit_db: 12.0,
+            anyway: false,
         };
         expect_duration(self.render("denoised", step)?, DURATION_MS)
     }

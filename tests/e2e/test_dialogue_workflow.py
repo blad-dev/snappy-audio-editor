@@ -159,6 +159,12 @@ def test_a_voice_that_dialogue_loses_stays_in_the_note(anki_mw, tmp_path, monkey
         status(editor, "Dialogue lost much of the voice, maybe because of an echo. The audio is unchanged.")
         assert sound_filename(note.fields[0]) == source.name
         assert list(Path(anki_mw.col.media.dir()).glob("editor_dialogue_echo__*")) == []
+        click_selector(editor.web, '[data-testid="sae-anyway-0"]', timeout=5.0)  # the user wants it all the same
+        made = wait_for_generated_file(note, Path(anki_mw.col.media.dir()), source.name)
+        status(editor, "Cleaned audio: Dialogue.")
+        click_selector(editor.web, button_selector("undo"), timeout=5.0)
+        wait_for_condition(lambda: sound_filename(note.fields[0]) == source.name, message="not undone")
+        assert made != source.name
         click_selector(editor.web, button_selector("slower"), timeout=5.0)  # everything else works
         wait_for_generated_file(note, Path(anki_mw.col.media.dir()), source.name)
     finally:

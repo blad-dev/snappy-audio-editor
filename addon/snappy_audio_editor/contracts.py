@@ -293,6 +293,7 @@ if TYPE_CHECKING:
         post_filter: bool
         limit_db: DpdfnetAttnLimitDb
         model_file: NotRequired[str]
+        anyway: NotRequired[bool]
 
 
     class CompressStep(TypedDict):
@@ -582,6 +583,7 @@ if TYPE_CHECKING:
         name: NotRequired[MeantFile]
         algorithm: DenoiseAlgorithm
         limit_db: DpdfnetAttnLimitDb
+        anyway: NotRequired[bool]
 
 
     PauseThresholdDb: TypeAlias = 'float'
@@ -851,6 +853,7 @@ if TYPE_CHECKING:
         code: NotRequired[str]
         aside: NotRequired[bool]
         graph: NotRequired[bool]
+        insist: NotRequired[bool]
         copied: NotRequired[Copied]
         title: NotRequired[str]
 

@@ -753,6 +753,13 @@ class SplitMenus implements Menus {
     field.status.append(help);
   }
 
+  /** Dialogue lost much of the voice: its sound all the same, if the user wants it (SPEC C79). */
+  offerAnyway(field: FieldControls): void {
+    const action = button({ "data-testid": `sae-anyway-${field.ord}` }, t`Use it anyway`);
+    action.addEventListener("click", () => this.commands.denoise(field, "dialogue", true));
+    field.status.append(action);
+  }
+
   offerRemoval(field: FieldControls, copied: Copied): void {
     const action = button({ "data-testid": `sae-remove-copy-${field.ord}` }, t`Remove again`);
     action.addEventListener("click", () => {

@@ -569,6 +569,7 @@
  "Upload and copy link": "Tải lên và sao chép liên kết",
  "Use Ctrl, Alt or Command with it: this key types text.": "Hãy kết hợp với Ctrl, Alt hoặc Command: phím này dùng để gõ chữ.",
  "Use DeepFilterNet post-filter": "Dùng hậu lọc DeepFilterNet",
+ "Use it anyway": "Vẫn dùng",
  "Uses Praat PitchTier resynthesis when available. More controlled, but slower.": "Dùng tái tổng hợp Praat PitchTier khi có. Kiểm soát tốt hơn nhưng chậm hơn.",
  "Uses a speech detector trained to separate voice from silence.\nOften faster and better for normal speech clips.": "Dùng bộ phát hiện tiếng nói để tách giọng nói khỏi im lặng.\nThường nhanh và tốt hơn cho clip lời nói thông thường.",
  "Uses ffmpeg silence detection with optional denoise preprocessing.\nGood default for noisy cards.": "Dùng phát hiện im lặng của ffmpeg với bước khử nhiễu tùy chọn.\nPhù hợp làm mặc định cho thẻ có nhiều nhiễu.",

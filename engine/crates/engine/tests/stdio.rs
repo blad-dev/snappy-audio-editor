@@ -912,6 +912,25 @@ fn denoise_with_dpdfnet_starts_afresh_for_every_clip() {
     );
 }
 
+/// SPEC C79. This model leaves the deepest sounds only.
+#[test]
+fn a_voice_that_dialogue_loses_is_written_only_when_asked_for() {
+    let dir = temp_dir("voice_lost");
+    let source = repo_path("tests/e2e/fixtures/audio/forvo_Vertrag.ogg");
+    let (mut engine, _, _) = Engine::start();
+    let mut params = denoise(&source, &dir, "speech", true);
+    params["format"] = json!("wav");
+    params["steps"][0]["algorithm"] = json!("dialogue");
+    params["steps"][0]["model_file"] = json!(repo_path("engine/crates/neural/tests/goldens/rumble.onnx"));
+    let error = engine.call(1, "render", params.clone())["error"].clone();
+    assert_eq!(error["detail"], json!({"voice_lost": true}), "{error}");
+    assert_eq!(file_names(&dir), [] as [&str; 0]);
+    params["steps"][0]["anyway"] = json!(true);
+    let reply = engine.call(2, "render", params);
+    assert!(reply["ok"]["output"].is_string(), "{reply}");
+    assert_eq!(file_names(&dir), ["speech.wav"]);
+}
+
 #[test]
 fn dialogue_gives_the_speech_with_the_model_it_is_told() {
     // The sound itself is compared with the original's in neural/tests/dialogue.rs, which needs the real model.

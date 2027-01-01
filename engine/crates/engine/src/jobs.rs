@@ -35,6 +35,8 @@ pub(crate) struct Failure {
     pub(crate) message: String,
     /// Not an error: the job would not have improved the file. Batch counts it as skipped.
     pub(crate) unchanged: bool,
+    /// Dialogue lost much of the voice; the user may want its sound all the same (SPEC C79).
+    pub(crate) voice_lost: bool,
 }
 
 impl Failure {
@@ -43,6 +45,7 @@ impl Failure {
             code,
             message: message.into(),
             unchanged: false,
+            voice_lost: false,
         }
     }
 
@@ -279,7 +282,11 @@ fn run(state: &Mutex<State>, shared: &Shared, request: Request, cancel: Cancel) 
     match result {
         Ok(ok) => emit_ok(id, ok),
         Err(failure) => {
-            let detail = failure.unchanged.then(|| json!({"unchanged": true}));
+            let detail = if failure.voice_lost {
+                Some(json!({"voice_lost": true}))
+            } else {
+                failure.unchanged.then(|| json!({"unchanged": true}))
+            };
             emit_error(id, failure.code, failure.message, detail)
         }
     }
@@ -524,6 +531,7 @@ pub(crate) fn render(
         post_filter,
         limit_db,
         model_file,
+        anyway,
     }] = p.steps.as_slice()
     {
         let tool = Tool {
@@ -531,6 +539,7 @@ pub(crate) fn render(
             post_filter: *post_filter,
             limit_db: *limit_db,
             model_file: model_file.as_deref(),
+            anyway: *anyway,
             on_part: &|part| emit_progress(id, json!({ "fraction": part })),
         };
         let started = Instant::now();

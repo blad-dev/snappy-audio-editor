@@ -253,6 +253,7 @@ export interface DenoiseStep {
   post_filter: boolean;
   limit_db: DpdfnetAttnLimitDb;
   model_file?: string;
+  anyway?: boolean;
 }
 
 /** Compress Audio (F-OPS-18): always MP3, planned from the probed source; never raises a known bitrate, sample rate or channel count. Alone in its render. */
@@ -520,6 +521,7 @@ export interface DenoiseCommand {
   name?: MeantFile;
   algorithm: DenoiseAlgorithm;
   limit_db: DpdfnetAttnLimitDb;
+  anyway?: boolean;
 }
 
 export type PauseThresholdDb = number;
@@ -778,6 +780,7 @@ export interface StatusEvent {
   code?: string;
   aside?: boolean;
   graph?: boolean;
+  insist?: boolean;
   copied?: Copied;
   title?: string;
 }

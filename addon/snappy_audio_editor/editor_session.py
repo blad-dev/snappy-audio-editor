@@ -298,11 +298,13 @@ def analysis_source(fs: FieldSession) -> Path:
     return media_dir() / fs.current_filename
 
 
-def send_error(editor: Any, token: str, ord_: int, text: str, code: str, *, edit: bool = True) -> None:
-    """``edit``: whether Add, waiting for an edit, stops waiting at it (SPEC C65)."""
+def send_error(editor: Any, token: str, ord_: int, text: str, code: str | None, *, edit: bool = True) -> None:
+    """``edit``: whether Add, waiting for an edit, stops waiting at it (SPEC C65). Without a ``code`` it is Dialogue,
+    which lost much of the voice: the user can have its sound all the same (SPEC C79)."""
     if edit and (session := SESSIONS.get(editor)) is not None:
         session.failed = True
-    send(editor, {"type": "status", "note": token, "ord": ord_, "kind": "error", "text": text, "code": code})
+    status: StatusEvent = {"type": "status", "note": token, "ord": ord_, "kind": "error", "text": text}
+    send(editor, {**status, "insist": True} if code is None else {**status, "code": code})
 
 
 def send_status(editor: Any, token: str, ord_: int, kind: StatusKind, text: str) -> None:

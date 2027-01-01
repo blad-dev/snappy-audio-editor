@@ -569,6 +569,7 @@
  "Upload and copy link": "アップロードしてリンクをコピー",
  "Use Ctrl, Alt or Command with it: this key types text.": "Ctrl、Alt、Command のいずれかと一緒に押してください。このキーだけでは文字が入力されます。",
  "Use DeepFilterNet post-filter": "DeepFilterNet ポストフィルターを使用する",
+ "Use it anyway": "それでも使う",
  "Uses Praat PitchTier resynthesis when available. More controlled, but slower.": "利用可能なら Praat PitchTier で再合成します。より制御しやすい分、遅くなります。",
  "Uses a speech detector trained to separate voice from silence.\nOften faster and better for normal speech clips.": "音声検出器で声と無音を分けます。\n通常の音声クリップでは高速で扱いやすいことがあります。",
  "Uses ffmpeg silence detection with optional denoise preprocessing.\nGood default for noisy cards.": "ffmpeg の無音検出を使い、必要に応じて先にノイズ除去します。\nノイズのあるカードの既定値に向いています。",

@@ -1048,6 +1048,7 @@ class Runtime extends Playback implements MenuHost {
     }
     this.setStatus(field, event.kind, event.text, { code: event.code, title: event.title });
     const { copied } = event;
+    if (event.insist) this.withMenus(field, (menus) => menus.offerAnyway(field));
     if (copied) this.withMenus(field, (menus) => menus.offerRemoval(field, copied));
     if (event.kind === "processing" || event.aside) return;
     if (this.analyzing === field || (this.drawing === field && this.busy !== field && event.kind === "error")) {

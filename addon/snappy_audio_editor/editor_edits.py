@@ -224,7 +224,15 @@ def delete_region(editor: Any, session: EditorSession, fs: FieldSession, command
     _render(editor, session, fs, fs.begin_edit(EditState(), new_base=True), params, summary, label)
 
 
-def denoise(editor: Any, session: EditorSession, fs: FieldSession, algorithm: object, requested_limit: object) -> None:
+def denoise(
+    editor: Any,
+    session: EditorSession,
+    fs: FieldSession,
+    algorithm: object,
+    requested_limit: object,
+    *,
+    anyway: bool = False,
+) -> None:
     """Remove noise from the current file; the result is the new base (F-TB-14, F-OPS-06, F-OPS-12..15)."""
     config = _edit_config(editor, fs)
     chosen = str(quick_value("denoise_algorithm", algorithm) or quick_settings(config)["denoise_algorithm"])
@@ -240,6 +248,7 @@ def denoise(editor: Any, session: EditorSession, fs: FieldSession, algorithm: ob
         output_format,
         post_filter=post_filter,
         limit_db=limit_db,
+        anyway=anyway,
     )
     model_keeper().used()
     summary, label = denoise_summary(chosen, limit_db), denoise_label(chosen)
@@ -408,7 +417,19 @@ def _render(
             elif steps is not None:
                 steps.close()  # it deletes the file of the step before
             return
-        _on_render_done(editor_ref, token, fs, key, generation, reply, summary, denoises=denoises, draw=draw, to=to)
+        _on_render_done(
+            editor_ref,
+            token,
+            fs,
+            key,
+            generation,
+            reply,
+            summary,
+            denoises=denoises,
+            preset=steps is not None,
+            draw=draw,
+            to=to,
+        )
 
     def progress(update: dict[str, Any]) -> None:
         argv = update.get("ffmpeg_equivalent")
@@ -507,6 +528,7 @@ def _on_render_done(
     summary: str,
     *,
     denoises: bool = False,
+    preset: bool = False,
     draw: DrawEvent | None = None,
     to: int | None = None,
 ) -> None:
@@ -523,6 +545,9 @@ def _on_render_done(
         text = str(error.get("message", COMMAND_FAILED()))
         if (error.get("detail") or {}).get("unchanged"):  # nothing went wrong: the file is small enough (F-OPS-18)
             send_status(editor, token, fs.ord, "info", text)
+            return
+        if (error.get("detail") or {}).get("voice_lost") and not preset:  # a preset's next steps would be missing
+            send_error(editor, token, fs.ord, text, None)
             return
         if denoises:  # F-OPS-16
             text = f"{text} {SUPPORT_REPORT_HINT()}"

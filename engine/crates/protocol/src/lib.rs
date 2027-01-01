@@ -168,6 +168,9 @@ pub enum Step {
         #[serde(default, skip_serializing_if = "Option::is_none")]
         model_file: Option<String>,
         limit_db: f64,
+        /// Dialogue's sound is wanted although much of the voice is lost (SPEC C79).
+        #[serde(default, skip_serializing_if = "std::ops::Not::not")]
+        anyway: bool,
     },
     /// Shorten Pauses (F-OPS-10): alone in its render, or with the field's volume and speed after it.
     ShortenPauses(PausesStep),

@@ -221,7 +221,10 @@ impl From<NeuralError> for Failure {
                 ErrorCode::AudioProcessingFailed
             }
         };
-        Failure::new(code, error.to_string())
+        Failure {
+            voice_lost: error == NeuralError::VoiceLost,
+            ..Failure::new(code, error.to_string())
+        }
     }
 }
 
@@ -276,6 +279,8 @@ pub(crate) struct Tool<'a> {
     pub(crate) limit_db: f64,
     /// Dialogue's.
     pub(crate) model_file: Option<&'a str>,
+    /// Dialogue's: also a sound that much of the voice is missing from.
+    pub(crate) anyway: bool,
     /// Hears how much of a long job is done: the add-on ends one that says nothing for 20 minutes.
     pub(crate) on_part: &'a dyn Fn(f64),
 }
@@ -476,11 +481,15 @@ pub(crate) fn denoise(
             let model = models.dialogue(tool.model_file)?;
             let extract = |sink: Sink<'_>| {
                 let mut done = 0;
-                model.extract(&mixed, cancel, &mut |piece| {
+                let result = model.extract(&mixed, cancel, &mut |piece| {
                     sink(piece);
                     done += piece.len();
                     (tool.on_part)(done as f64 / mixed.len() as f64);
-                })
+                });
+                match result {
+                    Err(NeuralError::VoiceLost) if tool.anyway => Ok(()),
+                    result => result,
+                }
             };
             run(form, extract, encoder, &encoding)?
         }

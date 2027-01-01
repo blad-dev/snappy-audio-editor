@@ -213,6 +213,7 @@ export interface Menus {
   /** Whether Redraw waits for an answer first, as there are attempts on the graph (SPEC C45). */
   asks(field: FieldControls): boolean;
   /** After a copy its status offers to remove it again (SPEC C18). */
+  offerAnyway(field: FieldControls): void;
   offerRemoval(field: FieldControls, copied: Copied): void;
   /** A coded error in the status links to its help page (F-STA-01). */
   explained(field: FieldControls, code: string): void;

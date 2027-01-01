@@ -648,7 +648,8 @@ def _run_command(editor: Any, session: EditorSession, ord_: int, command: dict[s
     elif command["cmd"] == "dereverb":
         editor_edits.dereverb(editor, session, fs, command.get("method"))
     elif command["cmd"] == "denoise":
-        editor_edits.denoise(editor, session, fs, command.get("algorithm"), command.get("limit_db"))
+        chosen = command.get("algorithm"), command.get("limit_db")
+        editor_edits.denoise(editor, session, fs, *chosen, anyway=command.get("anyway") is True)
     elif command["cmd"] == "remove-pauses":
         editor_edits.shorten_pauses(editor, session, fs, command)
     elif command["cmd"] == "pitch-hum":

@@ -569,6 +569,7 @@
  "Upload and copy link": "Hochladen und Link kopieren",
  "Use Ctrl, Alt or Command with it: this key types text.": "Nimm Strg, Alt oder Command dazu: Diese Taste schreibt Text.",
  "Use DeepFilterNet post-filter": "DeepFilterNet-Nachfilter verwenden",
+ "Use it anyway": "Trotzdem verwenden",
  "Uses Praat PitchTier resynthesis when available. More controlled, but slower.": "Nutzt Praat-PitchTier-Resynthese, wenn verfügbar. Kontrollierter, aber langsamer.",
  "Uses a speech detector trained to separate voice from silence.\nOften faster and better for normal speech clips.": "Nutzt einen Sprachdetektor, der Stimme von Stille trennt.\nOft schneller und besser für normale Sprachclips.",
  "Uses ffmpeg silence detection with optional denoise preprocessing.\nGood default for noisy cards.": "Nutzt ffmpeg-Stilleerkennung mit optionaler Entrauschung.\nGuter Standardwert für verrauschte Karten.",
