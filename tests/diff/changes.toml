@@ -23,3 +23,38 @@ cases = "dereverb_*"
 clips = "*"
 why = "New: De-reverb. The owner heard its three methods on recordings with echo."
 approved = 2027-01-01
+
+[[change]]
+version = "1.0.0b5"
+cases = "denoise_standard"
+clips = "*"
+why = "After Denoise, the voice is as loud as before. The owner heard it beside the sound of until now."
+approved = 2027-01-01
+
+[[change]]
+version = "1.0.0b5"
+cases = "denoise_rnnoise"
+clips = "*"
+why = "After Denoise, the voice is as loud as before. The owner heard it beside the sound of until now."
+approved = 2027-01-01
+
+[[change]]
+version = "1.0.0b5"
+cases = "denoise_dpdfnet"
+clips = "*"
+why = "After Denoise, the voice is as loud as before. The owner heard it beside the sound of until now."
+approved = 2027-01-01
+
+[[change]]
+version = "1.0.0b5"
+cases = "denoise_dpdfnet_6"
+clips = "*"
+why = "After Denoise, the voice is as loud as before. The owner heard it beside the sound of until now."
+approved = 2027-01-01
+
+[[change]]
+version = "1.0.0b5"
+cases = "denoise_voice_only"
+clips = "*"
+why = "After Denoise, the voice is as loud as before. The owner heard it beside the sound of until now."
+approved = 2027-01-01
