@@ -229,6 +229,24 @@ def test_cursor_drag_updates_session_and_play_uses_html_audio(anki_mw) -> None:
         parent.close()
 
 
+def test_pause_shows_where_the_sound_is_when_no_frame_was_drawn(anki_mw) -> None:
+    """The line stayed at the last frame on a busy Mac, 300 ms behind."""
+    editor, parent, track = open_real_graph_editor(anki_mw, real_clip(anki_mw))
+    try:
+        drag_cursor(editor, 0.4)
+        start = wait_for_graph(editor, lambda s: s["cursorMs"] >= 0.4 * track["durationMs"] - TOLERANCE_MS)["cursorMs"]
+        run_js(editor.web, "window.requestAnimationFrame = () => 1")
+        pause_at(editor, start + 300)
+        trusted_click(editor, button_selector("play"))
+        wait_for_playback(editor, lambda state: state["state"] == "paused")
+        sound = wait_for_js_condition(editor.web, audio_ms_js(), lambda ms: ms >= start + 250)
+        assert abs(graph_state(editor)["cursorMs"] - sound) < 10
+    finally:
+        stop_audio(editor)
+        editor.set_note(None)
+        parent.close()
+
+
 def test_pause_drag_then_play_restarts_from_dragged_cursor(anki_mw) -> None:
     source = real_clip(anki_mw)
     editor, parent, track = open_real_graph_editor(anki_mw, source)

@@ -25,6 +25,7 @@ import {
   SIZE_REDUCTION_SAMPLE_RATE_HZ_VALUES,
   type HistoryDirection,
 } from "../shared/contracts";
+import { beside } from "./beside";
 import { BUTTONS } from "./buttons";
 import { CANCEL, cancelStep, CROSS, recallSelection } from "./cancel";
 import { Commands } from "./commands";
@@ -90,8 +91,6 @@ import { TEXT, SAVED_MS, GRAPH_KEYS, CHOICES, NumberKind, NUMBERS, COUNTDOWN, nu
 
 const MISSING_MS = 100; // at a clip's two ends decoders differ by less
 const win = window as Window & { __snappyLazy?: MenusFactory; __snappyHelp?: (ord: number) => HTMLElement };
-// editor-help.js sits beside this file.
-const HELP_URL = ((document.currentScript as HTMLScriptElement | null)?.src ?? "").replace("editor-lazy.js", "editor-help.js");
 
 class SplitMenus implements Menus {
   readonly commands: Commands;
@@ -187,11 +186,7 @@ class SplitMenus implements Menus {
       toggle.after(body(field.ord));
     };
     if (win.__snappyHelp) return show();
-    const script = document.createElement("script");
-    script.src = HELP_URL;
-    script.onload = show;
-    script.onerror = () => script.remove(); // the next press tries again
-    document.head.appendChild(script);
+    beside("editor-help.js", show);
   }
 
   isOpen(): boolean {
@@ -445,6 +440,11 @@ class SplitMenus implements Menus {
 
   setCursor(field: FieldControls, ms: number): void {
     this.graphs.get(field)?.setCursor(ms);
+  }
+
+  paused(field: FieldControls): void {
+    const { audio, awaited, moved } = field;
+    if (audio && awaited === null && !moved) this.progress(field, audio.currentTime * 1000);
   }
 
   progress(field: FieldControls, ms: number | null): void {

@@ -224,6 +224,8 @@ export interface Menus {
   setCursor(field: FieldControls, ms: number): void;
   /** The cursor line moves with the audio (``ms``), and goes back to the placed cursor on ``null``. */
   progress(field: FieldControls, ms: number | null): void;
+  /** The user paused the audio: the line goes to where it is, as the last frame drawn can be long ago. */
+  paused(field: FieldControls): void;
   /** The cursor goes to where a selection that is a part of the clip begins to play, and it says where that is: for a
    * pass after another, or, ``fresh``, for one that Play starts. */
   placeStart(field: FieldControls, fresh?: boolean): number | undefined;
@@ -235,7 +237,7 @@ export interface Menus {
   /** Back or Forward (F-CHO-03). */
   step(field: FieldControls, direction: "previous" | "next"): void;
   /** Shows the sounds of a field's new ``html`` in the input of ``container`` that has the caret. */
-  showSounds(container: Element, html: string): void;
+  showSounds(container: Element | null, html: string, was?: string | null, is?: string | null): void;
   /** The buttons with reasons of their own to be disabled: Back, Forward and the recording panel's. */
   syncButtons(field: FieldControls): void;
   /** Auto-advance: the selection goes back a marker; false when none is left. */

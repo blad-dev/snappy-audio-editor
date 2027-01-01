@@ -1,7 +1,7 @@
 // The input with the caret shows an edit's new file, which Anki leaves out there (its next key would save the old one).
 import { afterEach, beforeEach, describe, expect, it } from "vitest";
 
-import { showSounds } from "../src/editor/caret";
+import { moved, showSounds } from "../src/editor/caret";
 
 let container: HTMLElement;
 
@@ -161,5 +161,24 @@ describe("the HTML view", () => {
     editor.CodeMirror.hasFocus = () => false; // the caret is in the rich text beside it
     showSounds(container, "[sound:x.mp3] [sound:y.mp3] [sound:z.mp3]");
     expect(changes).toHaveLength(2);
+  });
+});
+
+describe("the caret of a field that was left before its sounds got longer names", () => {
+  const names: [string, string][] = [["[sound:a.mp3]", "[sound:a__1.mp3]"], ["[sound:b.mp3]", "[sound:b__2.mp3]"]];
+  const before = "x [sound:a.mp3] y [sound:b.mp3] z";
+  const after = "x [sound:a__1.mp3] y [sound:b__2.mp3] z";
+
+  it("stays between the same letters", () => {
+    for (const here of ["x", "x ", "x [sound:a.mp3]", "x [sound:a.mp3] y", "x [sound:a.mp3] y [sound:b.mp3]", before]) {
+      const now = names.reduce((text, [old, name]) => text.replace(old, name), here);
+      expect(after.slice(0, moved(after, here.length, names))).toBe(now);
+      expect(moved(after, here.length, [...names].reverse())).toBe(now.length);
+    }
+  });
+
+  it("goes behind a sound that it was in, and stays in the text", () => {
+    expect(moved(after, "x [sound:".length, names)).toBe("x [sound:a__1.mp3]".length);
+    expect(moved("short", 30, names)).toBe(5);
   });
 });

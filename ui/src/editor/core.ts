@@ -1095,17 +1095,17 @@ class Runtime extends Playback implements MenuHost {
   }
 
   // Anki leaves the input that has the caret as it is.
-  private showSounds(field: FieldControls, html?: string): void {
-    const container = field.root.previousElementSibling;
-    if (html !== undefined && container?.contains(document.activeElement)) this.withMenus(field, (menus) => menus.showSounds(container, html));
+  private showSounds(field: FieldControls, html?: string, old?: string | null): void {
+    if (html !== undefined) this.withMenus(field, (menus) => menus.showSounds(field.root.previousElementSibling, html, old, field.filename));
   }
 
   private applyField(field: FieldControls, event: FieldEvent): void {
+    const old = field.files[event.file];
     if (event.file < field.files.length) {
       field.files[event.file] = event.filename;
       this.select(field, event.file);
     }
-    this.showSounds(field, event.html);
+    this.showSounds(field, event.html, old);
     this.setStatus(field, "info", event.text ?? "");
     this.unlock(field);
     this.startPlayback(field, true, true); // play after an edit, undo or redo (F-PLY-03, F-HIS-01)

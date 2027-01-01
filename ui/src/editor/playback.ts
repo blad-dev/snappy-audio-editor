@@ -260,6 +260,7 @@ export abstract class Playback {
     if (field.wait !== null) field.moved = true; // the pass is over: the next Play starts one
     this.clearWait(field);
     field.audio?.pause();
+    this.menus?.paused(field);
     this.setPlayState(field, "paused");
   }
 

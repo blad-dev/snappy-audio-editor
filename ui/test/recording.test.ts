@@ -1,5 +1,6 @@
 // Recording the user's voice over the graph: the Record / Play yours panel, the countdown, the running timeline, the
 // take's pitch line and its playback (F-REC-01, F-REC-03, F-TB-21..24, F-GRA-02).
+import "../src/editor/rating";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
 import { DEFAULT_QUICK, unnamed, withDefaults } from "./defaults";

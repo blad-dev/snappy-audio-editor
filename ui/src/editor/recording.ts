@@ -2,7 +2,8 @@
 // take's pitch line, playback and buttons (F-REC-01, F-REC-03, F-TB-21..24). Python holds the microphone.
 import type { RecordingEvent, TakeEvent } from "../shared/contracts";
 import { alignedStart } from "./align";
-import { closeness } from "./closeness";
+import { beside } from "./beside";
+import type { closeness } from "./closeness";
 import type { Commands } from "./commands";
 import type { FieldGraph } from "./graph";
 import { pitchRuns } from "./graph-model";
@@ -13,6 +14,7 @@ import { seekableCopy } from "./seekable";
 import { END_UNTOLD_MS, JUST_STARTED_MS, type FieldControls, type MenuHost, type PlayState, type Sound, type TakeCommand, type TakeState, mediaUrl } from "./shared";
 import { t } from "../shared/t";
 
+const win = window as Window & { __snappyRating?: typeof closeness };
 const TEXT = {
   cancel: [t`Cancel`, t`Cancel the countdown`],
   record: [t`Record`, t`Record your voice for this graph`],
@@ -154,6 +156,7 @@ export class Voices {
   // Everything locks until the take is on the graph or the recording failed: F-OPS-22, and other sounds would be recorded.
   private begin(field: FieldControls): void {
     const { host } = this;
+    if (!win.__snappyRating) beside("editor-rating.js", () => this.voices.has(field) && this.sync(field));
     const attempt = (this.last(field)?.attempt ?? 0) + 1;
     this.choose(field, null);
     host.hold(field);
@@ -264,7 +267,8 @@ export class Voices {
   // SPEC C35: how close the attempt's melody is to the clip's, where it is placed now.
   private rate(field: FieldControls, voice: Voice): number | null {
     const { track } = field;
-    if (!track || !voice.take) return null;
+    const closeness = win.__snappyRating;
+    if (!track || !voice.take || !closeness) return null;
     if (voice.rated?.track !== track || voice.rated.startMs !== voice.startMs) {
       const score = closeness(pitchRuns(track), pitchRuns(voice.take), voice.startMs, voice.partEndMs);
       voice.rated = { track, startMs: voice.startMs, score };

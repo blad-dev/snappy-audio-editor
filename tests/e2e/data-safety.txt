@@ -7,6 +7,7 @@ test_browser_audio_export_workflow.py
 test_browser_batch_operations_workflow.py
 test_browser_batch_race_workflow.py
 test_browser_batch_workflow.py
+test_caret_after_an_edit.py
 test_check_media_workflow.py
 test_edit_current_filtered_deck_workflow.py
 test_editor_async_race_workflow.py
