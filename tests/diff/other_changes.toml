@@ -8,6 +8,64 @@
 #                         fits everything would hide what nobody meant. What users see needs the owner's yes before.
 
 [[change]]
+version = "1.0.0b4"
+why = "New in beta 4: a window after an unexpected error, and the list of errors"
+what = [
+  "setting: error_window",
+  "text: A window after an unexpected error",
+  "text: At every new error",
+  "text: Cop*",
+  "text: For testers. Never more than one window a minute.",
+  "text: Never",
+  "text: No error since Anki was started.",
+  "text: Nothing is sent by itself. *",
+  "text: Report on GitHub",
+  "text: Show Errors",
+  "text: Snappy Audio Editor: something went wrong",
+  "text: The add-on hit an error it did not expect. *",
+  "text: This is all that a report contains. *",
+  "text: Until Anki is closed. *",
+  "text: Up to 3 times",
+  "text: When this window opens: *",
+  "picture: linux/*/error-window.png",
+  "picture: linux/*/settings-diagnostics*.png",
+]
+
+[[change]]
+version = "1.0.0b4"
+why = "New in beta 4: a card's sounds play also in the Edit window of a review and in Add"
+what = ["setting: play_on_open_in_*", "text: Play the sounds when *"]
+
+[[change]]
+version = "1.0.0b4"
+why = "New in beta 4: Speaker's voice has Auto"
+what = [
+  "text: Auto (experimental)",
+  "text: Finds the range of the voice by itself.",
+  "picture: linux/*/popover-graph.png",
+  "picture: linux/*/settings-presets-graph.png",
+]
+
+[[change]]
+version = "1.0.0b4"
+why = "New in beta 4: Settings has a search, in the row of its tabs"
+what = [
+  "text: Nothing found.",
+  "text: Search settings*",
+  "picture: linux/*/settings-*.png",
+]
+
+[[change]]
+version = "1.0.0b4"
+why = "New in beta 4: another language shows at once"
+what = ["text: Takes effect when Anki is started again."]
+
+[[change]]
+version = "1.0.0b4"
+why = "One more index, by note, so that the history is found quickly in a large file; no column is another"
+what = ["stored: persistent_undo.py _SCHEMA"]
+
+[[change]]
 version = "1.0.0b5"
 why = "New: De-reverb"
 what = [
