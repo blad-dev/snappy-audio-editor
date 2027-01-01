@@ -13,13 +13,13 @@ use snappy_media::Reader;
 use snappy_neural::{
     rnnoise, DeepFilter, Dialogue, DpdfNet, NeuralError, Silero, SileroSettings, Spleeter, RNNOISE_SAMPLE_RATE,
 };
-use snappy_ops::loudness::from_db;
 use snappy_ops::{resolve_output_policy, OutputPolicy, SourceMeta};
 use snappy_protocol::{
     DenoiseAlgorithm, ErrorCode, Lane, NeuralModel, OutputFormat, PauseAggressiveness, RenderParams, WarmParams,
 };
 
 use crate::jobs::{encode, give_back_own_file, Failure};
+use crate::levels::{Levels, PIECES_A_SECOND};
 
 /// The loaded models (RNNoise has nothing to load). Each loads on first use, or ahead of it with `warm`, and stays
 /// until `release`.
@@ -418,7 +418,7 @@ impl Stages {
         let mut command = argv(&["ffmpeg", "-y"]);
         command.extend(argv(if self.raw { &raw } else { &[] }));
         command.extend(argv(&["-i", &text(&self.clean), "-vn"]));
-        if gain > 1.0 {
+        if gain != 1.0 {
             command.extend(argv(&["-af", &format!("volume={:.1}dB", 20.0 * gain.log10())]));
         }
         command.extend(self.policy.codec_args.iter().cloned());
@@ -458,7 +458,7 @@ pub(crate) fn denoise(
     let halved = stages.channels == 2 && source_channels == Some(1);
     let scale = if halved { std::f64::consts::SQRT_2 } else { 1.0 };
     let louder = |before: &[i16], clean: &mut [i16], late| {
-        gain.set(as_loud(before, scale, clean, late));
+        gain.set(as_loud(before, scale, clean, late, form.0 * u32::from(form.1)));
     };
     let encoder = |reader: &mut Reader<'_>| encode(&stages.clean, Some(reader), &output, "anull", policy, cancel);
     let model_ms = match tool.algorithm {
@@ -612,36 +612,35 @@ fn wav_data(bytes: &[u8]) -> Option<&[u8]> {
 
 /// RNNoise's sound comes this many samples after the source's.
 const RNNOISE_LATE: usize = 960;
-/// Where a model leaves next to nothing, that is not made loud. A strong echo takes up to 13 dB from a voice.
-const MOST_GAIN_DB: f64 = 15.0;
-const PEAK: f64 = 0.97;
-
-/// Makes the voice in `clean` as loud as it is in the source, `before` times `scale`, never quieter; returns the gain.
-///
-/// How loud the whole source is says nothing here: its noise is part of that. What counts is the sound that both share,
-/// which is the voice: the gain that brings `clean` closest to the source. Measured with voices in known noise, it is
-/// right within half a dB when the noise is 10 dB softer, and 1 to 5 dB too much when it is as loud as the voice.
-fn as_loud(before: &[i16], scale: f64, clean: &mut [i16], late: usize) -> f64 {
-    let (mut shared, mut power, mut peak) = (0i64, 0i64, 0i32);
-    for (before, now) in before.iter().zip(clean.get(late..).unwrap_or_default()) {
-        let (before, now) = (i32::from(*before), i32::from(*now));
-        shared += i64::from(before * now);
-        power += i64::from(now * now);
-        peak = peak.max(now.abs());
+/// Makes the voice in `clean`, of `a_second` numbers a second, as loud as it is in the source, `before` times `scale`;
+/// returns the gain (levels.rs).
+fn as_loud(before: &[i16], scale: f64, clean: &mut [i16], late: usize, a_second: u32) -> f64 {
+    let piece = (a_second / PIECES_A_SECOND) as usize;
+    let mut levels = Levels::default();
+    for (before, now) in before
+        .chunks(piece)
+        .zip(clean.get(late..).unwrap_or_default().chunks(piece))
+    {
+        let (mut source, mut power, mut shared, mut peak) = (0i64, 0i64, 0i64, 0i32);
+        for (before, now) in before.iter().zip(now) {
+            let (before, now) = (i32::from(*before), i32::from(*now));
+            source += i64::from(before * before);
+            power += i64::from(now * now);
+            shared += i64::from(before * now);
+            peak = peak.max(now.abs());
+        }
+        levels.add(
+            source as f64 * scale * scale,
+            power as f64,
+            shared as f64 * scale,
+            f64::from(peak) / 32_768.0,
+        );
     }
-    let gain = voice_gain(shared as f64 * scale, power as f64, f64::from(peak) / 32_768.0);
+    let gain = levels.gain();
     for sample in clean {
         *sample = (f64::from(*sample) * gain).round() as i16; // a number too large stays the largest
     }
     gain
-}
-
-/// By how much a cleaned sound of this `power` gets louder, when it shares so much with its source (De-reverb, too).
-pub(crate) fn voice_gain(shared: f64, power: f64, peak: f64) -> f64 {
-    if power == 0.0 {
-        return 1.0;
-    }
-    (shared / power).min(from_db(MOST_GAIN_DB)).min(PEAK / peak).max(1.0)
 }
 
 /// Changes the whole sound before it is encoded.

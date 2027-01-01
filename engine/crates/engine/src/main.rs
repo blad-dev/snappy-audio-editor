@@ -15,6 +15,7 @@ mod export;
 mod health;
 mod hum;
 mod jobs;
+mod levels;
 mod loudness;
 mod pauses;
 

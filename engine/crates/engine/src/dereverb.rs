@@ -10,8 +10,9 @@ use snappy_ops::SourceMeta;
 use snappy_protocol::{DereverbMethod, ErrorCode, Lane, RenderParams};
 
 use crate::declick::{encode_samples, Repaired};
-use crate::denoise::{prepare, voice_gain, Models};
+use crate::denoise::{prepare, Models};
 use crate::jobs::Failure;
+use crate::levels::{Levels, PIECES_A_SECOND};
 use crate::loudness::float_wav;
 
 /// The sound between the two methods, removed when the job ends in any way.
@@ -27,15 +28,25 @@ impl Drop for Between {
 const LATE: usize = DeepFilter::SAMPLE_RATE as usize * 30 / 1000;
 
 /// How much louder the result has to be for its voice to be as loud as in the source: what both share is the voice,
-/// without its echo (as in Denoise, SPEC C82).
-fn missing_gain(before: &[Vec<f64>], after: &[Vec<f64>]) -> f64 {
-    let (mut shared, mut power, mut peak) = (0.0, 0.0, 0.0f64);
-    for (before, after) in before.iter().flatten().zip(after.iter().flatten()) {
-        shared += before * after;
-        power += after * after;
-        peak = peak.max(after.abs());
+/// without its echo (as in Denoise, levels.rs).
+fn missing_gain(before: &[Vec<f64>], after: &[Vec<f64>], rate: u32) -> f64 {
+    let piece = (rate / PIECES_A_SECOND) as usize;
+    let mut levels = Levels::default();
+    let length = after.first().map_or(0, Vec::len);
+    for start in (0..length).step_by(piece) {
+        let (mut source, mut power, mut shared, mut peak) = (0.0, 0.0, 0.0, 0.0f64);
+        for (before, after) in before.iter().zip(after) {
+            let before = before.get(start..).unwrap_or_default();
+            for (before, after) in before.iter().zip(&after[start..]).take(piece) {
+                source += before * before;
+                power += after * after;
+                shared += before * after;
+                peak = peak.max(after.abs());
+            }
+        }
+        levels.add(source, power, shared, peak);
     }
-    voice_gain(shared, power, peak)
+    levels.gain()
 }
 
 pub(crate) fn without_echo(
@@ -95,8 +106,8 @@ pub(crate) fn without_echo(
         samples = vec![clean];
     }
     if keep_loudness {
-        let gain = missing_gain(&before, &samples);
-        if gain > 1.0 {
+        let gain = missing_gain(&before, &samples, rate);
+        if gain != 1.0 {
             samples.iter_mut().flatten().for_each(|s| *s *= gain);
         }
     }
