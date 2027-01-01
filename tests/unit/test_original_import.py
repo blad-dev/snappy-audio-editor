@@ -362,19 +362,18 @@ def test_what_needs_a_function_that_is_not_here_stays_there(caplog: pytest.LogCa
 def test_de_reverb_comes_over_with_the_method_that_is_here(method: str, here: str) -> None:
     """SPEC C81. Which one is preselected is ours: WPE was theirs, whoever chose it."""
     step = {"id": "dry", "operation": "dereverb", "parameters": {"dereverb_algorithm": method, "dereverb_mix": 0.5}}
+    room = {**OURS["audio_processing_presets"][0], "id": "room", "name": "Less room", "steps": [step]}
     theirs = {
         "_config_version": 5,
         "dereverb_algorithm": method,
         "visible_editor_buttons": ["aqe:play", "aqe:dereverb"],
-        "audio_processing_presets": [
-            {"id": "room", "name": "Less room", "steps": [step], "graph": {"enabled": False, "parameters": {}}}
-        ],
+        "audio_processing_presets": [room],
     }
     config = imports.merged_config(theirs, OURS, OURS, {"dereverb_algorithm": "nara_wpe"})
     assert config["dereverb_algorithm"] == "deep_filter"
     assert config["visible_editor_buttons"][:2] == ["aqe:play", "aqe:dereverb"]
-    room = next(preset for preset in read_presets(config) if preset.id == "room")
-    assert room.steps[0].parameters["dereverb_algorithm"] == here
+    made = next(preset for preset in read_presets(config) if preset.id == "room")
+    assert made.steps[0].parameters["dereverb_algorithm"] == here
     assert imports.left_out(theirs) == ([], [])
     hidden = imports.merged_config({"_config_version": 3, "visible_editor_buttons": ["aqe:play"]}, OURS)
     assert "aqe:dereverb" not in hidden["visible_editor_buttons"], "it was hidden there"
