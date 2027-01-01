@@ -32,7 +32,7 @@ python3 scripts/dev.py setup
 .venv/bin/python scripts/dev.py try
 ```
 
-`check` runs the linters, the type checks and the fast tests, `test-e2e` the scenarios in a real Anki, and `try` opens an Anki of its own with the add-on, away from your cards. [AGENTS.md](AGENTS.md) has the layout of the code and the rules, for people and for AI tools alike. The important ones:
+`check` runs the linters, the type checks and the fast tests, `test-e2e` the scenarios in a real Anki, and `try` opens an Anki of its own with the add-on, away from your cards. `preflight`, after the last commit, is the one that decides: the work is done when it ends with "ready to push". [AGENTS.md](AGENTS.md) has the layout of the code and the rules, for people and for AI tools alike. The important ones:
 
 - A change comes with a test that fails without it.
 - The speed limits in SPEC.md, section 4, are tests too, and are not relaxed.
