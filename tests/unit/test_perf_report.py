@@ -39,7 +39,7 @@ def test_a_slow_computers_slack_is_told_and_a_file_gets_none() -> None:
     told = report.lines([row("P3.edit", 40, 15, slack=3), row("P4.beyond", 24, 25, "KB", 3)], 3, NOW, NOW)
     assert told[:2] == [
         "near    89 % P3.edit: 40 of 15 x 3 ms, x",
-        "near    96.0 % P4.beyond: 24 of 25 KB, x".replace("   96", " 96"),
+        "near  96.0 % P4.beyond: 24 of 25 KB, x",
     ]
 
 

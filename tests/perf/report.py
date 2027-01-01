@@ -1,7 +1,7 @@
 """What a speed run says (owner, 2027-01-01): each result in percent of its limit, which is easy to read and to compare.
 
-The limits stay in ms, MB and KB. What is over 80 % or red also shows its number, and a limit that is another than in the
-last release says so: the same speed is then another percentage."""
+The limits stay in ms, MB and KB. What is over 80 % or red also shows its number, and a limit that is not the
+last release's says so: the same speed is then another percentage."""
 
 from __future__ import annotations
 
@@ -49,15 +49,14 @@ def lines(rows: list[dict[str, Any]], slack: float, now: Limits, before: Limits)
         another = (
             "" if not before or was == is_now else f"; the limit is new, it was {was if was is not None else 'none'}"
         )
-        if row["holds"] and 100 * shares[id(row)] < NEAR and not another:
+        near = 100 * shares[id(row)] >= NEAR
+        if row["holds"] and not near and not another:
             continue
-        allowed = f"{row['limit']:g}" + (f" x {slack:g}" if most != row["limit"] else "")
-        mark = "near" if row["holds"] else "RED "
+        mark = "RED " if not row["holds"] else "near" if near else "ok  "
         share = percent(row["value"], most) if most else "over"
-        mark = "ok  " if row["holds"] and 100 * shares[id(row)] < NEAR else mark
-        told.append(
-            f"{mark} {share:>7} {row['key']}: {row['value']} of {allowed} {row['unit']}, {row['what']}{another}"
-        )
+        slower = f" x {slack:g}" if most != row["limit"] else ""
+        number = f"{row['key']}: {row['value']} of {row['limit']:g}{slower} {row['unit']}"
+        told.append(f"{mark} {share:>7} {number}, {row['what']}{another}")
     if limited:
         red = sum(not row["holds"] for row in limited)
         closest = max(limited, key=lambda row: shares[id(row)])
