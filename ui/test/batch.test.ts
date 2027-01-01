@@ -178,11 +178,13 @@ describe("The Batch form", () => {
     show({ ...VIEW, quick: { ...QUICK, ...clicks } as QuickSettings });
     choose("batch-operation", "declick");
     const level = (name: string) => find(`batch-declick-preset-${name}`).getAttribute("aria-checked");
-    expect(level("dialogue")).toBe("true");
+    expect(level("middle")).toBe("true");
+    // Seen in the release report, 2027-01-01: the level "Dialogue" had got the model of Denoise's "Dialogue" under it.
+    expect(document.querySelector("[data-testid^=batch-declick] small")).toBeNull();
     find("batch-declick-preset-gentle").click();
     expect(find<HTMLInputElement>("batch-declick-strength").value).toBe("65");
     type("batch-declick-max-click-ms", "0");
-    expect(["gentle", "dialogue", "strong"].map(level)).toEqual(["false", "false", "false"]);
+    expect(["gentle", "middle", "strong"].map(level)).toEqual(["false", "false", "false"]);
     find("batch-start").click();
     expect(last().parameters).toEqual({ ...clicks, declick_sensitivity: 30, declick_strength: 65, declick_max_click_ms: 0.1 });
     show({ ...VIEW, quick: { ...QUICK, ...clicks } as QuickSettings });

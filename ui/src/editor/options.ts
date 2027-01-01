@@ -179,7 +179,7 @@ export const CLICK_FILTERS: ReadonlyArray<readonly [DeclickAlgorithm, string, st
 ];
 export const CLICK_LEVELS: ReadonlyArray<readonly [string, string, readonly [number, number, number]]> = [
   ["gentle", levelLabel("gentle"), [30, 65, 2]],
-  ["dialogue", t`Dialogue`, [50, 100, 5]],
+  ["middle", t`Dialogue`, [50, 100, 5]], // not "dialogue": that is one of METHODS
   ["strong", t`Strong`, [80, 100, 5]],
 ];
 export const CLICK_NUMBERS: ReadonlyArray<{ key: (typeof CLICK_KEYS)[number]; label: string; help: string; range: readonly [number, number]; step: number; unit: string }> = [

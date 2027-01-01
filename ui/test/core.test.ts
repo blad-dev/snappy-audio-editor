@@ -2623,12 +2623,12 @@ describe("Mouth De-click (SPEC C69)", () => {
   it("a level sets the three numbers, a number of one's own leaves no level", async () => {
     await mounted();
     document.querySelector<HTMLElement>('[data-sae-menu="declick"]')!.click();
-    expect(checked("preset-speech") && checked("preset-dialogue")).toBe(true);
+    expect(checked("preset-speech") && checked("preset-middle")).toBe(true);
     part("preset-gentle").click();
     expect(checked("preset-gentle")).toBe(true);
     expect(["sensitivity", "strength", "max_click_ms"].map((name) => part(name).value)).toEqual(["30", "65", "2"]);
     slide("max_click_ms", 1.5);
-    expect(["gentle", "dialogue", "strong"].some((name) => checked(`preset-${name}`))).toBe(false);
+    expect(["gentle", "middle", "strong"].some((name) => checked(`preset-${name}`))).toBe(false);
     expect(part("max_click_ms").parentElement!.textContent).toBe("1.5 ms");
     expect(part("strength").parentElement!.textContent).toBe("65%");
     part("run-declick").click();
