@@ -476,7 +476,7 @@ def _on_render_done(
                 add_beside(editor, fs, generation, reply["media"], token, summary)
             else:
                 fs.abandon(generation)
-                add_to(editor, fs, to, reply["media"], summary, made=True)
+                add_to(editor, fs, to, reply["media"], summary)
             if draw is not None and fs.current_filename == reply["media"]:
                 send(editor, draw)
         else:

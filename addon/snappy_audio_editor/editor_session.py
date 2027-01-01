@@ -81,8 +81,7 @@ class EditorSession:
         self.fields = fields  # each audio field's files in field order (SPEC C8)
         self.requests: dict[str, int] = {}  # running engine requests by field key
         self.lost: set[int] = set()  # fields whose audio the user removed by hand; the page knows
-        # What was copied into a field (SPEC C14, C18), and whether its file was made for that.
-        self.copies: dict[tuple[int, str], bool] = {}
+        self.copies: set[tuple[int, str]] = set()  # what was copied into a field (SPEC C14, C18)
         self.missed = False  # the editor had no note for a while, and something came for it meanwhile
         self.restoring = False  # a persistent undo is being checked on the worker thread
         self.sharing = False  # an upload runs on a worker thread (F-TB-09)

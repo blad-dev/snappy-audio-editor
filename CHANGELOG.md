@@ -19,6 +19,9 @@ This is a beta: please [tell us](https://github.com/blad-dev/snappy-audio-editor
 - Undo offers older edits of a sound again after the fields of its note type have changed their order, or after the Anki folder has been moved or renamed.
 - When the disk was full and Anki could not store what you typed or undid in a note, it is stored once there is room again, as long as Anki stays open and the note has not been changed elsewhere since. Before, it was lost as soon as the editor showed another note.
 - An error in the first moments after Anki's start is now in the log, too.
+- When you leave a field or Anki's window while a sound is being edited and come back with the keyboard, what you type no longer lands in the sound's name. The card had lost its sound then, though no file was lost.
+- "Remove again" after Copy Region or Copy to field leaves the sound file in the media folder, so Anki's own Undo brings the sound back with it. Before, the card then had a sound whose file was in Anki's trash. Tools → Check Media finds the file when no note uses it.
+- On a busy computer, the line on the graph now stands exactly where the sound was paused.
 - When Pause was pressed in the very moment a selection had finished playing, the next Play started at the beginning of the clip instead of the selection.
 - In the new editor that Anki 26 offers to try, an edit no longer writes over what came into the note from outside, for example by a sync, in the split second before it. We found this with new tests; nobody has reported it.
 - In the same editor, letters are no longer lost when a trigger, a sync or another window changes the note while you type into it: both come together.

@@ -8,6 +8,7 @@ from pathlib import Path
 from typing import Any
 
 import pytest
+from aqt.utils import closeTooltip
 
 from tests.e2e.conftest import import_runtime_addon_module
 from tests.e2e.cursor_helpers import open_real_graph_editor, real_clip
@@ -54,28 +55,24 @@ def remove_again(editor: Any) -> None:
     settle(1500)
 
 
-def test_a_copy_that_nobody_else_has_goes(copied) -> None:
+def test_ankis_undo_brings_a_removed_copy_back_with_its_file(anki_mw, copied) -> None:
+    """Its file went to Anki's trash before: the card showed a sound that was gone."""
     editor, word = copied
+    basic_audio_note(anki_mw, real_clip(anki_mw).name)  # else Anki takes the copy and its removal for one step
     remove_again(editor)
-    assert not word.exists()
-
-
-def test_a_copy_that_another_note_has_stays(anki_mw, copied) -> None:
-    editor, word = copied
-    basic_audio_note(anki_mw, word.name)
-    remove_again(editor)
+    assert word.exists()
+    note_id = editor.note.id
+    anki_mw.undo()
+    wait_for_condition(lambda: word.name in anki_mw.col.get_note(note_id).fields[0], timeout=5.0)
+    closeTooltip()  # Anki's, about the undo
     assert word.exists()
 
 
-def test_a_copy_that_another_editor_shows_stays_though_its_note_is_not_added(anki_mw, copied) -> None:
+def test_check_media_finds_a_removed_copy(anki_mw, copied, check_media) -> None:  # noqa: F811
     editor, word = copied
-    window = Window(anki_mw, "classic", word.name)
-    try:
-        remove_again(editor)
-        assert word.exists()
-    finally:
-        window.editor.set_note(None)
-        window.window._close()
+    remove_again(editor)
+    check_media()
+    assert not word.exists()
 
 
 def take_copied_and_edited(anki_mw, microphone) -> tuple[Any, Any, Path]:  # noqa: F811

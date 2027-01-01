@@ -77,6 +77,7 @@ Each line gives the milestone and the feature IDs from [FEATURES.md](FEATURES.md
   - [x] `test_drag_while_playing_restarts_playback_from_released_cursor`
 - **`editor_playback_workflow`**: F-PLY-01..02
   - [x] `test_cursor_drag_updates_session_and_play_uses_html_audio`
+  - [x] `test_pause_shows_where_the_sound_is_when_no_frame_was_drawn` (v2)
   - [x] `test_drag_to_70_percent_play_starts_html_audio_at_cursor`
   - [x] `test_play_from_zero_uses_original_file_without_segment`
   - [x] `test_play_without_graph_shown_uses_html_pause_button_until_playback_ends`
@@ -354,6 +355,7 @@ The M1 scenarios that opened the graph only as setup do so again since slice 9.
 - **`editor_copy_and_loudness_workflow`** (v2): C14, C17 to C20
   - [x] `test_same_loudness_brings_quiet_and_loud_clips_to_the_same_level`: a quiet and a loud copy of a clip measure the same afterwards.
   - [x] `test_a_file_copied_into_another_field_plays_there_and_can_be_removed_again`: the other field gets the sound and a toolbar; Remove again takes both away.
+  - [x] `test_ankis_undo_brings_a_removed_copy_back_with_its_file`, `test_check_media_finds_a_removed_copy` (v2): C18, the file stays.
   - [x] `test_a_right_click_on_the_selection_copies_it_into_another_field`: the menu lists the note's other fields, and the chosen one gets the selection as a file.
   - [x] `test_playback_at_another_speed_keeps_the_file_and_takes_that_much_longer`: at 7, 50 and 200 % the clip takes that much longer or shorter, and no file is made.
   - [x] `test_space_plays_and_pauses_after_a_click_on_the_graph`: Space does so on the graph, and writes a space in a field.

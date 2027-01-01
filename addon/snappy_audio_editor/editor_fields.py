@@ -42,7 +42,6 @@ from .editor_session import (
     history_event,
     in_note,
     is_index,
-    let_go,
     media_dir,
     mtime_ns,
     once_saved,
@@ -291,14 +290,12 @@ def add_beside(editor: Any, fs: FieldSession, generation: int, name: str, token:
     session = session_of(editor)
     assert session is not None
     follow(editor, session, fs.ord, shown=new_html)
-    _say_copied(editor, session, fs.ord, fs.ord, name, summary, made=True)
+    _say_copied(editor, session, fs.ord, fs.ord, name, summary)
 
 
-def _say_copied(
-    editor: Any, session: EditorSession, ord_: int, to: int, name: str, summary: str, *, made: bool
-) -> None:
-    """The status after a copy, which offers to remove it again (SPEC C18); ``made``: the file is only there for it."""
-    session.copies[to, name] = made
+def _say_copied(editor: Any, session: EditorSession, ord_: int, to: int, name: str, summary: str) -> None:
+    """The status after a copy, which offers to remove it again (SPEC C18)."""
+    session.copies.add((to, name))
     copied: Copied = {"ord": to, "name": name}
     send(
         editor,
@@ -321,10 +318,10 @@ def copy_file(editor: Any, session: EditorSession, fs: FieldSession, to: object,
             return
         name = path.name
         session.recorded.discard(name)  # the note uses it: no question about it when the user leaves
-    add_to(editor, fs, to, name, tr("Copied {0} into {1}.", name, names[to]), made=False)
+    add_to(editor, fs, to, name, tr("Copied {0} into {1}.", name, names[to]))
 
 
-def add_to(editor: Any, fs: FieldSession, to: int, name: str, summary: str, *, made: bool) -> None:
+def add_to(editor: Any, fs: FieldSession, to: int, name: str, summary: str) -> None:
     """Put a sound at the end of another field, which gets a toolbar if it had none; its text stays as it is."""
     session = session_of(editor)
     assert session is not None
@@ -334,7 +331,7 @@ def add_to(editor: Any, fs: FieldSession, to: int, name: str, summary: str, *, m
         follow(editor, session, to, shown=new_html)
     elif not isinstance(editor, reviewer.ReviewerEditor):  # there, a field is where the card's template has it
         new_toolbar(editor, session, to, new_html)
-    _say_copied(editor, session, fs.ord, to, name, summary, made=made)
+    _say_copied(editor, session, fs.ord, to, name, summary)
 
 
 def new_toolbar(editor: Any, session: EditorSession, ord_: int, html: str) -> None:
@@ -351,11 +348,11 @@ def new_toolbar(editor: Any, session: EditorSession, ord_: int, html: str) -> No
 
 
 def remove_copy(editor: Any, session: EditorSession, ord_: int, copied: object) -> None:
-    """Take a copy back out of its field (SPEC C18); a file made for it goes to Anki's media trash."""
+    """Take a copy back out of its field (SPEC C18). Its file stays: Anki's own Undo can bring the tag back."""
     to, name = (copied.get("ord"), copied.get("name")) if isinstance(copied, dict) else (None, None)
     if not isinstance(to, int) or not isinstance(name, str) or (to, name) not in session.copies:
         return
-    made = session.copies.pop((to, name))
+    session.copies.remove((to, name))
     new_html = without_last_sound(editor.note.fields[to], name)
     if new_html is None:
         send_status(editor, session.token, ord_, "info", tr("The copy is no longer in the field."))
@@ -363,11 +360,8 @@ def remove_copy(editor: Any, session: EditorSession, ord_: int, copied: object) 
     write_field(editor, to, new_html)
     if to in session.fields:
         follow(editor, session, to, shown=new_html)
-    if not in_note(editor, name):
-        if made:
-            let_go(editor, name)
-        elif any(name in takes for takes in session.takes.values()):
-            session.recorded.add(name)
+    if not in_note(editor, name) and any(name in takes for takes in session.takes.values()):
+        session.recorded.add(name)
     send_status(editor, session.token, ord_, "info", tr("Removed the copy again."))
 
 
