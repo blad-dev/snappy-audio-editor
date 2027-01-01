@@ -3,6 +3,11 @@
 The audio engine is a separate program; the licenses of all it is made of come with it, in the folder `LICENSES` beside it
 (`user_files/engine/<version>/`).
 
+Denoise → Dialogue downloads the [speech-only ONNX version by Rostrum Studios](https://huggingface.co/rostrumstudios/bandit-v2/tree/45ebc82c605dd67b730a357ff0917cf1add6e2a6)
+of [Bandit v2](https://zenodo.org/records/12701995) by Karn N. Watcharasupat, Chih-Wei Wu and Iroro Orife, and uses it
+unchanged. Both are under [CC BY-SA 4.0](https://creativecommons.org/licenses/by-sa/4.0/). Rostrum Studios exported the multilingual
+model and kept the part for speech.
+
 The editor toolbar's icons (ui/src/editor/icons.ts, bundled into web/editor-core.js) come from these projects.
 
 ## Lucide 1.3.0

@@ -234,8 +234,6 @@ def denoise_label(algorithm: str) -> str:
     """What the status says while it runs."""
     if algorithm == "voice_only":
         return tr("Separating the voice from the music")
-    if algorithm == "dialogue":
-        return tr("Separating the dialogue from music and noises")
     return tr("Denoising: {0}", DENOISE_LABELS[algorithm]())
 
 

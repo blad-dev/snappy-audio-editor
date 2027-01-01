@@ -1,4 +1,4 @@
-"""Dialogue's model: fetched once, checked, and kept (SPEC C76). A small local server stands for Hugging Face."""
+"""Dialogue's model: fetched once, checked, and kept (SPEC C79). A small local server stands for Hugging Face."""
 
 from __future__ import annotations
 

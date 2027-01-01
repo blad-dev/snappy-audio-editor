@@ -132,7 +132,7 @@ export const LIMITS: ReadonlyArray<readonly [QuickSettings[typeof LIMIT], SizeRe
 ];
 
 // What stands in small print under a plain name: the method, by the name it has elsewhere.
-export const METHODS: Readonly<Record<string, string>> = { standard: "DeepFilterNet", rnnoise: "RNNoise", dpdfnet: "DPDFNet", voice_only: "Spleeter", silencedetect: "FFmpeg", silero_vad: "Silero VAD" };
+export const METHODS: Readonly<Record<string, string>> = { standard: "DeepFilterNet", rnnoise: "RNNoise", dpdfnet: "DPDFNet", voice_only: "Spleeter", dialogue: "Bandit v2", silencedetect: "FFmpeg", silero_vad: "Silero VAD" };
 
 /** A choice's name, with its method in small print if it has one. */
 export function named(value: string | number, name: string): string | HTMLElement {
@@ -146,6 +146,7 @@ export const SUPPRESSORS: ReadonlyArray<readonly [DenoiseAlgorithm, string, stri
   ["rnnoise", DENOISE_NAMES.rnnoise, t`Light, fast speech denoise.\nUse it for hiss, fan noise, or low-power machines.`],
   ["dpdfnet", DENOISE_NAMES.dpdfnet, t`Stronger modern denoise with an aggressiveness control.\nUse it when Standard leaves too much noise.`],
   ["voice_only", DENOISE_NAMES.voice_only, t`Separates the vocals stem from accompaniment with Sherpa Spleeter.\nBest for mixed music or backing tracks, and less reliable for spoken-word isolation.`],
+  ["dialogue", DENOISE_NAMES.dialogue, t`Separates the speech in films and series from music and noises with Bandit v2. Short shouts can get lost.\nTakes about as long as the sound itself, on older computers longer. The first use downloads 81 MB; your audio stays on this computer.`],
 ];
 
 // The caps' names and help (F-TB-12).

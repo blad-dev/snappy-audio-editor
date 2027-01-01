@@ -13,6 +13,7 @@ behaviour is reproduced, not fixed.
 | DPDFNet | Apache-2.0 | Apache-2.0 (Hugging Face model card) |
 | Spleeter 2-stem | MIT | **unclear**: the paper says MIT, the README names only the code, deezer/spleeter#898 is open |
 | Silero VAD | MIT | MIT |
+| Bandit v2, multilingual, as ONNX by Rostrum Studios; not in the engine, downloaded at the first use | Apache-2.0 | CC BY-SA 4.0 |
 | sherpa-onnx 1.13.2 | Apache-2.0, plus notices of its bundled libraries | |
 | onnxruntime 1.24.4 | MIT, plus `ThirdPartyNotices.txt` | |
 
@@ -68,6 +69,17 @@ audio are identical for four settings.
 - The library reads the model only from a path, so it is written to a temporary file. **On Windows it opens that path in
   the ANSI code page:** the engine will need a UTF-8 active-code-page manifest.
 - Loading takes 12 ms (the first time in a process 70 ms), so the engine loads it ahead.
+
+## Dialogue (Bandit v2, Anki Audio Quick Editor 2.0's `audio_bandit.py`)
+
+- 48 kHz mono; STFT 2048/512, periodic Hann, centred with the sound mirrored at its ends, divided by the square root of
+  the window's energy; stretches of 8 s that share 1 s, faded into each other. Reads / 32768, writes × 32767, rounded.
+  Less than -70 dBFS, or 35 dB below the clip, is "too little speech". Checked against the original: residual -80 dBFS.
+- The model file is named in the job (`model_file`): the add-on downloads it (`dialogue_model.py`).
+- Measured 2027-01-01 (Ryzen 7 5800H): for a second of sound 2.3 s with one thread, 1.6 with two, 1.2 with four and with
+  eight; loading 5 to 8 s whatever the optimisation level; 500 MB for a stretch of 4 s, 770 MB for 8 s. So one stretch at
+  a time, with four threads.
+- Against Spleeter on 18 mixes of speech with music and noises: SI-SDR 14.5 dB against 10.9.
 
 ## Spleeter (sherpa-onnx 1.13.2, CPU, 1 thread per model)
 

@@ -199,5 +199,9 @@
  "Copied": "Скопировано",
  "No error since Anki was started.": "С запуска Anki ошибок не было.",
  "This is all that a report contains. It may name audio files.": "Это всё, что содержит отчёт. В нём могут быть имена аудиофайлов.",
- "Nothing is sent by itself. “Report on GitHub” opens GitHub with this text; there you decide about posting it.": "Само по себе ничего не отправляется: «Сообщить на GitHub» откроет GitHub с этим текстом, и там вы решите, публиковать ли его."
+ "Nothing is sent by itself. “Report on GitHub” opens GitHub with this text; there you decide about posting it.": "Само по себе ничего не отправляется: «Сообщить на GitHub» откроет GitHub с этим текстом, и там вы решите, публиковать ли его.",
+ "Dialogue": "Диалог",
+ "The model for Dialogue could not be downloaded: {0}": "Не удалось загрузить модель для «Диалога»: {0}",
+ "The downloaded file is damaged.": "Загруженный файл повреждён.",
+ "Downloading the model for Dialogue… {0}%": "Загрузка модели для «Диалога»… {0}%"
 }

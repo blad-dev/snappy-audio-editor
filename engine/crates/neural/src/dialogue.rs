@@ -99,7 +99,7 @@ impl Dialogue {
         let mut frame = vec![0.0; WINDOW];
         let mut spectrum = self.forward.make_output_vec();
         let mut mixed = vec![0.0; frames * BINS * 2];
-        for (index, row) in mixed.chunks_exact_mut(BINS * 2).enumerate() {
+        for (index, row) in mixed.as_chunks_mut::<{ BINS * 2 }>().0.iter_mut().enumerate() {
             for (i, (value, weight)) in frame.iter_mut().zip(&self.window).enumerate() {
                 *value = sample(index * HOP + i) * weight;
             }

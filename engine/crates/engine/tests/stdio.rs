@@ -914,7 +914,7 @@ fn denoise_with_dpdfnet_starts_afresh_for_every_clip() {
 
 #[test]
 fn dialogue_gives_the_speech_with_the_model_it_is_told() {
-    // The sound itself is compared with the original's in neural/tests/dialogue.rs, which needs the model, too.
+    // The sound itself is compared with the original's in neural/tests/dialogue.rs, which needs the real model.
     let dir = temp_dir("dialogue");
     let source = repo_path("engine/crates/praat/tests/fixtures/vertrag_44k_stereo.mp3");
     let (mut engine, _, _) = Engine::start();
@@ -927,10 +927,7 @@ fn dialogue_gives_the_speech_with_the_model_it_is_told() {
         assert_eq!(error["code"], "AQE-AUDIO-001", "{error}");
     }
     assert_eq!(file_names(&dir), [] as [&str; 0]);
-    let Some(model) = std::env::var_os("SNAPPY_DIALOGUE_MODEL") else {
-        return;
-    };
-    let model = model.to_str().unwrap();
+    let model = repo_path("engine/crates/neural/tests/goldens/unchanged.onnx"); // gives back what it gets
     let warmed = engine.call(
         2,
         "warm",

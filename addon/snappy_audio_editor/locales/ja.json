@@ -199,5 +199,9 @@
  "Copied": "コピーしました",
  "No error since Anki was started.": "Ankiの起動後、エラーはありません。",
  "This is all that a report contains. It may name audio files.": "報告の内容はこれですべてです。音声ファイルの名前が含まれることがあります。",
- "Nothing is sent by itself. “Report on GitHub” opens GitHub with this text; there you decide about posting it.": "自動では何も送信されません。「GitHubで報告」を押すとこの文章でGitHubが開き、投稿するかどうかをそこで決められます。"
+ "Nothing is sent by itself. “Report on GitHub” opens GitHub with this text; there you decide about posting it.": "自動では何も送信されません。「GitHubで報告」を押すとこの文章でGitHubが開き、投稿するかどうかをそこで決められます。",
+ "Dialogue": "セリフ",
+ "The model for Dialogue could not be downloaded: {0}": "「セリフ」用のモデルをダウンロードできませんでした: {0}",
+ "The downloaded file is damaged.": "ダウンロードしたファイルが破損しています。",
+ "Downloading the model for Dialogue… {0}%": "「セリフ」用のモデルをダウンロード中… {0}%"
 }

@@ -1,4 +1,4 @@
-"""Dialogue's model (SPEC C76): 81 MB that few need, so it is fetched at the first use and then stays. Pure: no Anki."""
+"""Dialogue's model (SPEC C79): 81 MB that few need, so it is fetched at the first use and then stays. Pure: no Anki."""
 
 from __future__ import annotations
 

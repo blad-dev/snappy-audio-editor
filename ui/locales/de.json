@@ -628,5 +628,6 @@
  "Search settings (Ctrl+F)": "Einstellungen durchsuchen (Strg+F)",
  "Nothing found.": "Nichts gefunden.",
  "Auto (experimental)": "Automatisch (experimentell)",
- "Finds the range of the voice by itself.": "Findet den Bereich der Stimme selbst."
+ "Finds the range of the voice by itself.": "Findet den Bereich der Stimme selbst.",
+ "Separates the speech in films and series from music and noises with Bandit v2. Short shouts can get lost.\nTakes about as long as the sound itself, on older computers longer. The first use downloads 81 MB; your audio stays on this computer.": "Trennt die Sprache in Filmen und Serien mit Bandit v2 von Musik und Geräuschen. Kurze Rufe können verloren gehen.\nDauert etwa so lange wie der Ton selbst, auf älteren Computern länger. Beim ersten Mal werden 81 MB heruntergeladen; dein Audio bleibt auf diesem Computer."
 }

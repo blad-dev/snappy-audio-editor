@@ -155,9 +155,10 @@ The first start offers to take over its settings, presets, triggers and undo his
 
 ## Privacy
 
-Your audio is edited on your own computer, and the add-on collects nothing. It goes online for two things only:
+Your audio is edited on your own computer, and the add-on collects nothing. It goes online for three things only:
 
 - **The audio engine** is downloaded once from this repository's releases.
+- **Denoise → Dialogue** downloads its model (81 MB) once from [Hugging Face](https://huggingface.co/rostrumstudios/bandit-v2), when you first use it.
 - **Share** uploads the file, with its name, to [Litterbox](https://litterbox.catbox.moe) (about 3 days) or [Catbox](https://catbox.moe) (permanent), when you click it. Everyone who has the link can hear it. The first time, it asks.
 
 Your recordings are files in Anki's media folder, so AnkiWeb syncs them like any other sound, until they are in the trash. A support report from Settings → Diagnostics is written to a file on your computer and sent nowhere. It leaves out your user name, but has the names of audio files: read it before you post it.

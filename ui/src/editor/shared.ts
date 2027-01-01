@@ -350,7 +350,7 @@ export function formatLabel(format: ConvertFormat): string {
   return format === "source" ? t`Same as source` : format.toUpperCase();
 }
 
-export const DENOISE_NAMES: Readonly<Record<DenoiseAlgorithm, string>> = { standard: t`Standard`, rnnoise: t`Light, fast`, dpdfnet: t`Speech, strong`, voice_only: t`Voice without music` };
+export const DENOISE_NAMES: Readonly<Record<DenoiseAlgorithm, string>> = { standard: t`Standard`, rnnoise: t`Light, fast`, dpdfnet: t`Speech, strong`, voice_only: t`Voice without music`, dialogue: t`Dialogue` };
 
 const LEVEL_LABELS: Readonly<Record<SizeReductionMode, string>> = { gentle: t`Gentle`, normal: t`Normal`, aggressive: t`Aggressive` };
 export const levelLabel = (mode: SizeReductionMode): string => LEVEL_LABELS[mode];

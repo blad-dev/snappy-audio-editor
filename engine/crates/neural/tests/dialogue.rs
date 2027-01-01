@@ -1,6 +1,6 @@
 //! Dialogue gives the same sound as Anki Audio Quick Editor 2.0 did. The model (81 MB) is not in this repository:
-//! SNAPPY_DIALOGUE_MODEL names it, and without it nothing is tested here. tests/goldens/dialogue.wav:
-//! make_dialogue_goldens.py.
+//! SNAPPY_DIALOGUE_MODEL names it, and without it only what is around it is tested, with a model that changes nothing
+//! (make_unchanged_model.py). tests/goldens/dialogue.wav: make_dialogue_goldens.py.
 
 mod common;
 
@@ -13,6 +13,11 @@ use snappy_neural::{Dialogue, NeuralError};
 fn model() -> Option<Dialogue> {
     let path = std::env::var_os("SNAPPY_DIALOGUE_MODEL")?;
     Some(Dialogue::load(&std::fs::read(path).unwrap(), 4).unwrap())
+}
+
+/// Gives back what it gets.
+fn unchanged() -> Dialogue {
+    Dialogue::load(include_bytes!("goldens/unchanged.onnx"), 1).unwrap()
 }
 
 fn extract(model: &Dialogue, samples: &[i16], cancel: &AtomicI32) -> Result<Vec<i16>, NeuralError> {
@@ -40,8 +45,20 @@ fn extracts_the_speech_as_the_original_does() {
 }
 
 #[test]
+fn what_is_around_the_model_changes_nothing() {
+    let clip = clip(800_001); // three stretches
+    let got = extract(&unchanged(), &clip, &AtomicI32::new(0)).unwrap();
+    assert_eq!(got.len(), clip.len());
+    let want: Vec<f64> = clip.iter().map(|s| f64::from(*s)).collect();
+    assert!(got
+        .iter()
+        .zip(&want)
+        .all(|(got, want)| (f64::from(*got) - want).abs() <= 2.0));
+}
+
+#[test]
 fn any_length_stays_as_long_as_it_was() {
-    let Some(model) = model() else { return };
+    let model = unchanged();
     for length in [0, 1, 2, 511, 512, 1025, 20_000] {
         let mut got = 0;
         let ended = model.extract(&clip(length), &AtomicI32::new(0), &mut |piece| got += piece.len());
@@ -52,12 +69,15 @@ fn any_length_stays_as_long_as_it_was() {
 
 #[test]
 fn a_clip_without_speech_says_so() {
-    let Some(model) = model() else { return };
     let tone = |i: usize| ((i as f64 * 440.0 * std::f64::consts::TAU / 48_000.0).sin() * 8000.0) as i16;
-    for clip in [(0..100_000).map(tone).collect(), vec![0; 50_000]] {
-        let clip: Vec<i16> = clip;
-        assert_eq!(extract(&model, &clip, &AtomicI32::new(0)), Err(NeuralError::NoSpeech));
-    }
+    let silence = [0; 50_000];
+    assert_eq!(
+        extract(&unchanged(), &silence, &AtomicI32::new(0)),
+        Err(NeuralError::NoSpeech)
+    );
+    let Some(model) = model() else { return };
+    let tone: Vec<i16> = (0..100_000).map(tone).collect();
+    assert_eq!(extract(&model, &tone, &AtomicI32::new(0)), Err(NeuralError::NoSpeech));
 }
 
 #[test]
