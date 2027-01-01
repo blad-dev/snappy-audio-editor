@@ -178,3 +178,13 @@ def test_a_changed_helper_reaches_the_tests_that_use_it() -> None:
 def test_what_all_tests_use_unnamed_is_tried_once_in_each_file() -> None:
     sources = {"conftest.py": HELPERS, "test_a.py": TESTS, "test_b.py": "def test_b():\n    pass\n"}
     assert repeat_tests.affected(sources, {"conftest.py": {2}}) == ["test_a.py::test_far", "test_b.py::test_b"]
+
+
+def test_a_helper_called_like_a_test_is_none() -> None:
+    """2027-01-01: preflight asked pytest for browser_helpers.py::test_id, and was red for it."""
+    helpers, tests = "tests/e2e/browser_helpers.py", "tests/e2e/test_a.py"
+    sources = {
+        helpers: "def test_id(name):\n    return name\n",
+        tests: "def test_one():\n    assert test_id('a')\n",
+    }
+    assert repeat_tests.affected(sources, {helpers: {1}}) == [f"{tests}::test_one"]

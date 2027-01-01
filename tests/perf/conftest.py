@@ -20,6 +20,7 @@ from tests.e2e.conftest import (  # * leaves names with _ out; without these a m
     _guard_unfaked_native_playback,  # noqa: F401
     _no_modal_dialogs,  # noqa: F401
 )
+from tests.perf import report
 
 SLACK = float(os.environ.get("SNAPPY_PERF_SLACK", "1"))
 # P9 needs exact JS heap numbers and a forced collection before each sample. Anki sets no
@@ -39,7 +40,9 @@ def record(key: str, what: str, value: float, unit: str = "ms", *, noise: float 
     if name:
         limit, unit = round(LIMITS[group][name]["most"] + noise, 2), LIMITS[group][name]["unit"]
     holds = value <= limit * (1 if unit == "KB" else SLACK)
-    RESULTS.append({"id": group, "what": what, "value": round(value, 3), "limit": limit, "unit": unit, "holds": holds})
+    RESULTS.append(
+        {"id": group, "key": key, "what": what, "value": round(value, 3), "limit": limit, "unit": unit, "holds": holds}
+    )
     return holds
 
 
@@ -62,9 +65,6 @@ def pytest_terminal_summary(terminalreporter) -> None:
     if not RESULTS:
         return
     terminalreporter.section(f"speed limits (slack {SLACK:g})")
-    for row in RESULTS:
-        mark = "ok  " if row["holds"] else "FAIL"
-        terminalreporter.write_line(
-            f"{mark} {row['id']:<4} {row['what']:<58} {row['value']:>10} {row['unit']:<3} ≤ {row['limit']}"
-        )
-    terminalreporter.write_line(f"written to {Path('e2e-artifacts') / 'perf.json'}")
+    for line in report.lines(RESULTS, SLACK, LIMITS, report.limits_of_the_last_release()):
+        terminalreporter.write_line(line)
+    terminalreporter.write_line(f"every number: {Path('e2e-artifacts') / 'perf.json'}")

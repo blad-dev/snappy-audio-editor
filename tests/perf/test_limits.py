@@ -115,13 +115,13 @@ def _last_load(web) -> dict[str, Any]:
     )
 
 
-def _audio_notes(anki_mw, prefix: str, count: int, seconds: float = 3.0) -> list[Any]:
+def _audio_notes(anki_mw, prefix: str, count: int, seconds: float = 3.0, suffix: str = ".mp3") -> list[Any]:
     media = Path(anki_mw.col.media.dir())
-    first = media / f"{prefix}_0.mp3"
+    first = media / f"{prefix}_0{suffix}"
     generate_tone(first, seconds)
     notes = []
     for index in range(count):
-        path = media / f"{prefix}_{index}.mp3"
+        path = media / f"{prefix}_{index}{suffix}"
         if index:
             shutil.copyfile(first, path)
         notes.append(basic_audio_note(anki_mw, path.name))
@@ -322,13 +322,13 @@ def test_p1_p2_browser_card_switch(anki_mw, load_probe, files: str) -> None:
 # --- P3: simple edits ----------------------------------------------------------------------------------
 
 
-def _edit_ms(editor, note, command: str) -> float:
+def _edit_ms(editor, note, command: str, patience: float = 10) -> float:
     """A click on ``command`` for ``note``, until its field holds the new file."""
     editor.set_note(note)
     _last_load(editor.web)
     source = sound_filename(note["Front"])
     click_selector(editor.web, button_selector(command), timeout=5)
-    wait_for_condition(lambda: sound_filename(note.fields[0]) != source, timeout=10, message=command)
+    wait_for_condition(lambda: sound_filename(note.fields[0]) != source, timeout=patience, message=command)
     new_name = sound_filename(note.fields[0])
     perf = wait_for_js_condition(
         editor.web, "window.__perf", lambda p: any(new_name in call["args"] for call in p["sets"]), timeout=5

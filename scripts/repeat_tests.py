@@ -119,9 +119,14 @@ def affected(sources: dict[str, str], lines: dict[str, set[int]]) -> list[str]:
         file, node = nodes[index]
         return f"{file}::{getattr(node, 'name', '')}"
 
-    found = [name(index) for index in reached if name(index).partition("::")[2].startswith("test_")]
+    def is_test(index: int) -> bool:
+        """A helper can be called test_id: pytest looks for tests only in files named so, too."""
+        file, _, test = name(index).partition("::")
+        return file.rpartition("/")[2].startswith("test_") and test.startswith("test_")
+
+    found = [name(index) for index in reached if is_test(index)]
     if everywhere:
-        tests = [name(index) for index in range(len(nodes)) if name(index).partition("::")[2].startswith("test_")]
+        tests = [name(index) for index in range(len(nodes)) if is_test(index)]
         found += list({test.partition("::")[0]: test for test in reversed(tests)}.values())[::-1]
     return list(dict.fromkeys(found))
 
