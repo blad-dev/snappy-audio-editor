@@ -10,7 +10,7 @@ case "$1" in
     pacman -Syu --noconfirm --needed -q git nodejs npm gcc python python-pip python-pyqt6 python-pyqt6-webengine \
       qt6-multimedia mpv xorg-server-xvfb xorg-xauth ttf-dejavu procps-ng ;;
   opensuse)
-    zypper -nq install --no-recommends git nodejs-default npm-default gcc python313-devel python313-pip python313-PyQt6 \
+    zypper -nq install --no-recommends git nodejs-default npm-default gcc python313 python313-devel python313-pip python313-PyQt6 \
       python313-PyQt6-WebEngine mpv xorg-x11-server-Xvfb xauth util-linux dejavu-fonts procps tar gzip ;;
   *) echo "unknown: $1"; exit 2 ;;
 esac
@@ -22,7 +22,7 @@ git config --system --add safe.directory '*'
 sed 's/aqt\[qt6\]/aqt/; /parselmouth/d' requirements-dev.txt > /tmp/requirements.txt
 .venv/bin/python -m pip install -q --no-cache-dir -r /tmp/requirements.txt
 .venv/bin/python - <<'P'
-import sys
+import sqlite3, ssl, sys  # openSUSE has parts of Python in packages of their own
 from importlib.metadata import version
 from PyQt6 import QtCore, QtWebEngineCore
 assert "/usr/" in QtCore.__file__, f"not the system's own Qt: {QtCore.__file__}"
