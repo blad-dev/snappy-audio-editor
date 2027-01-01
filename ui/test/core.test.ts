@@ -904,8 +904,8 @@ describe("Playback (F-PLY-01..03, F-TB-06)", () => {
       expect(api().playback(0).state).toBe(how === "Pause" ? "playing" : "stopped");
     });
 
-    it.each([false, true])("is sent back to the part's start also when the browser still tells that of a sound that is over, repeat: %s", async (repeats) => {
-      // Chromium on a busy computer: play() would start an ended sound from 0, whatever currentTime says.
+    it.each([false, true])("is loaded anew when the browser still tells its start of a sound that is over, repeat: %s", async (repeats) => {
+      // Chromium on a busy computer: sent to the place it tells it does nothing, and play() starts an ended sound from 0.
       await graph("a.mp3");
       select(500, 900);
       await copied();
@@ -913,10 +913,17 @@ describe("Playback (F-PLY-01..03, F-TB-06)", () => {
       button(0, "play").click();
       button(0, "play").click();
       let over = true;
-      Object.defineProperty(audio(0), "ended", { configurable: true, get: () => over });
-      Object.defineProperty(audio(0), "currentTime", { configurable: true, get: () => 0.5, set: () => (over = false) });
+      let at = 0.5;
+      const element = audio(0);
+      Object.defineProperty(element, "ended", { configurable: true, get: () => over });
+      Object.defineProperty(element, "readyState", { configurable: true, get: () => (over ? 4 : 0) });
+      Object.defineProperty(element, "currentTime", { configurable: true, get: () => at, set: (to: number) => (at = to) });
+      element.load = () => ((over = false), (at = 0));
+      const played = vi.spyOn(element, "play");
       button(0, "play").click();
-      expect([api().playback(0).state, over]).toEqual(["playing", false]);
+      expect([api().playback(0).state, over, played.mock.calls.length]).toEqual(["playing", false, 0]);
+      element.dispatchEvent(new Event("loadedmetadata"));
+      expect([at, played.mock.calls.length]).toEqual([0.5, 1]);
     });
 
     it("Pause and Play before the copy is there wait for it again", async () => {
