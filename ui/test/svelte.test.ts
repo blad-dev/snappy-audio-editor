@@ -403,6 +403,36 @@ describe("our change", () => {
     expect(reads(["[sound:b.mp3]", "back"])).toBe(true);
   });
 
+  it.each([
+    ["another field", ["[sound:a.mp3]", "back abc"], ["[sound:t.mp3]", "back"], ["[sound:t.mp3]", "back abc"]],
+    ["the same field", ["[sound:a.mp3] abc", "back"], ["[sound:t.mp3]", "back"], ["[sound:t.mp3] abc", "back"]],
+    ["the same words", ["[sound:a.mp3]", "mine"], ["[sound:a.mp3]", "theirs"], ["[sound:a.mp3]", "mine"]],
+  ])("a change from elsewhere takes nothing away that is being typed: %s", async (_what, typed, theirs, both) => {
+    const heard = vi.fn();
+    const anki = { onOperationDidExecute: heard };
+    start(Object.assign(page, { anki }), (message) => said.push(message as Said));
+    const notes = page.__snappyN!;
+    page.setFields([], typed);
+    notes.typed();
+    page.stored = theirs;
+    notes.stored("7", theirs, ["Front", "Back"]);
+    anki.onOperationDidExecute({ noteText: true } as never);
+    expect(heard.mock.lastCall![0].noteText).toBe(false); // Anki's page would have read the note over it
+    await vi.advanceTimersByTimeAsync(CALM_MS + SETTLE_MS * 4);
+    expect([page.note!.fields, page.stored]).toEqual([both, both]);
+  });
+
+  it("an Undo in Anki is read, also while the user types", () => {
+    const heard = vi.fn();
+    const anki = { onOperationDidExecute: heard };
+    start(Object.assign(page, { anki }), (message) => said.push(message as Said));
+    page.__snappyN!.typed();
+    page.__snappyN!.undid();
+    page.__snappyN!.stored("7", ["[sound:t.mp3]", "back"], ["Front", "Back"]);
+    anki.onOperationDidExecute({ noteText: true } as never);
+    expect(heard.mock.lastCall![0].noteText).toBe(true);
+  });
+
   it("stays undone when the user undoes it in Anki right after it is stored", async () => {
     notes.look();
     const { saveNow } = page;

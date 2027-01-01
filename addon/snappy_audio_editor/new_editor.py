@@ -100,7 +100,7 @@ class NewEditorNote(StandIn):
         if self.web is None or self.adding or self.note is None:
             return
         assert mw is not None and mw.col is not None
-        fields = None
+        fields, names = None, list(self.note.keys())
         try:
             stored = mw.col.get_note(self.note.id)
         except NotFoundError:
@@ -109,7 +109,8 @@ class NewEditorNote(StandIn):
             if (other := (stored.mid, list(stored.tags))) == self._other:
                 fields = stored.fields
             self._other = other
-        self.web.eval(f"window.__snappyN?.stored({json.dumps(str(self.note.id))},{json.dumps(fields)})")
+        said = ",".join((json.dumps(str(self.note.id)), json.dumps(fields), json.dumps(names)))
+        self.web.eval(f"window.__snappyN?.stored({said})")
 
     def adds(self) -> None:
         """Add was pressed on the page, where something runs: it asks whether to go on, and when."""

@@ -21,6 +21,8 @@ This is a beta: please [tell us](https://github.com/blad-dev/snappy-audio-editor
 - An error in the first moments after Anki's start is now in the log, too.
 - When Pause was pressed in the very moment a selection had finished playing, the next Play started at the beginning of the clip instead of the selection.
 - In the new editor that Anki 26 offers to try, an edit no longer writes over what came into the note from outside, for example by a sync, in the split second before it. We found this with new tests; nobody has reported it.
+- In the same editor, letters are no longer lost when a trigger, a sync or another window changes the note while you type into it: both come together.
+- Edits made in the Add window can still be undone after you have wanted to quit Anki, pressed Cancel and then added the note.
 - Should the audio engine ever answer with nonsense, the edit fails with a message, and the next one works. No sound file of yours can be touched by it. We found this with new tests; nobody has reported it.
 
 **Known so far**

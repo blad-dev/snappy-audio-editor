@@ -26,13 +26,14 @@ class Unstored:
 
 
 _unstored: dict[int, Unstored] = {}
+_collection = ""  # they are of this one: another profile can have a note with the same id
 _running = False
 _wait_ms = TRY_MS
 
 
 def being_stored(note: Any) -> None:
     """Anki stores ``note`` just now or in a moment, which fails on a full disk and nobody tells us."""
-    if getattr(note, "id", 0) and (note.id in _unstored or not _room()):
+    if getattr(note, "id", 0) and (note.id in _of_this_collection() or not _room()):
         hold(note.id, _state(note))
 
 
@@ -49,7 +50,7 @@ def hold(note_id: int, wanted: State) -> None:
 
     global _wait_ms
     assert mw is not None and mw.col is not None
-    held = _unstored.get(note_id)
+    held = _of_this_collection().get(note_id)
     if held is None:
         try:
             held = Unstored(wanted, [_state(mw.col.get_note(note_id))])  # type: ignore[arg-type]
@@ -66,7 +67,7 @@ def on_stored() -> None:
     """Anki has changed notes. What it had of ours before that must not come back over the user's Undo."""
     from anki.errors import NotFoundError
 
-    for note_id, held in list(_unstored.items()):
+    for note_id, held in list(_of_this_collection().items()):
         assert mw is not None and mw.col is not None
         try:
             there = _state(mw.col.get_note(note_id))  # type: ignore[arg-type]
@@ -81,11 +82,21 @@ def on_stored() -> None:
 
 def close() -> None:
     """The profile closes: a last try. What there is no room for even now is lost, as without us."""
-    if mw is None or mw.col is None or not _unstored or not _room():
+    if mw is None or mw.col is None or not _of_this_collection() or not _room():
         return
     for note_id, each in _unstored.items():
         with suppress(Exception):
             _store(mw.col, note_id, each.wanted, tuple(each.seen))
+
+
+def _of_this_collection() -> dict[int, Unstored]:
+    """A quit that the user cancels closes nothing, so ``close`` keeps them; the next profile must not get them."""
+    global _collection
+    assert mw is not None and mw.col is not None
+    if _collection != mw.col.path:
+        _collection = mw.col.path
+        _unstored.clear()
+    return _unstored
 
 
 def _later() -> None:
@@ -101,7 +112,7 @@ def _try() -> None:
     _running = False
     if mw is None or mw.col is None:  # the profile has closed
         _unstored.clear()
-    if not _unstored:
+    if not _unstored or not _of_this_collection():
         return
     if not _room():
         _later()

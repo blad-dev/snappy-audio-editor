@@ -9,6 +9,7 @@ from typing import Any
 
 import pytest
 
+from tests.e2e.conftest import import_runtime_addon_module
 from tests.e2e.cursor_helpers import open_real_graph_editor, real_clip
 from tests.e2e.editor_helpers import activate, basic_audio_note, button_selector, open_editor
 from tests.e2e.helpers import click_selector, trusted_pointer_to_selector, wait_for_condition, wait_for_js_condition
@@ -19,6 +20,7 @@ from tests.e2e.test_check_media_workflow import check_media  # noqa: F401
 from tests.e2e.test_editor_region_delete_workflow import _select
 from tests.e2e.test_editor_voice_recording_comparison_workflow import (  # noqa: F401
     PANEL,
+    _quit_and_keep_anki_open,
     finish,
     microphone,
     record_from,
@@ -170,4 +172,28 @@ def test_check_media_leaves_the_original_of_a_sound_in_an_add_window(
     finally:
         if not window.new:
             window.editor.set_note(None)
+        window.window._close()
+
+
+def test_edits_of_an_add_window_are_not_forgotten_when_the_user_stays(anki_mw, monkeypatch) -> None:
+    """Anki asks whether to quit, the user presses Cancel, and adds the note after all: Undo is still there."""
+    reset_persistent_undo_db(anki_mw)
+    configure(anki_mw)
+    name = tone(anki_mw, "needed_quit.wav")
+    window = Window(anki_mw, "classic", name)
+    try:
+        click_selector(window.editor.web, button_selector("slower"), timeout=5.0)
+        wait_for_js_condition(window.editor.web, SOURCES, lambda now: len(now) == 1 and now != [name], timeout=10.0)
+        a_moment()
+        with monkeypatch.context() as held:
+            _quit_and_keep_anki_open(anki_mw, held)
+        a_moment()
+        window.add()
+        window.wait_for_note()
+        note_id = anki_mw.col.db.scalar("select max(id) from notes")
+        journal = import_runtime_addon_module(".runtime").persistent_undo()
+        media = Path(anki_mw.col.media.dir())
+        wait_for_condition(lambda: bool(journal.edits(media).get(note_id)), timeout=5.0, message="no Undo any more")
+    finally:
+        window.editor.set_note(None)
         window.window._close()

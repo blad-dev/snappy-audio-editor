@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import shutil
 from collections.abc import Callable, Iterator
 from pathlib import Path
 from types import SimpleNamespace
@@ -74,6 +75,7 @@ def anki(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> Iterator[Anki]:
     monkeypatch.setattr(store_again, "mw", made)
     monkeypatch.setattr(store_again, "_room", lambda: made.room)
     monkeypatch.setattr(store_again, "_unstored", {})
+    monkeypatch.setattr(store_again, "_collection", "")
     monkeypatch.setattr(store_again, "_running", False)
     monkeypatch.setattr(store_again, "_wait_ms", store_again.TRY_MS)
     monkeypatch.setattr(aqt.operations, "CollectionOp", Operation)
@@ -240,3 +242,16 @@ def test_a_profile_that_closes_stores_it_if_there_is_room_and_forgets_it(anki: A
     anki.passes()
     assert not anki.waits
     assert not store_again._unstored
+
+
+def test_the_next_profile_gets_nothing_of_the_one_before(anki: Anki, tmp_path: Path) -> None:
+    """A copied profile has the same notes with the same ids."""
+    note = typed(anki.note(), "typed")
+    store_again.close()
+    anki.col.close()
+    (tmp_path / "other").mkdir()
+    shutil.copy(tmp_path / "collection.anki2", tmp_path / "other")
+    anki.col = Collection(str(tmp_path / "other" / "collection.anki2"))
+    anki.room = True
+    anki.passes()
+    assert (anki.back(note), anki.tries, anki.waits) == ("old", 0, [])

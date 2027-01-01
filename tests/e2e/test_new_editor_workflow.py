@@ -45,6 +45,7 @@ from tests.e2e.helpers import (
 from tests.e2e.playback_helpers import configure, trusted_click
 from tests.e2e.race_helpers import HeldReplies
 from tests.e2e.test_editor_voice_recording_comparison_workflow import microphone  # noqa: F401
+from tests.e2e.test_trigger_action_workflows import rule
 
 pytestmark = pytest.mark.skipif(not hasattr(aqt.editor, "NewEditor"), reason="this Anki has only the classic editor")
 SOURCES = "Array.from(document.querySelectorAll('.sae-controls')).map((node) => node.dataset.saeSource)"
@@ -1544,3 +1545,27 @@ def test_a_tag_typed_right_after_a_field_stays_though_the_window_closes(
     a_moment(0.3)
     assert anki_mw.col.get_note(note.id).tags == ["abc"]
     assert "X" in stored(anki_mw, note)[1]
+
+
+@pytest.mark.usefixtures("another_window")
+def test_a_trigger_takes_no_letter_away_that_is_typed_meanwhile(anki_mw, new_editor) -> None:
+    """It changes the sound a moment after a save, when the user types again already."""
+    name = tone(anki_mw, "new_editor_trigger_typing.wav")
+    note = basic_audio_note(anki_mw, name)
+    louder = rule(anki_mw, "louder", "edit", action_type="operation", operation="volume_up", parameters={})
+    configure(anki_mw, audio_trigger_rules=[louder])
+    new_editor.set_note(note)
+    wait_for_single_controls(new_editor, name, timeout=15.0)
+    type_into_field(new_editor, "start", 1)
+    wait_for_condition(lambda: "start" in stored(anki_mw, note)[1], timeout=5.0)
+    typed = "start"
+    for letter in "abcdefghijklmnopqrstuvwxyz":
+        QTest.qWait(150)
+        QTest.keyClicks(focused(), letter)
+        typed += letter
+    wait_for_condition(lambda: stored(anki_mw, note)[1] == typed, timeout=5.0, message="a letter is missing")
+    wait_for_condition(lambda: name not in stored(anki_mw, note)[0], timeout=5.0, message="the rule's sound is gone")
+    a_moment(1.0)
+    front, back = stored(anki_mw, note)
+    assert (back, name in front) == (typed, False)
+    wait_for_js_condition(new_editor.web, SOURCES, lambda now: len(now) == 1 and now[0] in front, timeout=5.0)

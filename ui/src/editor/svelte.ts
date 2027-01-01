@@ -120,7 +120,8 @@ export class NotePage {
   readings = 0; // that Anki has begun by itself: each ends the one before, which does not say so
   private readAt = -Infinity; // when the last of them began
   private ours: [at: number, fields: string][] = []; // what we have had stored lately
-  private now: { id: string; fields: string[] | null } | null = null; // what Python says is stored: about the next notice only
+  private now: { id: string; fields: string[] | null; names: string[] } | null = null; // what Python says is stored: about the next notice only
+  private base: string[] | null = null; // what was stored before that: the text that the user types into
 
   constructor(
     private readonly anki: AnkiPage,
@@ -146,6 +147,7 @@ export class NotePage {
     if (other) {
       this.load += 1;
       this.ours = [];
+      this.base = this.said;
       this.touched = false;
     }
     const { load, writes } = this;
@@ -489,17 +491,22 @@ export class NotePage {
   }
 
   /** Python's word, before Anki tells its page that a note was stored. */
-  stored(id: string, fields: string[] | null): void {
-    this.now = { id, fields };
+  stored(id: string, fields: string[] | null, names: string[] = []): void {
+    this.now = { id, fields, names };
   }
 
   /** Anki has stored a note, and its page would read its own anew: over what is typed until then, and with the caret put
    * at the field's end. True if it has to, for it does not have what is stored, or an older reading is to be ended. */
   reads(changes: { notetype?: boolean }): boolean {
-    const { now } = this;
+    const { now, base } = this;
     this.now = null;
+    this.base = now?.id === this.shown?.id ? (now?.fields ?? null) : null;
     try {
       if (this.has(now) && !changes.notetype && !this.loading && performance.now() - this.readAt > READING_MS) return false;
+      if (now?.names.length && this.base && base && this.unsaved && this.touched && !changes.notetype && !this.loading) {
+        this.merge(now.names, base, this.base);
+        return false;
+      }
     } catch {
       // no note yet
     }
@@ -508,9 +515,28 @@ export class NotePage {
     return true;
   }
 
+  /** Somebody else has stored the note, such as a trigger or a sync, while the user types into it: ``base`` was there
+   * before, ``theirs`` is now. The page takes that over with what was typed since. Where both have changed the same
+   * words, the user's stay. */
+  private merge(names: string[], base: string[], theirs: string[]): void {
+    const { load } = this;
+    this.next(() => this.calm().then(() => this.holding(async () => {
+      if (load !== this.load) return;
+      for (let left = TRIES; this.unsaved && left > 0; left -= 1) await this.save(); // setFields takes all fields
+      if (load !== this.load) return;
+      const mine = this.anki.getNoteInfo().fields;
+      const both = mine.map((text, ord) => (theirs[ord] === base[ord] ? text : (rebased(base[ord], theirs[ord], text) ?? text)));
+      if (both.every((text, ord) => text === mine[ord])) return;
+      this.anki.setFields(names, both);
+      await this.store();
+      this.look();
+    })));
+  }
+
   /** The user has undone something in Anki: the text from before our change is no old reading then, it is to stay. */
   undid(): void {
     this.ours = [];
+    this.base = null;
     this.late = null;
   }
 
