@@ -15,7 +15,7 @@ The specification is the source of truth. Read the part you are working on befor
 - [docs/spec/SPEC.md](docs/spec/SPEC.md): decisions D1–D16, changes C1–C78, speed limits P1–P12, architecture, tests, milestones.
 - [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md): every module, what it is for and who uses whom, written from the code. Its rules are in [docs/architecture.toml](docs/architecture.toml); a module added, merged or removed needs a reason there, and the owner is told.
 - [docs/spec/FEATURES.md](docs/spec/FEATURES.md): every feature of the original, with IDs.
-- [docs/spec/ACCEPTANCE.md](docs/spec/ACCEPTANCE.md): the e2e scenarios, all ported, and v2's own.
+- [docs/spec/ACCEPTANCE.md](docs/spec/ACCEPTANCE.md): all scenarios in real Anki, written from the tests. Those in `tests/e2e/promised.txt` are never removed or weakened without the owner's yes.
 - [docs/spec/BASELINE.md](docs/spec/BASELINE.md): measurements of the original.
 - [docs/spec/KNOWLEDGE.md](docs/spec/KNOWLEDGE.md): traps in Anki, Qt and the browser, ways that were given up, how to read a red run, open ideas and questions.
 
@@ -51,7 +51,7 @@ This is the target layout from SPEC §10. Create folders as the milestones need 
   2. Then follow `.worktrees/main/AGENTS.md`.
 
   That worktree already holds the original's node_modules and vendored wheels. `.worktrees/` is ignored.
-- The original's e2e tests are the behavioral reference. Port them as ACCEPTANCE.md describes.
+- **Nothing breaks silently** (owner, 2027-01-01). What a version does differently from the last release (sounds, looks, texts, settings, stored data, speed) is found by a comparison and told to the owner: either intended and approved, or a bug.
 
 ## Commands
 
@@ -78,7 +78,7 @@ This is the target layout from SPEC §10. Create folders as the milestones need 
 - An experimental release (SPEC §8.2): GitHub → Actions → experimental → Run workflow, on main. `runtime.py` must have the next, unreleased version, and CHANGELOG.md its section: `scripts/experimental.py`. `-f trial=true` publishes nothing.
 - `scripts/test_history.py`: the slow and the weak scenarios of the last runs on GitHub; `weekly.yml` prints them.
 - `outdated`: newer fix releases of the C libraries in `engine/third_party/sources.lock`; `weekly.yml` runs it. An update: new version and sha256 there (check the signature), rebuild, then `diff` and the cargo tests must stay as they are. GitHub's Dependabot alerts watch Rust, npm and Python.
-- `codegen`: regenerate after a schema change: Python and TS types and constants, and Rust constants from `common.schema.json` (`engine/crates/protocol/src/contracts.rs`). `acceptance-status`: ACCEPTANCE.md ticks vs. ported tests.
+- `codegen`: regenerate after a schema change: Python and TS types and constants, and Rust constants from `common.schema.json` (`engine/crates/protocol/src/contracts.rs`). `architecture` and `acceptance`: write docs/ARCHITECTURE.md and docs/spec/ACCEPTANCE.md from the code; run them after adding a module or a scenario. ported tests.
 
 ## Environment
 

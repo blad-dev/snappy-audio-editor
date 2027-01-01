@@ -2,6 +2,8 @@
 
 Ported from the original's e2e/test_editor_undo_redo_workflow.py. Where the
 original waited for the graph to show a file, these tests check the toolbar's source file.
+
+Features: C20.
 """
 
 from __future__ import annotations

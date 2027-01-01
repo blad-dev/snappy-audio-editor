@@ -13,6 +13,8 @@ Run it with the Python of `.venv` (made by `setup`). Commands:
   codegen            regenerate the contract types
   architecture       write docs/ARCHITECTURE.md, the modules and the diagrams, from the code; --check: is it up to date,
                      and does the code keep the rules of docs/architecture.toml
+  acceptance         write docs/spec/ACCEPTANCE.md, all scenarios, from the tests; --check: is it up to date, and is
+                     every promised one there (tests/e2e/promised.txt)
   check              ruff, pyright (for each system), tsc, eslint, clippy, rustfmt, codegen freshness, the architecture
   test               Python unit tests, cargo tests, vitest
   try                an Anki of its own (dist/try) with the add-on as it is now, to use by hand
@@ -30,7 +32,6 @@ Run it with the Python of `.venv` (made by `setup`). Commands:
   pack-engine        dist/snappy-engine-<version>-<target>.zip from the release engine, with every license (SPEC §7)
   pack-addon         dist/*.ankiaddon; the engine packs it downloads are those in dist/ or, with --lock, another file's
   release-version    the tag a release of this code has; --engine: that of its engine
-  acceptance-status  compare ACCEPTANCE.md ticks with the e2e tests that exist
   outdated           newer fix releases of the C libraries that open the users' files (weekly on GitHub)
 """
 
@@ -39,7 +40,6 @@ from __future__ import annotations
 import argparse
 import os
 import platform
-import re
 import shutil
 import subprocess
 import sys
@@ -137,6 +137,13 @@ def architecture(args: argparse.Namespace) -> None:
         raise SystemExit("\n".join(["The architecture (docs/architecture.toml says the rules):", *wrong]))
 
 
+def acceptance(args: argparse.Namespace) -> None:
+    import acceptance
+
+    if wrong := acceptance.main(only_check=args.check):
+        raise SystemExit("\n".join(["The scenarios:", *wrong]))
+
+
 def check(args: argparse.Namespace) -> None:
     run(sys.executable, "-m", "ruff", "check", ".")
     run(sys.executable, "-m", "ruff", "format", "--check", ".")
@@ -144,6 +151,7 @@ def check(args: argparse.Namespace) -> None:
         run(*node_tool("pyright", "index.js"), "--pythonpath", sys.executable, "--pythonplatform", system)
     run(sys.executable, "contracts/codegen.py", "--check")
     architecture(argparse.Namespace(check=True))
+    acceptance(argparse.Namespace(check=True))
     run(*node_tool("typescript", "bin/tsc"), "--noEmit", cwd=UI)
     run(*node_tool("eslint", "bin/eslint.js"), ".", cwd=UI)
     run("cargo", "fmt", "--all", "--check", cwd=ENGINE)
@@ -315,36 +323,6 @@ def readme_pictures(args: argparse.Namespace) -> None:
     run(anki_python(), *options, "tests/readme/readme_pictures.py", *args.rest, env=_anki_env(False))
 
 
-TEST_LINE = re.compile(r"^\s*- \[( |x)\] `(test_\w+)`")
-
-
-def acceptance_status(_: argparse.Namespace) -> None:
-    ticked: dict[str, bool] = {}
-    renamed: dict[str, str] = {}  # `test_old` (as `test_new`)
-    for line in (ROOT / "docs" / "spec" / "ACCEPTANCE.md").read_text().splitlines():
-        match = TEST_LINE.match(line)
-        if match:
-            ticked[match.group(2)] = match.group(1) == "x"
-            if new := re.search(r"\(as `(test_\w+)`\)", line):
-                renamed[match.group(2)] = new.group(1)
-    present = {
-        name
-        for path in (ROOT / "tests" / "e2e").glob("test_*.py")
-        for name in re.findall(r"^def (test_\w+)", path.read_text(), re.MULTILINE)
-    }
-    present |= {old for old, new in renamed.items() if new in present}
-    done = sum(ticked.values())
-    print(f"{done}/{len(ticked)} scenarios ticked; {len(present & ticked.keys())} ported tests exist")
-    missing = sorted(name for name, tick in ticked.items() if tick and name not in present)
-    unticked = sorted(name for name, tick in ticked.items() if not tick and name in present)
-    for name in missing:
-        print(f"ticked without a test: {name}")
-    for name in unticked:
-        print(f"ported but not ticked: {name}")
-    if missing:
-        raise SystemExit(1)
-
-
 def diff(args: argparse.Namespace) -> None:
     run(sys.executable, "-m", "pytest", "-q", "-p", "no:cacheprovider", "-W", "ignore", "tests/diff", *args.rest)
 
@@ -445,13 +423,13 @@ def main() -> None:
         ("codegen", codegen),
         ("pack-engine", pack_engine),
         ("preflight", preflight),
-        ("acceptance-status", acceptance_status),
         ("outdated", outdated),
     ]:
         commands.add_parser(name).set_defaults(func=func)
-    sub = commands.add_parser("architecture")
-    sub.add_argument("--check", action="store_true")
-    sub.set_defaults(func=architecture)
+    for name, func in (("architecture", architecture), ("acceptance", acceptance)):
+        sub = commands.add_parser(name)
+        sub.add_argument("--check", action="store_true")
+        sub.set_defaults(func=func)
     sub = commands.add_parser("diff")
     sub.add_argument("rest", nargs=argparse.REMAINDER)
     sub.set_defaults(func=diff)

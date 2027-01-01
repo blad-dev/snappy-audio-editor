@@ -3,6 +3,8 @@
 Ported from the original's e2e/test_editor_graph_workflow.py, test_editor_region_loop_graph_selection_workflow.py and
 test_editor_region_loop_graph_repeat_workflow.py. The settings dialog comes later (M7), so the setting changes in the
 config, which editors read when they load a note.
+
+Features: F-TB-07, F-GRA-10, F-PLY-02, F-GRA-06.
 """
 
 from __future__ import annotations

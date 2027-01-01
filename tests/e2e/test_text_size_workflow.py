@@ -49,6 +49,7 @@ def _within(inner: list[float], outer: list[float]) -> bool:
 
 @pytest.mark.parametrize("percent", [100, 150, 200])
 def test_the_toolbar_its_menus_and_the_graph_work_at_every_size(anki_mw, percent: int) -> None:
+    """Clicks, menus and the graph's cursor are where they are drawn, at each size."""
     editor, parent, track = open_real_graph_editor(anki_mw, real_clip(anki_mw), interface_size_percent=percent)
     try:
         height = "getComputedStyle(document.querySelector('.sae-controls')).zoom"
@@ -82,6 +83,7 @@ def test_the_toolbar_its_menus_and_the_graph_work_at_every_size(anki_mw, percent
 
 
 def test_the_windows_are_as_large_as_the_setting_says(anki_mw) -> None:
+    """Settings opens larger, and never larger than the screen."""
     usual = open_settings_dialog(anki_mw)
     width = usual.width()
     usual.close()

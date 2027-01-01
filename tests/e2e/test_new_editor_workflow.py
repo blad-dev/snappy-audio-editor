@@ -169,6 +169,7 @@ def put_in(editor: Any, ord_: int, html: str) -> None:
 
 
 def test_edits_are_stored_and_undone(anki_mw, new_editor) -> None:
+    """Also Undo and Redo, and the other field's HTML stays as it is."""
     name = tone(anki_mw, "new_editor_one.wav")
     note = basic_audio_note(anki_mw, name)
     note["Back"] = '<img src="a b.png"> &amp; more'

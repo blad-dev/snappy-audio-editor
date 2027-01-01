@@ -66,6 +66,7 @@ def test_ankis_window_stays_one_window_beside_ours(anki_mw) -> None:
 
 
 def test_what_a_window_is_told_before_it_has_its_page_arrives_after_the_view(anki_mw) -> None:
+    """The engine's state reaches a window that is still being built."""
     host = import_runtime_addon_module(".dialog_host").host()
     client = import_runtime_addon_module(".runtime").client()
     # Its own news come first: "Ready" would replace what this test says.

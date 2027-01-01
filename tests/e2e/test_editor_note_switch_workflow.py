@@ -1,6 +1,6 @@
 """Selecting another note in an open editor (ported from linux-support:e2e/test_editor_note_switch_workflow.py).
 
-F-FLD-04, P1. v2 builds controls at once instead of after a 120 ms debounce (ACCEPTANCE.md M0).
+F-FLD-04, P1. v2 builds controls at once instead of after a 120 ms debounce.
 """
 
 from __future__ import annotations

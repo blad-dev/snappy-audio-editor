@@ -1,5 +1,8 @@
 """Same Loudness, Copy to field with its menus and "Remove again", slower playback, Space on the graph and the
-keyboard shortcuts (SPEC C17 to C20), with real clicks and keys on a real recording."""
+keyboard shortcuts (SPEC C17 to C20), with real clicks and keys on a real recording.
+
+Features: C14.
+"""
 
 from __future__ import annotations
 
@@ -66,6 +69,7 @@ def _meter(path: Path) -> tuple[float, float]:
 
 @pytest.mark.parametrize("gain", ["-20dB", "6dB"], ids=["quiet", "loud"])
 def test_same_loudness_brings_quiet_and_loud_clips_to_the_same_level(anki_mw, gain: str) -> None:
+    """A quiet and a loud copy of a clip measure the same afterwards."""
     media_dir = Path(anki_mw.col.media.dir())
     source = media_dir / f"editor_loudness{gain}.mp3"
     ffmpeg_convert(SPEECH, source, "-af", f"volume={gain}", "-b:a", "192k")
@@ -88,6 +92,7 @@ def test_same_loudness_brings_quiet_and_loud_clips_to_the_same_level(anki_mw, ga
 
 
 def test_a_file_copied_into_another_field_plays_there_and_can_be_removed_again(anki_mw) -> None:
+    """The other field gets the sound and a toolbar; Remove again takes both away."""
     source = real_clip(anki_mw)
     note = basic_audio_note(anki_mw, source.name)
     note.fields[1] = "<b>word</b>"
@@ -118,6 +123,7 @@ def test_a_file_copied_into_another_field_plays_there_and_can_be_removed_again(a
 
 
 def test_a_right_click_on_the_selection_copies_it_into_another_field(anki_mw) -> None:
+    """The menu lists the note's other fields, and the chosen one gets the selection as a file."""
     from PyQt6.QtCore import QPoint, Qt
     from PyQt6.QtTest import QTest
 
@@ -173,6 +179,7 @@ def test_a_right_click_on_the_selection_copies_it_into_another_field(anki_mw) ->
 
 @pytest.mark.parametrize("percent", [7, 50, 200])
 def test_playback_at_another_speed_keeps_the_file_and_takes_that_much_longer(anki_mw, percent: int) -> None:
+    """At 7, 50 and 200 % the clip takes that much longer or shorter, and no file is made."""
     source = real_clip(anki_mw)
     note = basic_audio_note(anki_mw, source.name)
     configure(anki_mw, repeat_playback_by_default=False, playback_speed_percent=percent)
@@ -230,6 +237,7 @@ def test_the_fastest_playback_reaches_the_end(anki_mw) -> None:
 
 
 def test_space_plays_and_pauses_after_a_click_on_the_graph(anki_mw) -> None:
+    """Space does so on the graph, and writes a space in a field."""
     source = real_clip(anki_mw)
     editor, parent, _track = open_real_graph_editor(anki_mw, source)
     front = editor.note.fields[0]
@@ -248,6 +256,7 @@ def test_space_plays_and_pauses_after_a_click_on_the_graph(anki_mw) -> None:
 
 
 def test_the_shortcuts_work_while_typing_and_leave_the_text_alone(anki_mw) -> None:
+    """Real key presses in the field."""
     source = real_clip(anki_mw)
     note = basic_audio_note(anki_mw, source.name)
     media_dir = source.parent

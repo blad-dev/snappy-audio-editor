@@ -1,6 +1,8 @@
 """Persistent undo across editor sessions (F-HIS-02).
 
 Ported from the original's e2e/test_editor_persistent_undo_workflow.py.
+
+Features: C60, C62.
 """
 
 from __future__ import annotations

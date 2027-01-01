@@ -1,4 +1,7 @@
-"""Settings that are changed and saved in one go (F-SET). Ported from the original's e2e/test_settings_save_flows.py."""
+"""Settings that are changed and saved in one go (F-SET). Ported from the original's e2e/test_settings_save_flows.py.
+
+Features: F-OPS-14, F-SPL-06.
+"""
 
 from __future__ import annotations
 

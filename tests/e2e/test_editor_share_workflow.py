@@ -2,6 +2,8 @@
 
 Ported from the original's e2e/test_editor_share_workflow.py; its `aqe-split-*` test ids are `sae-split-*`
 here. The upload itself is faked: tests never reach Catbox.
+
+Features: C36.
 """
 
 from __future__ import annotations

@@ -1,6 +1,8 @@
 """Settings from the editor's toolbar (F-TB-03, F-TB-20).
 
 Ported from the original's e2e/test_editor_integration.py and, for the repeat default, test_editor_graph_workflow.py.
+
+Features: F-TB-07, F-GRA-10.
 """
 
 from __future__ import annotations

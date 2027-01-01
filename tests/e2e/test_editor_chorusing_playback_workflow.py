@@ -1,6 +1,8 @@
 """Back, Forward and auto-advance move the selection that plays (F-CHO-02..05).
 
 Ported from the original's e2e/test_editor_chorusing_playback_workflow.py.
+
+Features: F-CHO-03.
 """
 
 from __future__ import annotations

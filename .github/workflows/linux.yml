@@ -214,9 +214,6 @@ jobs:
         env:
           SNAPPY_ANKI_PYTHON: python
         run: bash .github/on_a_display.sh python scripts/dev.py perf --slack 3 -v -rfEs --tb=short
-      - name: Acceptance status
-        if: always()
-        run: python scripts/dev.py acceptance-status
       - uses: actions/upload-artifact@v7
         if: always()
         with:

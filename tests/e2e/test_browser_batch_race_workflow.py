@@ -1,4 +1,7 @@
-"""Batch's controls while it runs (F-BAT-06). Ported from the original's e2e/test_browser_batch_race_workflow.py."""
+"""Batch's controls while it runs (F-BAT-06). Ported from the original's e2e/test_browser_batch_race_workflow.py.
+
+Features: F-OPS-14, F-BAT-05.
+"""
 
 from __future__ import annotations
 

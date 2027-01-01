@@ -1,4 +1,7 @@
-"""A sound that one note or editor lets go of can still be another's, or the original of one: it stays then."""
+"""A sound that one note or editor lets go of can still be another's, or the original of one: it stays then.
+
+Features: C14, C17 to C20, C18.
+"""
 
 from __future__ import annotations
 

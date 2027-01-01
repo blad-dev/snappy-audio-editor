@@ -1,6 +1,8 @@
 """Several audio files in one field: one toolbar with a file picker (SPEC C8, F-FLD-02, F-HIS).
 
-v2 scenarios with no original (ACCEPTANCE.md marks them (v2)): the original edited only the first file.
+Scenarios with no original: the original edited only the first file.
+
+Features: F-GRA.
 """
 
 from __future__ import annotations
@@ -160,6 +162,9 @@ def _close(editor, parent) -> None:
 
 
 def test_one_file_field_has_no_file_picker(anki_mw) -> None:
+    """A field with one supported file looks as before; an unsupported reference does not count, so `a.mp3
+    [sound:c.txt]` has no picker either.
+    """
     media_dir = Path(anki_mw.col.media.dir())
     (source,) = _tones(media_dir, "editor_multi_one", (1.0,))
     note = basic_audio_note(anki_mw, source.name)
@@ -174,6 +179,9 @@ def test_one_file_field_has_no_file_picker(anki_mw) -> None:
 
 
 def test_two_file_field_has_one_toolbar_whose_picker_starts_on_the_first_file(anki_mw) -> None:
+    """`[sound:a.mp3] text [sound:b.ogg]` gets exactly one toolbar; the chip reads `1/2 a.mp3 ▾`; a long name is cut in
+    the middle with `…` and the chip's tooltip has the full name.
+    """
     media_dir = Path(anki_mw.col.media.dir())
     first, second = _tones(media_dir, "editor_multi_start")
     note = _two_file_note(anki_mw, first.name, second.name)
@@ -197,6 +205,9 @@ def test_two_file_field_has_one_toolbar_whose_picker_starts_on_the_first_file(an
 
 
 def test_picker_menu_switches_the_file_that_toolbar_graph_and_play_act_on(anki_mw, monkeypatch) -> None:
+    """The menu lists `1 a.mp3` and `2 b.ogg` with the current one checked; picking 2 changes the chip to `2/2 b.ogg
+    ▾`, and Play and Folder act on b.
+    """
     media_dir = Path(anki_mw.col.media.dir())
     first, second = _tones(media_dir, "editor_multi_switch")
     note = _two_file_note(anki_mw, first.name, second.name)
@@ -224,6 +235,9 @@ def test_picker_menu_switches_the_file_that_toolbar_graph_and_play_act_on(anki_m
 
 
 def test_edit_replaces_only_the_picked_file_reference(anki_mw) -> None:
+    """Faster on file 2 changes only b's tag; the rest of the field HTML stays byte for byte, a.mp3 on disk is
+    untouched, the chip shows the new name, and post-edit playback plays the new b.
+    """
     media_dir = Path(anki_mw.col.media.dir())
     first, second = _tones(media_dir, "editor_multi_replace")
     note = _two_file_note(anki_mw, first.name, second.name, between=" <b>keep</b> ")
@@ -242,6 +256,9 @@ def test_edit_replaces_only_the_picked_file_reference(anki_mw) -> None:
 
 
 def test_each_file_keeps_its_own_edit_state_and_undo_redo(anki_mw) -> None:
+    """Faster twice on b, then Faster on a: a renders at one step from its own original; a's Undo menu lists only a's
+    edit and b's lists only b's two; undoing on a leaves b's file and redo alone.
+    """
     media_dir = Path(anki_mw.col.media.dir())
     first, second = _tones(media_dir, "editor_multi_state", (2.0, 2.0))
     note = _two_file_note(anki_mw, first.name, second.name)
@@ -277,6 +294,7 @@ def test_each_file_keeps_its_own_edit_state_and_undo_redo(anki_mw) -> None:
 
 
 def test_switching_file_stops_playback(anki_mw) -> None:
+    """Playing a, then picking b stops playback; Play then plays b from its start."""
     media_dir = Path(anki_mw.col.media.dir())
     first, second = _tones(media_dir, "editor_multi_stop", (3.0, 1.0))
     note = _two_file_note(anki_mw, first.name, second.name)
@@ -300,6 +318,9 @@ def test_switching_file_stops_playback(anki_mw) -> None:
 
 
 def test_picker_is_locked_while_any_edit_runs(anki_mw, monkeypatch) -> None:
+    """During a render the chip and its menu are disabled like the other modification controls, and enabled again when
+    it ends.
+    """
     media_dir = Path(anki_mw.col.media.dir())
     first, second = _tones(media_dir, "editor_multi_lock")
     note = _two_file_note(anki_mw, first.name, second.name)
@@ -324,6 +345,9 @@ def test_picker_is_locked_while_any_edit_runs(anki_mw, monkeypatch) -> None:
 
 
 def test_hand_edit_keeps_histories_by_filename(anki_mw) -> None:
+    """Removing b's tag by hand removes the picker and keeps a's history; adding a third file shows `1/3` and keeps the
+    histories of files still in the field; if the picked file is gone, the picker falls back to file 1.
+    """
     media_dir = Path(anki_mw.col.media.dir())
     first, second, third = _tones(media_dir, "editor_multi_hand", (2.0, 1.0, 1.0))
     note = _two_file_note(anki_mw, first.name, second.name, between=" ")
@@ -353,6 +377,7 @@ def test_hand_edit_keeps_histories_by_filename(anki_mw) -> None:
 
 
 def test_next_note_starts_on_the_first_file_again(anki_mw) -> None:
+    """Picking 2, switching to another note and back shows `1/2` again."""
     media_dir = Path(anki_mw.col.media.dir())
     first, second = _tones(media_dir, "editor_multi_next")
     (single,) = _tones(media_dir, "editor_multi_next_single", (1.0,))
@@ -382,6 +407,9 @@ def _wait_for_undo(editor, enabled: bool) -> None:
 
 
 def test_persistent_undo_follows_each_file_chain_after_reopen(anki_mw) -> None:
+    """Edit a, then b, then a again; reopen the editor: file 1's Undo menu lists a's two edits, file 2's lists b's one;
+    undo on 2 restores b's original while a keeps both edits.
+    """
     reset_persistent_undo_db(anki_mw)
     media_dir = Path(anki_mw.col.media.dir())
     first, second = _tones(media_dir, "editor_multi_persistent")
@@ -417,6 +445,9 @@ def test_persistent_undo_follows_each_file_chain_after_reopen(anki_mw) -> None:
 
 
 def test_persistent_undo_rows_keep_the_original_schema(anki_mw) -> None:
+    """The rows of these edits use the original's columns only, one `old_filename` → `new_filename` row per edit with
+    the note and field index.
+    """
     reset_persistent_undo_db(anki_mw)
     media_dir = Path(anki_mw.col.media.dir())
     first, second = _tones(media_dir, "editor_multi_rows")
@@ -472,6 +503,7 @@ def test_editor_file_chip_sits_on_the_toolbar_border_and_moves_no_button(anki_mw
 
 
 def test_switching_file_keeps_each_file_graph_cursor_and_selection(anki_mw) -> None:
+    """The graph shows the picked file; a cursor and selection set on a are back when a is picked again after b."""
     from tests.e2e.cursor_helpers import SPEECH, plain_drag, real_clip, shift_drag, wait_for_graph
 
     first = real_clip(anki_mw, SPEECH)

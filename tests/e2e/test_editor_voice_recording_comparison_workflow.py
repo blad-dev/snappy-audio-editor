@@ -2,6 +2,8 @@
 
 Ported from the original's e2e/test_editor_voice_recording_comparison_workflow.py, with real speech instead of tones.
 The microphone is a stand-in that hands over a prepared clip; the tests after the first are this version's own.
+
+Features: C23, C24, C26, C27, C30, C31, C34, C35, C33.
 """
 
 from __future__ import annotations

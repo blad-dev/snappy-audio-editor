@@ -3,6 +3,8 @@
 Ported from the original's region_loop_*, region_resize, cursor_selection_playback and zoom playback scenarios. They
 play real speech (``forvo_Vertrag.ogg``, 2.4 s, and an MP3 of it) through the webview and sample the audio element
 every 20 ms instead of faking its clock. The Ogg is there on purpose: Chromium can't seek in it (seekable.ts).
+
+Features: F-GRA-05, F-GRA-04.
 """
 
 from __future__ import annotations

@@ -3,6 +3,8 @@
 Ported from the original's e2e/test_editor_region_loop_workflow.py and the selection scenarios of
 test_editor_region_loop_graph_selection_workflow.py and test_editor_region_resize_workflow.py. They draw the graph
 of real speech (``forvo_Vertrag.ogg``) and work it with pointer events at ratios of the plot, as the originals did.
+
+Features: F-GRA-04, F-PLY-02.
 """
 
 from __future__ import annotations

@@ -2,6 +2,8 @@
 
 Ported from the original's e2e/test_editor_region_delete_workflow.py and test_editor_region_resize_workflow.py, on a
 real recording instead of a tone.
+
+Features: F-GRA-06.
 """
 
 from __future__ import annotations

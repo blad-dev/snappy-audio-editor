@@ -2,6 +2,8 @@
 
 Ported from the original's e2e/test_editor_deep_filter_workflow.py; its `aqe-split-0-denoise-standard-*` test ids are
 `sae-split-0-denoise-*` here. The RNNoise test is new: the original had none.
+
+Features: C32.
 """
 
 from __future__ import annotations

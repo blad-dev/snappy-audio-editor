@@ -2,6 +2,8 @@
 
 Ported from the original's e2e/test_processing_presets.py and e2e/test_trigger_automation.py; the last test is this
 version's own.
+
+Features: F-REC, C29, F-PRE, F-TRG.
 """
 
 from __future__ import annotations
@@ -137,6 +139,7 @@ def test_a_preset_that_can_not_run_is_not_saved_and_the_window_stays(anki_mw) ->
 
 
 def test_a_preset_step_is_dragged_to_another_place(anki_mw) -> None:
+    """(v2): C29, with the mouse."""
     from PyQt6.QtCore import QPoint, Qt
     from PyQt6.QtTest import QTest
 

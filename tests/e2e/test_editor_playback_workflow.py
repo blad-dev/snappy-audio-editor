@@ -3,6 +3,8 @@
 Ported from the original's e2e/test_editor_playback_workflow.py. The cursor scenarios play real speech
 (``forvo_Vertrag.ogg``) and move the cursor with the audio. The original faked the audio clock; these play the
 real file through the webview.
+
+Features: F-PLY-01..02.
 """
 
 from __future__ import annotations

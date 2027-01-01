@@ -7,7 +7,7 @@ Status: agreed with the owner on 2026-12-17. Branch: `main` (until 2026-12-23 `v
 | Document | Contents |
 |---|---|
 | [FEATURES.md](FEATURES.md) | Every feature of the original, with IDs. This is the parity checklist. |
-| [ACCEPTANCE.md](ACCEPTANCE.md) | The 200 original e2e scenarios to port, by milestone. |
+| [ACCEPTANCE.md](ACCEPTANCE.md) | All scenarios in real Anki, written from the tests; the promised ones are marked. |
 | [BASELINE.md](BASELINE.md) | Measurements of the original on Linux, and why it is slow. |
 
 ## 1. Goal
@@ -534,7 +534,7 @@ A feature is done when:
 - its scenarios pass on Linux;
 - its FEATURES.md IDs are covered by tests;
 - the limits hold;
-- ACCEPTANCE.md is ticked.
+- ACCEPTANCE.md lists its scenarios (`scripts/dev.py acceptance`).
 
 ## 9. Milestones
 
@@ -620,7 +620,7 @@ addon/snappy_audio_editor/   the Python package Anki loads
 ui/                    TypeScript: src/editor, src/dialogs, src/shared
 contracts/             JSON Schemas and code generators
 tests/                 unit/, e2e/ (real Anki), perf/, corpus/, diff/, upgrade/
-scripts/dev.py         the one task runner: setup, build, check, test-e2e, perf, diff, fuzz, acceptance-status, pack-engine, pack-addon
+scripts/dev.py         the one task runner: setup, build, check, test-e2e, perf, diff, fuzz, acceptance, architecture, pack-engine, pack-addon
 docs/spec/             this specification
 .github/workflows/     linux.yml, windows.yml, mac-*.yml (push), pipeline.yml (what comes next), nightly.yml, weekly.yml, release.yml, one.yml (one scenario, many times, by hand; the slow computer and the long working day at night)
 ```

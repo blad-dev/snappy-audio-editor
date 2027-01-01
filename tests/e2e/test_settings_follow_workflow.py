@@ -1,4 +1,7 @@
-"""Whatever is open follows the settings just saved, wherever they were opened (F-TB-20; owner, 2026-12-24)."""
+"""Whatever is open follows the settings just saved, wherever they were opened (F-TB-20; owner, 2026-12-24).
+
+Features: C41 to C43.
+"""
 
 from __future__ import annotations
 

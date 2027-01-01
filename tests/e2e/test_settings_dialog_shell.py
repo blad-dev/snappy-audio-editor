@@ -1,4 +1,7 @@
-"""The Settings window's frame (F-SET-01, F-ENT-03). Ported from the original's e2e/test_settings_dialog_shell.py."""
+"""The Settings window's frame (F-SET-01, F-ENT-03). Ported from the original's e2e/test_settings_dialog_shell.py.
+
+Features: F-REC, C25.
+"""
 
 from __future__ import annotations
 
