@@ -1157,7 +1157,7 @@ fn dereverb(source: &Path, dir: &Path, stem: &str, method: &str) -> Value {
            "steps": [{"op": "dereverb", "method": method}]})
 }
 
-/// SPEC C80. What WPE gives, crates/ops/tests/dereverb.rs shows.
+/// SPEC C81. What WPE gives, crates/ops/tests/dereverb.rs shows.
 #[test]
 fn dereverb_keeps_the_clip_and_leaves_one_file() {
     let dir = temp_dir("dereverb");
@@ -1177,12 +1177,26 @@ fn dereverb_keeps_the_clip_and_leaves_one_file() {
     let level = |samples: &[f64]| (samples.iter().map(|s| s * s).sum::<f64>() / samples.len() as f64).sqrt();
     assert!((level(&wpe) / level(&before) - 1.0).abs() < 0.3);
 
-    // DeepFilterNet3 is what Denoise, Standard, is.
-    let filtered = decoded(&render(2, dereverb(&source, &dir, "filtered", "deep_filter")));
-    assert_eq!(filtered, decoded(&render(3, denoise(&source, &dir, "standard", false))));
+    // DeepFilterNet3 is what Denoise, Standard, is, but for the loudness and the end, which that one loses.
+    let mono = dir.join("mono.wav");
+    ffmpeg(&[
+        "-i",
+        mp3.to_str().unwrap(),
+        "-ac",
+        "1",
+        "-ar",
+        "48000",
+        mono.to_str().unwrap(),
+    ]);
+    let filtered = decoded(&render(2, dereverb(&mono, &dir, "filtered", "deep_filter")));
+    assert_eq!(filtered.len(), decoded(&mono).len());
+    let standard = decoded(&render(3, denoise(&mono, &dir, "standard", false)));
+    let gain = level(&filtered[..standard.len()]) / level(&standard);
+    assert!((1.0..1.5).contains(&gain), "{gain}");
+    let apart = filtered.iter().zip(&standard).map(|(a, b)| (a - b * gain).abs());
+    assert!(apart.fold(0.0, f64::max) < 0.01);
     let both = decoded(&render(4, dereverb(&source, &dir, "both", "both")));
-    assert_eq!(both.len(), filtered.len());
-    assert!(both != filtered);
+    assert!(both.len().abs_diff(before.len()) <= 1); // to 48 kHz and back
 
     for (id, method) in [(5, "wpe"), (6, "deep_filter"), (7, "both")] {
         let output = render(id, dereverb(&mp3, &dir, &format!("same_{method}"), method));
@@ -1193,8 +1207,43 @@ fn dereverb_keeps_the_clip_and_leaves_one_file() {
         );
     }
     let left =
-        "both.flac filtered.flac same_both.mp3 same_deep_filter.mp3 same_wpe.mp3 source.flac standard.flac wpe.flac";
+        "both.flac filtered.wav mono.wav same_both.mp3 same_deep_filter.mp3 same_wpe.mp3 source.flac standard.wav wpe.flac";
     assert_eq!(file_names(&dir).join(" "), left);
+}
+
+/// A real sermon in a church: DeepFilterNet3 by itself makes its voice 11 dB quieter.
+#[test]
+fn dereverb_makes_the_pauses_quiet_and_not_the_voice() {
+    let dir = temp_dir("dereverb_church");
+    let (mut engine, ..) = Engine::start();
+    let sermon = repo_path("tests/e2e/fixtures/audio/echoing-sermon.ogg");
+    let before = decoded(&sermon);
+    // The quietest tenth of the sound beside its loudest, and the loudest itself, in pieces of 50 ms.
+    let levels = |samples: &[f64]| {
+        let mut found: Vec<f64> = samples
+            .as_chunks::<2400>()
+            .0
+            .iter()
+            .map(|piece| 10.0 * (piece.iter().map(|s| s * s).sum::<f64>() / 2400.0 + 1e-9).log10())
+            .collect();
+        found.sort_by(f64::total_cmp);
+        (found[found.len() / 10], found[found.len() * 9 / 10])
+    };
+    let (quiet, loud) = levels(&before);
+    for (id, (method, drop)) in [("wpe", -1.0), ("deep_filter", 15.0), ("both", 20.0)]
+        .into_iter()
+        .enumerate()
+    {
+        let reply = engine.call(id as u64 + 1, "render", dereverb(&sermon, &dir, method, method));
+        let after = decoded(Path::new(reply["ok"]["output"].as_str().unwrap()));
+        assert_eq!(after.len(), before.len(), "{method}");
+        let (quiet_now, loud_now) = levels(&after);
+        assert!((loud_now - loud).abs() < 3.0, "{method}: {loud:.1} to {loud_now:.1} dB");
+        assert!(
+            (quiet - loud) - (quiet_now - loud_now) > drop,
+            "{method}: {quiet:.1} to {quiet_now:.1} dB"
+        );
+    }
 }
 
 #[test]

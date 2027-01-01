@@ -185,7 +185,7 @@ pub enum Step {
         #[serde(default)]
         always: bool,
     },
-    /// De-reverb (SPEC C80): alone in its render.
+    /// De-reverb (SPEC C81): alone in its render.
     Dereverb {
         method: DereverbMethod,
     },

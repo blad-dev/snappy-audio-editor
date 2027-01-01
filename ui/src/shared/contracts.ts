@@ -21,6 +21,10 @@ export type DeclickAlgorithm = "speech" | "decrackle" | "declicker";
 
 export const DECLICK_ALGORITHM_VALUES = ["speech", "decrackle", "declicker"] as const;
 
+export type DereverbMethod = "deep_filter" | "wpe" | "both";
+
+export const DEREVERB_METHOD_VALUES = ["deep_filter", "wpe", "both"] as const;
+
 export type PitchHumMode = "direct" | "pitch_tier";
 
 export const PITCH_HUM_MODE_VALUES = ["direct", "pitch_tier"] as const;
@@ -191,7 +195,7 @@ export interface ProbeResult {
   sample_fmt: string | null;
 }
 
-export type Step = SpeedStep | VolumeStep | CompressStep | RegionStep | DenoiseStep | ShortenPausesStep | PitchHumStep | DeclickStep | LoudnessStep;
+export type Step = SpeedStep | VolumeStep | CompressStep | RegionStep | DenoiseStep | ShortenPausesStep | PitchHumStep | DeclickStep | DereverbStep | LoudnessStep;
 
 /** Same Loudness (SPEC C17): the clip at -16 LUFS, its peaks at most -1.5 dBFS. Alone in its render. */
 export interface LoudnessStep {
@@ -207,6 +211,12 @@ export interface DeclickStep {
   strength: number;
   max_click_ms: number;
   always?: boolean;
+}
+
+/** De-reverb (SPEC C81): the echo of a room taken out of speech. Mono or stereo, 8 to 192 kHz; every clip keeps its length. Alone in its render. */
+export interface DereverbStep {
+  op: "dereverb";
+  method: DereverbMethod;
 }
 
 /** Pitch Hum (F-OPS-19, F-OPS-20): a hum with the pitch and loudness that Praat finds with the graph's settings. Alone in its render. */
@@ -353,7 +363,7 @@ export type EditOp = "slower" | "faster" | "volume-down" | "volume-up";
 
 export const EDIT_OP_VALUES = ["slower", "faster", "volume-down", "volume-up"] as const;
 
-export type BridgeCommand = PageErrorCommand | EditCommand | LoudnessCommand | CopyFileCommand | RemoveCopyCommand | HistoryCommand | DefaultsCommand | ConvertCommand | RevealCommand | ShareCommand | CompressCommand | SourceInfoCommand | AnalyzeCommand | RegionCommand | DenoiseCommand | WarmCommand | TypingCommand | PlayingCommand | RemovePausesCommand | DeclickCommand | PitchHumCommand | PresetCommand | RecordCommand | RecordStopCommand | StopCommand | RemoveTakeCommand | SettingsCommand | FoldCommand;
+export type BridgeCommand = PageErrorCommand | EditCommand | LoudnessCommand | CopyFileCommand | RemoveCopyCommand | HistoryCommand | DefaultsCommand | ConvertCommand | RevealCommand | ShareCommand | CompressCommand | SourceInfoCommand | AnalyzeCommand | RegionCommand | DenoiseCommand | WarmCommand | TypingCommand | PlayingCommand | RemovePausesCommand | DeclickCommand | DereverbCommand | PitchHumCommand | PresetCommand | RecordCommand | RecordStopCommand | StopCommand | RemoveTakeCommand | SettingsCommand | FoldCommand;
 
 export type NewEditorCommand = NoteCommand | AddingCommand | AddedCommand | UnstoredCommand;
 
@@ -489,6 +499,16 @@ export interface DeclickCommand {
   sensitivity: Percent;
   strength: Percent;
   max_click_ms: DeclickMaxClickMs;
+}
+
+/** Take the room's echo out of the field's current file (SPEC C81); the result is the new base. Python checks it. */
+export interface DereverbCommand {
+  cmd: "dereverb";
+  note: string;
+  ord: number;
+  file: number;
+  name?: MeantFile;
+  method: DereverbMethod;
 }
 
 /** Remove noise from the field's current file with its algorithm (F-TB-14, F-OPS-12, F-OPS-13, F-OPS-14); the result is the new base. Python checks it. */
@@ -688,9 +708,9 @@ export interface EditCommand {
   value?: number;
 }
 
-export type QuickKey = "speed_step" | "volume_step_db" | "output_format" | "share_target" | "size_reduction_mode" | "size_reduction_bitrate_kbps" | "size_reduction_sample_rate_hz" | "size_reduction_channels" | "denoise_algorithm" | "dpdfnet_attn_limit_db" | "pause_aggressiveness" | "pause_detection_algorithm" | "pause_silencedetect_threshold_db" | "pause_silencedetect_min_silence_seconds" | "pause_silencedetect_min_speech_seconds" | "pause_silencedetect_preprocess_denoise" | "pause_silero_threshold" | "pause_silero_min_silence_seconds" | "pause_silero_min_speech_seconds" | "pause_silero_preprocess_denoise" | "declick_algorithm" | "declick_sensitivity" | "declick_strength" | "declick_max_click_ms" | "pitch_hum_mode" | "chorusing_auto_advance_by_default" | "chorusing_auto_advance_repeats" | "play_restarts_at" | "playback_speed_percent" | "voice_recording_countdown_seconds" | "compare_after_recording" | "graph_voice_range" | "graph_recording_condition" | "graph_smoothness" | "graph_voice_lock" | "graph_connect_short_dropouts_ms";
+export type QuickKey = "speed_step" | "volume_step_db" | "output_format" | "share_target" | "size_reduction_mode" | "size_reduction_bitrate_kbps" | "size_reduction_sample_rate_hz" | "size_reduction_channels" | "denoise_algorithm" | "dpdfnet_attn_limit_db" | "pause_aggressiveness" | "pause_detection_algorithm" | "pause_silencedetect_threshold_db" | "pause_silencedetect_min_silence_seconds" | "pause_silencedetect_min_speech_seconds" | "pause_silencedetect_preprocess_denoise" | "pause_silero_threshold" | "pause_silero_min_silence_seconds" | "pause_silero_min_speech_seconds" | "pause_silero_preprocess_denoise" | "dereverb_algorithm" | "declick_algorithm" | "declick_sensitivity" | "declick_strength" | "declick_max_click_ms" | "pitch_hum_mode" | "chorusing_auto_advance_by_default" | "chorusing_auto_advance_repeats" | "play_restarts_at" | "playback_speed_percent" | "voice_recording_countdown_seconds" | "compare_after_recording" | "graph_voice_range" | "graph_recording_condition" | "graph_smoothness" | "graph_voice_lock" | "graph_connect_short_dropouts_ms";
 
-export const QUICK_KEY_VALUES = ["speed_step", "volume_step_db", "output_format", "share_target", "size_reduction_mode", "size_reduction_bitrate_kbps", "size_reduction_sample_rate_hz", "size_reduction_channels", "denoise_algorithm", "dpdfnet_attn_limit_db", "pause_aggressiveness", "pause_detection_algorithm", "pause_silencedetect_threshold_db", "pause_silencedetect_min_silence_seconds", "pause_silencedetect_min_speech_seconds", "pause_silencedetect_preprocess_denoise", "pause_silero_threshold", "pause_silero_min_silence_seconds", "pause_silero_min_speech_seconds", "pause_silero_preprocess_denoise", "declick_algorithm", "declick_sensitivity", "declick_strength", "declick_max_click_ms", "pitch_hum_mode", "chorusing_auto_advance_by_default", "chorusing_auto_advance_repeats", "play_restarts_at", "playback_speed_percent", "voice_recording_countdown_seconds", "compare_after_recording", "graph_voice_range", "graph_recording_condition", "graph_smoothness", "graph_voice_lock", "graph_connect_short_dropouts_ms"] as const;
+export const QUICK_KEY_VALUES = ["speed_step", "volume_step_db", "output_format", "share_target", "size_reduction_mode", "size_reduction_bitrate_kbps", "size_reduction_sample_rate_hz", "size_reduction_channels", "denoise_algorithm", "dpdfnet_attn_limit_db", "pause_aggressiveness", "pause_detection_algorithm", "pause_silencedetect_threshold_db", "pause_silencedetect_min_silence_seconds", "pause_silencedetect_min_speech_seconds", "pause_silencedetect_preprocess_denoise", "pause_silero_threshold", "pause_silero_min_silence_seconds", "pause_silero_min_speech_seconds", "pause_silero_preprocess_denoise", "dereverb_algorithm", "declick_algorithm", "declick_sensitivity", "declick_strength", "declick_max_click_ms", "pitch_hum_mode", "chorusing_auto_advance_by_default", "chorusing_auto_advance_repeats", "play_restarts_at", "playback_speed_percent", "voice_recording_countdown_seconds", "compare_after_recording", "graph_voice_range", "graph_recording_condition", "graph_smoothness", "graph_voice_lock", "graph_connect_short_dropouts_ms"] as const;
 
 /** Promote a field's quick settings to the defaults, all of a popover's at once (F-SPL-04). Python validates, clamps and saves them. */
 export interface DefaultsCommand {
@@ -859,6 +879,7 @@ export interface QuickSettings {
   pause_silero_min_silence_seconds: PauseSeconds;
   pause_silero_min_speech_seconds: PauseSeconds;
   pause_silero_preprocess_denoise: boolean;
+  dereverb_algorithm: DereverbMethod;
   declick_algorithm: DeclickAlgorithm;
   declick_sensitivity: Percent;
   declick_strength: Percent;
@@ -877,9 +898,9 @@ export interface QuickSettings {
   graph_connect_short_dropouts_ms: GraphConnectShortDropoutsMs;
 }
 
-export type ToolbarCommand = "play" | "graph" | "show-file" | "share" | "copy-file" | "preset" | "denoise" | "declick" | "remove-pauses" | "slower" | "faster" | "volume-down" | "volume-up" | "loudness" | "chorusing-back" | "chorusing-forward" | "record-voice" | "play-recording" | "share-recording" | "show-recording-file" | "pitch-hum" | "convert" | "reduce-size" | "undo" | "redo" | "settings" | "copy-selection" | "delete-selection" | "delete-rest";
+export type ToolbarCommand = "play" | "graph" | "show-file" | "share" | "copy-file" | "preset" | "denoise" | "dereverb" | "declick" | "remove-pauses" | "slower" | "faster" | "volume-down" | "volume-up" | "loudness" | "chorusing-back" | "chorusing-forward" | "record-voice" | "play-recording" | "share-recording" | "show-recording-file" | "pitch-hum" | "convert" | "reduce-size" | "undo" | "redo" | "settings" | "copy-selection" | "delete-selection" | "delete-rest";
 
-export const TOOLBAR_COMMAND_VALUES = ["play", "graph", "show-file", "share", "copy-file", "preset", "denoise", "declick", "remove-pauses", "slower", "faster", "volume-down", "volume-up", "loudness", "chorusing-back", "chorusing-forward", "record-voice", "play-recording", "share-recording", "show-recording-file", "pitch-hum", "convert", "reduce-size", "undo", "redo", "settings", "copy-selection", "delete-selection", "delete-rest"] as const;
+export const TOOLBAR_COMMAND_VALUES = ["play", "graph", "show-file", "share", "copy-file", "preset", "denoise", "dereverb", "declick", "remove-pauses", "slower", "faster", "volume-down", "volume-up", "loudness", "chorusing-back", "chorusing-forward", "record-voice", "play-recording", "share-recording", "show-recording-file", "pitch-hum", "convert", "reduce-size", "undo", "redo", "settings", "copy-selection", "delete-selection", "delete-rest"] as const;
 
 export interface ToolbarButton {
   command: ToolbarCommand;
@@ -892,9 +913,9 @@ export interface FieldGroup {
   fields: Array<string>;
 }
 
-export type BatchOperation = "graph" | "convert" | "reduce_size" | "denoise" | "declick" | "remove_pauses" | "slower" | "faster" | "volume_down" | "volume_up" | "loudness" | "preset";
+export type BatchOperation = "graph" | "convert" | "reduce_size" | "denoise" | "dereverb" | "declick" | "remove_pauses" | "slower" | "faster" | "volume_down" | "volume_up" | "loudness" | "preset";
 
-export const BATCH_OPERATION_VALUES = ["graph", "convert", "reduce_size", "denoise", "declick", "remove_pauses", "slower", "faster", "volume_down", "volume_up", "loudness", "preset"] as const;
+export const BATCH_OPERATION_VALUES = ["graph", "convert", "reduce_size", "denoise", "dereverb", "declick", "remove_pauses", "slower", "faster", "volume_down", "volume_up", "loudness", "preset"] as const;
 
 export interface BatchPreset {
   id: string;
@@ -994,6 +1015,7 @@ export interface SettingsConfig {
   pause_silero_min_silence_seconds: PauseSeconds;
   pause_silero_min_speech_seconds: PauseSeconds;
   pause_silero_preprocess_denoise: boolean;
+  dereverb_algorithm: DereverbMethod;
   declick_algorithm: DeclickAlgorithm;
   declick_sensitivity: Percent;
   declick_strength: Percent;

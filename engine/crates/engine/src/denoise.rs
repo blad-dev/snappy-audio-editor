@@ -65,7 +65,7 @@ fn unpacked<T>(model: T) -> T {
 
 impl Models {
     /// Loading holds the pool: a job that needs the model being warmed waits for it.
-    fn take_deep_filter(&self, post_filter: bool) -> Result<(DeepFilter, u32), Failure> {
+    pub(crate) fn take_deep_filter(&self, post_filter: bool) -> Result<(DeepFilter, u32), Failure> {
         let mut pool = self.deep_filter.lock().unwrap();
         let model = match pool.idle.iter().position(|(kind, _)| *kind == post_filter) {
             Some(index) => pool.idle.swap_remove(index).1,
@@ -74,7 +74,7 @@ impl Models {
         Ok((model, pool.releases))
     }
 
-    fn put_back_deep_filter(&self, post_filter: bool, model: DeepFilter, releases: u32) {
+    pub(crate) fn put_back_deep_filter(&self, post_filter: bool, model: DeepFilter, releases: u32) {
         let mut pool = self.deep_filter.lock().unwrap();
         if pool.releases == releases && pool.idle.iter().all(|(kind, _)| *kind != post_filter) {
             pool.idle.push((post_filter, model));
@@ -515,7 +515,12 @@ pub(crate) fn clean_for_detection(
 
 /// The source as the models want it, 16 bits and the channels in turn. It passes through a WAV at `file`, as in the
 /// original.
-fn prepare(source: &Path, file: &Path, (rate, channels): (u32, u16), cancel: &AtomicI32) -> Result<Vec<i16>, Failure> {
+pub(crate) fn prepare(
+    source: &Path,
+    file: &Path,
+    (rate, channels): (u32, u16),
+    cancel: &AtomicI32,
+) -> Result<Vec<i16>, Failure> {
     let file = Prepared(file.to_owned());
     write_wav(source, &file.0, (rate, channels, None), "anull", cancel)?;
     let unreadable = || Failure::new(ErrorCode::AudioProcessingFailed, "Could not prepare the audio.");

@@ -3,6 +3,7 @@ import type {
   PauseDetector,
   PauseAggressiveness,
   DeclickAlgorithm,
+  DereverbMethod,
   DenoiseAlgorithm,
   SizeReductionMode,
   ConvertFormat,
@@ -132,7 +133,7 @@ export const LIMITS: ReadonlyArray<readonly [QuickSettings[typeof LIMIT], SizeRe
 ];
 
 // What stands in small print under a plain name: the method, by the name it has elsewhere.
-export const METHODS: Readonly<Record<string, string>> = { standard: "DeepFilterNet", rnnoise: "RNNoise", dpdfnet: "DPDFNet", voice_only: "Spleeter", dialogue: "Bandit v2", silencedetect: "FFmpeg", silero_vad: "Silero VAD" };
+export const METHODS: Readonly<Record<string, string>> = { standard: "DeepFilterNet", rnnoise: "RNNoise", dpdfnet: "DPDFNet", voice_only: "Spleeter", dialogue: "Bandit v2", deep_filter: "DeepFilterNet", wpe: "WPE", both: "WPE + DeepFilterNet", silencedetect: "FFmpeg", silero_vad: "Silero VAD" };
 
 /** A choice's name, with its method in small print if it has one. */
 export function named(value: string | number, name: string): string | HTMLElement {
@@ -163,6 +164,12 @@ export const ADVANCED = t`Advanced Params`;
 export const SHARE_TARGETS: ReadonlyArray<readonly [ShareTarget, string, string]> = [
   ["catbox", t`Catbox`, t`Permanent public upload while the Catbox service keeps it available.\nUse this when you want a link that should last.`],
   ["litterbox", t`Litterbox (3 days)`, t`Temporary public upload that expires after about 3 days.\nUse this for quick sharing when the link does not need to last.`],
+];
+// De-reverb (SPEC C81).
+export const ECHO_METHODS: ReadonlyArray<readonly [DereverbMethod, string, string]> = [
+  ["deep_filter", DENOISE_NAMES.standard, t`Takes echo and noise out of speech. Start here.`],
+  ["wpe", levelLabel("gentle"), t`Takes out only the echo of the room and leaves noise and music as they are. The voice stays most natural.`],
+  ["both", t`Strong`, t`One after the other. Use it when Standard leaves too much echo.`],
 ];
 // Mouth De-click (SPEC C69): the original's filters, its three levels for speech, and what each number does.
 export const CLICK_FILTERS: ReadonlyArray<readonly [DeclickAlgorithm, string, string]> = [

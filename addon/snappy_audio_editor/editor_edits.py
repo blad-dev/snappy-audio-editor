@@ -39,6 +39,8 @@ from .operations import (
     denoise_label,
     denoise_params,
     denoise_summary,
+    dereverb_params,
+    dereverb_summary,
     format_label,
     loudness_params,
     make_output_stem,
@@ -259,6 +261,20 @@ def declick(editor: Any, session: EditorSession, fs: FieldSession, command: dict
     _render(
         editor, session, fs, fs.begin_edit(EditState(), new_base=True), params, summary, tr("Removing mouth clicks")
     )
+
+
+def dereverb(editor: Any, session: EditorSession, fs: FieldSession, requested: object) -> None:
+    """Take the room's echo out of the current file; the result is the new base (SPEC C81)."""
+    config = _edit_config(editor, fs)
+    method = str(quick_value("dereverb_algorithm", requested) or quick_settings(config)["dereverb_algorithm"])
+    output_format = config.get("output_format", "source")
+    stem = make_output_stem(fs.current_filename, output_format)
+    source = str(media_dir() / fs.current_filename)
+    params = dereverb_params(source, str(runtime.output_dir()), stem, method, output_format)
+    if method != "wpe":
+        model_keeper().used()
+    summary = dereverb_summary(method)
+    _render(editor, session, fs, fs.begin_edit(EditState(), new_base=True), params, summary, tr("Reducing room echo"))
 
 
 def shorten_pauses(editor: Any, session: EditorSession, fs: FieldSession, command: dict[str, Any]) -> None:

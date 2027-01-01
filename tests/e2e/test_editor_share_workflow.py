@@ -13,6 +13,7 @@ from tests.e2e.conftest import import_runtime_addon_module
 from tests.e2e.editor_helpers import (
     basic_audio_note,
     button_selector,
+    change_unseen,
     open_editor,
     status_js,
     three_audio_field_note,
@@ -253,7 +254,7 @@ def test_a_file_that_took_the_place_of_the_shown_one_is_not_uploaded(anki_mw, mo
     editor, parent = open_editor(anki_mw, note)
     try:
         wait_for_single_controls(editor, "shown.wav")
-        editor.note.fields[0] = editor.note.fields[0].replace("shown.wav", "other.wav")
+        change_unseen(editor, editor.note.fields[0].replace("shown.wav", "other.wav"))
         click_selector(editor.web, button_selector("share"), timeout=5.0)
         wait_for_js_condition(editor.web, status_js(), lambda value: "no longer" in str(value), timeout=5.0)
         assert uploads == []

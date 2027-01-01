@@ -11,6 +11,7 @@ export const OPERATIONS: ReadonlyArray<readonly [BatchOperation, string]> = [
   ["convert", t`Convert`],
   ["reduce_size", t`Compress Audio`],
   ["denoise", t`Denoise`],
+  ["dereverb", t`De-reverb`],
   ["declick", t`Mouth De-click`],
   ["remove_pauses", t`Shorten Pauses`],
   ["slower", t`Slower`],
@@ -40,6 +41,8 @@ export function stepParameters(operation: BatchOperation | null, quick: QuickSet
       return { target_format: quick.output_format };
     case "denoise":
       return { denoise_algorithm: quick.denoise_algorithm, [LIMIT]: quick[LIMIT] };
+    case "dereverb":
+      return { dereverb_algorithm: quick.dereverb_algorithm };
     case "declick":
       return { declick_algorithm: quick.declick_algorithm, ...Object.fromEntries(CLICK_KEYS.map((key) => [key, quick[key]])) };
     case "reduce_size":

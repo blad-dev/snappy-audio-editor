@@ -13,7 +13,7 @@ import { type RowButton, createTemplate } from "../editor/toolbar";
 import { asset } from "./assets";
 import { check, choices, decorated, labelled, number, type NumberOptions, select } from "./form";
 import { AUDIO_LINES, MIC } from "./icons";
-import { clickFields, compressFields, denoiseFields, pauseFields } from "./quick-fields";
+import { clickFields, compressFields, denoiseFields, echoFields, pauseFields } from "./quick-fields";
 import { t } from "../shared/t";
 
 const IDS = { choice: "", advanced: "settings-" };
@@ -65,6 +65,7 @@ const CARDS: readonly Card[] = [
   single("copy-file"),
   single("preset", PRESET),
   single("denoise", t`Removes noise and sometimes background music.`),
+  single("dereverb"),
   single("declick"),
   single("remove-pauses", "", "demo-shorten-pauses.webm"),
   single("slower"),
@@ -368,6 +369,8 @@ export class General {
         const { algorithm, limit } = denoiseFields(config, IDS, t`Default denoise algorithm`);
         return [algorithm, limit, this.toggle("deep_filter_post_filter", t`Use DeepFilterNet post-filter`)];
       }
+      case "dereverb":
+        return [echoFields(config, "dereverb", (method) => (config.dereverb_algorithm = method))];
       case "declick":
         return [clickFields(config, "declick", (own) => Object.assign(config, own))];
       case "pitch-hum":

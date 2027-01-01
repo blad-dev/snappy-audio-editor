@@ -86,7 +86,7 @@ import {
   type Sound,
   on,
 } from "./shared";
-import { BUTTON_TITLES, CLICK_TITLE, HUM_TITLE, PAUSES_TITLE, SHARE_TITLE, addTitles, compressTitle, convertTitle, denoiseTitle, syncTitles } from "./titles";
+import { BUTTON_TITLES, CLICK_TITLE, ECHO_TITLE, HUM_TITLE, PAUSES_TITLE, SHARE_TITLE, addTitles, compressTitle, convertTitle, denoiseTitle, syncTitles } from "./titles";
 import { keyText } from "../shared/keys";
 import { t } from "../shared/t";
 import { TEXT, SAVED_MS, GRAPH_KEYS, CHOICES, NumberKind, NUMBERS, COUNTDOWN, numberKey, COMPARE, STOPPABLE_MS, ADVANCE, AFTER, PACE, PACES, QUICK, clampNumber, isNumberKind, STYLE, OpenMenu, SourceInfo, LISTS, pageConfig } from "./menu-specs";
@@ -1203,7 +1203,7 @@ class SplitMenus implements Menus {
     if (kind === "convert") run.title = convertTitle(value as ConvertFormat);
     else if (kind === "reduce-size") run.title = compressTitle(value as SizeReductionMode);
     else if (kind === "denoise") run.title = denoiseTitle(value as DenoiseAlgorithm);
-    else run.title = kind === "remove-pauses" ? PAUSES_TITLE : kind === "declick" ? CLICK_TITLE : kind === "pitch-hum" ? HUM_TITLE : SHARE_TITLE;
+    else run.title = kind === "remove-pauses" ? PAUSES_TITLE : kind === "dereverb" ? ECHO_TITLE : kind === "declick" ? CLICK_TITLE : kind === "pitch-hum" ? HUM_TITLE : SHARE_TITLE;
   }
 
   private numberOf(menu: OpenMenu): number {

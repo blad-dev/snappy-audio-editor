@@ -1,8 +1,8 @@
 // The fields of Denoise, Compress Audio and Shorten Pauses, which Batch, the Settings window and its presets share.
 // They write into the ``quick`` they are given.
-import type { PauseAggressiveness, QuickSettings, SizeReductionMode } from "../shared/contracts";
+import type { DereverbMethod, PauseAggressiveness, QuickSettings, SizeReductionMode } from "../shared/contracts";
 import { SIZE_REDUCTION_BITRATE_KBPS_RANGE, SIZE_REDUCTION_LEVELS, SIZE_REDUCTION_SAMPLE_RATE_HZ_VALUES } from "../shared/contracts";
-import { ADVANCED, CAP_TEXT, CHANNELS, CLICK_FILTERS, CLICK_LEVELS, CLICK_NUMBERS, DETECTORS, LEVELS, LIMIT, LIMITS, PAUSE_LEVELS, PREPROCESS, SUPPRESSORS, clampCap, clickLevel, pauseNumber, pauseNumbersOf, pausePreset } from "../editor/options";
+import { ADVANCED, CAP_TEXT, CHANNELS, CLICK_FILTERS, CLICK_LEVELS, CLICK_NUMBERS, DETECTORS, ECHO_METHODS, LEVELS, LIMIT, LIMITS, PAUSE_LEVELS, PREPROCESS, SUPPRESSORS, clampCap, clickLevel, pauseNumber, pauseNumbersOf, pausePreset } from "../editor/options";
 import { h } from "../editor/popover";
 import { CLICK_KEYS, PAUSE_KEYS, levelLabel } from "../editor/shared";
 import { advanced, advancedCheck, choices, number, select, type Option } from "./form";
@@ -24,6 +24,10 @@ export function denoiseFields(quick: QuickSettings, ids: Ids, name: string, chos
     limit: choices(t`Cleaning strength`, `${ids.choice}dpdfnet-attn-limit-db`, limits, quick[LIMIT], (value) => (quick[LIMIT] = value)),
   };
 }
+
+/** De-reverb's method (SPEC C81). */
+export const echoFields = (quick: Pick<QuickSettings, "dereverb_algorithm">, id: string, set: (method: DereverbMethod) => void): HTMLElement =>
+  choices(t`Engine`, `${id}-engine`, ECHO_METHODS, quick.dereverb_algorithm, set);
 
 type ClickSettings = Pick<QuickSettings, "declick_algorithm" | (typeof CLICK_KEYS)[number]>;
 

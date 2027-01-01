@@ -36,6 +36,7 @@
         { "$ref": "#/$defs/PlayingCommand" },
         { "$ref": "#/$defs/RemovePausesCommand" },
         { "$ref": "#/$defs/DeclickCommand" },
+        { "$ref": "#/$defs/DereverbCommand" },
         { "$ref": "#/$defs/PitchHumCommand" },
         { "$ref": "#/$defs/PresetCommand" },
         { "$ref": "#/$defs/RecordCommand" },
@@ -238,6 +239,20 @@
         "sensitivity": { "$ref": "#/$defs/Percent" },
         "strength": { "$ref": "#/$defs/Percent" },
         "max_click_ms": { "$ref": "#/$defs/DeclickMaxClickMs" }
+      }
+    },
+    "DereverbCommand": {
+      "type": "object",
+      "description": "Take the room's echo out of the field's current file (SPEC C81); the result is the new base. Python checks it.",
+      "required": ["cmd", "note", "ord", "file", "method"],
+      "additionalProperties": false,
+      "properties": {
+        "cmd": { "const": "dereverb" },
+        "note": { "type": "string" },
+        "ord": { "type": "integer", "minimum": 0 },
+        "file": { "type": "integer", "minimum": 0, "description": "The file in the field: its position among the field's supported audio files (SPEC C8)." },
+        "name": { "$ref": "#/$defs/MeantFile" },
+        "method": { "$ref": "common.schema.json#/$defs/DereverbMethod" }
       }
     },
     "DenoiseCommand": {
@@ -502,7 +517,7 @@
         "pause_aggressiveness", "pause_detection_algorithm", "pause_silencedetect_threshold_db",
         "pause_silencedetect_min_silence_seconds", "pause_silencedetect_min_speech_seconds", "pause_silencedetect_preprocess_denoise",
         "pause_silero_threshold", "pause_silero_min_silence_seconds", "pause_silero_min_speech_seconds",
-        "pause_silero_preprocess_denoise", "declick_algorithm", "declick_sensitivity", "declick_strength", "declick_max_click_ms", "pitch_hum_mode",
+        "pause_silero_preprocess_denoise", "dereverb_algorithm", "declick_algorithm", "declick_sensitivity", "declick_strength", "declick_max_click_ms", "pitch_hum_mode",
         "chorusing_auto_advance_by_default", "chorusing_auto_advance_repeats", "play_restarts_at", "playback_speed_percent", "voice_recording_countdown_seconds", "compare_after_recording",
         "graph_voice_range",
         "graph_recording_condition", "graph_smoothness", "graph_voice_lock", "graph_connect_short_dropouts_ms"
@@ -739,7 +754,7 @@
         "pause_aggressiveness", "pause_detection_algorithm", "pause_silencedetect_threshold_db",
         "pause_silencedetect_min_silence_seconds", "pause_silencedetect_min_speech_seconds", "pause_silencedetect_preprocess_denoise",
         "pause_silero_threshold", "pause_silero_min_silence_seconds", "pause_silero_min_speech_seconds",
-        "pause_silero_preprocess_denoise", "declick_algorithm", "declick_sensitivity", "declick_strength", "declick_max_click_ms", "pitch_hum_mode",
+        "pause_silero_preprocess_denoise", "dereverb_algorithm", "declick_algorithm", "declick_sensitivity", "declick_strength", "declick_max_click_ms", "pitch_hum_mode",
         "chorusing_auto_advance_by_default", "chorusing_auto_advance_repeats", "play_restarts_at", "playback_speed_percent", "voice_recording_countdown_seconds", "compare_after_recording",
         "graph_voice_range",
         "graph_recording_condition", "graph_smoothness", "graph_voice_lock", "graph_connect_short_dropouts_ms"
@@ -766,6 +781,7 @@
         "pause_silero_min_silence_seconds": { "$ref": "#/$defs/PauseSeconds" },
         "pause_silero_min_speech_seconds": { "$ref": "#/$defs/PauseSeconds" },
         "pause_silero_preprocess_denoise": { "type": "boolean" },
+        "dereverb_algorithm": { "$ref": "common.schema.json#/$defs/DereverbMethod" },
         "declick_algorithm": { "$ref": "common.schema.json#/$defs/DeclickAlgorithm" },
         "declick_sensitivity": { "$ref": "#/$defs/Percent" },
         "declick_strength": { "$ref": "#/$defs/Percent" },
@@ -787,7 +803,7 @@
     "ToolbarCommand": {
       "type": "string",
       "description": "The toolbar buttons v2 has built so far, in toolbar order (F-TB-01); the last three sit in the graph's selection toolbar (F-TB-18).",
-      "enum": ["play", "graph", "show-file", "share", "copy-file", "preset", "denoise", "declick", "remove-pauses", "slower", "faster", "volume-down", "volume-up", "loudness", "chorusing-back", "chorusing-forward", "record-voice", "play-recording", "share-recording", "show-recording-file", "pitch-hum", "convert", "reduce-size", "undo", "redo", "settings", "copy-selection", "delete-selection", "delete-rest"]
+      "enum": ["play", "graph", "show-file", "share", "copy-file", "preset", "denoise", "dereverb", "declick", "remove-pauses", "slower", "faster", "volume-down", "volume-up", "loudness", "chorusing-back", "chorusing-forward", "record-voice", "play-recording", "share-recording", "show-recording-file", "pitch-hum", "convert", "reduce-size", "undo", "redo", "settings", "copy-selection", "delete-selection", "delete-rest"]
     },
     "ToolbarButton": {
       "type": "object",
@@ -807,7 +823,7 @@
     },
     "BatchOperation": {
       "type": "string",
-      "enum": ["graph", "convert", "reduce_size", "denoise", "declick", "remove_pauses", "slower", "faster", "volume_down", "volume_up", "loudness", "preset"]
+      "enum": ["graph", "convert", "reduce_size", "denoise", "dereverb", "declick", "remove_pauses", "slower", "faster", "volume_down", "volume_up", "loudness", "preset"]
     },
     "BatchPreset": {
       "type": "object",
@@ -921,7 +937,7 @@
     "SettingsConfig": {
       "type": "object",
       "description": "Every setting the Settings window edits (F-SET-02..05), by its key in the config.",
-      "required": ["speed_step", "volume_step_db", "output_format", "share_target", "size_reduction_mode", "size_reduction_bitrate_kbps", "size_reduction_sample_rate_hz", "size_reduction_channels", "denoise_algorithm", "dpdfnet_attn_limit_db", "pause_aggressiveness", "pause_detection_algorithm", "pause_silencedetect_threshold_db", "pause_silencedetect_min_silence_seconds", "pause_silencedetect_min_speech_seconds", "pause_silencedetect_preprocess_denoise", "pause_silero_threshold", "pause_silero_min_silence_seconds", "pause_silero_min_speech_seconds", "pause_silero_preprocess_denoise", "declick_algorithm", "declick_sensitivity", "declick_strength", "declick_max_click_ms", "pitch_hum_mode", "chorusing_auto_advance_by_default", "chorusing_auto_advance_repeats", "play_restarts_at", "playback_speed_percent", "voice_recording_countdown_seconds", "compare_after_recording", "graph_voice_range", "graph_recording_condition", "graph_smoothness", "graph_voice_lock", "graph_connect_short_dropouts_ms", "deep_filter_post_filter", "min_speed", "max_speed", "min_volume_db", "max_volume_db", "repeat_playback_by_default", "repeat_pause_seconds", "show_graph_by_default", "play_on_open", "play_on_open_in_review", "play_on_open_in_add", "selection_marker_shift_buttons_enabled", "chorusing_marker_interval_ms", "check_media_keeps_originals", "check_media_keeps_versions", "editor_history_size", "language", "interface_size_percent", "recordings_after_note", "recording_reminder", "recording_reminder_minutes", "recording_stop_minutes", "recording_reminder_again_minutes", "batch_files_at_once", "batch_warn_before_replacing", "enable_reviewer_editor", "editor_folded", "editor_hides_with_field", "play_hidden_fields", "error_window", "debug_logging", "show_ffmpeg_commands", "visible_editor_buttons", "editor_button_modes", "keyboard_shortcuts", "audio_processing_presets", "audio_trigger_rules"],
+      "required": ["speed_step", "volume_step_db", "output_format", "share_target", "size_reduction_mode", "size_reduction_bitrate_kbps", "size_reduction_sample_rate_hz", "size_reduction_channels", "denoise_algorithm", "dpdfnet_attn_limit_db", "pause_aggressiveness", "pause_detection_algorithm", "pause_silencedetect_threshold_db", "pause_silencedetect_min_silence_seconds", "pause_silencedetect_min_speech_seconds", "pause_silencedetect_preprocess_denoise", "pause_silero_threshold", "pause_silero_min_silence_seconds", "pause_silero_min_speech_seconds", "pause_silero_preprocess_denoise", "dereverb_algorithm", "declick_algorithm", "declick_sensitivity", "declick_strength", "declick_max_click_ms", "pitch_hum_mode", "chorusing_auto_advance_by_default", "chorusing_auto_advance_repeats", "play_restarts_at", "playback_speed_percent", "voice_recording_countdown_seconds", "compare_after_recording", "graph_voice_range", "graph_recording_condition", "graph_smoothness", "graph_voice_lock", "graph_connect_short_dropouts_ms", "deep_filter_post_filter", "min_speed", "max_speed", "min_volume_db", "max_volume_db", "repeat_playback_by_default", "repeat_pause_seconds", "show_graph_by_default", "play_on_open", "play_on_open_in_review", "play_on_open_in_add", "selection_marker_shift_buttons_enabled", "chorusing_marker_interval_ms", "check_media_keeps_originals", "check_media_keeps_versions", "editor_history_size", "language", "interface_size_percent", "recordings_after_note", "recording_reminder", "recording_reminder_minutes", "recording_stop_minutes", "recording_reminder_again_minutes", "batch_files_at_once", "batch_warn_before_replacing", "enable_reviewer_editor", "editor_folded", "editor_hides_with_field", "play_hidden_fields", "error_window", "debug_logging", "show_ffmpeg_commands", "visible_editor_buttons", "editor_button_modes", "keyboard_shortcuts", "audio_processing_presets", "audio_trigger_rules"],
       "additionalProperties": false,
       "properties": {
         "speed_step": { "type": "number", "minimum": 1.01, "maximum": 5 },
@@ -944,6 +960,7 @@
         "pause_silero_min_silence_seconds": { "$ref": "#/$defs/PauseSeconds" },
         "pause_silero_min_speech_seconds": { "$ref": "#/$defs/PauseSeconds" },
         "pause_silero_preprocess_denoise": { "type": "boolean" },
+        "dereverb_algorithm": { "$ref": "common.schema.json#/$defs/DereverbMethod" },
         "declick_algorithm": { "$ref": "common.schema.json#/$defs/DeclickAlgorithm" },
         "declick_sensitivity": { "$ref": "#/$defs/Percent" },
         "declick_strength": { "$ref": "#/$defs/Percent" },

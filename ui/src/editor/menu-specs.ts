@@ -14,13 +14,14 @@ import {
   LEVELS,
   PAUSE_LEVELS,
   CLICK_FILTERS,
+  ECHO_METHODS,
   HUM_MODES,
   SHARE_TARGETS,
   SUPPRESSORS,
 } from "./options";
 import { RECORDING_STYLE } from "./recording";
 import { SELECTION_TOOLBAR_STYLE } from "./selection-toolbar";
-import { CLICK_TITLE } from "./titles";
+import { CLICK_TITLE, ECHO_TITLE } from "./titles";
 import { TOOLTIP_STYLE } from "./tooltip";
 import {
   type ChoiceKind,
@@ -60,7 +61,7 @@ export const GRAPH_KEYS: readonly QuickKey[] = [...GRAPH_CHOICES.map((choice) =>
 // The popovers that pick one value from a list (F-TB-09, F-TB-11): the original's texts. A run button
 // does what the split's primary button does.
 export interface ChoiceSpec {
-  key: "output_format" | "share_target" | "size_reduction_mode" | "denoise_algorithm" | "declick_algorithm" | "pause_aggressiveness" | "pitch_hum_mode";
+  key: "output_format" | "share_target" | "size_reduction_mode" | "denoise_algorithm" | "dereverb_algorithm" | "declick_algorithm" | "pause_aggressiveness" | "pitch_hum_mode";
   description: string;
   video?: string;
   options: ReadonlyArray<readonly [string, string, string]>; // value, label, tooltip
@@ -92,6 +93,12 @@ export const CHOICES: Readonly<Record<ChoiceKind, ChoiceSpec>> = {
     description: t`Removes noise and sometimes music from the audio. Different algorithms work better for different kinds of noise.`,
     video: VIDEOS.denoise,
     options: SUPPRESSORS,
+    run: t`Run`,
+  },
+  dereverb: {
+    key: "dereverb_algorithm",
+    description: ECHO_TITLE,
+    options: ECHO_METHODS,
     run: t`Run`,
   },
   declick: {

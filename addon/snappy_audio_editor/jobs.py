@@ -22,6 +22,7 @@ from .operations import (
     compress_params,
     convert_params,
     declick_params,
+    dereverb_params,
     denoise_params,
     loudness_params,
     make_output_stem,
@@ -40,6 +41,7 @@ TRANSFORMS = (
     "convert",
     "reduce_size",
     "denoise",
+    "dereverb",
     "declick",
     "remove_pauses",
     "slower",
@@ -66,6 +68,8 @@ def with_parameters(operation: str, config: Mapping[str, Any], parameters: Mappi
             level = SIZE_REDUCTION_LEVELS[mode["size_reduction_mode"]]
             caps = {key: level[key.removeprefix("size_reduction_")] for key in SIZE_REDUCTION_CAPS}
         return {**config, **mode, **caps}
+    if operation == "dereverb":
+        return {**config, **given("dereverb_algorithm")}
     if operation == "declick":
         keys = ("declick_algorithm", "declick_sensitivity", "declick_strength", "declick_max_click_ms")
         return {**config, **{name: value for key in keys for name, value in given(key).items()}}
@@ -84,6 +88,8 @@ def with_parameters(operation: str, config: Mapping[str, Any], parameters: Mappi
 
 def uses_model(operation: str, config: Mapping[str, Any]) -> bool:
     """Whether the job loads a neural model: it then stays loaded for the next one (SPEC §5.2)."""
+    if operation == "dereverb":
+        return quick_settings(dict(config))["dereverb_algorithm"] != "wpe"
     if operation != "remove_pauses":
         return operation == "denoise"
     detector = str(config["pause_detection_algorithm"])
@@ -134,6 +140,8 @@ def job(
             datetime.now(),
             limit_db=quick[LIMIT],
         )
+    if operation == "dereverb":
+        return dereverb_params(*where, stem, quick["dereverb_algorithm"], output_format)
     if operation == "declick":
         return declick_params(*where, stem, quick, output_format)
     if operation == "loudness":

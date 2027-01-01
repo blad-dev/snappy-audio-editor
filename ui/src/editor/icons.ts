@@ -16,6 +16,8 @@ const LUCIDE = {
   "audio-lines": "M2 10v3|M6 6v11|M10 3v18|M14 8v7|M18 5v13|M22 10v3",
   // Our own: a mouth, its clicks, crossed out.
   mouth: "M2 15c2.3-3.8 4.7-5.5 6.5-5.5 1.2 0 2 .9 3.5.9s2.3-.9 3.5-.9c1.8 0 4.2 1.7 6.5 5.5-2.3 3.8-5.7 6-10 6S4.3 18.8 2 15h20M12 2v4M6 3l1.5 3M18 3l-1.5 3M3 7l18 16",
+  // Our own, too: a room's echo, which fades.
+  echo: "M3 9v6|M8 4v16|M13 8v8|M17 10v4|M21 11.5v1",
   "minimize-2": "m14 10 7-7|M20 10h-6V4|m3 21 7-7|M4 14h6v6",
   "file-audio":
     "M4 6.835V4a2 2 0 0 1 2-2h8a2.4 2.4 0 0 1 1.706.706l3.588 3.588A2.4 2.4 0 0 1 20 8v12a2 2 0 0 1-2 2h-.343|M14 2v5a1 1 0 0 0 1 1h5|M2 19a2 2 0 0 1 4 0v1" +

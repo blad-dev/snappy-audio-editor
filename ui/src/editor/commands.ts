@@ -43,6 +43,9 @@ export class Commands {
       const algorithm = host.quickValue(ord, "denoise_algorithm");
       this.start(field, algorithm === "voice_only" ? t`Separating the voice from the music...` : t`Denoising: ${DENOISE_NAMES[algorithm]}...`);
       host.send({ cmd: "denoise", ...at, algorithm, limit_db: host.quickValue(ord, "dpdfnet_attn_limit_db") });
+    } else if (kind === "dereverb") {
+      this.start(field, t`Reducing room echo...`);
+      host.send({ cmd: "dereverb", ...at, method: host.quickValue(ord, "dereverb_algorithm") });
     } else if (kind === "declick") {
       this.start(field, t`Removing mouth clicks...`);
       const [sensitivity, strength, max_click_ms] = CLICK_KEYS.map((key) => host.quickValue(ord, key)) as [number, number, number];

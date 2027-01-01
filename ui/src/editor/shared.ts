@@ -36,7 +36,7 @@ export function on<K extends keyof DocumentEventMap>(type: K, act: (event: Docum
   target.addEventListener(type, (event) => page.__snappyTurn === turn && act(event as DocumentEventMap[K]), options);
 }
 export type QuickKind = "speed" | "volume";
-export type ChoiceKind = "convert" | "share" | "reduce-size" | "denoise" | "declick" | "remove-pauses" | "pitch-hum";
+export type ChoiceKind = "convert" | "share" | "reduce-size" | "denoise" | "dereverb" | "declick" | "remove-pauses" | "pitch-hum";
 export type MenuKind = HistoryDirection | "play" | "file" | "graph" | "record-voice" | "preset" | "copy-file" | "copy-selection" | "copy-recording" | "region" | QuickKind | ChoiceKind;
 export type TakeCommand = Extract<ToolbarCommand, "record-voice" | "play-recording" | "share-recording" | "show-recording-file">;
 export type PlayState = "stopped" | "playing" | "paused";
@@ -323,6 +323,7 @@ export const TITLES: Readonly<Record<QuickKind | ChoiceKind, string>> = {
   share: t`Share`,
   "reduce-size": t`Compress Audio`,
   denoise: t`Denoise`,
+  dereverb: t`De-reverb`,
   declick: t`Mouth De-click`,
   "remove-pauses": t`Shorten Pauses`,
   "pitch-hum": t`Pitch Hum`,

@@ -29,6 +29,11 @@
       "enum": ["speech", "decrackle", "declicker"],
       "description": "Mouth De-click's filters, in the menu's order: Speech / Mouth Click, Airwindows DeCrackle, Paradigm E Declicker."
     },
+    "DereverbMethod": {
+      "type": "string",
+      "enum": ["deep_filter", "wpe", "both"],
+      "description": "De-reverb's methods, in the menu's order: DeepFilterNet, WPE, or WPE and then DeepFilterNet."
+    },
     "PitchHumMode": {
       "type": "string",
       "enum": ["direct", "pitch_tier"],

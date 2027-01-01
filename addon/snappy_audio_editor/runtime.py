@@ -196,14 +196,16 @@ def config() -> dict[str, Any]:
 
 
 def with_new_buttons(saved: dict[str, Any]) -> dict[str, Any]:
-    """A button that came after the user chose theirs is shown until they hide it (SPEC C69). Whoever hid all of them
+    """A button that came after the user chose theirs is shown until they hide it (SPEC C69, C81). Whoever hid all of them
     wants no toolbar."""
     version, buttons = saved.get("_config_version"), saved.get("visible_editor_buttons")
-    if not isinstance(version, int) or version >= 4:
+    if not isinstance(version, int) or version >= 5:
         return saved
-    new = {**saved, "_config_version": 4}
-    if isinstance(buttons, list) and buttons and "aqe:declick" not in buttons:
-        new["visible_editor_buttons"] = [*buttons, "aqe:declick"]
+    new = {**saved, "_config_version": 5}
+    if isinstance(buttons, list) and buttons:
+        came = ((4, "aqe:declick"), (5, "aqe:dereverb"))
+        later = [button for when, button in came if version < when and button not in buttons]
+        new["visible_editor_buttons"] = [*buttons, *later]
     return new
 
 

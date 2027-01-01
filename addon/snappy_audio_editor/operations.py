@@ -271,6 +271,30 @@ def declick_summary(algorithm: str) -> str:
     return tr("Reduced mouth clicks with {0}.", DECLICK_LABELS[algorithm]())
 
 
+DEREVERB_LABELS = {
+    "deep_filter": DENOISE_LABELS["standard"],
+    "wpe": LEVELS["gentle"],
+    "both": tr_later("Strong"),
+}
+
+
+def dereverb_params(
+    source_path: str, output_dir: str, output_stem: str, method: str, output_format: object
+) -> dict[str, Any]:
+    """The engine `render` params that take a room's echo out of a file (SPEC C81)."""
+    return {
+        "source": source_path,
+        "output_dir": output_dir,
+        "output_stem": output_stem,
+        "steps": [{"op": "dereverb", "method": method}],
+        "format": output_format if output_format in OUTPUT_FORMAT_VALUES else "source",
+    }
+
+
+def dereverb_summary(method: str) -> str:
+    return tr("Reduced room echo: {0}.", DEREVERB_LABELS[method]())
+
+
 def loudness_params(source_path: str, output_dir: str, output_stem: str, output_format: object) -> dict[str, Any]:
     """The engine `render` params that make a file as loud as every other one (SPEC C17)."""
     return {

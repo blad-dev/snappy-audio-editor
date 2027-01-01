@@ -23,6 +23,7 @@ ARTIFACTS = "aqe_artifacts"
 BUTTONS = "visible_editor_buttons"
 # Its configs before version 2 did not know these two buttons, and showed them once they were updated.
 BUTTONS_OF_VERSION_2 = ("aqe:delete-selection", "aqe:delete-rest")
+DEREVERB = "dereverb_algorithm"
 logger = logging.getLogger(__name__)
 
 
@@ -51,11 +52,13 @@ def merged_config(
     stay beside the original's."""
     theirs, config = copy.deepcopy((theirs, ours))
     for key, value in (their_defaults or {}).items():
-        if key == "_config_version" or not isinstance(value, bool | int | float | str):
+        if key in ("_config_version", DEREVERB) or not isinstance(value, bool | int | float | str):
             continue
         if key in ours and ours[key] == (defaults or {}).get(key):
             config[key] = value
     _leave_what_only_it_can(theirs)
+    theirs.pop(DEREVERB, None)  # WPE was preselected there, and its other two are not here (SPEC C81)
+    _name_methods(theirs)
     for key in ours.keys() & theirs.keys() - {"_config_version"}:
         value = theirs[key]
         config[key] = {**config[key], **value} if isinstance(value, dict) and isinstance(config[key], dict) else value
@@ -71,9 +74,20 @@ def merged_config(
         if any(button in buttons for button in BUTTONS_OF_VERSION_2):
             buttons.append("aqe:copy-selection")
         buttons += ["aqe:copy-file", "aqe:loudness"]
-        if "aqe:declick" not in buttons and not (isinstance(version, int) and version >= 5):  # it came with version 5
-            buttons.append("aqe:declick")
+        for came, button in ((3, "aqe:dereverb"), (5, "aqe:declick")):  # with which version
+            if button not in buttons and not (isinstance(version, int) and version >= came):
+                buttons.append(button)
     return config
+
+
+def _name_methods(config: Any) -> None:
+    """De-reverb's method in presets and rules, by its name here; the two that are not here become the usual one."""
+    if isinstance(config, dict):
+        if DEREVERB in config:
+            config[DEREVERB] = "wpe" if config[DEREVERB] == "nara_wpe" else "deep_filter"
+        config = list(config.values())
+    for item in config if isinstance(config, list) else ():
+        _name_methods(item)
 
 
 def left_out(theirs: dict[str, Any]) -> tuple[list[str], list[str]]:
@@ -91,8 +105,7 @@ def _leave_what_only_it_can(theirs: dict[str, Any]) -> None:
 
 
 def _what_only_it_can(theirs: dict[str, Any]) -> tuple[list[dict[str, Any]], list[dict[str, Any]]]:
-    """The presets and rules that use a function this add-on does not have: De-reverb, which the original got in
-    1.9.0rc4, and others since."""
+    """The presets and rules that use a function this add-on does not have: Normalize volume, and others since."""
 
     def lacks(operation: object, known: Collection[str]) -> bool:
         return isinstance(operation, str) and operation not in known

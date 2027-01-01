@@ -13,6 +13,7 @@ PAUSE_AGGRESSIVENESS_LEVELS = {
 }
 DENOISE_ALGORITHM_VALUES = ("standard", "rnnoise", "dpdfnet", "voice_only", "dialogue")
 DECLICK_ALGORITHM_VALUES = ("speech", "decrackle", "declicker")
+DEREVERB_METHOD_VALUES = ("deep_filter", "wpe", "both")
 PITCH_HUM_MODE_VALUES = ("direct", "pitch_tier")
 NEURAL_MODEL_VALUES = ("standard", "rnnoise", "dpdfnet", "voice_only", "dialogue", "silero_vad")
 DPDFNET_ATTN_LIMIT_DB_VALUES = (6, 12, 18)
@@ -73,11 +74,11 @@ ERROR_WINDOW_VALUES = ("few", "every", "never")
 PLAY_RESTARTS_AT_VALUES = ("cursor", "selection", "view", "border")
 SHARE_TARGET_VALUES = ("catbox", "litterbox")
 CONVERT_FORMAT_VALUES = ("mp3", "m4a", "wav", "flac", "source")
-QUICK_KEY_VALUES = ("speed_step", "volume_step_db", "output_format", "share_target", "size_reduction_mode", "size_reduction_bitrate_kbps", "size_reduction_sample_rate_hz", "size_reduction_channels", "denoise_algorithm", "dpdfnet_attn_limit_db", "pause_aggressiveness", "pause_detection_algorithm", "pause_silencedetect_threshold_db", "pause_silencedetect_min_silence_seconds", "pause_silencedetect_min_speech_seconds", "pause_silencedetect_preprocess_denoise", "pause_silero_threshold", "pause_silero_min_silence_seconds", "pause_silero_min_speech_seconds", "pause_silero_preprocess_denoise", "declick_algorithm", "declick_sensitivity", "declick_strength", "declick_max_click_ms", "pitch_hum_mode", "chorusing_auto_advance_by_default", "chorusing_auto_advance_repeats", "play_restarts_at", "playback_speed_percent", "voice_recording_countdown_seconds", "compare_after_recording", "graph_voice_range", "graph_recording_condition", "graph_smoothness", "graph_voice_lock", "graph_connect_short_dropouts_ms")
+QUICK_KEY_VALUES = ("speed_step", "volume_step_db", "output_format", "share_target", "size_reduction_mode", "size_reduction_bitrate_kbps", "size_reduction_sample_rate_hz", "size_reduction_channels", "denoise_algorithm", "dpdfnet_attn_limit_db", "pause_aggressiveness", "pause_detection_algorithm", "pause_silencedetect_threshold_db", "pause_silencedetect_min_silence_seconds", "pause_silencedetect_min_speech_seconds", "pause_silencedetect_preprocess_denoise", "pause_silero_threshold", "pause_silero_min_silence_seconds", "pause_silero_min_speech_seconds", "pause_silero_preprocess_denoise", "dereverb_algorithm", "declick_algorithm", "declick_sensitivity", "declick_strength", "declick_max_click_ms", "pitch_hum_mode", "chorusing_auto_advance_by_default", "chorusing_auto_advance_repeats", "play_restarts_at", "playback_speed_percent", "voice_recording_countdown_seconds", "compare_after_recording", "graph_voice_range", "graph_recording_condition", "graph_smoothness", "graph_voice_lock", "graph_connect_short_dropouts_ms")
 HISTORY_DIRECTION_VALUES = ("undo", "redo")
 STATUS_KIND_VALUES = ("idle", "processing", "info", "error")
-TOOLBAR_COMMAND_VALUES = ("play", "graph", "show-file", "share", "copy-file", "preset", "denoise", "declick", "remove-pauses", "slower", "faster", "volume-down", "volume-up", "loudness", "chorusing-back", "chorusing-forward", "record-voice", "play-recording", "share-recording", "show-recording-file", "pitch-hum", "convert", "reduce-size", "undo", "redo", "settings", "copy-selection", "delete-selection", "delete-rest")
-BATCH_OPERATION_VALUES = ("graph", "convert", "reduce_size", "denoise", "declick", "remove_pauses", "slower", "faster", "volume_down", "volume_up", "loudness", "preset")
+TOOLBAR_COMMAND_VALUES = ("play", "graph", "show-file", "share", "copy-file", "preset", "denoise", "dereverb", "declick", "remove-pauses", "slower", "faster", "volume-down", "volume-up", "loudness", "chorusing-back", "chorusing-forward", "record-voice", "play-recording", "share-recording", "show-recording-file", "pitch-hum", "convert", "reduce-size", "undo", "redo", "settings", "copy-selection", "delete-selection", "delete-rest")
+BATCH_OPERATION_VALUES = ("graph", "convert", "reduce_size", "denoise", "dereverb", "declick", "remove_pauses", "slower", "faster", "volume_down", "volume_up", "loudness", "preset")
 EXPORT_MODE_VALUES = ("zip", "combined_mp3")
 KEY_COMMAND_VALUES = ("play-from-start", "compare-recording", "copy-recording", "stop", "fold")
 RECORDINGS_AFTER_NOTE_VALUES = ("ask", "trash", "keep")
@@ -95,6 +96,9 @@ if TYPE_CHECKING:
 
 
     DeclickAlgorithm: TypeAlias = 'Literal["speech", "decrackle", "declicker"]'
+
+
+    DereverbMethod: TypeAlias = 'Literal["deep_filter", "wpe", "both"]'
 
 
     PitchHumMode: TypeAlias = 'Literal["direct", "pitch_tier"]'
@@ -223,7 +227,7 @@ if TYPE_CHECKING:
         sample_fmt: str | None
 
 
-    Step: TypeAlias = 'SpeedStep | VolumeStep | CompressStep | RegionStep | DenoiseStep | ShortenPausesStep | PitchHumStep | DeclickStep | LoudnessStep'
+    Step: TypeAlias = 'SpeedStep | VolumeStep | CompressStep | RegionStep | DenoiseStep | ShortenPausesStep | PitchHumStep | DeclickStep | DereverbStep | LoudnessStep'
 
 
     class LoudnessStep(TypedDict):
@@ -242,6 +246,13 @@ if TYPE_CHECKING:
         strength: int
         max_click_ms: float
         always: NotRequired[bool]
+
+
+    class DereverbStep(TypedDict):
+        """De-reverb (SPEC C81): the echo of a room taken out of speech. Mono or stereo, 8 to 192 kHz; every clip keeps its length. Alone in its render."""
+
+        op: Literal["dereverb"]
+        method: DereverbMethod
 
 
     class PitchHumStep(TypedDict):
@@ -397,7 +408,7 @@ if TYPE_CHECKING:
     EditOp: TypeAlias = 'Literal["slower", "faster", "volume-down", "volume-up"]'
 
 
-    BridgeCommand: TypeAlias = 'PageErrorCommand | EditCommand | LoudnessCommand | CopyFileCommand | RemoveCopyCommand | HistoryCommand | DefaultsCommand | ConvertCommand | RevealCommand | ShareCommand | CompressCommand | SourceInfoCommand | AnalyzeCommand | RegionCommand | DenoiseCommand | WarmCommand | TypingCommand | PlayingCommand | RemovePausesCommand | DeclickCommand | PitchHumCommand | PresetCommand | RecordCommand | RecordStopCommand | StopCommand | RemoveTakeCommand | SettingsCommand | FoldCommand'
+    BridgeCommand: TypeAlias = 'PageErrorCommand | EditCommand | LoudnessCommand | CopyFileCommand | RemoveCopyCommand | HistoryCommand | DefaultsCommand | ConvertCommand | RevealCommand | ShareCommand | CompressCommand | SourceInfoCommand | AnalyzeCommand | RegionCommand | DenoiseCommand | WarmCommand | TypingCommand | PlayingCommand | RemovePausesCommand | DeclickCommand | DereverbCommand | PitchHumCommand | PresetCommand | RecordCommand | RecordStopCommand | StopCommand | RemoveTakeCommand | SettingsCommand | FoldCommand'
 
 
     NewEditorCommand: TypeAlias = 'NoteCommand | AddingCommand | AddedCommand | UnstoredCommand'
@@ -548,6 +559,17 @@ if TYPE_CHECKING:
         sensitivity: Percent
         strength: Percent
         max_click_ms: DeclickMaxClickMs
+
+
+    class DereverbCommand(TypedDict):
+        """Take the room's echo out of the field's current file (SPEC C81); the result is the new base. Python checks it."""
+
+        cmd: Literal["dereverb"]
+        note: str
+        ord: int
+        file: int
+        name: NotRequired[MeantFile]
+        method: DereverbMethod
 
 
     class DenoiseCommand(TypedDict):
@@ -756,7 +778,7 @@ if TYPE_CHECKING:
         value: NotRequired[float]
 
 
-    QuickKey: TypeAlias = 'Literal["speed_step", "volume_step_db", "output_format", "share_target", "size_reduction_mode", "size_reduction_bitrate_kbps", "size_reduction_sample_rate_hz", "size_reduction_channels", "denoise_algorithm", "dpdfnet_attn_limit_db", "pause_aggressiveness", "pause_detection_algorithm", "pause_silencedetect_threshold_db", "pause_silencedetect_min_silence_seconds", "pause_silencedetect_min_speech_seconds", "pause_silencedetect_preprocess_denoise", "pause_silero_threshold", "pause_silero_min_silence_seconds", "pause_silero_min_speech_seconds", "pause_silero_preprocess_denoise", "declick_algorithm", "declick_sensitivity", "declick_strength", "declick_max_click_ms", "pitch_hum_mode", "chorusing_auto_advance_by_default", "chorusing_auto_advance_repeats", "play_restarts_at", "playback_speed_percent", "voice_recording_countdown_seconds", "compare_after_recording", "graph_voice_range", "graph_recording_condition", "graph_smoothness", "graph_voice_lock", "graph_connect_short_dropouts_ms"]'
+    QuickKey: TypeAlias = 'Literal["speed_step", "volume_step_db", "output_format", "share_target", "size_reduction_mode", "size_reduction_bitrate_kbps", "size_reduction_sample_rate_hz", "size_reduction_channels", "denoise_algorithm", "dpdfnet_attn_limit_db", "pause_aggressiveness", "pause_detection_algorithm", "pause_silencedetect_threshold_db", "pause_silencedetect_min_silence_seconds", "pause_silencedetect_min_speech_seconds", "pause_silencedetect_preprocess_denoise", "pause_silero_threshold", "pause_silero_min_silence_seconds", "pause_silero_min_speech_seconds", "pause_silero_preprocess_denoise", "dereverb_algorithm", "declick_algorithm", "declick_sensitivity", "declick_strength", "declick_max_click_ms", "pitch_hum_mode", "chorusing_auto_advance_by_default", "chorusing_auto_advance_repeats", "play_restarts_at", "playback_speed_percent", "voice_recording_countdown_seconds", "compare_after_recording", "graph_voice_range", "graph_recording_condition", "graph_smoothness", "graph_voice_lock", "graph_connect_short_dropouts_ms"]'
 
 
     class DefaultsCommand(TypedDict):
@@ -937,6 +959,7 @@ if TYPE_CHECKING:
         pause_silero_min_silence_seconds: PauseSeconds
         pause_silero_min_speech_seconds: PauseSeconds
         pause_silero_preprocess_denoise: bool
+        dereverb_algorithm: DereverbMethod
         declick_algorithm: DeclickAlgorithm
         declick_sensitivity: Percent
         declick_strength: Percent
@@ -955,7 +978,7 @@ if TYPE_CHECKING:
         graph_connect_short_dropouts_ms: GraphConnectShortDropoutsMs
 
 
-    ToolbarCommand: TypeAlias = 'Literal["play", "graph", "show-file", "share", "copy-file", "preset", "denoise", "declick", "remove-pauses", "slower", "faster", "volume-down", "volume-up", "loudness", "chorusing-back", "chorusing-forward", "record-voice", "play-recording", "share-recording", "show-recording-file", "pitch-hum", "convert", "reduce-size", "undo", "redo", "settings", "copy-selection", "delete-selection", "delete-rest"]'
+    ToolbarCommand: TypeAlias = 'Literal["play", "graph", "show-file", "share", "copy-file", "preset", "denoise", "dereverb", "declick", "remove-pauses", "slower", "faster", "volume-down", "volume-up", "loudness", "chorusing-back", "chorusing-forward", "record-voice", "play-recording", "share-recording", "show-recording-file", "pitch-hum", "convert", "reduce-size", "undo", "redo", "settings", "copy-selection", "delete-selection", "delete-rest"]'
 
 
     class ToolbarButton(TypedDict):
@@ -970,7 +993,7 @@ if TYPE_CHECKING:
         fields: list[str]
 
 
-    BatchOperation: TypeAlias = 'Literal["graph", "convert", "reduce_size", "denoise", "declick", "remove_pauses", "slower", "faster", "volume_down", "volume_up", "loudness", "preset"]'
+    BatchOperation: TypeAlias = 'Literal["graph", "convert", "reduce_size", "denoise", "dereverb", "declick", "remove_pauses", "slower", "faster", "volume_down", "volume_up", "loudness", "preset"]'
 
 
     class BatchPreset(TypedDict):
@@ -1074,6 +1097,7 @@ if TYPE_CHECKING:
         pause_silero_min_silence_seconds: PauseSeconds
         pause_silero_min_speech_seconds: PauseSeconds
         pause_silero_preprocess_denoise: bool
+        dereverb_algorithm: DereverbMethod
         declick_algorithm: DeclickAlgorithm
         declick_sensitivity: Percent
         declick_strength: Percent
