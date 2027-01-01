@@ -86,12 +86,12 @@ def main() -> None:
     from tests.e2e import evidence
 
     evidence.listen()
+    evidence.stay_offline()
     opened = threading.Event()
     patience = EDIT_SECONDS if args.arrives is None else 12  # here it takes less than 1 s
 
     def first_start(self: Any, _index: int) -> None:
         self.meta["defaultLang"], self.meta["check_for_updates"] = "en_US", False
-        self.meta["check_for_addon_updates"] = False  # a slow network would hold up what Anki stores
 
     def end(well: bool, told: str) -> None:
         print(told, flush=True)

@@ -178,7 +178,10 @@ def test_a_failure_says_that_anki_was_storing_something_and_what(anki_mw, tmp_pa
     assert "Anki is busy" not in evidence.collect("test_x", tmp_path)
 
 
-def test_this_anki_never_goes_online_by_itself(anki_mw) -> None:
+def test_this_anki_never_goes_online_by_itself(anki_mw, monkeypatch) -> None:
     """Two red runs on GitHub's Mac, 2027-01-01: Anki asked for updates of its add-ons, and stored no note for 23 s."""
     assert not anki_mw.pm.check_for_updates()
-    assert not anki_mw.pm.check_for_addon_updates()
+    asked, answers = [], []
+    monkeypatch.setattr(anki_mw, "check_for_addon_updates", lambda **_kwargs: asked.append(True))
+    anki_mw.maybe_check_for_addon_updates(answers.append)
+    assert (asked, answers) == ([], [[]])

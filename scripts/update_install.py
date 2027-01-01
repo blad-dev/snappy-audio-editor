@@ -68,11 +68,11 @@ def start(base: Path, steps: Callable[[Any], Iterator[Step]]) -> None:
     from tests.e2e import evidence
 
     evidence.listen()
+    evidence.stay_offline()
     done: list[bool] = []
 
     def first_start(self: Any, _index: int) -> None:
         self.meta["defaultLang"], self.meta["check_for_updates"] = "en_US", False
-        self.meta["check_for_addon_updates"] = False  # a slow network would hold up what Anki stores
 
     def leave(code: int) -> None:
         from aqt import sound

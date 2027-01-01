@@ -282,9 +282,8 @@ def _start_anki_runtime() -> None:
         del idx
         self.meta["defaultLang"] = "en_US"
         self.meta["check_for_updates"] = False  # an older Anki would tell of its newer version
-        # Anki asks AnkiWeb on the thread that stores notes: with a slow network it stores nothing until the answer.
-        self.meta["check_for_addon_updates"] = False
 
+    importlib.import_module("tests.e2e.evidence").stay_offline()
     startup_argv = ["anki"]
     with (
         patch.object(ProfileManager, "setDefaultLang", _skip_lang_dialog),

@@ -15,6 +15,7 @@ import threading
 import time
 import traceback
 from collections import deque
+from collections.abc import Callable
 from pathlib import Path
 from typing import Any
 
@@ -59,6 +60,18 @@ PAGE = r"""(() => {
 def _short(text: str, most: int = 220) -> str:
     text = " ".join(text.split())
     return text if len(text) <= most else f"{text[:most]}… ({len(text)} characters)"
+
+
+def stay_offline() -> None:
+    """This Anki asks AnkiWeb for no updates of its add-ons. It asks on the thread that stores notes, so with a slow
+    network it stores nothing until the answer comes (ankitects/anki#6209). Anki 25.09 has no setting for it."""
+    from aqt.main import AnkiQt
+
+    def nothing_new(_self: Any, on_done: Callable[[list[Any]], None] | None = None) -> None:
+        if on_done:
+            on_done([])
+
+    AnkiQt.maybe_check_for_addon_updates = nothing_new
 
 
 def listen() -> None:
