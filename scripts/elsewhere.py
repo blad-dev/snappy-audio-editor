@@ -32,6 +32,8 @@ WORKERS = {"SNAPPY_BACKGROUND_WORKERS": "2"}
 
 
 def in_container(image: str, folder: Path, program: Path) -> list[str]:
+    if sys.platform == "win32":
+        raise SystemExit("Linux containers are started from Linux.")
     user = f"{os.getuid()}:{os.getgid()}"
     room = ["--volume", f"{folder}:{folder}", "--volume", f"{program}:/snappy-engine:ro"]
     told = [part for name, value in WORKERS.items() for part in ("--env", f"{name}={value}")]

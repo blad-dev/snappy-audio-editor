@@ -149,3 +149,8 @@ what = [
   "picture: linux/*/settings-search.png",
   "picture: linux/*/settings-shortcuts.png",
 ]
+
+[[change]]
+version = "1.0.0b5"
+why = "New: a result that an edit made far too loud does not play by itself, and a line says so"
+what = ["text: This result is {0} dB louder than the original. *"]
