@@ -8,6 +8,7 @@ from __future__ import annotations
 
 import json
 import shutil
+import threading
 import time
 from pathlib import Path
 from types import SimpleNamespace
@@ -607,6 +608,21 @@ def test_recording_is_said_only_once_the_words_count(anki_mw, microphone) -> Non
         finish(editor)
     finally:
         said.send = send
+        editor.set_note(None)
+        parent.close()
+
+
+def test_recording_is_said_also_while_anki_stores_something(anki_mw, microphone) -> None:
+    """Anki's own timers wait until it is no longer busy; the words count from 0.3 s on (GitHub's Mac, 2027-01-01)."""
+    editor, parent = open_target(anki_mw, "editor_voice_recording_busy.wav")
+    stored = threading.Event()
+    try:
+        anki_mw.taskman.with_progress(lambda: stored.wait(20.0), uses_collection=False)
+        run_js(editor.web, f"document.querySelector({json.dumps(button_selector('record-voice'))}).click()")
+        wait_for_graph(editor, lambda state: (state["take"] or {}).get("phase") == "recording", timeout=3.0)
+    finally:
+        stored.set()
+        wait_for_condition(lambda: not anki_mw.progress.busy(), timeout=5.0)
         editor.set_note(None)
         parent.close()
 
