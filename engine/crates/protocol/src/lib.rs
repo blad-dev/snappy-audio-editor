@@ -171,6 +171,9 @@ pub enum Step {
         /// Dialogue's sound is wanted although much of the voice is lost (SPEC C79).
         #[serde(default, skip_serializing_if = "std::ops::Not::not")]
         anyway: bool,
+        /// The voice is as loud as in the source (SPEC C82).
+        #[serde(default, skip_serializing_if = "std::ops::Not::not")]
+        keep_loudness: bool,
     },
     /// Shorten Pauses (F-OPS-10): alone in its render, or with the field's volume and speed after it.
     ShortenPauses(PausesStep),

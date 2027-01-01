@@ -5,8 +5,11 @@ from __future__ import annotations
 
 import re
 from datetime import UTC, datetime
+from pathlib import Path
+from typing import Any
 
 import pytest
+from snappy_audio_editor import jobs
 from snappy_audio_editor.field_session import FieldSession
 from snappy_audio_editor.operations import (
     EDIT_OPS,
@@ -293,7 +296,9 @@ def test_the_source_info_line_reads_like_the_originals(
 
 
 def test_denoise_renders_the_current_file_in_the_configured_format() -> None:
-    params = denoise_params("/m/clip.ogg", "/out", "clip__aqe_x", "standard", "source", post_filter=True, limit_db=12)
+    params = denoise_params(
+        "/m/clip.ogg", "/out", "clip__aqe_x", "standard", "source", post_filter=True, limit_db=12, keep_loudness=False
+    )
     assert params == {
         "source": "/m/clip.ogg",
         "output_dir": "/out",
@@ -301,9 +306,13 @@ def test_denoise_renders_the_current_file_in_the_configured_format() -> None:
         "steps": [{"op": "denoise", "algorithm": "standard", "post_filter": True, "limit_db": 12}],
         "format": "source",
     }
-    params = denoise_params("/m/clip.ogg", "/out", "x", "standard", "nonsense", post_filter=False, limit_db=12)
+    params = denoise_params(
+        "/m/clip.ogg", "/out", "x", "standard", "nonsense", post_filter=False, limit_db=12, keep_loudness=False
+    )
     assert (params["format"], params["steps"][0]["post_filter"]) == ("source", False)
-    params = denoise_params("/m/clip.ogg", "/out", "x", "standard", "mp3", post_filter=False, limit_db=12)
+    params = denoise_params(
+        "/m/clip.ogg", "/out", "x", "standard", "mp3", post_filter=False, limit_db=12, keep_loudness=False
+    )
     assert params["format"] == "mp3"
     assert denoise_summary("standard", 12) == "Cleaned audio: Standard."
     assert denoise_summary("rnnoise", 6) == "Cleaned audio: Light, fast."
@@ -311,6 +320,18 @@ def test_denoise_renders_the_current_file_in_the_configured_format() -> None:
     assert denoise_label("voice_only") == "Separating the voice from the music"
     assert denoise_label("rnnoise") == "Denoising: Light, fast"
     assert denoise_summary("dpdfnet", 18) == "Cleaned audio: Speech, strong (Aggressive)."
+
+
+def test_denoise_keeps_the_voice_as_loud_as_before_unless_switched_off() -> None:
+    """SPEC C82; the owner, 2027-01-01: on by default, and off gives the denoised sound as it comes."""
+
+    def step(**config: object) -> dict[str, Any]:
+        params = jobs.job("denoise", config, Path("/m/a.mp3"), Path("/out"), lambda _name: Path("/runs"))
+        assert params is not None
+        return params["steps"][0]
+
+    assert step()["keep_loudness"] is True
+    assert "keep_loudness" not in step(denoise_keeps_loudness=False)
 
 
 def test_pitch_hum_renders_the_current_file_with_the_graphs_settings() -> None:

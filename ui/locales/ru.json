@@ -568,6 +568,7 @@
  "Unnamed trigger": "Триггер без имени",
  "Upload and copy link": "Загрузить и скопировать ссылку",
  "Use Ctrl, Alt or Command with it: this key types text.": "Добавьте Ctrl, Alt или Command: эта клавиша вводит текст.",
+ "Keep the voice as loud as before": "Сохранять громкость голоса",
  "Use DeepFilterNet post-filter": "Использовать постфильтр DeepFilterNet",
  "Use it anyway": "Всё равно использовать",
  "Uses Praat PitchTier resynthesis when available. More controlled, but slower.": "Использует ресинтез Praat PitchTier, если доступен. Точнее, но медленнее.",

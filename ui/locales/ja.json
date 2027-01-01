@@ -568,6 +568,7 @@
  "Unnamed trigger": "名前なしトリガー",
  "Upload and copy link": "アップロードしてリンクをコピー",
  "Use Ctrl, Alt or Command with it: this key types text.": "Ctrl、Alt、Command のいずれかと一緒に押してください。このキーだけでは文字が入力されます。",
+ "Keep the voice as loud as before": "声の大きさを元のまま保つ",
  "Use DeepFilterNet post-filter": "DeepFilterNet ポストフィルターを使用する",
  "Use it anyway": "それでも使う",
  "Uses Praat PitchTier resynthesis when available. More controlled, but slower.": "利用可能なら Praat PitchTier で再合成します。より制御しやすい分、遅くなります。",

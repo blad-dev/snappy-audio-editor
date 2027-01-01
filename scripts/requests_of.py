@@ -47,7 +47,12 @@ def settings() -> Iterator[tuple[str, str, dict[str, Any]]]:
     yield "declick_speech_strong", "declick", {"declick_sensitivity": 80}
     for method in DENOISERS:
         yield f"denoise_{method}", "denoise", {"denoise_algorithm": method}
-    yield "denoise_standard_plain", "denoise", {"denoise_algorithm": "standard", "deep_filter_post_filter": False}
+        yield f"denoise_{method}_only", "denoise", {"denoise_algorithm": method, "denoise_keeps_loudness": False}
+    yield (
+        "denoise_standard_plain",
+        "denoise",
+        {"denoise_algorithm": "standard", "deep_filter_post_filter": False, "denoise_keeps_loudness": False},
+    )
     yield "denoise_dpdfnet_6", "denoise", {"denoise_algorithm": "dpdfnet", "dpdfnet_attn_limit_db": 6}
     for method in ("deep_filter", "wpe", "both"):
         yield f"dereverb_{method}", "dereverb", {"dereverb_algorithm": method}

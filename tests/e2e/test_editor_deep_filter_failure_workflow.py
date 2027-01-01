@@ -38,7 +38,7 @@ def test_standard_denoise_menu_matches_direct_deep_filter_output(anki_mw) -> Non
     source = media_dir / SAMPLE.name
     shutil.copyfile(SAMPLE, source)
     note = basic_audio_note(anki_mw, source.name)
-    configure(anki_mw, deep_filter_post_filter=True, show_ffmpeg_commands=True)
+    configure(anki_mw, deep_filter_post_filter=True, denoise_keeps_loudness=False, show_ffmpeg_commands=True)
 
     editor, parent = open_editor(anki_mw, note)
     try:

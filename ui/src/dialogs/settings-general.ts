@@ -102,7 +102,7 @@ const FOLDS: ReadonlyArray<readonly [number, string, string]> = [
   [0, t`Open`, ""],
   [1, t`Folded to one line`, ""],
 ];
-type SwitchKey = "editor_hides_with_field" | "play_hidden_fields" | "check_media_keeps_originals" | "enable_reviewer_editor" | "batch_warn_before_replacing" | "repeat_playback_by_default" | "chorusing_auto_advance_by_default" | "compare_after_recording" | "recording_reminder" | "selection_marker_shift_buttons_enabled" | "show_graph_by_default" | "play_on_open" | "play_on_open_in_review" | "play_on_open_in_add" | "deep_filter_post_filter";
+type SwitchKey = "editor_hides_with_field" | "play_hidden_fields" | "check_media_keeps_originals" | "enable_reviewer_editor" | "batch_warn_before_replacing" | "repeat_playback_by_default" | "chorusing_auto_advance_by_default" | "compare_after_recording" | "recording_reminder" | "selection_marker_shift_buttons_enabled" | "show_graph_by_default" | "play_on_open" | "play_on_open_in_review" | "play_on_open_in_add" | "deep_filter_post_filter" | "denoise_keeps_loudness";
 
 // The cards that fill the window at its first frame (P10): the others, far below its edge, follow right after it.
 const FIRST = 1;
@@ -367,7 +367,12 @@ export class General {
       }
       case "denoise": {
         const { algorithm, limit } = denoiseFields(config, IDS, t`Default denoise algorithm`);
-        return [algorithm, limit, this.toggle("deep_filter_post_filter", t`Use DeepFilterNet post-filter`)];
+        return [
+          algorithm,
+          limit,
+          this.toggle("denoise_keeps_loudness", t`Keep the voice as loud as before`),
+          this.toggle("deep_filter_post_filter", t`Use DeepFilterNet post-filter`),
+        ];
       }
       case "dereverb":
         return [echoFields(config, "dereverb", (method) => (config.dereverb_algorithm = method))];

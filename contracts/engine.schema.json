@@ -239,7 +239,8 @@
         "post_filter": { "type": "boolean", "description": "DeepFilterNet's post-filter; only standard has one." },
         "limit_db": { "$ref": "common.schema.json#/$defs/DpdfnetAttnLimitDb", "description": "Only dpdfnet uses it." },
         "model_file": { "type": "string", "description": "Only dialogue uses it: its model is not in the engine, but downloaded at its first use." },
-        "anyway": { "type": "boolean", "description": "Only dialogue uses it: its sound is wanted although much of the voice is lost (SPEC C79)." }
+        "anyway": { "type": "boolean", "description": "Only dialogue uses it: its sound is wanted although much of the voice is lost (SPEC C79)." },
+        "keep_loudness": { "type": "boolean", "description": "The voice is brought back to the loudness it has in the source (SPEC C82)." }
       }
     },
     "CompressStep": {

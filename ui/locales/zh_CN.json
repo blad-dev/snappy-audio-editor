@@ -568,6 +568,7 @@
  "Unnamed trigger": "未命名触发器",
  "Upload and copy link": "上传并复制链接",
  "Use Ctrl, Alt or Command with it: this key types text.": "请与 Ctrl、Alt 或 Command 一起使用：此键用于输入文字。",
+ "Keep the voice as loud as before": "保持人声原来的响度",
  "Use DeepFilterNet post-filter": "使用 DeepFilterNet 后置滤波",
  "Use it anyway": "仍然使用",
  "Uses Praat PitchTier resynthesis when available. More controlled, but slower.": "可用时使用 Praat PitchTier 重合成。控制更好，但速度更慢。",

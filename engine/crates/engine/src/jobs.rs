@@ -532,6 +532,7 @@ pub(crate) fn render(
         limit_db,
         model_file,
         anyway,
+        keep_loudness,
     }] = p.steps.as_slice()
     {
         let tool = Tool {
@@ -540,6 +541,7 @@ pub(crate) fn render(
             limit_db: *limit_db,
             model_file: model_file.as_deref(),
             anyway: *anyway,
+            keep_loudness: *keep_loudness,
             on_part: &|part| emit_progress(id, json!({ "fraction": part })),
         };
         let started = Instant::now();

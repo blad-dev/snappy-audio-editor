@@ -366,6 +366,7 @@ describe("General: each button's own settings (F-SET-02)", () => {
     ["show-graph-by-default", { show_graph_by_default: false }],
     ["selection-marker-shift-buttons-enabled", { selection_marker_shift_buttons_enabled: true }],
     ["deep-filter-post-filter", { deep_filter_post_filter: false }],
+    ["denoise-keeps-loudness", { denoise_keeps_loudness: false }],
     ["share-target-catbox", { share_target: "catbox" }],
     ["graph-voice-range-high", { graph_voice_range: "high" }],
     ["graph-recording-condition-noisy", { graph_recording_condition: "noisy" }],

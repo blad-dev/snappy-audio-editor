@@ -129,6 +129,7 @@ def job(
             output_format,
             post_filter=bool(config.get("deep_filter_post_filter", True)),
             limit_db=quick[LIMIT],
+            keep_loudness=bool(config.get("denoise_keeps_loudness", True)),
         )
     if operation == "remove_pauses":
         return shorten_pauses_params(

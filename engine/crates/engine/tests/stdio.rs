@@ -794,6 +794,80 @@ fn denoise_gives_what_the_originals_deep_filter_gave() {
     );
 }
 
+/// How much louder `got` would have to be for the voice to be as loud as in `voice`.
+fn missing_db(voice: &[f64], got: &[f64], late: usize) -> f64 {
+    let shared: f64 = voice.iter().zip(&got[late..]).map(|(a, b)| a * b).sum();
+    20.0 * (shared / got.iter().map(|s| s * s).sum::<f64>()).log10()
+}
+
+#[test]
+fn denoise_keeps_the_voice_as_loud_as_it_was() {
+    // SPEC C82. A voice in noise: the whole source is louder than the voice in it, and that must not count.
+    let dir = temp_dir("keep_loudness");
+    let speech = repo_path("engine/crates/neural/tests/goldens/silero_in.wav");
+    let (clip, noisy) = (dir.join("voice.wav"), dir.join("noisy.wav"));
+    ffmpeg(&[
+        "-i",
+        speech.to_str().unwrap(),
+        "-t",
+        "8",
+        "-ar",
+        "48000",
+        clip.to_str().unwrap(),
+    ]);
+    let voice = wav_samples(&clip);
+    let power = voice.iter().map(|s| s * s).sum::<f64>() / voice.len() as f64;
+    let mut state = 1u64;
+    let mixed = voice.iter().map(|s| {
+        state = state.wrapping_mul(6_364_136_223_846_793_005).wrapping_add(1);
+        let noise = (state >> 33) as f64 / f64::from(1u32 << 30) - 1.0; // from -1 to 1: a third of it is power
+        (s + noise * (power * 3.0 / 10.0).sqrt()) as i16 // 10 dB softer than the voice
+    });
+    let header = std::fs::read(&clip).unwrap();
+    let data = header.windows(4).position(|name| name == b"data").unwrap() + 8;
+    let bytes: Vec<u8> = header[..data]
+        .iter()
+        .copied()
+        .chain(mixed.flat_map(i16::to_le_bytes))
+        .collect();
+    std::fs::write(&noisy, bytes).unwrap();
+    let (mut engine, _, _) = Engine::start();
+    for (id, algorithm, late) in [
+        (1, "standard", 0),
+        (3, "rnnoise", 960),
+        (5, "dpdfnet", 0),
+        (7, "voice_only", 0),
+    ] {
+        let mut params = denoise(&noisy, &dir, &format!("plain{id}"), true);
+        params["steps"][0]["algorithm"] = json!(algorithm);
+        let plain = engine.call(id, "render", params.clone());
+        params["output_stem"] = json!(format!("kept{id}"));
+        params["steps"][0]["keep_loudness"] = json!(true);
+        let (progress, kept) = engine.call_with_progress(id + 1, "render", params);
+        let [plain, kept] = [plain, kept].map(|reply| {
+            let output = reply["ok"]["output"]
+                .as_str()
+                .unwrap_or_else(|| panic!("{algorithm}: {reply}"));
+            wav_samples(Path::new(output))
+        });
+        let (before, after) = (missing_db(&voice, &plain, late), missing_db(&voice, &kept, late));
+        assert!(
+            after.abs() <= 1.0,
+            "{algorithm}: {before:.1} dB were missing, now {after:.1}"
+        );
+        // The same sound, and louder by what the command line says.
+        let gain = 10f64.powf((before - after) / 20.0);
+        let same: Vec<f64> = plain.iter().map(|s| s * gain).collect();
+        assert!(residual_dbfs(&kept, &same) <= -80.0, "{algorithm}");
+        let last = progress.last().unwrap()["ffmpeg_equivalent"].to_string();
+        assert_eq!(
+            last.contains(&format!("volume={:.1}dB", before - after)),
+            before - after > 0.05,
+            "{last}"
+        );
+    }
+}
+
 #[test]
 fn denoise_gives_what_the_originals_rnnoise_gave() {
     // F-OPS-13, SPEC 8.3. The golden is the program's own output: neural/tests/make_rnnoise_goldens.sh.

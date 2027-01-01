@@ -14,6 +14,7 @@
   "size_reduction_sample_rate_hz": 32000,
   "size_reduction_channels": 1,
   "deep_filter_post_filter": true,
+  "denoise_keeps_loudness": true,
   "denoise_algorithm": "standard",
   "dpdfnet_attn_limit_db": 12,
   "dereverb_algorithm": "deep_filter",

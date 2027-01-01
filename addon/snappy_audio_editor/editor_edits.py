@@ -248,6 +248,7 @@ def denoise(
         output_format,
         post_filter=post_filter,
         limit_db=limit_db,
+        keep_loudness=bool(config.get("denoise_keeps_loudness", True)),
         anyway=anyway,
     )
     model_keeper().used()

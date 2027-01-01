@@ -294,6 +294,7 @@ if TYPE_CHECKING:
         limit_db: DpdfnetAttnLimitDb
         model_file: NotRequired[str]
         anyway: NotRequired[bool]
+        keep_loudness: NotRequired[bool]
 
 
     class CompressStep(TypedDict):
@@ -1118,6 +1119,7 @@ if TYPE_CHECKING:
         graph_voice_lock: GraphVoiceLock
         graph_connect_short_dropouts_ms: GraphConnectShortDropoutsMs
         deep_filter_post_filter: bool
+        denoise_keeps_loudness: bool
         min_speed: float
         max_speed: float
         min_volume_db: float

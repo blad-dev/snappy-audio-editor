@@ -219,15 +219,17 @@ def denoise_params(
     *,
     post_filter: bool,
     limit_db: int,
+    keep_loudness: bool,
     anyway: bool = False,
 ) -> dict[str, Any]:
     """The engine `render` params that remove noise from the current file (F-OPS-12, F-OPS-13, F-OPS-14, F-OPS-15)."""
     step: dict[str, Any] = {"op": "denoise", "algorithm": algorithm, "post_filter": post_filter, "limit_db": limit_db}
+    wanted = {"keep_loudness": keep_loudness, "anyway": anyway}
     return {
         "source": source_path,
         "output_dir": output_dir,
         "output_stem": output_stem,
-        "steps": [{**step, "anyway": True} if anyway else step],
+        "steps": [step | {name: True for name, value in wanted.items() if value}],
         "format": output_format if output_format in OUTPUT_FORMAT_VALUES else "source",
     }
 

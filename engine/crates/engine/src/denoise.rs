@@ -1,6 +1,7 @@
 //! Denoise (F-OPS-12..15): the source as the model wants it, the model, then the output format's
 //! encoder, in the stages the original ran as separate programs.
 
+use std::cell::Cell;
 use std::path::{Path, PathBuf};
 use std::sync::atomic::{AtomicBool, AtomicI32, Ordering};
 use std::sync::mpsc::{self, Receiver};
@@ -12,6 +13,7 @@ use snappy_media::Reader;
 use snappy_neural::{
     rnnoise, DeepFilter, Dialogue, DpdfNet, NeuralError, Silero, SileroSettings, Spleeter, RNNOISE_SAMPLE_RATE,
 };
+use snappy_ops::loudness::from_db;
 use snappy_ops::{resolve_output_policy, OutputPolicy, SourceMeta};
 use snappy_protocol::{
     DenoiseAlgorithm, ErrorCode, Lane, NeuralModel, OutputFormat, PauseAggressiveness, RenderParams, WarmParams,
@@ -281,6 +283,8 @@ pub(crate) struct Tool<'a> {
     pub(crate) model_file: Option<&'a str>,
     /// Dialogue's: also a sound that much of the voice is missing from.
     pub(crate) anyway: bool,
+    /// The voice is as loud as in the source, which most models make quieter.
+    pub(crate) keep_loudness: bool,
     /// Hears how much of a long job is done: the add-on ends one that says nothing for 20 minutes.
     pub(crate) on_part: &'a dyn Fn(f64),
 }
@@ -408,12 +412,15 @@ impl Stages {
         }
     }
 
-    fn encode_command(&self, output: &Path) -> Vec<String> {
+    fn encode_command(&self, output: &Path, gain: f64) -> Vec<String> {
         let rate = self.rate.to_string();
         let raw = ["-f", "s16le", "-ar", &rate, "-ac", "1"];
         let mut command = argv(&["ffmpeg", "-y"]);
         command.extend(argv(if self.raw { &raw } else { &[] }));
         command.extend(argv(&["-i", &text(&self.clean), "-vn"]));
+        if gain > 1.0 {
+            command.extend(argv(&["-af", &format!("volume={:.1}dB", 20.0 * gain.log10())]));
+        }
         command.extend(self.policy.codec_args.iter().cloned());
         command.push(text(output));
         command
@@ -435,6 +442,7 @@ pub(crate) fn denoise(
     announce(stages.prepare.as_ref().unwrap_or(&stages.command));
     let prepared = Path::new(&p.output_dir).join(format!("{}_noisy.wav", p.output_stem));
     let form = (stages.rate, stages.channels);
+    let source_channels = source.channels;
     let source = Path::new(&p.source);
     let samples = || {
         let samples = prepare(source, &prepared, form, cancel)?;
@@ -444,7 +452,14 @@ pub(crate) fn denoise(
 
     let policy = &stages.policy;
     let output = Path::new(&p.output_dir).join(format!("{}{}", p.output_stem, policy.extension));
-    let encoding = || announce(&stages.encode_command(&output));
+    let gain = Cell::new(1.0);
+    let encoding = || announce(&stages.encode_command(&output, gain.get()));
+    // On its way to two channels FFmpeg takes 3 dB from a mono source, and does not give them back on the way out.
+    let halved = stages.channels == 2 && source_channels == Some(1);
+    let scale = if halved { std::f64::consts::SQRT_2 } else { 1.0 };
+    let louder = |before: &[i16], clean: &mut [i16], late| {
+        gain.set(as_loud(before.iter().map(|s| f64::from(*s) * scale), clean, late));
+    };
     let encoder = |reader: &mut Reader<'_>| encode(&stages.clean, Some(reader), &output, "anull", policy, cancel);
     let model_ms = match tool.algorithm {
         DenoiseAlgorithm::Standard => {
@@ -455,17 +470,23 @@ pub(crate) fn denoise(
                 models.put_back_deep_filter(tool.post_filter, model, releases);
                 result
             };
-            run(form, clean, encoder, &encoding)?
+            let level = |clean: &mut Vec<i16>| louder(&noisy, clean, 0);
+            run(form, clean, tool.keep_loudness.then_some(&level), encoder, &encoding)?
         }
         DenoiseAlgorithm::Rnnoise => {
             let noisy = samples()?;
-            run(form, |sink| rnnoise(&noisy, cancel, sink), encoder, &encoding)?
+            let clean = |sink: Sink<'_>| rnnoise(&noisy, cancel, sink);
+            let level = |clean: &mut Vec<i16>| louder(&noisy, clean, RNNOISE_LATE);
+            run(form, clean, tool.keep_loudness.then_some(&level), encoder, &encoding)?
         }
         DenoiseAlgorithm::Dpdfnet => {
             let noisy = prepare_floats(source, &prepared, cancel)?;
             let (model, releases) = models.take_dpdfnet()?;
             let clean = |sink: Sink<'_>| model.clean(&noisy, tool.limit_db, cancel, sink);
-            let result = run(form, clean, encoder, &encoding);
+            let level = |clean: &mut Vec<i16>| {
+                gain.set(as_loud(noisy.iter().map(|s| f64::from(*s) * 32_768.0), clean, 0));
+            };
+            let result = run(form, clean, tool.keep_loudness.then_some(&level), encoder, &encoding);
             models.renew_dpdfnet(releases);
             result?
         }
@@ -474,7 +495,8 @@ pub(crate) fn denoise(
             let model = models.spleeter()?;
             let at_once = lane == Lane::Interactive; // several files at once are enough in the background
             let separate = |sink: Sink<'_>| model.separate(&mixed, at_once, cancel, sink);
-            run(form, separate, encoder, &encoding)?
+            let level = |clean: &mut Vec<i16>| louder(&mixed, clean, 0);
+            run(form, separate, tool.keep_loudness.then_some(&level), encoder, &encoding)?
         }
         DenoiseAlgorithm::Dialogue => {
             let mixed = samples()?;
@@ -491,7 +513,8 @@ pub(crate) fn denoise(
                     result => result,
                 }
             };
-            run(form, extract, encoder, &encoding)?
+            let level = |clean: &mut Vec<i16>| louder(&mixed, clean, 0);
+            run(form, extract, tool.keep_loudness.then_some(&level), encoder, &encoding)?
         }
     };
     Ok(Denoised {
@@ -588,11 +611,45 @@ fn wav_data(bytes: &[u8]) -> Option<&[u8]> {
     }
 }
 
+/// RNNoise's sound comes this many samples after the source's.
+const RNNOISE_LATE: usize = 960;
+/// Where a model leaves next to nothing, that is not made loud. A strong echo takes up to 13 dB from a voice.
+const MOST_GAIN_DB: f64 = 15.0;
+const PEAK: f64 = 0.97 * 32_768.0;
+
+/// Makes the voice in `clean` as loud as it is in the source, never quieter, and returns the gain.
+///
+/// How loud the whole source is says nothing here: its noise is part of that. What counts is the sound that both share,
+/// which is the voice: the gain that brings `clean` closest to the source. Measured with voices in known noise, it is
+/// right within half a dB when the noise is 10 dB softer, and 1 to 5 dB too much when it is as loud as the voice.
+fn as_loud(before: impl Iterator<Item = f64>, clean: &mut [i16], late: usize) -> f64 {
+    let (mut shared, mut power, mut peak) = (0.0, 0.0, 1.0f64);
+    for (before, now) in before.zip(clean.get(late..).unwrap_or_default()) {
+        let now = f64::from(*now);
+        shared += before * now;
+        power += now * now;
+        peak = peak.max(now.abs());
+    }
+    if power == 0.0 {
+        return 1.0;
+    }
+    let gain = (shared / power).min(from_db(MOST_GAIN_DB)).min(PEAK / peak).max(1.0);
+    clean
+        .iter_mut()
+        .for_each(|s| *s = (f64::from(*s) * gain).round() as i16); // a number too large stays the largest
+    gain
+}
+
+/// Changes the whole sound before it is encoded.
+type Level<'a> = &'a dyn Fn(&mut Vec<i16>);
+
 /// Encodes the model's sound while the model makes it, so that the encoder's time is not added to the model's (P4).
+/// With `level`, which needs the whole sound, the encoder comes after the model.
 /// Calls `encoding` when only the encoder is left; returns the model's time.
 fn run(
     (rate, channels): (u32, u16),
     model: impl FnOnce(Sink<'_>) -> Result<(), NeuralError>,
+    level: Option<Level<'_>>,
     encoder: impl FnOnce(&mut Reader<'_>) -> Result<(), Failure> + Send,
     encoding: &dyn Fn(),
 ) -> Result<f64, Failure> {
@@ -603,10 +660,19 @@ fn run(
     let (cleaned, model_ms, encoded) = std::thread::scope(|scope| {
         let encoder = scope.spawn(move || encoder(&mut read));
         let started = Instant::now();
-        let result = model(&mut |piece| {
+        let send = |piece: &[i16]| {
             let _ = pieces.send(piece.iter().flat_map(|s| s.to_le_bytes()).collect());
+        };
+        let mut whole = Vec::new();
+        let result = model(&mut |piece| match level {
+            Some(_) => whole.extend_from_slice(piece),
+            None => send(piece),
         });
         let model_ms = started.elapsed().as_secs_f64() * 1000.0;
+        if let (Some(level), Ok(())) = (level, &result) {
+            level(&mut whole);
+            send(&whole);
+        }
         failed.store(result.is_err(), Ordering::SeqCst);
         drop(pieces);
         encoding();
