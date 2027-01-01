@@ -12,10 +12,11 @@ import pytest
 from tests.e2e.audible_capture import AUDIBLE_SOURCE_NAME, finish_audible_capture
 from tests.e2e.audible_scenarios import (
     BUSY_MAC,
-    BUSY_WINDOWS,
     SELECTION_PLAY,
+    WATCH_THE_BROWSER,
     audible_editor,
     audio_probe_js,
+    browser_took_ms,
     expect_heard,
     segment,
     silence,
@@ -46,6 +47,7 @@ def test_audible_replacing_selection_during_repeat_cancels_the_old_region(anki_m
               if (!(window.__snappyTest.audio(0)?.currentTime >= 2.5)) return;
               clearInterval(timer);
               window.__dropped = {audio_probe_js()};
+              {WATCH_THE_BROWSER}
               {drag};
             }}, 10);
             """,
@@ -56,17 +58,16 @@ def test_audible_replacing_selection_during_repeat_cancels_the_old_region(anki_m
         dropped = round(wait_for_js(editor.web, "__dropped")["currentTimeMs"])
         print(f"the drag ended at {dropped} ms")
         assert 2500 <= dropped < 2950  # still in the old selection
+        browser = browser_took_ms(editor)
         set_repeat(editor, False)
         wait_for_audio(editor, lambda value: value["playCalls"] == 2 and value["state"]["state"] == "stopped")
         expect_heard(
             finish_audible_capture(editor),
             # The old pass stops as the drag begins, and the browser has to load the new selection's copy (C59). On
-            # GitHub's Intel Macs that takes 40 to 100 ms, now and then hundreds, in beta 2 as in beta 3. A real drag is
-            # silent for its whole length, so a user hears none of it (owner, 2026-12-31). Its Windows machines need
-            # some time, too.
+            # GitHub's Intel Macs that takes 40 to 100 ms, now and then hundreds: 40 ms are for us (owner, 2027-01-01).
             [
                 segment(2000, dropped, 80, 130),
-                silence(0, 1000 if BUSY_MAC else 150 if BUSY_WINDOWS else 40),
+                silence(0, browser + 40),
                 segment(6000, 8000, 90, 130),
             ],
             durationToleranceMs=190,

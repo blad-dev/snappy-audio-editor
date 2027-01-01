@@ -23,7 +23,6 @@ from tests.e2e.helpers import run_js, trusted_pointer_to_selector, wait_for_js, 
 from tests.e2e.playback_helpers import audio_probe_js, install_audio_probe, set_repeat, stop_audio
 
 BUSY_MAC = sys.platform == "darwin" and bool(os.environ.get("CI"))  # GitHub's: it runs us late now and then
-BUSY_WINDOWS = sys.platform == "win32" and bool(os.environ.get("CI"))  # GitHub's, too
 SELECTION_PLAY = '[data-testid="sae-selection-toolbar-0"] [data-sae-command="play"]'
 
 
@@ -82,6 +81,32 @@ def stood_still_ms(editor) -> int:
     late = round(wait_for_js(editor.web, "__stood"))
     print(f"the page stood still for {late} ms")
     return late
+
+
+# From now on, how long the browser itself needs to load a sound, to go to a place in it and to start it. What is loaded
+# twice counts once: that would be ours.
+WATCH_THE_BROWSER = """
+window.__browserSpans = {};
+for (const [from, until] of [["loadstart", "loadedmetadata"], ["seeking", "seeked"], ["play", "playing"]]) {
+  let since = null;
+  const audio = window.__snappyTest.audio(0);
+  audio.addEventListener(from, () => { since = performance.now(); });
+  audio.addEventListener(until, () => {
+    if (since !== null) __browserSpans[from] = [since, performance.now()];
+    since = null;
+  });
+}
+"""
+
+
+def browser_took_ms(editor) -> int:
+    spans = sorted(wait_for_js(editor.web, "__browserSpans").values())
+    took = reached = 0.0
+    for since, until in spans:
+        took += max(0.0, until - max(since, reached))
+        reached = max(reached, until)
+    print(f"the browser took {took:.0f} ms: {spans}")
+    return round(took)
 
 
 def wait_for_frames(editor, since: int, seconds: float) -> None:

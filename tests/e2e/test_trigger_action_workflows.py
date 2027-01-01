@@ -9,6 +9,8 @@ from __future__ import annotations
 import json
 import re
 import threading
+import wave
+from array import array
 from collections.abc import Callable
 from pathlib import Path
 from typing import Any
@@ -172,6 +174,13 @@ def test_the_rule_runs_for_the_note_that_was_edited_not_for_the_next_one(anki_mw
         parent.close()
 
 
+def louder_and_faster(path: Path) -> bool:
+    """Of the tone of 0.5 s with a peak of 4096: Volume + and the rule have both worked on it."""
+    with wave.open(str(path)) as sound:
+        samples = array("h", sound.readframes(sound.getnframes()))
+        return sound.getnframes() / sound.getframerate() < 0.45 and max(map(abs, samples)) > 8000
+
+
 def test_a_rule_leaves_the_toolbars_results_alone_and_undo_goes_back(anki_mw) -> None:
     """After Volume + the rule made the clip faster once more, and Undo was empty (owner, 2026-12-25)."""
     media = Path(anki_mw.col.media.dir())
@@ -188,7 +197,9 @@ def test_a_rule_leaves_the_toolbars_results_alone_and_undo_goes_back(anki_mw) ->
         )
         QTest.qWait(1500)
         assert sound_filename(anki_mw.col.get_note(note.id)["Front"]) == name
-        assert newest(media, source) == louder, "the rule made a file"
+        # It may have begun on the original before the click; that result goes nowhere.
+        both = [path.name for path in media.glob("trigger-toolbar__aqe_*.wav") if louder_and_faster(path)]
+        assert not both, "the rule worked on the toolbar's file"
 
     try:
         wait_for_single_controls(editor, source.name)

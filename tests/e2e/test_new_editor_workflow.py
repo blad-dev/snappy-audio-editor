@@ -157,7 +157,9 @@ def all_is_written(editor: Any) -> None:
     """Our script has no edit left to store. On a slow machine that takes much longer than a_moment()."""
     wait = "(seen) => seen.then(() => (__snappyN.last === seen ? (window.idle = true) : wait(__snappyN.last)))"
     run_js(editor.web, f"window.idle = false; {{ const wait = {wait}; wait(__snappyN.last); }}")
-    wait_for_js_condition(editor.web, "[window.idle]", lambda found: found == [True], timeout=30.0)
+    # What was typed meanwhile makes Python ask the page again: the toolbar is busy until that is stored, too.
+    idle = "[window.idle && !document.querySelector('.sae-controls[data-busy=\"true\"]')]"
+    wait_for_js_condition(editor.web, idle, lambda found: found == [True], timeout=30.0)
 
 
 def put_in(editor: Any, ord_: int, html: str) -> None:

@@ -8,7 +8,6 @@ from pathlib import Path
 from typing import Any
 
 import pytest
-from aqt.utils import closeTooltip
 
 from tests.e2e.conftest import import_runtime_addon_module
 from tests.e2e.cursor_helpers import open_real_graph_editor, real_clip
@@ -55,16 +54,16 @@ def remove_again(editor: Any) -> None:
     settle(1500)
 
 
-def test_ankis_undo_brings_a_removed_copy_back_with_its_file(anki_mw, copied) -> None:
+def test_ankis_undo_brings_a_removed_copy_back_with_its_file(anki_mw, copied, monkeypatch) -> None:
     """Its file went to Anki's trash before: the card showed a sound that was gone."""
     editor, word = copied
     basic_audio_note(anki_mw, real_clip(anki_mw).name)  # else Anki takes the copy and its removal for one step
     remove_again(editor)
     assert word.exists()
     note_id = editor.note.id
+    monkeypatch.setattr("aqt.operations.collection.tooltip", lambda *_a, **_k: None)  # else its window stays
     anki_mw.undo()
     wait_for_condition(lambda: word.name in anki_mw.col.get_note(note_id).fields[0], timeout=5.0)
-    closeTooltip()  # Anki's, about the undo
     assert word.exists()
 
 
