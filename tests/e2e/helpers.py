@@ -6,6 +6,7 @@ from __future__ import annotations
 import json
 import subprocess
 import time
+from collections import deque
 from collections.abc import Callable
 from pathlib import Path
 from typing import Any
@@ -60,22 +61,32 @@ def wait_for_condition(
         raise TimeoutError(message)
 
 
+class _Question:
+    """A JS expression asked again and again. Every answer counts, also one that a busy page gives late: such a page
+    would else never be heard, as it answers each question only after the next one."""
+
+    def __init__(self, target, expr: str) -> None:
+        self._target, self._expr = target, expr
+        self._answers: deque[Any] = deque()
+
+    def ask(self, until: float) -> Any:
+        """The next answer that is not None, or None when there is none for 0.25 s or by ``until``."""
+        if not self._answers:
+            run_js(self._target, self._expr, lambda value: value is not None and self._answers.append(value))
+        until = min(until, time.time() + 0.25)
+        while not self._answers and time.time() < until:
+            _run_event_loop_step()
+        return self._answers.popleft() if self._answers else None
+
+
 def wait_for_js(target, expr: str, timeout: float = DEFAULT_E2E_TIMEOUT):
     """Evaluate a JS expression until it returns a non-None value."""
-    result = [None]
-
-    def _capture(value):
-        result[0] = value
-
+    question = _Question(target, expr)
     deadline = time.time() + timeout
     while time.time() < deadline:
-        result[0] = None
-        run_js(target, expr, _capture)
-        inner_deadline = time.time() + 0.25
-        while result[0] is None and time.time() < inner_deadline:
-            _run_event_loop_step()
-        if result[0] is not None:
-            return result[0]
+        result = question.ask(deadline)
+        if result is not None:
+            return result
         _run_event_loop_step()
     raise TimeoutError(f"Timed out waiting for JS result: {expr}")
 
@@ -93,19 +104,16 @@ def wait_for_js_condition(
     default predicate is :class:`bool`, i.e. wait until the JS result is
     truthy.
     """
+    question = _Question(target, expr)
     deadline = time.time() + timeout
     last_result: Any = None
     answered = time.time()
     while time.time() < deadline:
-        remaining = max(0.01, deadline - time.time())
-        try:
-            result = wait_for_js(target, expr, timeout=min(0.5, remaining))
+        result = question.ask(deadline)
+        if result is not None:
             last_result, answered = result, time.time()
             if predicate(result):
                 return result
-        except TimeoutError:
-            # Inner poll got no JS callback yet — keep the outer loop alive.
-            pass
         _run_event_loop_step()
     age = time.time() - answered  # seconds old: the page itself hangs
     raise TimeoutError(

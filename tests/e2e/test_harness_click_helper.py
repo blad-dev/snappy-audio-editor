@@ -2,10 +2,13 @@
 
 from __future__ import annotations
 
+import time
+
 import pytest
+from PyQt6.QtCore import QTimer
 
 from tests.e2e.dialog_helpers import open_settings_dialog
-from tests.e2e.helpers import click_selector, run_js, wait_for_js_condition
+from tests.e2e.helpers import click_selector, run_js, wait_for_js, wait_for_js_condition
 
 pytestmark = pytest.mark.shared_desktop
 
@@ -67,3 +70,20 @@ def test_click_helper_scrolls_offscreen_target_then_checks_real_hit_target(dialo
         "window.__saeHarnessClicked === true",
         lambda value: value is True,
     )
+
+
+class SlowPage:
+    """Answers each question 0.6 s later, as an editor on GitHub's Intel Mac did while it loaded."""
+
+    def run_js(self, _expr, callback) -> None:
+        asked = time.time()
+        QTimer.singleShot(600, lambda: callback(asked))
+
+
+def test_a_page_that_answers_late_is_heard(anki_mw) -> None:
+    del anki_mw  # its event loop
+    began = time.time()
+    assert wait_for_js(SlowPage(), "", timeout=3.0) >= began
+    assert wait_for_js_condition(SlowPage(), "", lambda asked: asked >= began + 1, timeout=4.0) >= began + 1
+    with pytest.raises(TimeoutError):
+        wait_for_js_condition(SlowPage(), "", lambda _asked: False, timeout=1.0)
