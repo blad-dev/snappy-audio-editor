@@ -56,6 +56,8 @@ def settings() -> Iterator[tuple[str, str, dict[str, Any]]]:
     yield "denoise_dpdfnet_6", "denoise", {"denoise_algorithm": "dpdfnet", "dpdfnet_attn_limit_db": 6}
     for method in ("deep_filter", "wpe", "both"):
         yield f"dereverb_{method}", "dereverb", {"dereverb_algorithm": method}
+        only = {"dereverb_algorithm": method, "dereverb_keeps_loudness": False}
+        yield f"dereverb_{method}_only", "dereverb", only
 
 
 def cases(clip: str, folder: str, duration_ms: int, config: dict[str, Any]) -> Iterator[tuple[str, str, Any]]:

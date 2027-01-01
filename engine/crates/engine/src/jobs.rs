@@ -612,10 +612,18 @@ pub(crate) fn render(
             model_ms: None,
         });
     }
-    if let [Step::Dereverb { method }] = p.steps.as_slice() {
+    if let [Step::Dereverb { method, keep_loudness }] = p.steps.as_slice() {
         let started = Instant::now();
         let announce = |argv: &[String]| emit_progress(id, json!({ "ffmpeg_equivalent": argv }));
-        let clean = without_echo(p, *method, &probed.meta, lane, &shared.models, cancel, &announce)?;
+        let clean = without_echo(
+            p,
+            (*method, *keep_loudness),
+            &probed.meta,
+            lane,
+            &shared.models,
+            cancel,
+            &announce,
+        )?;
         let compute_ms = started.elapsed().as_secs_f64() * 1000.0;
         return Ok(RenderResult {
             output: clean.output.to_string_lossy().into_owned(),

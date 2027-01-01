@@ -40,6 +40,7 @@ INVALID = "Invalid settings payload"
 _SWITCHES = {
     "deep_filter_post_filter": True,
     "denoise_keeps_loudness": True,
+    "dereverb_keeps_loudness": True,
     "show_graph_by_default": True,
     "play_on_open": True,
     "play_on_open_in_review": True,

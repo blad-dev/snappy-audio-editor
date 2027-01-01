@@ -280,7 +280,10 @@ def dereverb(editor: Any, session: EditorSession, fs: FieldSession, requested: o
     output_format = config.get("output_format", "source")
     stem = make_output_stem(fs.current_filename, output_format)
     source = str(media_dir() / fs.current_filename)
-    params = dereverb_params(source, str(runtime.output_dir()), stem, method, output_format)
+    keep_loudness = bool(config.get("dereverb_keeps_loudness", True))
+    params = dereverb_params(
+        source, str(runtime.output_dir()), stem, method, output_format, keep_loudness=keep_loudness
+    )
     if method != "wpe":
         model_keeper().used()
     summary = dereverb_summary(method)

@@ -614,7 +614,7 @@ fn wav_data(bytes: &[u8]) -> Option<&[u8]> {
 const RNNOISE_LATE: usize = 960;
 /// Where a model leaves next to nothing, that is not made loud. A strong echo takes up to 13 dB from a voice.
 const MOST_GAIN_DB: f64 = 15.0;
-const PEAK: f64 = 0.97 * 32_768.0;
+const PEAK: f64 = 0.97;
 
 /// Makes the voice in `clean` as loud as it is in the source, `before` times `scale`, never quieter; returns the gain.
 ///
@@ -629,17 +629,19 @@ fn as_loud(before: &[i16], scale: f64, clean: &mut [i16], late: usize) -> f64 {
         power += i64::from(now * now);
         peak = peak.max(now.abs());
     }
-    if power == 0 {
-        return 1.0;
-    }
-    let gain = (shared as f64 * scale / power as f64)
-        .min(from_db(MOST_GAIN_DB))
-        .min(PEAK / f64::from(peak))
-        .max(1.0);
+    let gain = voice_gain(shared as f64 * scale, power as f64, f64::from(peak) / 32_768.0);
     for sample in clean {
         *sample = (f64::from(*sample) * gain).round() as i16; // a number too large stays the largest
     }
     gain
+}
+
+/// By how much a cleaned sound of this `power` gets louder, when it shares so much with its source (De-reverb, too).
+pub(crate) fn voice_gain(shared: f64, power: f64, peak: f64) -> f64 {
+    if power == 0.0 {
+        return 1.0;
+    }
+    (shared / power).min(from_db(MOST_GAIN_DB)).min(PEAK / peak).max(1.0)
 }
 
 /// Changes the whole sound before it is encoded.

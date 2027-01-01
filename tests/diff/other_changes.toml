@@ -70,6 +70,7 @@ version = "1.0.0b5"
 why = "New: De-reverb"
 what = [
   "setting: dereverb_algorithm",
+  "setting: dereverb_keeps_loudness",
   "text: De-reverb",
   "text: Reduce* room*",
   "text: Reducing room echo*",

@@ -334,6 +334,18 @@ def test_denoise_keeps_the_voice_as_loud_as_before_unless_switched_off() -> None
     assert "keep_loudness" not in step(denoise_keeps_loudness=False)
 
 
+def test_de_reverb_keeps_the_voice_as_loud_as_before_unless_switched_off() -> None:
+    """SPEC C83; the owner, 2027-01-01."""
+
+    def step(**config: object) -> dict[str, Any]:
+        params = jobs.job("dereverb", config, Path("/m/a.mp3"), Path("/out"), lambda _name: Path("/runs"))
+        assert params is not None
+        return params["steps"][0]
+
+    assert step()["keep_loudness"] is True
+    assert "keep_loudness" not in step(dereverb_keeps_loudness=False)
+
+
 def test_pitch_hum_renders_the_current_file_with_the_graphs_settings() -> None:
     graph = {"voice_range": "bass", "connect_short_dropouts_ms": 240}
     assert pitch_hum_params("/m/clip.ogg", "/out", "x", "pitch_tier", graph, "flac") == {
@@ -485,7 +497,9 @@ def test_de_reverb_renders_the_current_file_with_its_method() -> None:
         "steps": [{"op": "dereverb", "method": "both"}],
         "format": "flac",
     }
-    assert dereverb_params("/m/clip.ogg", "/out", "x", "wpe", "wma")["format"] == "source"
+    kept = dereverb_params("/m/clip.ogg", "/out", "x", "wpe", "wma", keep_loudness=True)
+    assert kept["format"] == "source"
+    assert kept["steps"] == [{"op": "dereverb", "method": "wpe", "keep_loudness": True}]
     summaries = [dereverb_summary(method) for method in ("deep_filter", "wpe", "both")]
     assert summaries == [f"Reduced room echo: {name}." for name in ("Standard", "Gentle", "Strong")]
 

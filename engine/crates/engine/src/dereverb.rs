@@ -1,17 +1,16 @@
 //! De-reverb (SPEC C81): WPE, DeepFilterNet3 (Denoise's Standard without its after-filter), or one after the other. The
-//! voice is as loud as before, so that the two can be compared.
+//! voice stays as loud as before (SPEC C83), unless the setting is off.
 
 use std::path::{Path, PathBuf};
 use std::sync::atomic::{AtomicI32, Ordering};
 
 use snappy_neural::DeepFilter;
 use snappy_ops::dereverb::dereverb;
-use snappy_ops::loudness::{from_db, loudness, peak};
 use snappy_ops::SourceMeta;
 use snappy_protocol::{DereverbMethod, ErrorCode, Lane, RenderParams};
 
 use crate::declick::{encode_samples, Repaired};
-use crate::denoise::{prepare, Models};
+use crate::denoise::{prepare, voice_gain, Models};
 use crate::jobs::Failure;
 use crate::loudness::float_wav;
 
@@ -24,16 +23,24 @@ impl Drop for Between {
     }
 }
 
-/// DeepFilterNet3 makes a voice in a strong echo up to 13 dB quieter; where it leaves next to nothing, that is not
-/// made loud.
-const MOST_GAIN_DB: f64 = 15.0;
-const PEAK: f64 = 0.97;
 /// The filter's sound ends this much too early; silence behind the clip is lost in its place.
 const LATE: usize = DeepFilter::SAMPLE_RATE as usize * 30 / 1000;
 
+/// How much louder the result has to be for its voice to be as loud as in the source: what both share is the voice,
+/// without its echo (as in Denoise, SPEC C82).
+fn missing_gain(before: &[Vec<f64>], after: &[Vec<f64>]) -> f64 {
+    let (mut shared, mut power, mut peak) = (0.0, 0.0, 0.0f64);
+    for (before, after) in before.iter().flatten().zip(after.iter().flatten()) {
+        shared += before * after;
+        power += after * after;
+        peak = peak.max(after.abs());
+    }
+    voice_gain(shared, power, peak)
+}
+
 pub(crate) fn without_echo(
     p: &RenderParams,
-    method: DereverbMethod,
+    (method, keep_loudness): (DereverbMethod, bool),
     source: &SourceMeta,
     lane: Lane,
     models: &Models,
@@ -46,8 +53,8 @@ pub(crate) fn without_echo(
             "De-reverb requires mono or stereo audio between 8 and 192 kHz.",
         ));
     }
-    let before = loudness(&clip.channels, clip.sample_rate);
     let (mut samples, mut rate) = (clip.channels, clip.sample_rate);
+    let mut before = if keep_loudness { samples.clone() } else { Vec::new() };
     if method != DereverbMethod::DeepFilter {
         // Several files at once are enough in the background.
         let threads = match lane {
@@ -66,6 +73,15 @@ pub(crate) fn without_echo(
         drop(samples);
         rate = DeepFilter::SAMPLE_RATE;
         let mut noisy = prepare(&between.0, &named("noisy"), (rate, 1), cancel)?;
+        if keep_loudness {
+            // The source in the filter's form, and not what WPE has left of it.
+            let as_noisy = |samples: &[i16]| vec![samples.iter().map(|s| f64::from(*s) / 32_768.0).collect()];
+            before = if method == DereverbMethod::Both {
+                as_noisy(&prepare(Path::new(&p.source), &named("noisy"), (rate, 1), cancel)?)
+            } else {
+                as_noisy(&noisy)
+            };
+        }
         let length = noisy.len();
         noisy.resize(length + LATE, 0);
         let (model, releases) = models.take_deep_filter(false)?;
@@ -78,8 +94,8 @@ pub(crate) fn without_echo(
         clean.resize(length, 0.0);
         samples = vec![clean];
     }
-    if let (Some(before), Some(after)) = (before, loudness(&samples, rate)) {
-        let gain = from_db((before - after).clamp(0.0, MOST_GAIN_DB)).min(PEAK / peak(&samples));
+    if keep_loudness {
+        let gain = missing_gain(&before, &samples);
         if gain > 1.0 {
             samples.iter_mut().flatten().for_each(|s| *s *= gain);
         }

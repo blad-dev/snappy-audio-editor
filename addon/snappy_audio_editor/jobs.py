@@ -142,7 +142,8 @@ def job(
             limit_db=quick[LIMIT],
         )
     if operation == "dereverb":
-        return dereverb_params(*where, stem, quick["dereverb_algorithm"], output_format)
+        keep_loudness = bool(config.get("dereverb_keeps_loudness", True))
+        return dereverb_params(*where, stem, quick["dereverb_algorithm"], output_format, keep_loudness=keep_loudness)
     if operation == "declick":
         return declick_params(*where, stem, quick, output_format)
     if operation == "loudness":

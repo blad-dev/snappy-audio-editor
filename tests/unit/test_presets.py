@@ -229,7 +229,7 @@ def test_de_reverb_runs_with_the_steps_own_method_beside_the_saved_one(tmp_path:
         ({"dereverb_algorithm": 3}, "deep_filter"),
     ):
         run = Run(tmp_path, preset(("dereverb", own)))
-        assert next(run.steps)["steps"] == [{"op": "dereverb", "method": method}]
+        assert next(run.steps)["steps"] == [{"op": "dereverb", "method": method, "keep_loudness": True}]
 
 
 def test_a_run_closed_early_leaves_nothing(tmp_path: Path) -> None:

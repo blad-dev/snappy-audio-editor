@@ -186,7 +186,8 @@
       "additionalProperties": false,
       "properties": {
         "op": { "const": "dereverb" },
-        "method": { "$ref": "common.schema.json#/$defs/DereverbMethod" }
+        "method": { "$ref": "common.schema.json#/$defs/DereverbMethod" },
+        "keep_loudness": { "type": "boolean", "description": "The voice is brought back to the loudness it has in the source (SPEC C83)." }
       }
     },
     "PitchHumStep": {

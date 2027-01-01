@@ -217,6 +217,7 @@ export interface DeclickStep {
 export interface DereverbStep {
   op: "dereverb";
   method: DereverbMethod;
+  keep_loudness?: boolean;
 }
 
 /** Pitch Hum (F-OPS-19, F-OPS-20): a hum with the pitch and loudness that Praat finds with the graph's settings. Alone in its render. */
@@ -1038,6 +1039,7 @@ export interface SettingsConfig {
   graph_connect_short_dropouts_ms: GraphConnectShortDropoutsMs;
   deep_filter_post_filter: boolean;
   denoise_keeps_loudness: boolean;
+  dereverb_keeps_loudness: boolean;
   min_speed: number;
   max_speed: number;
   min_volume_db: number;

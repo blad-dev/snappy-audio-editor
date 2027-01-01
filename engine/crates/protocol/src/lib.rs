@@ -194,6 +194,9 @@ pub enum Step {
     /// De-reverb (SPEC C81): alone in its render.
     Dereverb {
         method: DereverbMethod,
+        /// The voice is as loud as in the source (SPEC C83).
+        #[serde(default, skip_serializing_if = "std::ops::Not::not")]
+        keep_loudness: bool,
     },
     /// Same Loudness (SPEC C17): alone in its render; ``always``: also a clip that has it already.
     Loudness {

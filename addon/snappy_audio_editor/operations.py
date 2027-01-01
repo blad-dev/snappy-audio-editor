@@ -283,14 +283,20 @@ DEREVERB_LABELS = {
 
 
 def dereverb_params(
-    source_path: str, output_dir: str, output_stem: str, method: str, output_format: object
+    source_path: str,
+    output_dir: str,
+    output_stem: str,
+    method: str,
+    output_format: object,
+    *,
+    keep_loudness: bool = False,
 ) -> dict[str, Any]:
     """The engine `render` params that take a room's echo out of a file (SPEC C81)."""
     return {
         "source": source_path,
         "output_dir": output_dir,
         "output_stem": output_stem,
-        "steps": [{"op": "dereverb", "method": method}],
+        "steps": [{"op": "dereverb", "method": method} | ({"keep_loudness": True} if keep_loudness else {})],
         "format": output_format if output_format in OUTPUT_FORMAT_VALUES else "source",
     }
 

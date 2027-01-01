@@ -253,6 +253,7 @@ if TYPE_CHECKING:
 
         op: Literal["dereverb"]
         method: DereverbMethod
+        keep_loudness: NotRequired[bool]
 
 
     class PitchHumStep(TypedDict):
@@ -1120,6 +1121,7 @@ if TYPE_CHECKING:
         graph_connect_short_dropouts_ms: GraphConnectShortDropoutsMs
         deep_filter_post_filter: bool
         denoise_keeps_loudness: bool
+        dereverb_keeps_loudness: bool
         min_speed: float
         max_speed: float
         min_volume_db: float

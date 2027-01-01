@@ -1247,7 +1247,7 @@ fn declick(source: &Path, dir: &Path, stem: &str, algorithm: &str) -> Value {
 
 fn dereverb(source: &Path, dir: &Path, stem: &str, method: &str) -> Value {
     json!({"source": source, "output_dir": dir, "output_stem": stem, "format": "source",
-           "steps": [{"op": "dereverb", "method": method}]})
+           "steps": [{"op": "dereverb", "method": method, "keep_loudness": true}]})
 }
 
 /// SPEC C81. What WPE gives, crates/ops/tests/dereverb.rs shows.
@@ -1302,6 +1302,47 @@ fn dereverb_keeps_the_clip_and_leaves_one_file() {
     let left =
         "both.flac filtered.wav mono.wav same_both.mp3 same_deep_filter.mp3 same_wpe.mp3 source.flac standard.wav wpe.flac";
     assert_eq!(file_names(&dir).join(" "), left);
+}
+
+/// SPEC C83: the gain that brings the voice back is the one sound beside the other, and off changes nothing.
+#[test]
+fn dereverb_keeps_the_voice_as_loud_as_it_was() {
+    let dir = temp_dir("dereverb_loudness");
+    let (mut engine, ..) = Engine::start();
+    let sermon = dir.join("sermon.wav");
+    let ogg = repo_path("tests/e2e/fixtures/audio/echoing-sermon.ogg");
+    ffmpeg(&[
+        "-i",
+        ogg.to_str().unwrap(),
+        "-ac",
+        "1",
+        "-ar",
+        "48000",
+        sermon.to_str().unwrap(),
+    ]);
+    let before = wav_samples(&sermon);
+    for (id, (method, least)) in [("wpe", 0.0), ("deep_filter", 6.0), ("both", 6.0)]
+        .into_iter()
+        .enumerate()
+    {
+        let [plain, kept] = [false, true].map(|keep| {
+            let mut params = dereverb(&sermon, &dir, &format!("{method}_{keep}"), method);
+            params["steps"][0]["keep_loudness"] = json!(keep);
+            let reply = engine.call(2 * id as u64 + u64::from(keep) + 1, "render", params);
+            wav_samples(Path::new(
+                reply["ok"]["output"].as_str().unwrap_or_else(|| panic!("{reply}")),
+            ))
+        });
+        let (missing, left) = (missing_db(&before, &plain, 0), missing_db(&before, &kept, 0));
+        assert!(missing >= least, "{method}: {missing:.1} dB were missing");
+        assert!(
+            left.abs() <= 0.5,
+            "{method}: {missing:.1} dB were missing, now {left:.1}"
+        );
+        let gain = 10f64.powf((missing - left) / 20.0);
+        let same: Vec<f64> = plain.iter().map(|s| s * gain).collect();
+        assert!(residual_dbfs(&kept, &same) <= -80.0, "{method}");
+    }
 }
 
 /// A real sermon in a church: DeepFilterNet3 by itself makes its voice 11 dB quieter.
