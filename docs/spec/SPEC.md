@@ -533,7 +533,7 @@ docs/spec/             this specification
 .github/workflows/     linux.yml, windows.yml, mac-*.yml (push), pipeline.yml (what comes next), nightly.yml, weekly.yml, release.yml, one.yml (one scenario, many times, by hand; the slow computer and the long working day at night)
 ```
 
-- **Local Anki for e2e:** `.venv-tests/venv`, with Anki 26.11 and Qt 6.11. CI installs each Anki version with pip.
+- **Local Anki for e2e:** `.venv-tests/venv`, with Anki 26.11; its Qt is in [KNOWLEDGE.md](KNOWLEDGE.md). CI installs each Anki version with pip.
 - **Reference worktree of the original:** `git worktree add --detach .worktrees/main original-1.9`. `.worktrees/` is ignored.
 
 ## 11. Risks, and when to ask the owner

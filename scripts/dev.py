@@ -331,6 +331,14 @@ def diff(args: argparse.Namespace) -> None:
     raise SystemExit(differences.main(this_target(), args.against, args.clips, args.cases))
 
 
+def versions(args: argparse.Namespace) -> None:
+    """Anki, Python, Qt and Chromium: writes the derived ones, and tells where another stands than in its source."""
+    from versions import main
+
+    ankis = [str(venv_python(ROOT / ".venv-tests" / name)) for name in ("2509", "venv", "beta")]
+    raise SystemExit(main(ankis, args.check))
+
+
 def changed(args: argparse.Namespace) -> None:
     """Settings, texts, stored data, libraries and pictures beside the last release: what nobody explained stops it."""
     from changed import main
@@ -437,7 +445,7 @@ def main() -> None:
         ("outdated", outdated),
     ]:
         commands.add_parser(name).set_defaults(func=func)
-    for name, func in (("architecture", architecture), ("acceptance", acceptance)):
+    for name, func in (("architecture", architecture), ("acceptance", acceptance), ("versions", versions)):
         sub = commands.add_parser(name)
         sub.add_argument("--check", action="store_true")
         sub.set_defaults(func=func)

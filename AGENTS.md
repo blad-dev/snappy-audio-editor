@@ -78,12 +78,13 @@ The layout (SPEC §10):
 - An experimental release (SPEC §8.2): GitHub → Actions → experimental → Run workflow, on main. `runtime.py` must have the next, unreleased version, and CHANGELOG.md its section: `scripts/experimental.py`. `-f trial=true` publishes nothing.
 - `scripts/test_history.py`: the slow and the weak scenarios of the last runs on GitHub; `weekly.yml` prints them.
 - `changed`: settings, texts, stored data, libraries and pictures that differ from the last release; each needs its reason in `tests/diff/other_changes.toml`. `diff` (below) does the same for sounds and graphs, `speed` each night for time and memory. GitHub runs both before every release, and the release waits for them.
+- `versions`: Anki, Python, Qt and Chromium: writes the table in `docs/spec/KNOWLEDGE.md` from the installed Ankis, and tells where another version stands than in its one source.
 - `outdated`: newer fix releases of the C libraries in `engine/third_party/sources.lock`; `weekly.yml` runs it. An update: new version and sha256 there (check the signature), rebuild, then `diff` and the cargo tests must stay as they are. GitHub's Dependabot alerts watch Rust, npm and Python.
 - `codegen`: regenerate after a schema change: Python and TS types and constants, and Rust constants from `common.schema.json` (`engine/crates/protocol/src/contracts.rs`). `architecture` and `acceptance`: write docs/ARCHITECTURE.md and docs/spec/ACCEPTANCE.md from the code; run them after adding a module or a scenario. ported tests.
 
 ## Environment
 
-- Anki for tests is in `.venv-tests/venv`: Anki 26.11, Qt 6.11, Python 3.13.
+- Anki for tests is in `.venv-tests/venv`: Anki 26.11, Python 3.13.
 - Run e2e with `QT_QPA_PLATFORM=offscreen` locally, so no windows open on the owner's desktop. CI uses `xvfb-run`. Offscreen, `dev.py test-e2e` and `dev.py perf` add `--disable-gpu`: real `<audio>` crashes Chromium's GPU thread there now and then.
 - Anki's classic editor stores a field with a progress window. If that takes longer than 0.6 s (slow machine), the window takes the focus, and keys go nowhere ("no window has the focus"). It is Anki's, not ours: wait until `mw.progress.busy()` is false, then `activate(editor)`.
 - On this Debian machine, the system `ffmpeg` and `ffprobe` (7.1) take ~80 ms just to start. v2 must never start a program per operation.

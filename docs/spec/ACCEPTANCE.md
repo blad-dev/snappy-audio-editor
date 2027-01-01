@@ -2,7 +2,7 @@
 
 Written by `scripts/dev.py acceptance` from `tests/e2e/`. Do not edit: `scripts/dev.py check` fails when it differs.
 
-620 scenarios run in real Anki, many of them in several forms. The 443 with a ★ are promised to the owner: they
+621 scenarios run in real Anki, many of them in several forms. The 443 with a ★ are promised to the owner: they
 may not be removed, nor check less, without the owner's yes (`tests/e2e/promised.txt`).
 
 ## add waits for the edit
@@ -1179,3 +1179,9 @@ Undo where something other than the editor has changed the note since: it goes b
 - ★ `test_the_history_goes_with_the_note_into_another_note_type`: Change Note Type puts the sound into another field.
 - ★ `test_a_copy_of_the_note_has_edits_of_its_own`: Two notes with one sound: what is edited and undone in the copy leaves the first note as it is.
 - ★ `test_a_change_from_outside_during_an_edit_is_not_written_over`: A sync, AnkiConnect or another window writes the note while the engine works for the browser's editor.
+
+## versions
+
+What docs/spec/KNOWLEDGE.md says of this Anki's Python and Qt is so (scripts/versions.py).
+
+- `test_the_table_is_right_about_this_anki`

@@ -26,7 +26,15 @@ Read only the section that you need:
 
 ## 2. Traps in Anki, Qt and the browser
 
-Versions in the tests: Anki 26.11 has Qt 6.11.2 (Chromium 140). Anki 26.12 beta 1 has Qt 6.12.1. Anki 25.09 installed with pip on Linux had Qt 6.9.1 (Chromium 122).
+The Qt that an Anki brings its users (the scenarios run with the newest Qt that pip finds, which can be newer: Qt 6.12.1 with Anki 26.12b1; the Windows tests on GitHub take this one):
+
+<!-- written by dev.py versions -->
+| Anki | Python | Qt | Qt WebEngine |
+|---|---|---|---|
+| 25.9 | 3.13 | 6.9.1 | 6.8.2 |
+| 26.11 | 3.13 | 6.11.2 | 6.11.2 |
+| 26.12b1 | 3.13 | 6.11.2 | 6.11.2 |
+<!-- until here -->
 
 "Not reported" means: no report has been made upstream. Search again before you report, and show the fault **without** the add-on first. A first guess of "that is Anki's own fault" has been wrong before.
 
