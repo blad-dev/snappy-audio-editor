@@ -458,7 +458,7 @@ pub(crate) fn denoise(
     let halved = stages.channels == 2 && source_channels == Some(1);
     let scale = if halved { std::f64::consts::SQRT_2 } else { 1.0 };
     let louder = |before: &[i16], clean: &mut [i16], late| {
-        gain.set(as_loud(before.iter().map(|s| f64::from(*s) * scale), clean, late));
+        gain.set(as_loud(before, scale, clean, late));
     };
     let encoder = |reader: &mut Reader<'_>| encode(&stages.clean, Some(reader), &output, "anull", policy, cancel);
     let model_ms = match tool.algorithm {
@@ -483,9 +483,8 @@ pub(crate) fn denoise(
             let noisy = prepare_floats(source, &prepared, cancel)?;
             let (model, releases) = models.take_dpdfnet()?;
             let clean = |sink: Sink<'_>| model.clean(&noisy, tool.limit_db, cancel, sink);
-            let level = |clean: &mut Vec<i16>| {
-                gain.set(as_loud(noisy.iter().map(|s| f64::from(*s) * 32_768.0), clean, 0));
-            };
+            let before: Vec<i16> = noisy.iter().map(|s| (s * 32_768.0) as i16).collect();
+            let level = |clean: &mut Vec<i16>| louder(&before, clean, 0);
             let result = run(form, clean, tool.keep_loudness.then_some(&level), encoder, &encoding);
             models.renew_dpdfnet(releases);
             result?
@@ -617,26 +616,29 @@ const RNNOISE_LATE: usize = 960;
 const MOST_GAIN_DB: f64 = 15.0;
 const PEAK: f64 = 0.97 * 32_768.0;
 
-/// Makes the voice in `clean` as loud as it is in the source, never quieter, and returns the gain.
+/// Makes the voice in `clean` as loud as it is in the source, `before` times `scale`, never quieter; returns the gain.
 ///
 /// How loud the whole source is says nothing here: its noise is part of that. What counts is the sound that both share,
 /// which is the voice: the gain that brings `clean` closest to the source. Measured with voices in known noise, it is
 /// right within half a dB when the noise is 10 dB softer, and 1 to 5 dB too much when it is as loud as the voice.
-fn as_loud(before: impl Iterator<Item = f64>, clean: &mut [i16], late: usize) -> f64 {
-    let (mut shared, mut power, mut peak) = (0.0, 0.0, 1.0f64);
-    for (before, now) in before.zip(clean.get(late..).unwrap_or_default()) {
-        let now = f64::from(*now);
-        shared += before * now;
-        power += now * now;
+fn as_loud(before: &[i16], scale: f64, clean: &mut [i16], late: usize) -> f64 {
+    let (mut shared, mut power, mut peak) = (0i64, 0i64, 0i32);
+    for (before, now) in before.iter().zip(clean.get(late..).unwrap_or_default()) {
+        let (before, now) = (i32::from(*before), i32::from(*now));
+        shared += i64::from(before * now);
+        power += i64::from(now * now);
         peak = peak.max(now.abs());
     }
-    if power == 0.0 {
+    if power == 0 {
         return 1.0;
     }
-    let gain = (shared / power).min(from_db(MOST_GAIN_DB)).min(PEAK / peak).max(1.0);
-    clean
-        .iter_mut()
-        .for_each(|s| *s = (f64::from(*s) * gain).round() as i16); // a number too large stays the largest
+    let gain = (shared as f64 * scale / power as f64)
+        .min(from_db(MOST_GAIN_DB))
+        .min(PEAK / f64::from(peak))
+        .max(1.0);
+    for sample in clean {
+        *sample = (f64::from(*sample) * gain).round() as i16; // a number too large stays the largest
+    }
     gain
 }
 
@@ -644,7 +646,8 @@ fn as_loud(before: impl Iterator<Item = f64>, clean: &mut [i16], late: usize) ->
 type Level<'a> = &'a dyn Fn(&mut Vec<i16>);
 
 /// Encodes the model's sound while the model makes it, so that the encoder's time is not added to the model's (P4).
-/// With `level`, which needs the whole sound, the encoder comes after the model.
+/// With `level`, which needs the whole sound, the encoder comes after the model, on the thread that the model has kept
+/// fast: on one that has slept until then it takes longer.
 /// Calls `encoding` when only the encoder is left; returns the model's time.
 fn run(
     (rate, channels): (u32, u16),
@@ -657,22 +660,25 @@ fn run(
     let _ = pieces.send(wav_header(rate, channels, None));
     let failed = AtomicBool::new(false);
     let mut read = pieces_reader(queue, &failed);
+    if let Some(level) = level {
+        let started = Instant::now();
+        let mut whole = Vec::new();
+        model(&mut |piece| whole.extend_from_slice(piece))?;
+        let model_ms = started.elapsed().as_secs_f64() * 1000.0;
+        level(&mut whole);
+        let _ = pieces.send(whole.iter().flat_map(|s| s.to_le_bytes()).collect());
+        drop(pieces);
+        encoding();
+        encoder(&mut read)?;
+        return Ok(model_ms);
+    }
     let (cleaned, model_ms, encoded) = std::thread::scope(|scope| {
         let encoder = scope.spawn(move || encoder(&mut read));
         let started = Instant::now();
-        let send = |piece: &[i16]| {
+        let result = model(&mut |piece| {
             let _ = pieces.send(piece.iter().flat_map(|s| s.to_le_bytes()).collect());
-        };
-        let mut whole = Vec::new();
-        let result = model(&mut |piece| match level {
-            Some(_) => whole.extend_from_slice(piece),
-            None => send(piece),
         });
         let model_ms = started.elapsed().as_secs_f64() * 1000.0;
-        if let (Some(level), Ok(())) = (level, &result) {
-            level(&mut whole);
-            send(&whole);
-        }
         failed.store(result.is_err(), Ordering::SeqCst);
         drop(pieces);
         encoding();
