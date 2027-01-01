@@ -1,6 +1,7 @@
 //! The neural models, each with exactly the processing the original's tool had around it: see NOTES.md.
 
 mod deep_filter;
+mod dialogue;
 mod dpdfnet;
 mod litert;
 mod onnx;
@@ -9,6 +10,7 @@ mod silero;
 mod spleeter;
 
 pub use deep_filter::DeepFilter;
+pub use dialogue::Dialogue;
 pub use dpdfnet::DpdfNet;
 pub use rnnoise::{rnnoise, RNNOISE_SAMPLE_RATE};
 pub use silero::{Hearing, Silero, SileroSettings};

@@ -17,6 +17,7 @@ const HOP: usize = 1024;
 const FRAMES: usize = 512;
 /// The lower half of the spectrum; the program leaves the upper one silent.
 const BINS: usize = 1024;
+const SHAPE: [i64; 4] = [2, 1, FRAMES as i64, BINS as i64];
 /// The squares of the windows over each other add up to this everywhere.
 const OVERLAP: f32 = 1.5;
 /// With this much silence before the clip, its first sample is in as many windows as all the others.
@@ -41,7 +42,7 @@ impl Spleeter {
     pub const SAMPLE_RATE: u32 = 44_100;
 
     pub fn load() -> Result<Self, NeuralError> {
-        let load = |model| Session::load(model, [c"x", c"y"]);
+        let load = |model| Session::load(model, [c"x", c"y"], 1);
         let (vocals, accompaniment) = std::thread::scope(|scope| {
             let vocals = scope.spawn(|| load(VOCALS));
             let accompaniment = load(ACCOMPANIMENT);
@@ -151,7 +152,7 @@ impl Spleeter {
                 let (run, caller, working, failed) = (&run, &caller, &working, &failed);
                 scope.spawn(move || {
                     for (model, stem) in runs {
-                        if !model.run(run, loudness, stem, &[2, 1, FRAMES as i64, BINS as i64]) {
+                        if !model.run(run, loudness, stem, [&SHAPE, &SHAPE]) {
                             failed.store(true, Ordering::SeqCst);
                         }
                     }

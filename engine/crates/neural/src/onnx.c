@@ -1,4 +1,4 @@
-/* The few calls of onnxruntime's C API that onnx.rs needs: one CPU thread, one float input and output of one shape. */
+/* The few calls of onnxruntime's C API that onnx.rs needs: one float input and one float output. */
 
 #include <stddef.h>
 #include <stdint.h>
@@ -15,10 +15,10 @@ static int ok(OrtStatus *status) {
 }
 
 /* The runtime keeps one environment for the process, so another is only another reference to it. */
-int snappy_onnx_load(const void *model, size_t size, OrtEnv **env, OrtSession **session) {
+int snappy_onnx_load(const void *model, size_t size, int threads, OrtEnv **env, OrtSession **session) {
   OrtSessionOptions *options = NULL;
   int loaded = ok(api()->CreateEnv(ORT_LOGGING_LEVEL_ERROR, "snappy", env)) &&
-               ok(api()->CreateSessionOptions(&options)) && ok(api()->SetIntraOpNumThreads(options, 1)) &&
+               ok(api()->CreateSessionOptions(&options)) && ok(api()->SetIntraOpNumThreads(options, threads)) &&
                ok(api()->SetInterOpNumThreads(options, 1)) && ok(api()->DisableCpuMemArena(options)) &&
                ok(api()->CreateSessionFromArray(*env, model, size, options, session));
   api()->ReleaseSessionOptions(options);
@@ -42,14 +42,15 @@ void snappy_onnx_stop(OrtRunOptions *run) { ok(api()->RunOptionsSetTerminate(run
 void snappy_onnx_free_run(OrtRunOptions *run) { api()->ReleaseRunOptions(run); }
 
 int snappy_onnx_run(OrtSession *session, OrtRunOptions *run, const char *input_name, const char *output_name,
-                    float *input, float *output, size_t count, const int64_t *shape, size_t dimensions) {
+                    float *input, const int64_t *input_shape, float *output, const int64_t *output_shape, size_t count,
+                    size_t dimensions) {
   OrtMemoryInfo *memory = NULL;
   OrtValue *in = NULL, *out = NULL;
   const size_t bytes = count * sizeof(float);
   const ONNXTensorElementDataType type = ONNX_TENSOR_ELEMENT_DATA_TYPE_FLOAT;
   int ran = ok(api()->CreateCpuMemoryInfo(OrtDeviceAllocator, OrtMemTypeDefault, &memory)) &&
-            ok(api()->CreateTensorWithDataAsOrtValue(memory, input, bytes, shape, dimensions, type, &in)) &&
-            ok(api()->CreateTensorWithDataAsOrtValue(memory, output, bytes, shape, dimensions, type, &out)) &&
+            ok(api()->CreateTensorWithDataAsOrtValue(memory, input, bytes, input_shape, dimensions, type, &in)) &&
+            ok(api()->CreateTensorWithDataAsOrtValue(memory, output, bytes, output_shape, dimensions, type, &out)) &&
             ok(api()->Run(session, run, &input_name, (const OrtValue *const *)&in, 1, &output_name, 1, &out));
   api()->ReleaseValue(in);
   api()->ReleaseValue(out);

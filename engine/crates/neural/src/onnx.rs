@@ -6,7 +6,13 @@ use std::ptr::{null_mut, NonNull};
 use crate::NeuralError;
 
 extern "C" {
-    fn snappy_onnx_load(model: *const c_void, size: usize, env: *mut *mut c_void, session: *mut *mut c_void) -> i32;
+    fn snappy_onnx_load(
+        model: *const c_void,
+        size: usize,
+        threads: i32,
+        env: *mut *mut c_void,
+        session: *mut *mut c_void,
+    ) -> i32;
     fn snappy_onnx_free(env: *mut c_void, session: *mut c_void);
     fn snappy_onnx_new_run() -> *mut c_void;
     fn snappy_onnx_stop(run: *mut c_void);
@@ -17,14 +23,15 @@ extern "C" {
         input_name: *const c_char,
         output_name: *const c_char,
         input: *mut f32,
+        input_shape: *const i64,
         output: *mut f32,
+        output_shape: *const i64,
         count: usize,
-        shape: *const i64,
         dimensions: usize,
     ) -> i32;
 }
 
-/// A model with one input and one output of the same shape.
+/// A model with one input and one output of the same size.
 pub(crate) struct Session {
     env: *mut c_void,
     session: *mut c_void,
@@ -43,25 +50,39 @@ impl Drop for Session {
 }
 
 impl Session {
-    pub(crate) fn load(model: &[u8], names: [&'static CStr; 2]) -> Result<Self, NeuralError> {
+    pub(crate) fn load(model: &[u8], names: [&'static CStr; 2], threads: i32) -> Result<Self, NeuralError> {
         let mut made = Self {
             env: null_mut(),
             session: null_mut(),
             names,
         };
         // SAFETY: the bytes live until the call returns; the runtime copies what it keeps.
-        let loaded = unsafe { snappy_onnx_load(model.as_ptr().cast(), model.len(), &mut made.env, &mut made.session) };
+        let loaded = unsafe {
+            snappy_onnx_load(
+                model.as_ptr().cast(),
+                model.len(),
+                threads,
+                &mut made.env,
+                &mut made.session,
+            )
+        };
         if loaded == 0 {
             return Err(NeuralError::Failed("The model could not be loaded.".to_owned()));
         }
         Ok(made)
     }
 
-    /// Whether it ran to the end.
-    pub(crate) fn run(&self, run: &Run, input: &[f32], output: &mut [f32], shape: &[i64]) -> bool {
+    /// Whether it ran to the end. `shapes`: the input's and the output's.
+    pub(crate) fn run<const N: usize>(
+        &self,
+        run: &Run,
+        input: &[f32],
+        output: &mut [f32],
+        shapes: [&[i64; N]; 2],
+    ) -> bool {
         assert_eq!(input.len(), output.len());
-        assert_eq!(shape.iter().product::<i64>(), input.len() as i64);
-        // SAFETY: both buffers have the shape's size and live until the call returns, and the runtime only reads the
+        assert!(shapes.iter().all(|shape| shape.iter().product::<i64>() == input.len() as i64));
+        // SAFETY: both buffers have their shape's size and live until the call returns, and the runtime only reads the
         // input.
         unsafe {
             snappy_onnx_run(
@@ -70,10 +91,11 @@ impl Session {
                 self.names[0].as_ptr(),
                 self.names[1].as_ptr(),
                 input.as_ptr().cast_mut(),
+                shapes[0].as_ptr(),
                 output.as_mut_ptr(),
+                shapes[1].as_ptr(),
                 input.len(),
-                shape.as_ptr(),
-                shape.len(),
+                N,
             ) != 0
         }
     }
