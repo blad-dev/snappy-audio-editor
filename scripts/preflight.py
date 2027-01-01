@@ -64,8 +64,8 @@ def packed(folder: Path, target: str) -> tuple[Path, Path]:
     return release.pack_addon(lock, folder), engine
 
 
-def published(target: str) -> tuple[Path, Path]:
-    """The add-on that users have now, and its engine."""
+def published(target: str, tag: str = "") -> tuple[Path, Path]:
+    """The add-on that users have now, or that of ``tag``, and its engine."""
     import release
     from update_install import constant
 
@@ -75,8 +75,9 @@ def published(target: str) -> tuple[Path, Path]:
             ["gh", "release", *args, *where], capture_output=True, text=True, check=True, timeout=300
         ).stdout
 
-    tags = [line.split("\t")[0] for line in gh("list", "--json", "tagName", "-q", ".[].tagName").splitlines()]
-    tag = next(tag for tag in tags if tag.startswith("v"))  # the newest first; others are engines and trials
+    if not tag:
+        tags = [line.split("\t")[0] for line in gh("list", "--json", "tagName", "-q", ".[].tagName").splitlines()]
+        tag = next(tag for tag in tags if tag.startswith("v"))  # the newest first; others are engines and trials
     PUBLISHED.mkdir(parents=True, exist_ok=True)
 
     def fetched(name: str, page: str) -> Path:

@@ -8,7 +8,9 @@ Status: agreed with the owner on 2026-12-17. Branch: `main` (until 2026-12-23 `v
 |---|---|
 | [FEATURES.md](FEATURES.md) | Every feature of the original, with IDs. This is the parity checklist. |
 | [ACCEPTANCE.md](ACCEPTANCE.md) | All scenarios in real Anki, written from the tests; the promised ones are marked. |
-| [BASELINE.md](BASELINE.md) | Measurements of the original on Linux, and why it is slow. |
+| [limits.toml](../limits.toml) | The speed limits P1 to P12. |
+| [ARCHITECTURE.md](../ARCHITECTURE.md) | Every module and who uses whom, written from the code. |
+| [HISTORY.md](HISTORY.md) | The milestones of the rewrite, and what the original cost on Linux. No rules. |
 
 ## 1. Goal
 
@@ -50,7 +52,7 @@ These were settled in the design interview on 2026-12-17. Changing any of them n
 | D13 | **Name and links:** "Snappy Audio Editor".<br>• Support and community links go to the owner's GitHub (Issues and Discussions).<br>• Error help pages go to the owner's GitHub Pages.<br>• The original's demo videos stay linked until the owner records new ones.<br>• About credits the original author. |
 | D14 | **Coexistence:** on first start, if the original add-on is installed, v2 offers to import its settings, presets, triggers and persistent undo history, and to turn it off. |
 | D15 | **Releases:** CI builds the `.ankiaddon` and engine packs and publishes them to GitHub Releases. Uploading to AnkiWeb is a manual step the owner does. |
-| D16 | **Order of work:** milestones M0–M9 of §9. The Linux prototype that measures every limit comes first. |
+| D16 | **Order of work:** milestones M0–M9 (HISTORY.md). The Linux prototype that measures every limit comes first. |
 
 ## 3. Agreed changes to functionality
 
@@ -148,28 +150,13 @@ Everything not listed here must behave as in FEATURES.md, and look as in the ori
 
 ## 4. Speed limits
 
-### The limits
-
-| # | Limit | How it is measured |
-|---|---|---|
-| P1 | The add-on's own code runs **≤ 1 ms** per Browser card switch. The page freeze is no longer than with Anki alone, within measurement noise. Switching between notes with one and with several audio files, which shows or hides the file chip (C8), may add **≤ 2.5 ms** (owner, 2026-12-21). On cards whose sounds play and whose graph is drawn by themselves (C56, C57) it is **≤ 2 ms** of own code and **≤ 5 ms** of longer page freeze (owner, 2026-12-26). | `performance.now()` around the add-on's mount code; heartbeat gaps with and without the add-on, as in `baseline/measure_editor.py` |
-| P2 | Controls are visible **≤ 16 ms** after Anki's fields exist; **≤ 30 ms** for the first editor of a session. | MutationObserver timestamps in the page |
-| P3 | A simple edit (speed, volume, delete region, keep region, convert, compress) on a 3 s clip takes **≤ 40 ms** from click until the field holds the new file. | Click timestamp to the field-change event |
-| P4 | A neural edit (denoise, voice only, Silero pauses) takes the model's own compute time **+ ≤ 20 ms**. Loading a model counts once per editing session. | Engine-reported compute time compared with end-to-end time |
-| P5 | Graph: **≤ 20 ms** for 3 s (owner, 2026-12-24; it was 15, but the same code takes 12 to 20 by the processor's clock), **≤ 150 ms** for 60 s, from click to drawn. Once it is drawn (owner, 2026-12-20): a frame that moves the cursor, selection or progress costs **≤ 1 ms**; a redraw after a resize, from the cached series, **≤ 4 ms**; a zoom or pan frame **≤ 4 ms**. | Click to the first frame with the graph; `performance.now()` around each frame's drawing |
-| P6 | Play: **≤ 20 ms** from click until the audio element reports `playing`. | DOM events |
-| P7 | No piece of add-on work blocks Anki's main thread **> 4 ms**. Exception (owner, 2026-12-17): the page load and the off-screen first show of the dialog host's session window, each once per session in the idle build after startup (page load 10–15 ms on the reference desktop, inside Qt WebEngine; first show up to 17 ms under xvfb). One call per perf run may be over the limit; a second one fails (owner, 2026-12-22). | Instrumented `processEvents` and hook wrappers in test mode |
-| P8 | Anki starts **≤ 5 ms** slower with the add-on. | Import plus `main_window_did_init` hook time |
-| P9 | Memory stays flat: over 500 card switches, the webview and the engine grow by ≤ 5 MB. Over 200 edits, after 10 warm-up edits (the first played file starts Chromium's media stack once), the engine and the JS heap grow by ≤ 5 MB and the webview by **≤ 10 MB**: Chromium's own memory per field change varies with the page's history, even for Anki alone. The engine uses **≤ 30 MB** when idle. | Process RSS and JS heap |
-| P10 | Settings, Batch and Export open in **≤ 16 ms** once the hidden window is ready, and **≤ 150 ms** before that. The hidden window costs ≤ 20 MB. | Click to the first painted frame |
-| P11 | The engine is ready to answer **≤ 30 ms** after it starts. It starts in the background after Anki goes idle. | Start to `ready` event |
-| P12 | Editor bundle sizes: core **≤ 40 KB** minified, run **≤ 5 ms** at first load. Lazy parts (graph, popovers, recording) **≤ 150 KB**, loaded on first use and cached. In every language; the build stops above it. | Build output and a load-time trace |
+[limits.toml](../limits.toml) is the only place with the numbers, P1 to P12: what each means, how much is allowed, and why. The tests and the build read them there. Only the owner relaxes one.
 
 ### Rules for measuring
 
 - **Reference run.** `scripts/dev.py perf` runs on a Linux reference machine. Each value is the median of ≥ 20 repetitions; P7 uses the maximum but one. Strict limits apply there.
 - **CI.** The Linux perf job uses **3× slack**, so it catches regressions without failing at random on shared runners. Windows and macOS jobs report their numbers and fail only on 3× regressions against their own last good run.
-- **Coverage.** Every limit has a test from the milestone that first makes it measurable (§9).
+- **Coverage.** Every limit has a test.
 
 ## 5. Architecture
 
@@ -194,7 +181,7 @@ Everything not listed here must behave as in FEATURES.md, and look as in the ori
 ```
 
 **Why it is fast:**
-- No program starts per operation; the 80 ms each in BASELINE.md disappear.
+- No program starts per operation; the 80 ms each of the original disappear.
 - No framework or per-note bundle evaluation in the page.
 - Audio work never runs Python code that holds the GIL.
 - Only one field is updated in the page, instead of reloading the note.
@@ -467,41 +454,30 @@ Pushes run Linux on all Anki versions, plus the other systems on latest stable. 
 
 **Experimental releases** (`experimental.yml`, by hand, only from main) are for developers and testers who want a change before the next beta. They wait only for the checks, the unit tests, a real installation, and every scenario that guards notes, cards and sound files (`tests/e2e/data-safety.txt`), on Linux and Windows. If both systems' own runs are green already for exactly that commit, their word and their engines are taken instead, for they run all of that and more. All other tests start afterwards. Each has a number of its own (`1.0.0b3.dev1`), an engine of its own, a warning at the top, and the list of all changes since the last version, with the new ones marked; without that list there is no release. Nobody is offered one by an update.
 
-### 8.3 Differential testing against the original
+### 8.3 Differential testing against our last release
 
-**Corpus:**
-- `tests/corpus/manifest.json` lists every clip with its source, license and sha256.
-- A few real recordings live in the repo, including the original's `e2e/fixtures/audio/`. `tests/corpus/build.py` makes every other clip from them with our FFmpeg, by the manifest's recipes, so nothing large is stored.
-- What the corpus covers:
-  - every extension of F-FLD-01;
-  - mono and stereo;
-  - 8–48 kHz, 16- and 24-bit;
-  - video containers with audio;
-  - lengths from 0.1 s to 10 min;
-  - silent, clipped, noisy, music under speech, tonal languages;
-  - corrupt and truncated files;
-  - names with Unicode, `]`, spaces and HTML entities.
+Nothing changes silently (owner, 2027-01-01). `scripts/dev.py diff` runs the last release, its add-on and its engine as users have them, beside this version: every operation with its settings, hums and graphs, on every recording. Files must be the same byte by byte, and so must the numbers and errors that the engine answers. Each difference stops a release until the owner has heard or seen it and said yes: it is then in `tests/diff/changes.toml`.
 
-**Goldens:**
-- `scripts/dev.py diff` runs the original's own processing code, from its last commit, beside the engine on every corpus clip × every operation × every parameter preset, with the same FFmpeg version. So these goldens need no storage.
-- The neural goldens are produced on macOS or Windows CI runners, because the original has no Linux tools.
-- They are stored with the engine's tests, made by the `make_*_goldens` scripts there.
+**Two points to compare with.** The last release finds a sudden change. Many small ones, each approved, can still add up: `--against` compares with a fixed version and goes through all approvals since. That version is the first finished one, and only the owner moves it on. Older ones stay usable.
 
-**Pass criteria:**
+**Corpus:** `tests/corpus/manifest.json` lists every clip with its source, license and sha256. A few real recordings live in the repo; `tests/corpus/build.py` makes every other clip from them with our FFmpeg, so nothing large is stored. It covers:
+- every extension of F-FLD-01, and video containers with audio;
+- mono and stereo, 8–48 kHz, 16- and 24-bit, 0.1 s to 10 min;
+- silent, clipped, noisy, music under speech, tonal languages;
+- corrupt and truncated files; names with Unicode, `]`, spaces and HTML entities.
+
+**Stored results.** The engine's own tests hold what the models, Praat and the filters must give, made by the `make_*_goldens` scripts beside them, some with the original add-on's programs. They change only with the owner's yes.
 
 | Output | Must match |
 |---|---|
-| FFmpeg-only operations | Byte-identical files. If an embedded version tag differs, the decoded PCM must be identical instead. |
-| Neural operations | Residual ≤ −80 dBFS against the golden after decoding. |
+| Neural operations | Residual ≤ −80 dBFS against the stored sound. |
 | Praat analyses | Pitch and intensity equal within 1e-9 relative to parselmouth 0.4.7 on the same platform (Praat's own results differ between platforms where the compiler fuses multiply-adds). |
-| Pause intervals | Identical. |
-| Upper bound, for every case (D8) | Duration ±10 ms; same format, bitrate, sample rate and channels; loudness ±0.5 dB; pause cuts ±20 ms. |
 
 ### 8.4 Extra suites
 
 | # | Suite | Definition | Cadence |
 |---|---|---|---|
-| 1 | Corpus | §8.3 runs over the whole corpus | engine change, nightly |
+| 1 | Differences | §8.3: every sound and graph beside the last release | every push, before a release |
 | 2 | Speed | One test per limit P1–P12 | every push |
 | 3 | Memory leaks | 500 card switches and 200 edits; RSS and JS heap growth ≤ 5 MB | nightly |
 | 4 | Races | Fast card switching (held arrow key), clicks during processing, two quick edits, closing the editor mid-edit, editing during batch | every push |
@@ -535,75 +511,6 @@ A feature is done when:
 - its FEATURES.md IDs are covered by tests;
 - the limits hold;
 - ACCEPTANCE.md lists its scenarios (`scripts/dev.py acceptance`).
-
-## 9. Milestones
-
-Every milestone ends with its acceptance scenarios passing on Linux, every limit it touches holding, and CI green.
-
-### M0: Prototype that measures the limits
-
-- Repository skeleton, contracts and `scripts/dev.py`.
-- An engine with static FFmpeg on Linux: `probe` and `render(speed)`.
-- `engine_client` with restart.
-- Editor core: mounting, toolbar with Play and Faster, status.
-- An empty dialog host.
-- The perf harness, which measures P1, P2, P3 (Faster), P6, P7, P8, P9, P10 (empty dialog), P11 and P12.
-- CI: static checks and unit tests on 3 OS, a Linux engine build, Linux e2e.
-- Non-blocking jobs that try FFmpeg static builds on Windows and macOS early.
-
-**Exit:** every measured limit holds on the reference machine, or the owner has decided about the ones that don't.
-
-### M1: Editor edits and history
-
-- Every simple edit, plus convert, compress, share and folder.
-- Split buttons and quick settings.
-- Undo, redo and persistent undo.
-- Playback, repeat, play after edit and the busy rules.
-- F-FLD, F-TB, F-SPL, F-PLY, F-OPS-01..09, F-OPS-17..18, F-OPS-22..23, F-HIS, F-STA.
-
-### M2: Graph
-
-- Praat in the engine.
-- Graph, zoom, cursor and selection, region delete and keep, region loops, marker shift, graph by default, language contours.
-- F-GRA, F-OPS-21, F-TB-07, F-TB-18. P5.
-
-### M3: Neural operations
-
-- DeepFilterNet, RNNoise, DPDFNet and Spleeter.
-- Silencedetect and Silero pause removal with preprocessing and artifacts.
-- Pitch hum (both modes).
-- F-OPS-10..16, F-OPS-19..20. P4.
-
-### M4: Recording and chorusing
-
-- F-REC, F-CHO, F-TB-21..24, F-GRA-02.
-
-### M5: Presets, triggers, Batch and Export
-
-- F-PRE, F-TRG, F-BAT, F-EXP, F-ENT-05.
-
-### M6: Reviewer
-
-- F-REV, F-ENT-04, F-ENT-06, F-ENT-07.
-
-### M7: Settings and Diagnostics
-
-- Dialog host with all views.
-- Health check, support report and logs.
-- F-SET, F-RUN-02..06, F-ENT-03. P10.
-- From M1, moved here because they need this milestone: the toolbar's Settings button (F-TB-20, opens F-SET). The popovers' "See video" link (F-SPL-05) is already built: Anki itself opens plain `https` links in the browser, so it needs no bridge command.
-
-### M8: Migration, languages and packaging
-
-- Import from the original (§6) and the 7 locales.
-- Engine download, repair and install from file (§7).
-- Release pipeline, and suites #9 and #10.
-
-### M9: Windows and macOS
-
-- Engine builds for all targets.
-- Acceptance and every suite on all OS and Anki versions.
-- Then the parity review against FEATURES.md, the owner's hands-on feedback and fixes, and the release.
 
 ## 10. Repository layout and tooling
 

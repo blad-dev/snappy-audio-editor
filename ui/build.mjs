@@ -54,7 +54,9 @@ cpSync(join(here, "assets"), outdir, { recursive: true }); // the Settings windo
 const size = (...path) => statSync(join(outdir, ...path)).size;
 for (const name of Object.keys({ ...bundles, ...once, ...test })) console.log(`${name}.js ${size(`${name}.js`)} bytes`);
 for (const language of LANGUAGES) console.log(`${language}: ${Object.keys(bundles).map((name) => size(language, `${name}.js`)).join(", ")} bytes`);
-const LIMITS = { "editor-core": 40, "editor-lazy": 150 }; // KB, P12
+const limits = readFileSync(join(here, "../docs/limits.toml"), "utf8");
+const most = (key) => Number(new RegExp(`^\\[P12\\.${key}\\]\\n(?:.+\\n)*?most = (\\d+)\\nunit = "KB"`, "m").exec(limits)[1]);
+const LIMITS = { "editor-core": most("core"), "editor-lazy": most("lazy") }; // KB, P12
 for (const language of ["", ...LANGUAGES])
   for (const [name, limit] of Object.entries(LIMITS))
     if (size(language, `${name}.js`) > limit * 1024) throw new Error(`${language}/${name}.js is larger than ${limit} KB (P12)`);

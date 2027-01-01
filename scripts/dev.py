@@ -26,7 +26,8 @@ Run it with the Python of `.venv` (made by `setup`). Commands:
   speed              is the add-on slower than its last release? Both in turn on this computer
   readme-pictures    take the pictures of README.md again, into docs/images/
   screenshots        suite #7: pictures of the UI's states beside the approved ones; --approve takes them as approved
-  diff               suite #1: the original's own code and the engine on every clip of tests/corpus (SPEC §8.3)
+  diff               does any sound or graph differ from the last release's? Each difference needs the owner's yes in
+                     tests/diff/changes.toml; --against v1.0.0, --clips, --cases
   fuzz               suite #6 with cargo-fuzz: --seconds N for each target (needs `cargo install cargo-fuzz`)
   mutants            suite #13: mutation tests: python (mutmut), ui (Stryker), rust (cargo-mutants), or all of them
   pack-engine        dist/snappy-engine-<version>-<target>.zip from the release engine, with every license (SPEC §7)
@@ -324,7 +325,9 @@ def readme_pictures(args: argparse.Namespace) -> None:
 
 
 def diff(args: argparse.Namespace) -> None:
-    run(sys.executable, "-m", "pytest", "-q", "-p", "no:cacheprovider", "-W", "ignore", "tests/diff", *args.rest)
+    import differences
+
+    raise SystemExit(differences.main(this_target(), args.against, args.clips, args.cases))
 
 
 FUZZ_EXTENSIONS = ("mp3", "wav", "ogg", "opus", "flac", "m4a", "webm", "mp4")  # as in fuzz_targets/media.rs
@@ -431,7 +434,9 @@ def main() -> None:
         sub.add_argument("--check", action="store_true")
         sub.set_defaults(func=func)
     sub = commands.add_parser("diff")
-    sub.add_argument("rest", nargs=argparse.REMAINDER)
+    sub.add_argument("--against", default="", help="a tag, as v1.0.0; else the last release")
+    sub.add_argument("--clips", default="*", help="only these, as noisy*")
+    sub.add_argument("--cases", default="*", help="only these, as denoise_*")
     sub.set_defaults(func=diff)
     sub = commands.add_parser("fuzz")
     sub.add_argument("--seconds", type=int, default=600)

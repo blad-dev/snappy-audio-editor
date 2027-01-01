@@ -1,7 +1,7 @@
 """The original add-on (tag original-1.9) and this one on the same computer: how long does a user wait?
 
 Run once on each system, as the original does not change: python docs/spec/baseline/all_systems.py <system>.
-The results are in BASELINE.md."""
+The results are in HISTORY.md."""
 
 from __future__ import annotations
 

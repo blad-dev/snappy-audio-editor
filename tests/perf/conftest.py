@@ -1,4 +1,4 @@
-"""Perf harness in real Anki (SPEC §4). Reuses the e2e fixtures and reports every limit.
+"""Perf harness in real Anki (docs/limits.toml). Reuses the e2e fixtures and reports every limit.
 
 `scripts/dev.py perf [--slack N]` runs it. Each test records its numbers before it asserts,
 so the summary shows every measured limit, also when one fails.
@@ -8,6 +8,7 @@ from __future__ import annotations
 
 import json
 import os
+import tomllib
 from pathlib import Path
 
 import pytest
@@ -26,15 +27,19 @@ SLACK = float(os.environ.get("SNAPPY_PERF_SLACK", "1"))
 os.environ["QTWEBENGINE_CHROMIUM_FLAGS"] = " ".join(
     filter(None, [os.environ.get("QTWEBENGINE_CHROMIUM_FLAGS"), "--enable-precise-memory-info --js-flags=--expose-gc"])
 )
+LIMITS = tomllib.loads((ROOT / "docs" / "limits.toml").read_text(encoding="utf-8"))
 RESULTS: list[dict[str, object]] = []
 
 
-def record(limit_id: str, what: str, value: float, limit: float, unit: str = "ms") -> bool:
-    """Remember one measurement; True when it holds (with the slack for slow computers, but not for file sizes)."""
+def record(key: str, what: str, value: float, unit: str = "ms", *, noise: float = 0) -> bool:
+    """Remember one measurement; True when it holds (with the slack for slow computers, but not for file sizes).
+    The key names a limit of docs/limits.toml, as P5.move, or only its group, as P5: then it is for information."""
+    group, _, name = key.partition(".")
+    limit = float("inf")
+    if name:
+        limit, unit = round(LIMITS[group][name]["most"] + noise, 2), LIMITS[group][name]["unit"]
     holds = value <= limit * (1 if unit == "KB" else SLACK)
-    RESULTS.append(
-        {"id": limit_id, "what": what, "value": round(value, 3), "limit": limit, "unit": unit, "holds": holds}
-    )
+    RESULTS.append({"id": group, "what": what, "value": round(value, 3), "limit": limit, "unit": unit, "holds": holds})
     return holds
 
 

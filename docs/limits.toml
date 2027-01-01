@@ -1,0 +1,143 @@
+# The speed limits, the only place that has their numbers. `scripts/dev.py perf` (tests/perf) measures against them on
+# the owner's computer, the median of at least 20 repetitions; ui/build.mjs holds the sizes. How to measure, and how
+# much slack GitHub's slower computers get: docs/spec/SPEC.md §4.
+# A limit is relaxed only by the owner. Write the date and the reason beside it.
+
+[P1.own]
+what = "The add-on's own code for one switch to another card in the Browser"
+most = 1
+unit = "ms"
+
+[P1.freeze]
+what = "How much longer the page stands still at a switch than with Anki alone, plus the noise of the measurement"
+most = 1
+unit = "ms"
+
+[P1.freeze_files]
+what = "The same, between notes with one and with several sounds: the file chip comes and goes (C8)"
+most = 2.5
+unit = "ms"
+why = "owner, 2026-12-21"
+
+[P1.own_heard]
+what = "The add-on's own code on cards whose sound plays and whose graph is drawn by itself (C56, C57)"
+most = 2
+unit = "ms"
+why = "owner, 2026-12-26"
+
+[P1.freeze_heard]
+what = "How much longer the page stands still on such cards"
+most = 5
+unit = "ms"
+why = "owner, 2026-12-26"
+
+[P2.switch]
+what = "From Anki's fields to our controls"
+most = 16
+unit = "ms"
+
+[P2.first]
+what = "The same for the first editor of a session"
+most = 30
+unit = "ms"
+
+[P3.edit]
+what = "A simple edit of a 3 s clip (speed, volume, region, convert, compress), from the click until the field has the file"
+most = 40
+unit = "ms"
+
+[P4.beyond_the_model]
+what = "An edit with a neural model, beyond the model's own time. Loading it counts once per session"
+most = 20
+unit = "ms"
+
+[P5.graph_3s]
+what = "The graph of a 3 s clip, from the click until it is drawn"
+most = 20
+unit = "ms"
+why = "owner, 2026-12-24: it was 15, but the same code takes 12 to 20 by the processor's clock"
+
+[P5.graph_60s]
+what = "The graph of a 60 s clip, from the click until it is drawn"
+most = 150
+unit = "ms"
+
+[P5.move]
+what = "A frame that moves the cursor, the selection or the progress"
+most = 1
+unit = "ms"
+why = "owner, 2026-12-20"
+
+[P5.redraw]
+what = "Drawing again after a resize, and a frame of zooming or panning"
+most = 4
+unit = "ms"
+why = "owner, 2026-12-20"
+
+[P6.play]
+what = "From the click on Play until the sound plays"
+most = 20
+unit = "ms"
+
+[P7.block]
+what = "The longest piece of our work on Anki's main thread"
+most = 4
+unit = "ms"
+why = """Owner, 2026-12-17: the load of the windows' page and its first show off the screen do not count, each once a
+session while Anki is idle (10 to 17 ms, inside Qt). Owner, 2026-12-22: one call of a run may be longer, a second fails."""
+
+[P8.start]
+what = "How much slower Anki starts"
+most = 5
+unit = "ms"
+
+[P9.growth]
+what = "Growth of the page, of its JavaScript and of the engine over 500 switches; of the latter two over 200 edits"
+most = 5
+unit = "MB"
+
+[P9.page_edits]
+what = "Growth of the page over 200 edits, after 10 to warm up"
+most = 10
+unit = "MB"
+why = "Chromium's own memory for each change of a field varies with what the page did before, for Anki alone, too"
+
+[P9.idle]
+what = "The engine when idle"
+most = 30
+unit = "MB"
+
+[P10.ready]
+what = "Settings, Batch and Export, from the click to the first picture, once the hidden window is ready"
+most = 16
+unit = "ms"
+
+[P10.cold]
+what = "The same before that"
+most = 150
+unit = "ms"
+
+[P10.window]
+what = "What the hidden window costs"
+most = 20
+unit = "MB"
+
+[P11.ready]
+what = "From the engine's start until it answers"
+most = 30
+unit = "ms"
+
+[P12.core]
+what = "The editor's first script, in every language"
+most = 40
+unit = "KB"
+
+[P12.lazy]
+what = "The editor's second script (graph, menus, recording), loaded when first used, in every language"
+most = 150
+unit = "KB"
+
+[P12.run]
+what = "The first script's run when it is loaded"
+most = 5
+unit = "ms"

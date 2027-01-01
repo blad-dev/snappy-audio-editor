@@ -1,8 +1,81 @@
-# Baseline measurements (2026-12-17)
+# History
 
-What the original add-on costs on Linux, measured before v2. The speed limits in [SPEC.md §4](SPEC.md#4-speed-limits) are set against these numbers.
+How the add-on came to be what it is. Nothing here is a rule for today: that is in [SPEC.md](SPEC.md), [FEATURES.md](FEATURES.md) and [limits.toml](../limits.toml).
 
-## Setup
+## Milestones of the rewrite (2026-12)
+
+Every milestone ends with its acceptance scenarios passing on Linux, every limit it touches holding, and CI green.
+
+#### M0: Prototype that measures the limits
+
+- Repository skeleton, contracts and `scripts/dev.py`.
+- An engine with static FFmpeg on Linux: `probe` and `render(speed)`.
+- `engine_client` with restart.
+- Editor core: mounting, toolbar with Play and Faster, status.
+- An empty dialog host.
+- The perf harness, which measures P1, P2, P3 (Faster), P6, P7, P8, P9, P10 (empty dialog), P11 and P12.
+- CI: static checks and unit tests on 3 OS, a Linux engine build, Linux e2e.
+- Non-blocking jobs that try FFmpeg static builds on Windows and macOS early.
+
+**Exit:** every measured limit holds on the reference machine, or the owner has decided about the ones that don't.
+
+#### M1: Editor edits and history
+
+- Every simple edit, plus convert, compress, share and folder.
+- Split buttons and quick settings.
+- Undo, redo and persistent undo.
+- Playback, repeat, play after edit and the busy rules.
+- F-FLD, F-TB, F-SPL, F-PLY, F-OPS-01..09, F-OPS-17..18, F-OPS-22..23, F-HIS, F-STA.
+
+#### M2: Graph
+
+- Praat in the engine.
+- Graph, zoom, cursor and selection, region delete and keep, region loops, marker shift, graph by default, language contours.
+- F-GRA, F-OPS-21, F-TB-07, F-TB-18. P5.
+
+#### M3: Neural operations
+
+- DeepFilterNet, RNNoise, DPDFNet and Spleeter.
+- Silencedetect and Silero pause removal with preprocessing and artifacts.
+- Pitch hum (both modes).
+- F-OPS-10..16, F-OPS-19..20. P4.
+
+#### M4: Recording and chorusing
+
+- F-REC, F-CHO, F-TB-21..24, F-GRA-02.
+
+#### M5: Presets, triggers, Batch and Export
+
+- F-PRE, F-TRG, F-BAT, F-EXP, F-ENT-05.
+
+#### M6: Reviewer
+
+- F-REV, F-ENT-04, F-ENT-06, F-ENT-07.
+
+#### M7: Settings and Diagnostics
+
+- Dialog host with all views.
+- Health check, support report and logs.
+- F-SET, F-RUN-02..06, F-ENT-03. P10.
+- From M1, moved here because they need this milestone: the toolbar's Settings button (F-TB-20, opens F-SET). The popovers' "See video" link (F-SPL-05) is already built: Anki itself opens plain `https` links in the browser, so it needs no bridge command.
+
+#### M8: Migration, languages and packaging
+
+- Import from the original (SPEC §6) and the 7 locales.
+- Engine download, repair and install from file (SPEC §7).
+- Release pipeline, and suites #9 and #10.
+
+#### M9: Windows and macOS
+
+- Engine builds for all targets.
+- Acceptance and every suite on all OS and Anki versions.
+- Then the parity review against FEATURES.md, the owner's hands-on feedback and fixes, and the release.
+
+## Baseline measurements (2026-12-17)
+
+What the original add-on costs on Linux, measured before v2. The speed limits in [limits.toml](../limits.toml) are set against these numbers.
+
+### Setup
 
 | Item | Value |
 |---|---|
@@ -21,7 +94,7 @@ AQE_MEASURE_OUT=/tmp/out.json QT_QPA_PLATFORM=offscreen PYTHONPATH=../../docs/sp
   ../../.venv-tests/venv/bin/python -m pytest e2e/test_zz_profile.py -p nodialog -q --randomly-seed=1
 ```
 
-## Results
+### Results
 
 | Action | Original | linux-support | Anki alone |
 |---|---|---|---|
@@ -42,7 +115,7 @@ Earlier numbers on the `linux-support` branch, from its commit messages:
 - About 20 tooltips were set up per card (64 → 54 ms).
 - Memory grew to 147 MB over 54 card switches (fixed to 18 MB).
 
-## Original and v2 on GitHub's computers (2026-12-31)
+### Original and v2 on GitHub's computers (2026-12-31)
 
 Median of three rounds in turn on the same computer, in ms, with Anki 26.11 and a real window: the original (`original-1.9`), then v2 (beta 3's state). Again with `baseline/all_systems.py`, which `one.yml` ran once for each system. GitHub's computers differ from hour to hour, so compare within a column pair only.
 
@@ -53,7 +126,7 @@ Median of three rounds in turn on the same computer, in ms, with Anki 26.11 and 
 | Graph of 3 s: click until drawn | 173 → 30 | 214 → 31 | 295 → 52 | 473 → 46 |
 | Faster, 3 s: click until the field has the new file | 965 → 48 | 416 → 75 | 411 → 41 | 543 → 73 |
 
-## Where the time goes
+### Where the time goes
 
 Traced subprocesses during one editor session. Times are in ms from opening the editor.
 
@@ -76,7 +149,7 @@ Traced subprocesses during one editor session. Times are in ms from opening the 
 - **The Python side is small.** cProfile measured about 32 ms per card switch on the main thread, including Anki's own note loading.
 - **Linux is missing features.** RNNoise, DPDFNet, Spleeter and Silero don't work on Linux, because no runtime pack exists for it. Pause removal skips its denoise step there.
 
-## Original runtime pack, for reference
+### Original runtime pack, for reference
 
 The packs exist for macOS arm64/x86_64 and Windows x86_64 only. Each is about 155 MB zipped.
 

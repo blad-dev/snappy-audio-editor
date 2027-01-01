@@ -39,7 +39,7 @@ from tests.perf import memory
 from tests.perf.conftest import check, record
 
 REPS = 20
-# Owner decisions 2026-12-17 (SPEC §4, P7): the page load and the off-screen first show of the dialog
+# Owner decisions 2026-12-17 (docs/limits.toml, P7): the page load and the off-screen first show of the dialog
 # host's session window, each once per session during the idle build, may block longer; Qt WebEngine's
 # first page load costs 10-15 ms there, a window's first show up to 17 ms under xvfb.
 # A second window's page load (dialog_host_extra_start_page) and every real open are still held to 4 ms.
@@ -167,11 +167,11 @@ def _select(browser, note) -> None:
 def test_p8_startup_cost(anki_mw) -> None:
     del anki_mw
     work = {name: ms for name, ms, _gc, _cpu in _work()}
-    record("P8", "add-on import, own code (info)", work["import"], 5)
-    record("P8", "Anki's loadAddons with only this add-on (info)", STARTUP["load_addons_ms"], 5)
-    record("P8", "main_window_did_init hook (info)", work["main_window_did_init"], 5)
+    record("P8", "add-on import, own code (info)", work["import"])
+    record("P8", "Anki's loadAddons with only this add-on (info)", STARTUP["load_addons_ms"])
+    record("P8", "main_window_did_init hook (info)", work["main_window_did_init"])
     total = STARTUP["load_addons_ms"] + work["main_window_did_init"]
-    record("P8", "Anki's loadAddons + main_window_did_init hook", total, 5)
+    record("P8.start", "Anki's loadAddons + main_window_did_init hook", total)
     check("P8")
 
 
@@ -189,11 +189,11 @@ def test_p11_engine_ready_and_idle_memory(anki_mw) -> None:
         wait_for_condition(lambda c=fresh: c.state == "ready", timeout=10, message="fresh engine ready")
         times.append((fresh.ready_at - fresh.started_at) * 1000)
         fresh.stop()
-    record("P11", "engine start until ready (median)", statistics.median(times), 30)
+    record("P11.ready", "engine start until ready (median)", statistics.median(times))
     _settle(0.5)
     if memory.LINUX:
-        record("P9", "engine RSS when idle", _process_rss_kb(live.process.pid) / 1024, 30, "MB")
-    record("P9", "engine's own memory when idle (info)", memory.own_kb(live.process.pid) / 1024, float("inf"), "MB")
+        record("P9.idle", "engine RSS when idle", _process_rss_kb(live.process.pid) / 1024)
+    record("P9", "engine's own memory when idle (info)", memory.own_kb(live.process.pid) / 1024, "MB")
     check("P11", "P9")
 
 
@@ -202,9 +202,9 @@ def test_p11_engine_ready_and_idle_memory(anki_mw) -> None:
 
 def test_p12_bundle_and_p2_first_editor(anki_mw, load_probe) -> None:
     del load_probe
-    for name, limit in (("editor-core.js", 40), ("editor-lazy.js", 150)):
+    for name, limit in (("editor-core.js", "P12.core"), ("editor-lazy.js", "P12.lazy")):
         largest = max((ADDON_DIR / "web").rglob(name), key=lambda path: path.stat().st_size)  # of all languages
-        record("P12", f"{name} minified size ({largest.parent.name})", largest.stat().st_size / 1024, limit, "KB")
+        record(limit, f"{name} minified size ({largest.parent.name})", largest.stat().st_size / 1024)
     (note,) = _audio_notes(anki_mw, "first", 1)
     load_ms, first_ms = [], []
     for _ in range(REPS):
@@ -217,8 +217,8 @@ def test_p12_bundle_and_p2_first_editor(anki_mw, load_probe) -> None:
             editor.set_note(None)
             parent.close()
             _settle(0.1)
-    record("P12", "editor-core.js first run (median)", statistics.median(load_ms), 5)
-    record("P2", "first editor: fields exist → controls (median)", statistics.median(first_ms), 30)
+    record("P12.run", "editor-core.js first run (median)", statistics.median(load_ms))
+    record("P2.first", "first editor: fields exist → controls (median)", statistics.median(first_ms))
     check("P12", "P2")
 
 
@@ -302,19 +302,19 @@ def test_p1_p2_browser_card_switch(anki_mw, load_probe, files: str) -> None:
     blocked_with = statistics.median(row["blocked"] for row in with_addon)
     noise = statistics.median(abs(row["blocked"] - blocked_without) for row in without)
     own = statistics.median(r["own"] for r in with_addon)
-    heard = files == "heard and drawn"  # the owner's limits for it, 2026-12-26
-    record("P1", f"add-on code per switch, {files} (median)", own, 2 if heard else 1)
+    heard = files == "heard and drawn"
+    record("P1.own_heard" if heard else "P1.own", f"add-on code per switch, {files} (median)", own)
     python = statistics.median(r["python"] for r in with_addon)
-    record("P1", f"of that in Python, {files} (info)", python, float("inf"))
-    record("P1", f"longest page freeze per switch, {files}, Anki alone (info)", blocked_without, float("inf"))
+    record("P1", f"of that in Python, {files} (info)", python)
+    record("P1", f"longest page freeze per switch, {files}, Anki alone (info)", blocked_without)
     extra = blocked_with - blocked_without
-    limit = 5 if heard else 2.5 if chips else round(1 + noise, 2)  # the owner's, 2026-12-21
-    record("P1", f"longest page freeze per switch, {files}, with add-on minus alone", extra, limit)
+    limit = "P1.freeze_heard" if heard else "P1.freeze_files" if chips else "P1.freeze"
+    allowed = noise if limit == "P1.freeze" else 0
+    record(limit, f"longest page freeze per switch, {files}, with add-on minus alone", extra, noise=allowed)
     record(
-        "P2",
+        "P2.switch",
         f"switch: fields set → controls, {files} (median)",
         statistics.median(r["controls"] for r in with_addon),
-        16,
     )
     check("P1", "P2")
 
@@ -363,7 +363,7 @@ def test_p3_click_until_field_holds_new_file(
         editor.set_note(None)
         parent.close()
         manager.writeConfig(ADDON_NUMERIC_ID, saved)
-    record("P3", f"{label} on a 3 s clip: click → field holds new file (median)", statistics.median(times[2:]), 40)
+    record("P3.edit", f"{label} on a 3 s clip: click → field holds new file (median)", statistics.median(times[2:]))
     check("P3")
 
 
@@ -401,12 +401,11 @@ def test_p4_denoise_takes_the_models_own_time_and_little_more(
         parent.close()
     # The first edits also load the model: that counts once per session.
     beyond = [total - model for total, model in zip(times, model_ms, strict=True)][2:]
-    record("P4", f"{label} on a 3 s clip, the model's own time (info)", statistics.median(model_ms[2:]), float("inf"))
+    record("P4", f"{label} on a 3 s clip, the model's own time (info)", statistics.median(model_ms[2:]))
     record(
-        "P4",
+        "P4.beyond_the_model",
         f"{label} on a 3 s clip: click → field holds new file, beyond the model (median)",
         statistics.median(beyond),
-        20,
     )
     check("P4")
 
@@ -458,11 +457,11 @@ def test_p4_shorten_pauses_takes_the_models_own_time_and_little_more(
     neural = cleaned or detector == "silero_vad"
     assert all(model_ms) == neural
     beyond = [total - model for total, model in zip(times, model_ms, strict=True)][2:]
-    limit_id, limit, what = ("P4", 20, ", beyond the model") if neural else ("P3", 40, "")
+    limit, what = ("P4.beyond_the_model", ", beyond the model") if neural else ("P3.edit", "")
     how = "" if detector == "silencedetect" else " with Silero, cleaned," if cleaned else " with Silero"
     label = f"Shorten Pauses{how} on a 3 s clip: click → field holds new file{what} (median)"
-    record(limit_id, label, statistics.median(beyond), limit)
-    check(limit_id)
+    record(limit, label, statistics.median(beyond))
+    check(limit.partition(".")[0])
 
 
 @pytest.mark.parametrize("mode", ["direct", "pitch_tier"])
@@ -481,7 +480,7 @@ def test_p3_pitch_hum(anki_mw, load_probe, mode: str) -> None:
         manager.writeConfig(ADDON_NUMERIC_ID, saved)
     name = {"direct": "Pitch-to-hum", "pitch_tier": "PitchTier"}[mode]
     label = f"Pitch Hum ({name}) on a 3 s clip: click → field holds new file (median)"
-    record("P3", label, statistics.median(times[2:]), 40)
+    record("P3.edit", label, statistics.median(times[2:]))
     check("P3")
 
 
@@ -490,8 +489,8 @@ def test_p3_pitch_hum(anki_mw, load_probe, mode: str) -> None:
 GRAPH = "__snappyTest.graph(0)"
 
 
-@pytest.mark.parametrize(("seconds", "limit"), [(3.0, 20), (60.0, 150)], ids=["3s", "60s"])
-def test_p5_graph_click_until_drawn(anki_mw, load_probe, seconds: float, limit: float) -> None:
+@pytest.mark.parametrize(("seconds", "limit"), [(3.0, "P5.graph_3s"), (60.0, "P5.graph_60s")], ids=["3s", "60s"])
+def test_p5_graph_click_until_drawn(anki_mw, load_probe, seconds: float, limit: str) -> None:
     """Graph on a clip not graphed before (each note its own file), once the note has been shown for 0.5 s: click →
     the first frame with the graph. By then the 3 s clip was analyzed ahead of the click (owner, 2026-12-20: nobody
     clicks within 200 ms). The same code takes 12 to 20 ms there, by the processor's clock at the moment of the click:
@@ -521,10 +520,9 @@ def test_p5_graph_click_until_drawn(anki_mw, load_probe, seconds: float, limit: 
             times.append(state["frames"]["paintedAt"] - click_at)
             _settle(0.05)
         record(
-            "P5",
+            limit,
             f"Graph on a {seconds:g} s clip: click → first frame with the graph (median)",
             statistics.median(times[2:]),
-            limit,
         )
         if seconds == 60.0:
             redraws, cursor_moves = [], []
@@ -538,13 +536,14 @@ def test_p5_graph_click_until_drawn(anki_mw, load_probe, seconds: float, limit: 
                 _value(editor.web, f"__snappyTest.setCursor(0, {index * 2500})")
                 cursor_moves.append(_value(editor.web, GRAPH)["frames"]["cursorMs"])
             record(
-                "P5",
+                "P5.redraw",
                 "Graph, 60 s clip: redraw after a resize, from the kept series (median)",
                 statistics.median(redraws[2:]),
-                4,
             )
             record(
-                "P5", "Graph, 60 s clip: a frame that moves the cursor (median)", statistics.median(cursor_moves[2:]), 1
+                "P5.move",
+                "Graph, 60 s clip: a frame that moves the cursor (median)",
+                statistics.median(cursor_moves[2:]),
             )
             drags = []
             for index in range(REPS + 2):
@@ -559,7 +558,7 @@ def test_p5_graph_click_until_drawn(anki_mw, load_probe, seconds: float, limit: 
                 _value(editor.web, drag)
                 drags.append(_value(editor.web, GRAPH)["frames"]["selectionMs"])
                 _value(editor.web, "window.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape' }))")
-            record("P5", "Graph, 60 s clip: a frame that drags a selection (median)", statistics.median(drags[2:]), 1)
+            record("P5.move", "Graph, 60 s clip: a frame that drags a selection (median)", statistics.median(drags[2:]))
             zooms, pans = [], []
             for index in range(REPS + 2):
                 for frames, init in ((zooms, "ctrlKey: true, deltaY: -150"), (pans, "shiftKey: true, deltaY: 150")):
@@ -580,8 +579,8 @@ def test_p5_graph_click_until_drawn(anki_mw, load_probe, seconds: float, limit: 
                     _settle(0.05)
                 if index % 2:
                     _value(editor.web, "document.querySelector('[data-testid=\"sae-zoom-fit-0\"]').click(), 1")
-            record("P5", "Graph, 60 s clip: a wheel zoom frame (median)", statistics.median(zooms[2:]), 4)
-            record("P5", "Graph, 60 s clip: a wheel pan frame (median)", statistics.median(pans[2:]), 4)
+            record("P5.redraw", "Graph, 60 s clip: a wheel zoom frame (median)", statistics.median(zooms[2:]))
+            record("P5.redraw", "Graph, 60 s clip: a wheel pan frame (median)", statistics.median(pans[2:]))
     finally:
         editor.set_note(None)
         parent.close()
@@ -615,7 +614,7 @@ def test_p6_play_click_until_playing(anki_mw, load_probe) -> None:
     finally:
         editor.set_note(None)
         parent.close()
-    record("P6", "Play: click → audio playing (median)", statistics.median(times[2:]), 20)
+    record("P6.play", "Play: click → audio playing (median)", statistics.median(times[2:]))
     check("P6")
 
 
@@ -640,7 +639,9 @@ def test_p6_play_from_a_moved_cursor(anki_mw, load_probe) -> None:
     finally:
         editor.set_note(None)
         parent.close()
-    record("P6", "Play from a moved cursor, real Ogg: click → audio playing (median)", statistics.median(times[2:]), 20)
+    record(
+        "P6.play", "Play from a moved cursor, real Ogg: click → audio playing (median)", statistics.median(times[2:])
+    )
     check("P6")
 
 
@@ -686,7 +687,7 @@ def test_p10_settings_dialog_open(anki_mw) -> None:
     wait_for_condition(host.is_ready, timeout=10, message="host ready")
     _settle(1.0)
     after_kb = memory.with_pages_kb()
-    record("P10", "kept dialog window memory", (after_kb - before_kb) / 1024, 20, "MB")
+    record("P10.window", "kept dialog window memory", (after_kb - before_kb) / 1024)
 
     warm, cold = [], []
     builds = page_builds()
@@ -705,8 +706,8 @@ def test_p10_settings_dialog_open(anki_mw) -> None:
         cold.append(ms)
         dialog.close()
     wait_for_condition(host.is_ready, timeout=10, message="host ready")
-    record("P10", "Settings, window kept: click → first frame", statistics.median(warm), 16)
-    record("P10", "Settings, window built cold: click → first frame", statistics.median(cold), 150)
+    record("P10.ready", "Settings, window kept: click → first frame", statistics.median(warm))
+    record("P10.cold", "Settings, window built cold: click → first frame", statistics.median(cold))
     check("P10")
 
 
@@ -746,8 +747,8 @@ def test_p10_browser_dialog_open(anki_mw, name: str, opener: str, form: str) -> 
         _settle(0.2)
         cold.append(open_and_time())
     close_browser(browser)
-    record("P10", f"{name}, window kept: menu → first frame", statistics.median(warm), 16)
-    record("P10", f"{name}, window built cold: menu → first frame", statistics.median(cold), 150)
+    record("P10.ready", f"{name}, window kept: menu → first frame", statistics.median(warm))
+    record("P10.cold", f"{name}, window built cold: menu → first frame", statistics.median(cold))
     check("P10")
 
 
@@ -827,15 +828,15 @@ def test_p9_memory_stays_flat(anki_mw, load_probe) -> None:
         engine_growth = floor_growth(engine_samples) / 1024
     finally:
         _close_browser(browser)
-    record("P9", f"JS heap growth, {SWITCHES} switches, Anki alone (info)", alone_heap, 4e9, "MB")
-    record("P9", f"JS heap growth, {SWITCHES} switches, with add-on", with_heap, 5, "MB")
-    record("P9", f"JS heap growth, {EDITS} edits", edits_heap, 5, "MB")
-    record("P9", f"editor renderer growth, {SWITCHES} switches, Anki alone (info)", alone, float("inf"), "MB")
-    record("P9", f"editor renderer growth, {SWITCHES} switches, with add-on", with_addon, 5, "MB")
+    record("P9", f"JS heap growth, {SWITCHES} switches, Anki alone (info)", alone_heap, "MB")
+    record("P9.growth", f"JS heap growth, {SWITCHES} switches, with add-on", with_heap)
+    record("P9.growth", f"JS heap growth, {EDITS} edits", edits_heap)
+    record("P9", f"editor renderer growth, {SWITCHES} switches, Anki alone (info)", alone, "MB")
+    record("P9.growth", f"editor renderer growth, {SWITCHES} switches, with add-on", with_addon)
     # 10 MB, the owner's decision of 2026-12-19: Chromium's own memory per field change varies 2-28 KB
     # with the renderer's history, even for Anki alone; no DOM, listener or JS growth of ours was found.
-    record("P9", f"editor renderer growth, {EDITS} edits", edits, 10, "MB")
-    record("P9", f"engine growth, {EDITS} edits", engine_growth, 5, "MB")
+    record("P9.page_edits", f"editor renderer growth, {EDITS} edits", edits)
+    record("P9.growth", f"engine growth, {EDITS} edits", engine_growth)
     check("P9")
 
 
@@ -864,7 +865,7 @@ def test_reviewer_answers_and_edits(anki_mw) -> None:
         )
     leave_review(anki_mw)
     counted = [item for item in _work() if item[0] in {"card_will_show", "reviewer_saved"}]
-    record("P7", f"reviewer: longest of {len(counted)} (info)", max(item[1] for item in counted), 4e9)
+    record("P7", f"reviewer: longest of {len(counted)} (info)", max(item[1] for item in counted))
 
 
 def test_a_batch_and_a_trigger_run(anki_mw) -> None:
@@ -884,7 +885,7 @@ def test_a_batch_and_a_trigger_run(anki_mw) -> None:
     configure(anki_mw, audio_trigger_rules=[])
     counted = [item for item in _work() if item[0] in {"run_done", "note_added", "trigger_done", "dialog_command"}]
     assert {item[0] for item in counted} == {"run_done", "note_added", "trigger_done", "dialog_command"}
-    record("P7", f"batch and triggers: longest of {len(counted)} (info)", max(item[1] for item in counted), 4e9)
+    record("P7", f"batch and triggers: longest of {len(counted)} (info)", max(item[1] for item in counted))
 
 
 # --- P7: last, over everything above ------------------------------------------------------------------
@@ -900,19 +901,19 @@ def test_p7_no_main_thread_work_over_4_ms(anki_mw) -> None:
     for name, items in sorted(by_name.items()):
         _, wall, gc_ms, cpu = max(items, key=lambda item: item[1])
         over = sum(1 for item in items if item[1] > 4)
-        record("P7", f"{name}: longest (gc {gc_ms:.1f}, cpu {cpu:.1f}), {over}/{len(items)} > 4 (info)", wall, 4e9)
+        record("P7", f"{name}: longest (gc {gc_ms:.1f}, cpu {cpu:.1f}), {over}/{len(items)} > 4 (info)", wall)
     for name, items in sorted(by_name.items()):
         slow = [(index, item[1], item[3]) for index, item in enumerate(items, 1) if item[1] > 4]
         if slow:  # much less CPU than time: it waited, for the disk or a lock for example
             which = ", ".join(f"#{index} {ms:.1f} ms (cpu {cpu:.1f})" for index, ms, cpu in slow)
-            record("P7", f"{name} over 4 ms: {which} of {len(items)} (info)", len(slow), 4e9, "")
+            record("P7", f"{name} over 4 ms: {which} of {len(items)} (info)", len(slow), "")
     exempt = [item for item in work if item[0] in P7_EXCEPTIONS]
     if exempt:
-        record("P7", "exception: session window page load, first show (info)", max(item[1] for item in exempt), 4e9)
+        record("P7", "exception: session window page load, first show (info)", max(item[1] for item in exempt))
     counted = [item for item in work if item[0] not in P7_EXCEPTIONS]
     ranked = sorted(counted, key=lambda item: item[1], reverse=True)
     allowed, held = ranked[:P7_TOLERATED], ranked[P7_TOLERATED:]
-    record("P7", f"longest main-thread work ({allowed[0][0]}), tolerated once a run (info)", allowed[0][1], 4e9)
+    record("P7", f"longest main-thread work ({allowed[0][0]}), tolerated once a run (info)", allowed[0][1])
     assert held, "too few main-thread calls were recorded to hold P7"
-    record("P7", f"longest main-thread work but one ({held[0][0]}) of {len(counted)}", held[0][1], 4)
+    record("P7.block", f"longest main-thread work but one ({held[0][0]}) of {len(counted)}", held[0][1])
     check("P7")

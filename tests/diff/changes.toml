@@ -1,0 +1,25 @@
+# What sounds or looks different from the last release on purpose. `scripts/dev.py diff` stops at every other difference.
+#
+# Each entry needs the owner's yes, given after they heard or saw it: `approved` is the day. Entries stay after their
+# release: a comparison with an older version (`--against v1.0.0`) goes through all of them.
+#
+# [[change]]
+# version = "1.0.0b5"         the release that brings it
+# cases = "denoise_*"         operations, by their names in scripts/requests_of.py
+# clips = "*"                 recordings of tests/corpus/manifest.json
+# why = "..."                 in a user's words
+# approved = 2027-01-01
+
+[[change]]
+version = "1.0.0b4"
+cases = "graph_voice_range_auto"
+clips = "*"
+why = "New: Graph → Speaker's voice → Auto finds the range of the voice by itself."
+approved = 2026-12-31
+
+[[change]]
+version = "1.0.0b5"
+cases = "dereverb_*"
+clips = "*"
+why = "New: De-reverb. The owner heard its three methods on recordings with echo."
+approved = 2027-01-01

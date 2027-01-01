@@ -2,9 +2,9 @@
 
 `dev.py speed`, and each night on every system.
 
-The limits of SPEC §4 are for a computer like the owner's. GitHub's computers are slower, each by another factor and
-differently from hour to hour, so no fixed limit says anything there. Here the last release and this commit are measured
-in turn on the same computer, with the same tests (tests/perf), and only what is clearly worse is told."""
+The limits of docs/limits.toml are for a computer like the owner's. GitHub's computers are slower, each by another
+factor and differently from hour to hour, so no fixed limit says anything there. Here the last release and this commit
+are measured in turn on the same computer, with the same tests (tests/perf), and only what is clearly worse is told."""
 
 from __future__ import annotations
 

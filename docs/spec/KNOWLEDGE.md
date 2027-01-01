@@ -157,7 +157,7 @@ Rules:
 
 ## 5. Measuring speed
 
-The limits are in SPEC §4. A limit is relaxed only by the owner.
+The limits are in [limits.toml](../limits.toml). A limit is relaxed only by the owner.
 
 - **Offscreen Qt underestimates windows and web views.** A first page load cost 3 to 5 ms offscreen, 7.5 to 15 ms on a desktop, 20 to 41 ms under xvfb. Check window limits with real windows.
 - **The `first-paint` entry comes 100 to 580 ms late offscreen.** Use `requestAnimationFrame` and then the next task.

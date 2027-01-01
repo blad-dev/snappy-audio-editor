@@ -16,10 +16,10 @@ The specification is the source of truth. Read the part you are working on befor
 - [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md): every module, what it is for and who uses whom, written from the code. Its rules are in [docs/architecture.toml](docs/architecture.toml); a module added, merged or removed needs a reason there, and the owner is told.
 - [docs/spec/FEATURES.md](docs/spec/FEATURES.md): every feature of the original, with IDs.
 - [docs/spec/ACCEPTANCE.md](docs/spec/ACCEPTANCE.md): all scenarios in real Anki, written from the tests. Those in `tests/e2e/promised.txt` are never removed or weakened without the owner's yes.
-- [docs/spec/BASELINE.md](docs/spec/BASELINE.md): measurements of the original.
+- [docs/spec/HISTORY.md](docs/spec/HISTORY.md): how it came to be: the milestones of the rewrite, and measurements of the original. No rules.
 - [docs/spec/KNOWLEDGE.md](docs/spec/KNOWLEDGE.md): traps in Anki, Qt and the browser, ways that were given up, how to read a red run, open ideas and questions.
 
-**Status:** M0 to M8 (SPEC §9) are built; M9 (Windows, macOS, polishing, the first release) is in progress.
+**Status:** M0 to M8 (HISTORY.md) are built; M9 (Windows, macOS, polishing, the first release) is in progress.
 
 ## Ask the owner first
 
@@ -31,7 +31,7 @@ Never do these on your own:
 
 ## Layout
 
-This is the target layout from SPEC §10. Create folders as the milestones need them.
+The layout (SPEC §10):
 
 | Path | Contents |
 |---|---|
@@ -72,7 +72,7 @@ This is the target layout from SPEC §10. Create folders as the milestones need 
 - `test-full-disk`: Anki's whole profile on a small full disk of its own (Linux; your real disk is not touched).
 - `readme-pictures`: takes the pictures of README.md again, into `docs/images/` (~25 s; needs ImageMagick). Run it when what they show has changed.
 - `screenshots [--approve]`: every settled state of the UI, light and dark, beside its picture in `tests/screenshots/approved/` (~30 s; Linux only; run `node build.mjs` in `ui/` first after UI changes). `--approve` takes the pictures as they are now: look at them in the diff before you commit. `conftest.py` there explains the method.
-- `diff`: the original's own code and the engine edit and analyze every clip of `tests/corpus/manifest.json` (SPEC §8.3; ~2 min; needs the original's commit, which it fetches). `fuzz [--seconds N]`: cargo-fuzz on the protocol and on damaged media.
+- `diff [--against v1.0.0] [--clips noisy*] [--cases denoise_*]`: every edit, hum and graph of the last release beside this one, on every recording of `tests/corpus/manifest.json` (~6 min; fetches the release once into `dist/published`). A difference fails until the owner heard it and it is in `tests/diff/changes.toml`; the files are in `e2e-artifacts/differences`. A new operation or setting also goes into `scripts/requests_of.py`. `fuzz [--seconds N]`: cargo-fuzz on the protocol and on damaged media.
 - `mutants [python|ui|rust] [--jobs 2] [--package snappy-ops]`: suite #13, mutation tests (tools and results in `.mutation/`). A change no unit test notices fails it: write the test, or give the reason in `tests/mutation/explained.toml`.
 - `pack-engine`, `pack-addon`: the release's files in `dist/`. A tag `v<VERSION of runtime.py>` publishes them once all runs of its commit are green (`scripts/pipeline.py`, SPEC §8.2); engine changes need a new `ENGINE_VERSION` (runtime.py, `engine/Cargo.toml`, `engine.lock.json`) once that engine is released. A new library or model needs its license: `scripts/release.py`.
 - An experimental release (SPEC §8.2): GitHub → Actions → experimental → Run workflow, on main. `runtime.py` must have the next, unreleased version, and CHANGELOG.md its section: `scripts/experimental.py`. `-f trial=true` publishes nothing.
