@@ -486,16 +486,17 @@ def test_settings_shortcuts(anki_mw, camera, monkeypatch) -> None:
         shoot(camera, dialog, "settings-shortcuts")
 
 
-def test_settings_search(anki_mw, camera, monkeypatch) -> None:
+@pytest.mark.parametrize(("name", "typed"), [("settings-search", "volume"), ("settings-search-none", "xqzwv")])
+def test_settings_search(anki_mw, camera, monkeypatch, name: str, typed: str) -> None:
+    # A window for each: after another search a text was once drawn a pixel higher.
     with settings(anki_mw, camera, monkeypatch) as dialog:
-        for name, typed in (("settings-search", "volume"), ("settings-search-none", "xqzwv")):
-            run_js(
-                dialog,
-                f"{{ const field = document.querySelector('{test_id('settings-search')}'); field.value = '{typed}';"
-                " field.dispatchEvent(new Event('input', { bubbles: true })); }",
-            )
-            wait_for_js_condition(dialog, "document.querySelectorAll('.sae-found .sae-card').length > 20")
-            shoot(camera, dialog, name)
+        run_js(
+            dialog,
+            f"{{ const field = document.querySelector('{test_id('settings-search')}'); field.value = '{typed}';"
+            " field.dispatchEvent(new Event('input', { bubbles: true })); }",
+        )
+        wait_for_js_condition(dialog, "document.querySelectorAll('.sae-found .sae-card').length > 20")
+        shoot(camera, dialog, name)
 
 
 def test_settings_diagnostics(anki_mw, camera, monkeypatch) -> None:

@@ -204,6 +204,8 @@ def test_a_change_from_outside_during_an_edit_is_not_written_over(
         select_one(browser, note.card_ids()[0])
         wait_for_single_controls(browser.editor, made)
         wait_for_history_button(browser.editor, "undo", disabled=False)
+        # Anki's new editor stores a note by itself 0.6 s after it shows it, over what was changed since: not our fault.
+        QTest.qWait(1000)
         client = import_runtime_addon_module(".runtime").client()
         asked = client._next_id
         click_selector(browser.editor.web, button_selector("slower"), timeout=5.0)

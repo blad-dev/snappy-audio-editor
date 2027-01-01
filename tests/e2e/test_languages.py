@@ -7,7 +7,6 @@ from collections.abc import Callable, Iterator
 import pytest
 from PyQt6.QtCore import Qt
 from PyQt6.QtTest import QTest
-from PyQt6.QtWidgets import QApplication
 
 from tests.e2e.browser_helpers import close_browser, open_browser, select_one
 from tests.e2e.conftest import import_runtime_addon_module
@@ -110,13 +109,14 @@ def test_an_open_editor_changes_its_language_at_once_and_loses_nothing(anki_mw, 
         wait_for_condition(lambda: name not in _stored(anki_mw, note)[0], timeout=15.0, message="no edit")
         wait_for_playback(editor, lambda state: state["state"] in ("playing", "stopped"))
         QTest.qWait(1000)
+        activate(editor)
         editor.web.setFocus()
         run_js(editor.web, "focusField(1)")
         QTest.qWait(500)
-        QTest.keyClicks(QApplication.focusWidget(), "abc")
+        QTest.keyClicks(focused(), "abc")
         choose("de")
         _play_says(editor, "Abspielen")
-        QTest.keyClicks(QApplication.focusWidget(), "def")
+        QTest.keyClicks(focused(), "def")
         wait_for_condition(
             lambda: _stored(anki_mw, note)[1].endswith("abcdef"), timeout=5.0, message="letters are gone"
         )
@@ -205,11 +205,12 @@ def test_a_number_being_typed_in_a_menu_counts(anki_mw, choose) -> None:
         run_js(editor.web, "document.querySelector('[data-sae-menu=\"volume\"]').click()")
         number = "document.querySelector('.sae-popover [data-sae-number]')"
         wait_for_js_condition(editor.web, f"!!{number}", bool, timeout=10.0)
+        activate(editor)
         editor.web.setFocus()
         run_js(editor.web, f"{number}.focus(); {number}.select()")
         wait_for_js_condition(editor.web, f"document.activeElement === {number}", bool, timeout=5.0)
-        QTest.keyClick(QApplication.focusWidget(), Qt.Key.Key_A, Qt.KeyboardModifier.ControlModifier)
-        QTest.keyClicks(QApplication.focusWidget(), "7")
+        QTest.keyClick(focused(), Qt.Key.Key_A, Qt.KeyboardModifier.ControlModifier)
+        QTest.keyClicks(focused(), "7")
         wait_for_js_condition(editor.web, f"{number}.value", lambda value: value == "7", timeout=5.0)
         choose("de")
         _play_says(editor, "Abspielen")
