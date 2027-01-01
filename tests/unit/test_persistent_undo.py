@@ -898,6 +898,24 @@ def test_a_question_that_fails_is_answered_too(service: Service, media: Path, mo
     assert answers == [None]
 
 
+def test_once_closed_for_good_nothing_starts_it_again(service: Service, media: Path) -> None:
+    """The trash may still ask when the add-on is updated: Windows could not replace the folder then."""
+    _three_edits(service, media)
+    service.undo.close(for_good=True)
+    began = time.monotonic()
+    assert service.undo.edits(media) is None
+    assert time.monotonic() - began < 1
+    assert _workers() == []
+
+
+def test_a_quit_that_the_user_cancels_forgets_no_edit(service: Service, media: Path) -> None:
+    _three_edits(service, media)
+    edits = service.undo.edits(media)
+    service.undo.close()
+    assert _workers() == []
+    assert edits and service.undo.edits(media) == edits
+
+
 def test_a_journal_damaged_inside_is_put_aside_too(service: Service, media: Path, tmp_path: Path) -> None:
     """It opens well then, and each reading and writing fails."""
     _three_edits(service, media)

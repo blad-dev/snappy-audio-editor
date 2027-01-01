@@ -504,8 +504,9 @@ def shutdown(*, anki_asks: bool = False) -> None:
     if recording is not None:
         recording.shutdown()
     if _persistent_undo is not None:
-        _persistent_undo.close()
-        _persistent_undo = None
+        _persistent_undo.close(for_good=not anki_asks)
+        if not anki_asks:  # else an Add window may stay open, whose edits only this one knows
+            _persistent_undo = None
     if _client is not None:
         _client.stop()
         _client = None
