@@ -83,7 +83,7 @@ def test_the_edits_of_the_add_window_can_be_undone_in_the_added_note(anki_mw, wi
         parent.close()
 
 
-def test_an_edit_taken_back_before_add_is_forgotten(anki_mw, window: Window) -> None:
+def test_an_edit_taken_back_before_add_is_forgotten(anki_mw, window: Window, monkeypatch) -> None:
     """Redo is gray in the added note, until the user undoes something there."""
     click_selector(window.editor.web, button_selector("slower"), timeout=5.0)
     first = "undo_after_add.wav"
@@ -96,7 +96,43 @@ def test_an_edit_taken_back_before_add_is_forgotten(anki_mw, window: Window) -> 
     assert slower in window.wait_for_note()
     note = anki_mw.col.get_note(anki_mw.col.db.scalar("select max(id) from notes"))
 
+    import time
+
+    from tests.e2e.conftest import import_runtime_addon_module
+
+    fields = import_runtime_addon_module(".editor_fields")
+    history = import_runtime_addon_module(".runtime").persistent_undo()
+
+    def tell(what, *more):
+        session = fields.session_of(told[0]) if told else None
+        print(f"TOLD {time.monotonic() % 1000:.3f} {what}", *more, [f[-24:] for f in note.fields[:1]],
+              session and (session.token, session.busy, session.restoring, {k: len(v) for k, v in session.unseen.items()},
+              [(id(f) % 10000, f.current_filename[-14:], f.generation, f.menus()) for f in session.fields.get(0, ())]))
+
+    def watched(owner, name):
+        real = getattr(owner, name)
+
+        def call(*args, **more):
+            tell(f"> {name}", [str(a)[:40] for a in args if isinstance(a, (str, int))])
+            try:
+                found = real(*args, **more)
+            except BaseException as error:
+                tell(f"! {name} {error!r}")
+                raise
+            tell(f"< {name}", str(found)[:60])
+            return found
+
+        monkeypatch.setattr(owner, name, call)
+
+    told = []
     editor, parent = open_editor(anki_mw, note)
+    told.append(editor)
+    for name in ("load_persistent", "_field_for", "drop_late_saves", "show_file", "send"):
+        watched(fields, name)
+    for name in ("_chain", "_forward", "_settle"):
+        watched(history, name)
+    monkeypatch.setattr(import_runtime_addon_module(".editor"), "drop_late_saves", fields.drop_late_saves)
+    monkeypatch.setattr(import_runtime_addon_module(".editor"), "load_persistent", fields.load_persistent)
     try:
         wait_for_single_controls(editor, slower)
         gray = "['undo', 'redo'].map((name) => document.querySelector(`[data-sae-command=\"${name}\"]`).disabled)"
