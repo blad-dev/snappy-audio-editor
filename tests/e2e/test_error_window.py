@@ -98,6 +98,7 @@ def test_never_opens_none_and_the_button_shows_them_all_the_same(anki_mw, errors
 
 def test_a_hundred_errors_a_second_open_one_window(anki_mw, errors) -> None:
     configure(anki_mw, error_window="every")
+    import_runtime_addon_module(".runtime").diagnostics()  # before the log begins only the first 100 are kept
     for number in range(300):
         _fail(f"command {number}")
     wait_for_condition(lambda: errors._window is not None, timeout=5.0, message="no window")
