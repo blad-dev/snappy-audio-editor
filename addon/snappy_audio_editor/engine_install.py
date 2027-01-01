@@ -25,7 +25,7 @@ from pathlib import Path
 from typing import NamedTuple
 
 from .errors import why_no_connection
-from .l10n import tr
+from .l10n import tr, tr_later
 
 CHUNK = 1 << 18
 TIMEOUT_SECONDS = 30.0
@@ -49,10 +49,25 @@ class _DiskError(Exception):
     """The download cannot be written."""
 
 
+class Texts(NamedTuple):
+    """What the user reads: ``failed`` with the reason."""
+
+    failed: Callable[..., str]
+    damaged: Callable[..., str]
+
+
+ENGINE_TEXTS = Texts(
+    tr_later("The audio engine could not be downloaded: {0}"), tr_later("The downloaded audio engine is damaged.")
+)
+
+
 class Pack(NamedTuple):
     url: str
     size: int
     sha256: str
+    starts: bytes = ZIP
+    unpacked: int = UNPACKED
+    texts: Texts = ENGINE_TEXTS
 
 
 Percent = Callable[[int], None]
@@ -104,12 +119,7 @@ def _install_download(
 ) -> None:
     part = part_file(folder)
     try:
-        in_parts = _download(pack, part, tell, pauses, stopped)
-        if _sha256(part) != pack.sha256 and in_parts:  # the parts are of different files: all of it once more
-            part.unlink()
-            _download(pack, part, tell, pauses, stopped)
-        if _sha256(part) != pack.sha256:
-            raise InstallError(tr("The downloaded audio engine is damaged."))
+        _bring(pack, part, tell, pauses, stopped)
         _unpack(part, folder, swapping)
     except _DiskError as error:
         _forget(part)
@@ -119,6 +129,45 @@ def _install_download(
             _forget(part)
         raise
     _forget(part)
+
+
+def _bring(pack: Pack, part: Path, tell: Percent, pauses: Sequence[float], stopped: Callable[[], bool]) -> None:
+    """Download the pack into ``part``, and make sure that it is what it should be."""
+    in_parts = _download(pack, part, tell, pauses, stopped)
+    if _sha256(part) != pack.sha256 and in_parts:  # the parts are of different files: all of it once more
+        part.unlink()
+        _download(pack, part, tell, pauses, stopped)
+    if _sha256(part) != pack.sha256:
+        raise InstallError(pack.texts.damaged())
+
+
+def install_file(
+    pack: Pack,
+    path: Path,
+    tell: Percent,
+    *,
+    pauses: Sequence[float] = PAUSES,
+    stopped: Callable[[], bool] = lambda: False,
+) -> None:
+    """Put a pack that is one file to ``path``, in place of what is there."""
+    part = path.with_name(f"{path.name}.part")
+    try:
+        path.parent.mkdir(parents=True, exist_ok=True)
+        _bring(pack, part, tell, pauses, stopped)
+        _move(part, path)
+    except (_DiskError, InstallError, OSError) as error:
+        if isinstance(error, _DiskError) or _size(part) >= pack.size:  # a shorter one is gone on with next time
+            _forget(part)
+        if isinstance(error, InstallError):
+            raise
+        raise InstallError(pack.texts.failed(error)) from error
+
+
+def is_whole(path: Path, pack: Pack) -> bool:
+    try:
+        return path.stat().st_size == pack.size and _sha256(path) == pack.sha256
+    except OSError:
+        return False
 
 
 def intact(folder: Path) -> bool:
@@ -178,11 +227,11 @@ def _download(pack: Pack, part: Path, tell: Percent, pauses: Sequence[float], st
                 return in_parts
             raise OSError("the connection ended early")
         except (OSError, http.client.HTTPException) as error:
-            logger.warning("the audio engine's download stopped: %s", error)
+            logger.warning("the download of %s stopped: %s", pack.url.rpartition("/")[2], error)
             if (size := _size(part)) > longest:  # only the tries that brought nothing count
                 longest, tries = size, 0
             if tries == len(pauses):
-                raise InstallError(tr("The audio engine could not be downloaded: {0}", _reason(error))) from error
+                raise InstallError(pack.texts.failed(_reason(error))) from error
         _wait(pauses[tries], stopped)
         tries += 1
 
@@ -195,7 +244,7 @@ def _reason(error: Exception) -> object:
 
 def _check_room(pack: Pack, part: Path, size: int) -> None:
     """A full disk is Anki's trouble too: nothing is fetched that cannot be unpacked."""
-    if shutil.disk_usage(part.parent).free < pack.size - size + UNPACKED * pack.size:
+    if shutil.disk_usage(part.parent).free < pack.size - size + pack.unpacked * pack.size:
         raise _DiskError(OSError(errno.ENOSPC, os.strerror(errno.ENOSPC)))
 
 
@@ -221,8 +270,8 @@ def _fetch(pack: Pack, part: Path, size: int, progress: Percent, stopped: Callab
     with answer:
         start = b""
         if answer.status != 206:  # the server sends all of it
-            size, start = 0, answer.read(len(ZIP))
-            if start and start != ZIP:
+            size, start = 0, answer.read(len(pack.starts))
+            if start and start != pack.starts:
                 raise OSError("the server sent something else, perhaps the sign-in page of this network")
         elif not answer.headers.get("Content-Range", "").startswith(f"bytes {size}-"):
             part.unlink(missing_ok=True)

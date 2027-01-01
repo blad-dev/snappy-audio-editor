@@ -127,8 +127,7 @@ def _run(event: str, note: Any) -> None:
 
 def _call(triggers: Triggers, job: Any) -> Callable[[str, dict[str, Any]], Any]:
     """The engine for ``job``; what it does is given up once the job is obsolete."""
-    client = runtime.client()
-    return lambda method, params: client.call(method, params, canceled=lambda: triggers.obsolete(job))
+    return lambda method, params: runtime.engine_call(method, params, canceled=lambda: triggers.obsolete(job))
 
 
 def _start(work: Callable[[], None]) -> None:

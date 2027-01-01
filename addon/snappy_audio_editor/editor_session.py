@@ -4,6 +4,7 @@ from __future__ import annotations
 
 import json
 import logging
+import threading
 import time
 import weakref
 from collections.abc import Callable
@@ -260,7 +261,21 @@ def warm(model: object) -> None:
     post_filter = bool(current_config().get("deep_filter_post_filter", True))
     model_keeper().used()
     params = {"model": model, "post_filter": post_filter}
-    runtime.client().request("warm", params, callback=lambda _reply: None)  # a failure shows when it is used
+
+    def load() -> None:
+        runtime.client().request("warm", params, callback=lambda _reply: None)  # a failure shows when it is used
+
+    if model != "dialogue":
+        load()
+        return
+    dialogue = runtime.dialogue_model()
+    params["model_file"] = str(dialogue.path)
+
+    def check() -> None:
+        if dialogue.check():  # opening a menu fetches nothing
+            runtime.run_on_main(load)
+
+    threading.Thread(target=check, name="snappy-dialogue-check", daemon=True).start()
 
 
 def model_keeper() -> ModelKeeper:

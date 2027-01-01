@@ -22,11 +22,13 @@ from typing import TYPE_CHECKING, Any, TypeVar
 from aqt import mw
 
 from . import _GC_MS, TEST_MODE, record_work
+from .errors import AQE_RUNTIME_ASSET_MISSING
 from .l10n import ENGLISH, language, tr, tr_later
 
 if TYPE_CHECKING:
     from .batch import Tools
     from .diagnostics import Diagnostics
+    from .dialogue_model import DialogueModel
     from .engine_client import EngineClient
     from .engine_setup import EngineSetup
     from .persistent_undo import PersistentUndo
@@ -98,6 +100,7 @@ _engine_setup: EngineSetup | None = None
 _output_dir: Path | None = None
 _persistent_undo: PersistentUndo | None = None
 _diagnostics: Diagnostics | None = None
+_dialogue: DialogueModel | None = None
 _diagnostics_lock = threading.Lock()
 logger = logging.getLogger(__name__)
 
@@ -364,7 +367,38 @@ def background_workers() -> int:
     return workers
 
 
-def batch_tools(config: dict[str, Any]) -> Tools:
+def dialogue_model() -> DialogueModel:
+    global _dialogue
+    if _dialogue is None:
+        from .dialogue_model import DialogueModel
+
+        _dialogue = DialogueModel(USER_FILES / "models")
+    return _dialogue
+
+
+def engine_call(
+    method: str,
+    params: dict[str, Any],
+    *,
+    canceled: Callable[[], bool] = lambda: False,
+    gives_up: Callable[[], bool] = lambda: False,
+) -> dict[str, Any]:
+    """The engine's reply, for worker threads. ``canceled`` stops the job. One with Dialogue waits for its model first,
+    until it ``gives_up``."""
+    from .dialogue_model import steps_with_it
+    from .engine_install import InstallError, StoppedError
+
+    engine = client()
+    if steps_with_it(params):
+        try:
+            dialogue_model().ensure(canceled=lambda: canceled() or gives_up(), again=False)
+        except (InstallError, StoppedError) as error:
+            return {"error": {"code": AQE_RUNTIME_ASSET_MISSING, "message": str(error) or "stopped"}}
+        params = dialogue_model().into(params)
+    return engine.call(method, params, canceled=canceled)
+
+
+def batch_tools(config: dict[str, Any], canceled: Callable[[], bool] = lambda: False) -> Tools:
     """What Batch and the triggers work with, for a thread of theirs."""
     from .batch import Tools
     from .jobs import add_file
@@ -377,7 +411,7 @@ def batch_tools(config: dict[str, Any]) -> Tools:
         media_dir=Path(media.dir()),
         output_dir=output_dir(),
         artifact_dir=lambda name: new_run(artifacts, name),
-        call=client().call,
+        call=functools.partial(engine_call, gives_up=canceled),
         add_media=lambda path: add_file(media, path),
     )
 
@@ -524,13 +558,16 @@ def _go_on_with_engine() -> None:
 def shutdown(*, anki_asks: bool = False) -> None:
     """Stop all that runs; what is needed again starts again. With ``anki_asks``, Anki is about to close its windows
     and stays open if the user cancels that."""
-    global _client, _closed, _engine_setup, _persistent_undo
+    global _client, _closed, _dialogue, _engine_setup, _persistent_undo
     _closed = True
     if _engine_setup is not None:
         _engine_setup.close()
         _engine_setup = None
         if anki_asks and mw is not None:
             mw.progress.single_shot(ENGINE_START_DELAY_MS, _go_on_with_engine, False)
+    if _dialogue is not None:
+        _dialogue.close()
+        _dialogue = None
     editors = sys.modules.get(f"{__package__}.editor")
     if editors is not None:
         editors.stop_all()

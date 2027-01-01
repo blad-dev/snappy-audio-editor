@@ -98,7 +98,7 @@ class BatchController(RunController):
         config = runtime.config()
         request = read_request(command, config)
         assert mw is not None and mw.col is not None
-        col, tools = mw.col, runtime.batch_tools(config)
+        col, tools = mw.col, runtime.batch_tools(config, self.canceled)
         model_keeper().used()
 
         def log(line: str, report: Report) -> None:

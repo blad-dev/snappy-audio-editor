@@ -204,6 +204,7 @@ DENOISE_LABELS = {
     "rnnoise": tr_later("Light, fast"),
     "dpdfnet": tr_later("Speech, strong"),
     "voice_only": tr_later("Voice without music"),
+    "dialogue": tr_later("Dialogue"),
 }
 LEVELS = {"gentle": tr_later("Gentle"), "normal": tr_later("Normal"), "aggressive": tr_later("Aggressive")}
 DPDFNET_LEVELS = {6: LEVELS["gentle"], 12: LEVELS["normal"], 18: LEVELS["aggressive"]}
@@ -233,6 +234,8 @@ def denoise_label(algorithm: str) -> str:
     """What the status says while it runs."""
     if algorithm == "voice_only":
         return tr("Separating the voice from the music")
+    if algorithm == "dialogue":
+        return tr("Separating the dialogue from music and noises")
     return tr("Denoising: {0}", DENOISE_LABELS[algorithm]())
 
 

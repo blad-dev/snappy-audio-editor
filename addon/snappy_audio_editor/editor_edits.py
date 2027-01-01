@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import threading
 import weakref
 from datetime import datetime
 from pathlib import Path
@@ -11,11 +12,14 @@ from aqt import mw
 
 from . import runtime, trigger_hooks
 from .contracts import CONVERT_FORMAT_VALUES
+from .dialogue_model import downloading, steps_with_it
+from .engine_install import InstallError, StoppedError
 from .errors import (
     AQE_AUDIO_PROCESSING_FAILED,
     AQE_GRAPH_ANALYSIS_FAILED,
     AQE_MEDIA_CURRENT_FIELD_AUDIO_MISSING,
     AQE_MEDIA_REFERENCED_AUDIO_MISSING,
+    AQE_RUNTIME_ASSET_MISSING,
     SUPPORT_REPORT_HINT,
 )
 from .field_session import FieldSession
@@ -57,7 +61,7 @@ from .sound_refs import (
 from .toolbar import LIMIT, graph_settings, pause_settings, quick_settings, quick_value
 
 if TYPE_CHECKING:
-    from collections.abc import Generator
+    from collections.abc import Callable, Generator
 
     from .contracts import (
         DrawEvent,
@@ -404,11 +408,52 @@ def _render(
     denoises = any(step["op"] == "denoise" for step in params["steps"])
 
     def request(params: dict[str, Any]) -> None:
+        model = runtime.dialogue_model()
+        if steps_with_it(params) and not model.ready():
+            _with_dialogue(lambda: request(params), failed, still=still, tell=tell)
+            return
         session.requests[key] = runtime.client().request(
-            "render", params, key=key, callback=done, on_reply=answered, on_progress=progress
+            "render", model.into(params), key=key, callback=done, on_reply=answered, on_progress=progress
         )
 
+    def still() -> bool:
+        return fs.is_current(generation)
+
+    def tell(text: str) -> None:
+        if (editor := editor_ref()) is not None and _is_current(editor_ref, token, fs, generation):
+            send_status(editor, token, fs.ord, "processing", text)
+
+    def failed(text: str) -> None:
+        if steps is not None:
+            steps.close()
+        if not text:  # the user has stopped it
+            return
+        reply = {"error": {"code": AQE_RUNTIME_ASSET_MISSING, "message": text}}
+        _on_render_done(editor_ref, token, fs, key, generation, reply, summary)
+
     request(params)
+
+
+def _with_dialogue(
+    go_on: Callable[[], None], failed: Callable[[str], None], *, still: Callable[[], bool], tell: Callable[[str], None]
+) -> None:
+    """Fetch Dialogue's model on a thread of its own, then ``go_on``, all on the main thread; ``still``: the user
+    waits for it."""
+
+    def work() -> None:
+        try:
+            runtime.dialogue_model().ensure(
+                lambda percent: runtime.run_on_main(lambda: tell(downloading(percent))), lambda: not still()
+            )
+        except InstallError as error:
+            text = str(error)
+            runtime.run_on_main(lambda: failed(text))
+        except StoppedError:
+            runtime.run_on_main(lambda: failed(""))
+        else:
+            runtime.run_on_main(go_on)
+
+    threading.Thread(target=work, name="snappy-dialogue-edit", daemon=True).start()
 
 
 def _is_current(editor_ref: weakref.ref[Any], token: str, fs: FieldSession, generation: int) -> bool:
