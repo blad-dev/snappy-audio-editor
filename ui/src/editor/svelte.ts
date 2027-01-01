@@ -620,23 +620,33 @@ type Tell = (message: string, ...more: unknown[]) => unknown;
 type Ask = typeof fetch;
 const urlOf = (what: RequestInfo | URL): string => (what instanceof Request ? what.url : String(what));
 
+/** The saves that Anki's page has sent, or that wait for their turn. */
+export class Queue {
+  last: Promise<unknown> | null = null;
+
+  /** Nothing is left, or it has taken LEAVE_MS. */
+  async over(): Promise<void> {
+    const limit = sleep(LEAVE_MS).then(() => true);
+    while (this.last && !(await Promise.race([this.last.then(() => false), limit])));
+  }
+}
+
 /** Anki's page sends a save while the one before is on its way, such as a field's and then the tag's, and a busy
- * computer may store the first one last: over the tag. So each waits for the answer to the one before, but not for ever,
- * and not when the window closes. ``failed`` hears of a save that Anki answered with an error, such as on a full disk. */
-export function inTurn(ask: Ask, failed: (save: BodyInit) => void = () => undefined): Ask {
-  let before: Promise<unknown> | null = null;
+ * computer may store the first one last: over the tag. So each waits for the answer to the one before, but not for ever.
+ * ``failed`` hears of a save that Anki answered with an error, such as on a full disk. */
+export function inTurn(ask: Ask, failed: (save: BodyInit) => void = () => undefined, queue = new Queue()): Ask {
   return (...asked) => {
     if (!urlOf(asked[0]).endsWith("/updateNotes")) return ask(...asked);
     const send = () => ask(...asked);
-    const mine = before && !document.hidden ? Promise.race([before, sleep(LEAVE_MS)]).then(send) : send();
+    const mine = queue.last ? Promise.race([queue.last, sleep(LEAVE_MS)]).then(send) : send();
     const over: Promise<unknown> = mine.then(
       (answer) => {
         const save = asked[1]?.body;
         if (!answer.ok && save) failed(save);
       },
       () => undefined,
-    ).then(() => before === over && (before = null));
-    before = over;
+    ).then(() => queue.last === over && (queue.last = null));
+    queue.last = over;
     return mine;
   };
 }
@@ -655,6 +665,7 @@ export function tellsOfAdded(ask: Ask, added: (answer: Response) => Promise<void
 
 export function start(page: AnkiPage & { __snappyN?: NotePage; bridgeCommand?: Tell; fetch?: Ask }, send: (message: NewEditorCommand) => void): void {
   const notes = (page.__snappyN = new NotePage(page, send));
+  const queue = new Queue();
   const load = page.loadNote;
   if (load) {
     page.loadNote = async (...args) => {
@@ -674,14 +685,25 @@ export function start(page: AnkiPage & { __snappyN?: NotePage; bridgeCommand?: T
     const ask = page.fetch.bind(page);
     const counted: Ask = (...asked) => ask(...asked).finally(() => (notes.heard += 1));
     page.fetch = tellsOfAdded(
-      inTurn(counted, async (save) => send({ cmd: "unstored", request: await coded(new Response(save)) })),
+      inTurn(counted, async (save) => send({ cmd: "unstored", request: await coded(new Response(save)) }), queue),
       async (answer) => send({ cmd: "added", answer: await coded(answer) }),
     );
   }
   const save = page.saveNow;
-  page.saveNow = (...args) => notes.others(() => save.apply(page, args));
+  page.saveNow = (...args) =>
+    notes.others(async () => {
+      await save.apply(page, args);
+      if (queue.last) await queue.over(); // no edit of ours before Anki has its "saved"
+    });
   const tell = page.bridgeCommand;
-  if (tell) page.bridgeCommand = (message, ...more) => (notes.silences(message) ? undefined : tell(message, ...more));
+  // Anki's page waits for its fields only, and Python closes the window at "saved": a tag's save that still waits for its
+  // turn would be gone with the page.
+  if (tell)
+    page.bridgeCommand = (message, ...more) => {
+      if (notes.silences(message)) return undefined;
+      if (message !== "saved" || !queue.last) return tell(message, ...more);
+      return void queue.over().then(() => tell(message, ...more));
+    };
   notes.look();
   document.addEventListener("input", (event) => notes.typed(event), true);
   document.addEventListener("beforeinput", (event) => notes.input(event), true);

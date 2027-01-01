@@ -1554,8 +1554,7 @@ def test_a_tag_typed_right_after_a_field_stays_though_the_window_closes(
     def late() -> Any:
         tagged = b"abc" in request.data
         begun.append(tagged)
-        if not tagged:
-            time.sleep(1.5)
+        time.sleep(0.5 if tagged else 1.5)
         try:
             return store()
         finally:
@@ -1580,6 +1579,8 @@ def test_a_tag_typed_right_after_a_field_stays_though_the_window_closes(
         window.close()
         closed = lambda: aqt.dialogs._dialogs["NewEditCurrent"][1] is None  # noqa: E731
         wait_for_condition(closed, timeout=9.0, message="the window stays open")
+        # Anki's page waits for its fields only. An Intel Mac closed the window before it had sent the tag (2027-01-01).
+        assert ended[-1:] == [True], (begun, ended)
     finally:
         anki_mw.reviewer.card = None
     a_moment(1.0)

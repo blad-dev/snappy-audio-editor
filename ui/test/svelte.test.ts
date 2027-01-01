@@ -789,14 +789,16 @@ describe("Anki's saves go one after the other", () => {
   const passed = () => vi.advanceTimersByTimeAsync(0);
   const save = (body: string) => ask(SAVE, { method: "POST", body }).catch((error: unknown) => error);
 
+  const ask0 = (): typeof fetch => (what, more) => {
+    const name = String(more?.body ?? what);
+    sent.push(name);
+    return new Promise((then, fail) => answers.set(name, (failed) => (failed ? fail(new Error(name)) : then(new Response(name)))));
+  };
+
   beforeEach(() => {
     sent = [];
     answers = new Map();
-    ask = inTurn((what, more) => {
-      const name = String(more?.body ?? what);
-      sent.push(name);
-      return new Promise((then, fail) => answers.set(name, (failed) => (failed ? fail(new Error(name)) : then(new Response(name)))));
-    });
+    ask = inTurn(ask0());
   });
 
   it("the tag waits for the field's, and gets its own answer", async () => {
@@ -854,13 +856,44 @@ describe("Anki's saves go one after the other", () => {
     expect(added).toHaveBeenCalledTimes(1);
   });
 
-  it("not when the page is hidden, and nothing else waits", () => {
+  it("and nothing else waits", () => {
     void save("field");
     void ask(new Request("http://127.0.0.1/_anki/getNote"));
     expect(sent).toHaveLength(2);
+  });
+
+  // An Intel Mac, 2027-01-01: the field was stored late, Anki's page said "saved", and the tag went with the window.
+  it.each([
+    ["that waits for its turn", false],
+    ["that comes once the page is hidden", true],
+  ])("Anki hears of the end of its save after a tag's %s", async (_which, late) => {
+    const told: string[] = [];
+    const page = {
+      fetch: ask0(),
+      bridgeCommand: (message: string) => void told.push(message),
+      saveNow: async () => page.bridgeCommand("saved"), // as Anki's page does it: it waits for the fields only
+      loadNote: async () => undefined,
+      getNoteInfo: () => ({ id: null, mid: null, fields: [] }),
+    };
+    start(page as unknown as Parameters<typeof start>[0], () => undefined);
+    const tag = () => page.fetch(SAVE, { method: "POST", body: "tag" });
+    void page.fetch(SAVE, { method: "POST", body: "field" });
+    if (!late) void tag();
     const hidden = vi.spyOn(document, "hidden", "get").mockReturnValue(true);
-    void save("last");
+    void page.saveNow();
+    if (late) void tag();
+    await passed();
+    expect([sent, told]).toEqual([["field"], []]);
+    answers.get("field")!();
+    await passed();
+    expect([sent, told]).toEqual([["field", "tag"], []]);
+    answers.get("tag")!();
+    await passed();
+    expect(told).toEqual(["saved"]);
+    void page.fetch(SAVE, { method: "POST", body: "stuck" });
+    void page.saveNow();
+    await vi.advanceTimersByTimeAsync(LEAVE_MS + 1);
+    expect(told).toEqual(["saved", "saved"]); // a save that never ends does not keep the window open
     hidden.mockRestore();
-    expect(sent[sent.length - 1]).toBe("last");
   });
 });
