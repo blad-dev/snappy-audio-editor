@@ -78,7 +78,11 @@ def test_stale_region_delete_does_not_mutate_new_field_or_write_media(anki_mw, m
     note = three_audio_field_note(anki_mw, names)
     other = basic_audio_note(anki_mw, real_clip(anki_mw, SPEECH, "sae_region_race_other.ogg").name)
     before_fields, before_other = list(note.fields), list(other.fields)
-    before_generated = generated_files(media_dir)
+
+    def made() -> set[str]:  # only of this scenario's sounds: the edit of another one may still end now
+        return {name for name in generated_files(media_dir) if name.startswith("sae_region_race")}
+
+    before_generated = made()
     editor, parent = open_editor(anki_mw, note)
     held = None
     try:
@@ -98,7 +102,7 @@ def test_stale_region_delete_does_not_mutate_new_field_or_write_media(anki_mw, m
         )
         assert list(note.fields) == before_fields
         assert list(other.fields) == before_other
-        assert generated_files(media_dir) == before_generated
+        assert made() == before_generated
     finally:
         if held:
             held.allow_completion()
