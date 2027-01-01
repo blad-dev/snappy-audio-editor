@@ -919,7 +919,7 @@ describe("Playback (F-PLY-01..03, F-TB-06)", () => {
       Object.defineProperty(element, "readyState", { configurable: true, get: () => (over ? 4 : 0) });
       Object.defineProperty(element, "currentTime", { configurable: true, get: () => at, set: (to: number) => (at = to) });
       element.load = () => ((over = false), (at = 0));
-      const played = vi.spyOn(element, "play");
+      const played = vi.spyOn(element, "play").mockClear();
       button(0, "play").click();
       expect([api().playback(0).state, over, played.mock.calls.length]).toEqual(["playing", false, 0]);
       element.dispatchEvent(new Event("loadedmetadata"));

@@ -64,7 +64,7 @@ def pytest_runtest_makereport(item, call):
     outcome = yield
     report = outcome.get_result()
     setattr(item, f"rep_{call.when}", report)
-    if report.failed or call.when == "call":
+    if report.failed or report.skipped or call.when == "call":
         with RESULTS.open("a", encoding="utf-8") as results:  # read by scripts/repeat_tests.py
             results.write(f"{report.outcome}\t{item.nodeid}\n")
     item.took = getattr(item, "took", 0.0) + report.duration
@@ -129,6 +129,8 @@ def pytest_collection_modifyitems(config, items) -> None:
 
 @pytest.hookimpl(tryfirst=True)  # pytest-randomly has mixed them by now; before pytest tells the order
 def pytest_collection_finish(session) -> None:
+    if session.config.getoption("times") > 1:  # all once, then all again: the time may end before all turns did
+        session.items.sort(key=lambda item: int(f"{item.name}#1".split("#")[1]))
     since = session.config.getoption("likely_first")
     if not since:
         return

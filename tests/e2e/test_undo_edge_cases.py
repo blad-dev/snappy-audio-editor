@@ -46,7 +46,15 @@ def edited(anki_mw):
     finally:
         editor.set_note(None)
         parent.close()
+    _ankis_saves_are_done(anki_mw)
     return note.id, source.name, made
+
+
+def _ankis_saves_are_done(anki_mw) -> None:
+    """Anki stores what the page sends one after the other in a thread: each time the whole note, as it was then."""
+    done: list[bool] = []
+    anki_mw.taskman.run_in_background(lambda: None, lambda _future: done.append(True))
+    wait_for_condition(lambda: bool(done))
 
 
 def _stored(anki_mw, note_id: int, ord_: int) -> str:

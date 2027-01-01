@@ -36,6 +36,7 @@ from tests.e2e.helpers import (
     wait_for_selector,
 )
 from tests.e2e.playback_helpers import configure, wait_for_playback
+from tests.screenshots import pictures
 from tests.screenshots.conftest import APPROVE, APPROVED, POPOVER, THEMES, TOOLBAR, Camera, painted, taken
 
 POPOVERS = (
@@ -367,6 +368,25 @@ def test_error_window(anki_mw, camera, monkeypatch) -> None:
 # Dialogs
 
 
+def drawn(web) -> None:
+    """The picture of a window is the one of its page as it is now. The page knows its new size before that is drawn:
+    on a busy computer all of Settings was once taken as it stood in the small window."""
+    corner = "position:fixed;left:0;bottom:0;width:8px;height:8px;z-index:2147483647;background:#f0f"
+    run_js(
+        web,
+        f"{{ const mark = document.createElement('div'); mark.id = 'aqe-drawn'; mark.style.cssText = '{corner}';"
+        " document.body.append(mark) }",
+    )
+
+    def marked() -> bool:
+        red, green, blue = pictures.pixels(web.grab())[-4, 4]  # on the left: no scroll bar
+        return bool(red > 200 and green < 60 and blue > 200)
+
+    wait_for_condition(marked, timeout=10.0)
+    run_js(web, "document.getElementById('aqe-drawn').remove()")
+    wait_for_condition(lambda: not marked(), timeout=10.0)
+
+
 def fit(dialog, width: int) -> None:
     """As tall as what it shows, so that one picture has all of it."""
     dialog.setMinimumSize(0, 0)
@@ -377,6 +397,7 @@ def fit(dialog, width: int) -> None:
         painted(dialog)
         content = wait_for_js_condition(dialog, "Math.ceil(document.documentElement.scrollHeight)", timeout=5.0)
         if content == height:
+            drawn(dialog.web)
             return
         height = content
     pytest.fail("the page grows with its window")
