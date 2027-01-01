@@ -142,6 +142,32 @@ def test_without_a_connection_the_note_stays_and_the_user_reads_why(anki_mw, tmp
         parent.close()
 
 
+def test_a_voice_that_dialogue_loses_stays_in_the_note(anki_mw, tmp_path, monkeypatch) -> None:
+    """A strong echo can take the voice away. Here it is a model that leaves the deepest sounds only."""
+    monkeypatch.setitem(globals(), "MODEL", SMALL.with_name("rumble.onnx"))
+    served = Server()
+    served.go.set()
+    _from(f"{served.url}/model.onnx", tmp_path, monkeypatch)
+    client = import_runtime_addon_module(".runtime").client()
+    client.release_models()  # the engine keeps the one it has loaded
+    source = real_clip(anki_mw, name="editor_dialogue_echo.ogg")
+    note = basic_audio_note(anki_mw, source.name)
+    configure(anki_mw, denoise_algorithm="dialogue")
+    editor, parent = open_editor(anki_mw, note)
+    try:
+        click_selector(editor.web, button_selector("denoise"), timeout=10.0)
+        status(editor, "Dialogue lost much of the voice, maybe because of an echo. The audio is unchanged.")
+        assert sound_filename(note.fields[0]) == source.name
+        assert list(Path(anki_mw.col.media.dir()).glob("editor_dialogue_echo__*")) == []
+        click_selector(editor.web, button_selector("slower"), timeout=5.0)  # everything else works
+        wait_for_generated_file(note, Path(anki_mw.col.media.dir()), source.name)
+    finally:
+        editor.set_note(None)
+        parent.close()
+        served.close()
+        client.release_models()
+
+
 def test_batch_and_triggers_wait_for_the_model(anki_mw, server, tmp_path) -> None:
     """They ask the engine on threads of their own."""
     runtime = import_runtime_addon_module(".runtime")

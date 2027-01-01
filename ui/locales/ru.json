@@ -629,7 +629,7 @@
  "Nothing found.": "Ничего не найдено.",
  "Auto (experimental)": "Авто (эксперимент)",
  "Finds the range of the voice by itself.": "Сам находит диапазон голоса.",
- "Separates the speech in films and series from music and noises with Bandit v2. Short shouts can get lost.\nTakes about as long as the sound itself, on older computers longer. The first use downloads 81 MB; your audio stays on this computer.": "Отделяет речь в фильмах и сериалах от музыки и шумов с помощью Bandit v2. Короткие крики могут пропасть.\nЗанимает примерно столько же времени, сколько длится звук, на старых компьютерах дольше. При первом использовании загружается 81 МБ; аудио остаётся на этом компьютере.",
+ "Separates the speech in films and series from music and noises with Bandit v2. Short shouts can get lost, and with a strong echo even the voice: then the sound stays as it was.\nTakes about as long as the sound itself, on older computers longer. The first use downloads 81 MB; your audio stays on this computer.": "Отделяет речь в фильмах и сериалах от музыки и шумов с помощью Bandit v2. Короткие крики могут пропасть, а при сильном эхе — даже голос: тогда звук остаётся прежним.\nЗанимает примерно столько же времени, сколько длится звук, на старых компьютерах дольше. При первом использовании загружается 81 МБ; аудио остаётся на этом компьютере.",
  "Open": "Открыт",
  "Folded to one line": "Свёрнут в одну строку",
  "Audio editor in a note": "Аудиоредактор в записи",

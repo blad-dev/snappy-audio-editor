@@ -2,6 +2,7 @@
 //! clip in windows of 8 s that share a second. The model is not in the engine: 81 MB that few need.
 
 use std::f32::consts::TAU;
+use std::ops::Range;
 use std::sync::atomic::{AtomicBool, AtomicI32, Ordering};
 use std::sync::{Arc, Mutex};
 use std::time::Duration;
@@ -10,7 +11,7 @@ use realfft::num_complex::Complex;
 use realfft::{ComplexToReal, RealFftPlanner, RealToComplex};
 
 use crate::onnx::{Run, Session};
-use crate::NeuralError;
+use crate::{NeuralError, Silero, SileroSettings};
 
 const WINDOW: usize = 2048;
 const HOP: usize = 512;
@@ -21,6 +22,16 @@ const SHARED: usize = 48_000;
 /// What is left is no speech if it is quieter than this, or by this much quieter than the clip, as in the original.
 const LEAST_DBFS: f64 = -70.0;
 const MOST_DROP_DB: f64 = 35.0;
+/// With a strong echo the model takes the voice for noise. Of 21 sounds, 0 to 18 % of the speech was left in those whose
+/// voice was gone, and 79 to 100 % in the others, music included (2027-01-01).
+const LEAST_SPEECH_KEPT: f64 = 0.4;
+/// Less speech than this tells nothing.
+const SPEECH_TO_JUDGE: usize = Silero::SAMPLE_RATE as usize / 2;
+const FOR_JUDGING: SileroSettings = SileroSettings {
+    threshold: 0.5,
+    min_silence_seconds: 0.1,
+    min_speech_seconds: 0.1,
+};
 const CANCEL_POLL: Duration = Duration::from_millis(5);
 
 /// The loaded model, for any number of clips.
@@ -63,6 +74,7 @@ impl Dialogue {
     ) -> Result<(), NeuralError> {
         let mut shared: Vec<f32> = Vec::new();
         let mut left = 0.0;
+        let mut heard = Thirds::default();
         let mut start = 0;
         while start < samples.len() {
             let stretch = &samples[start..samples.len().min(start + STRETCH)];
@@ -75,6 +87,7 @@ impl Dialogue {
             shared = speech.split_off(speech.len() - if last { 0 } else { SHARED });
             let piece: Vec<i16> = speech.iter().map(|s| (s * 32767.0).round() as i16).collect();
             left += energy(&piece);
+            heard.add(&piece);
             sink(&piece);
             if last {
                 break;
@@ -84,6 +97,23 @@ impl Dialogue {
         let dbfs = |energy: f64| 10.0 * (energy / samples.len().max(1) as f64 / 32768f64.powi(2)).log10();
         if dbfs(left) <= LEAST_DBFS.max(dbfs(energy(samples)) - MOST_DROP_DB) {
             return Err(NeuralError::NoSpeech);
+        }
+        let mut before = Thirds::default();
+        before.add(samples);
+        let mut silero = Silero::load(FOR_JUDGING)?;
+        let speech = silero.speech(&before.made, cancel)?;
+        let total: usize = speech.iter().map(ExactSizeIterator::len).sum();
+        if total < SPEECH_TO_JUDGE {
+            return Ok(());
+        }
+        let still = silero.speech(&heard.made, cancel)?;
+        let shared = |a: &Range<usize>, b: &Range<usize>| a.end.min(b.end).saturating_sub(a.start.max(b.start));
+        let kept: usize = speech
+            .iter()
+            .flat_map(|a| still.iter().map(move |b| shared(a, b)))
+            .sum();
+        if (kept as f64) < LEAST_SPEECH_KEPT * total as f64 {
+            return Err(NeuralError::VoiceLost);
         }
         Ok(())
     }
@@ -160,6 +190,27 @@ impl Dialogue {
             return Err(NeuralError::Failed("Dialogue extraction failed.".to_owned()));
         }
         Ok(speech)
+    }
+}
+
+/// A third of the samples, each the mean of three: 48 kHz as Silero wants it, good enough to find speech.
+#[derive(Default)]
+struct Thirds {
+    made: Vec<i16>,
+    sum: i32,
+    count: i32,
+}
+
+impl Thirds {
+    fn add(&mut self, samples: &[i16]) {
+        for sample in samples {
+            self.sum += i32::from(*sample);
+            self.count += 1;
+            if self.count == 3 {
+                self.made.push((self.sum / 3) as i16);
+                (self.sum, self.count) = (0, 0);
+            }
+        }
     }
 }
 

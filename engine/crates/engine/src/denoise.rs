@@ -211,7 +211,9 @@ impl From<NeuralError> for Failure {
     fn from(error: NeuralError) -> Self {
         let code = match error {
             NeuralError::Cancelled => ErrorCode::Cancelled,
-            NeuralError::TooShort | NeuralError::NoSpeech | NeuralError::Failed(_) => ErrorCode::AudioProcessingFailed,
+            NeuralError::TooShort | NeuralError::NoSpeech | NeuralError::VoiceLost | NeuralError::Failed(_) => {
+                ErrorCode::AudioProcessingFailed
+            }
         };
         Failure::new(code, error.to_string())
     }

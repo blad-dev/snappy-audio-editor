@@ -629,7 +629,7 @@
  "Nothing found.": "Nichts gefunden.",
  "Auto (experimental)": "Automatisch (experimentell)",
  "Finds the range of the voice by itself.": "Findet den Bereich der Stimme selbst.",
- "Separates the speech in films and series from music and noises with Bandit v2. Short shouts can get lost.\nTakes about as long as the sound itself, on older computers longer. The first use downloads 81 MB; your audio stays on this computer.": "Trennt die Sprache in Filmen und Serien mit Bandit v2 von Musik und Geräuschen. Kurze Rufe können verloren gehen.\nDauert etwa so lange wie der Ton selbst, auf älteren Computern länger. Beim ersten Mal werden 81 MB heruntergeladen; dein Audio bleibt auf diesem Computer.",
+ "Separates the speech in films and series from music and noises with Bandit v2. Short shouts can get lost, and with a strong echo even the voice: then the sound stays as it was.\nTakes about as long as the sound itself, on older computers longer. The first use downloads 81 MB; your audio stays on this computer.": "Trennt die Sprache in Filmen und Serien mit Bandit v2 von Musik und Geräuschen. Kurze Rufe können verloren gehen, bei starkem Hall sogar die Stimme: Dann bleibt der Ton, wie er war.\nDauert etwa so lange wie der Ton selbst, auf älteren Computern länger. Beim ersten Mal werden 81 MB heruntergeladen; dein Audio bleibt auf diesem Computer.",
  "Open": "Offen",
  "Folded to one line": "Zu einer Zeile eingeklappt",
  "Audio editor in a note": "Audio-Editor in einer Notiz",

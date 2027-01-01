@@ -629,7 +629,7 @@
  "Nothing found.": "Không tìm thấy gì.",
  "Auto (experimental)": "Tự động (thử nghiệm)",
  "Finds the range of the voice by itself.": "Tự tìm khoảng giọng.",
- "Separates the speech in films and series from music and noises with Bandit v2. Short shouts can get lost.\nTakes about as long as the sound itself, on older computers longer. The first use downloads 81 MB; your audio stays on this computer.": "Tách lời thoại trong phim khỏi nhạc và tiếng động bằng Bandit v2. Những tiếng hét ngắn có thể bị mất.\nMất khoảng bằng thời lượng âm thanh, lâu hơn trên máy cũ. Lần đầu sử dụng sẽ tải xuống 81 MB; âm thanh của bạn vẫn ở trên máy tính này.",
+ "Separates the speech in films and series from music and noises with Bandit v2. Short shouts can get lost, and with a strong echo even the voice: then the sound stays as it was.\nTakes about as long as the sound itself, on older computers longer. The first use downloads 81 MB; your audio stays on this computer.": "Tách lời thoại trong phim khỏi nhạc và tiếng động bằng Bandit v2. Những tiếng hét ngắn có thể bị mất, và khi có tiếng vang mạnh thì cả giọng nói cũng vậy: khi đó âm thanh được giữ nguyên.\nMất khoảng bằng thời lượng âm thanh, lâu hơn trên máy cũ. Lần đầu sử dụng sẽ tải xuống 81 MB; âm thanh của bạn vẫn ở trên máy tính này.",
  "Open": "Mở",
  "Folded to one line": "Thu gọn thành một dòng",
  "Audio editor in a note": "Trình sửa âm thanh trong ghi chú",

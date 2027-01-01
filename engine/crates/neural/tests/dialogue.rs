@@ -80,6 +80,16 @@ fn a_clip_without_speech_says_so() {
     assert_eq!(extract(&model, &tone, &AtomicI32::new(0)), Err(NeuralError::NoSpeech));
 }
 
+/// Loud enough for the other check, but there is no word in it any more.
+#[test]
+fn a_voice_that_goes_with_the_noise_is_missed() {
+    let rumble = Dialogue::load(include_bytes!("goldens/rumble.onnx"), 1).unwrap();
+    let clip = clip(200_000);
+    assert_eq!(extract(&rumble, &clip, &AtomicI32::new(0)), Err(NeuralError::VoiceLost));
+    assert!(extract(&unchanged(), &clip, &AtomicI32::new(0)).is_ok());
+    assert!(extract(&rumble, &clip[..20_000], &AtomicI32::new(0)).is_ok()); // too short to tell
+}
+
 #[test]
 fn a_cancelled_job_stops_within_a_stretch() {
     let Some(model) = model() else { return };

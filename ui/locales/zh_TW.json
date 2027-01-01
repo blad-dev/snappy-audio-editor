@@ -629,7 +629,7 @@
  "Nothing found.": "找不到任何內容。",
  "Auto (experimental)": "自動（實驗性）",
  "Finds the range of the voice by itself.": "自動找出聲音的音域。",
- "Separates the speech in films and series from music and noises with Bandit v2. Short shouts can get lost.\nTakes about as long as the sound itself, on older computers longer. The first use downloads 81 MB; your audio stays on this computer.": "使用 Bandit v2 將影視中的對白與音樂和雜音分離。短促的喊聲可能會遺失。\n所需時間與音訊長度大致相同，在較舊的電腦上更久。首次使用需下載 81 MB；音訊只在本機處理。",
+ "Separates the speech in films and series from music and noises with Bandit v2. Short shouts can get lost, and with a strong echo even the voice: then the sound stays as it was.\nTakes about as long as the sound itself, on older computers longer. The first use downloads 81 MB; your audio stays on this computer.": "使用 Bandit v2 將影視中的對白與音樂和雜音分離。短促的喊聲可能會遺失；回聲很強時，連人聲也可能遺失，這時音訊保持不變。\n所需時間與音訊長度大致相同，在較舊的電腦上更久。首次使用需下載 81 MB；音訊只在本機處理。",
  "Open": "展開",
  "Folded to one line": "摺疊為一行",
  "Audio editor in a note": "筆記中的音訊編輯器",

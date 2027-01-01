@@ -23,6 +23,8 @@ pub enum NeuralError {
     TooShort,
     /// Dialogue has left next to nothing of the clip.
     NoSpeech,
+    /// Dialogue has taken most of the speech out with the rest, as it does with a strong echo.
+    VoiceLost,
     Failed(String),
 }
 
@@ -32,6 +34,9 @@ impl std::fmt::Display for NeuralError {
             NeuralError::Cancelled => f.write_str("cancelled"),
             NeuralError::TooShort => f.write_str("The audio is too short for noise removal."),
             NeuralError::NoSpeech => f.write_str("Dialogue found too little speech. The audio is unchanged."),
+            NeuralError::VoiceLost => {
+                f.write_str("Dialogue lost much of the voice, maybe because of an echo. The audio is unchanged.")
+            }
             NeuralError::Failed(message) => f.write_str(message),
         }
     }

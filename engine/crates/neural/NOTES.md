@@ -74,7 +74,8 @@ audio are identical for four settings.
 
 - 48 kHz mono; STFT 2048/512, periodic Hann, centred with the sound mirrored at its ends, divided by the square root of
   the window's energy; stretches of 8 s that share 1 s, faded into each other. Reads / 32768, writes × 32767, rounded.
-  Less than -70 dBFS, or 35 dB below the clip, is "too little speech". Checked against the original: residual -80 dBFS.
+  Less than -70 dBFS, or 35 dB below the clip, is "too little speech". Ours: with
+  less than 40 % of Silero's speech left, the voice went with the noise (strong echo; 21 sounds, 0 to 18 % against 79 to 100 %). Checked against the original: residual -80 dBFS.
 - The model file is named in the job (`model_file`): the add-on downloads it (`dialogue_model.py`).
 - Measured 2027-01-01 (Ryzen 7 5800H): for a second of sound 2.3 s with one thread, 1.6 with two, 1.2 with four and with
   eight; loading 5 to 8 s whatever the optimisation level; 500 MB for a stretch of 4 s, 770 MB for 8 s. So one stretch at

@@ -629,7 +629,7 @@
  "Nothing found.": "見つかりませんでした。",
  "Auto (experimental)": "自動（試験的）",
  "Finds the range of the voice by itself.": "声の範囲を自動で見つけます。",
- "Separates the speech in films and series from music and noises with Bandit v2. Short shouts can get lost.\nTakes about as long as the sound itself, on older computers longer. The first use downloads 81 MB; your audio stays on this computer.": "映画やドラマのセリフを Bandit v2 で音楽や効果音から分離します。短い叫び声は消えることがあります。\n音声の長さと同じくらいの時間がかかり、古いパソコンではさらに長くなります。初回は 81 MB をダウンロードします。音声はこのパソコンの中だけで処理します。",
+ "Separates the speech in films and series from music and noises with Bandit v2. Short shouts can get lost, and with a strong echo even the voice: then the sound stays as it was.\nTakes about as long as the sound itself, on older computers longer. The first use downloads 81 MB; your audio stays on this computer.": "映画やドラマのセリフを Bandit v2 で音楽や効果音から分離します。短い叫び声は消えることがあり、残響が強いと声そのものが消えることもあります。その場合、音声は元のままです。\n音声の長さと同じくらいの時間がかかり、古いパソコンではさらに長くなります。初回は 81 MB をダウンロードします。音声はこのパソコンの中だけで処理します。",
  "Open": "開く",
  "Folded to one line": "1 行に折りたたむ",
  "Audio editor in a note": "ノート内の音声エディター",
