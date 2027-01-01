@@ -46,10 +46,16 @@ static void set_err(char *err, int errlen, const char *what, int code) {
     }
 }
 
-static int interrupt_cb(void *opaque) {
-    const volatile int32_t *cancel = opaque;
-    return cancel && *cancel;
+// Rust sets the flag on another thread, as an AtomicI32.
+static int cancelled(const volatile int32_t *cancel) {
+#ifdef _MSC_VER
+    return cancel && *cancel;  // MSVC: an aligned volatile int is read in one piece, and its C11 atomics are experimental
+#else
+    return cancel && __atomic_load_n(cancel, __ATOMIC_RELAXED);
+#endif
 }
+
+static int interrupt_cb(void *opaque) { return cancelled(opaque); }
 
 void sae_quiet_logs(void) { av_log_set_level(AV_LOG_QUIET); }
 
@@ -279,7 +285,7 @@ static int decode_into(AVCodecContext *dec, const AVPacket *pkt, AVFrame *frame,
     int ret = avcodec_send_packet(dec, pkt);
     if (ret < 0 && ret != AVERROR_EOF && ret != AVERROR_INVALIDDATA) return ret;
     for (;;) {
-        if (cancel && *cancel) return AVERROR_EXIT;
+        if (cancelled(cancel)) return AVERROR_EXIT;
         ret = avcodec_receive_frame(dec, frame);
         if (ret == AVERROR(EAGAIN) || ret == AVERROR_EOF) return 0;
         if (ret < 0) continue;  // as ffmpeg: a damaged frame is skipped
@@ -327,14 +333,14 @@ int sae_decode(const char *path, const volatile int32_t *cancel, SaePcm *out, ch
         goto done;
     }
     for (;;) {
-        if (cancel && *cancel) {
+        if (cancelled(cancel)) {
             ret = AVERROR_EXIT;
             goto done;
         }
         ret = av_read_frame(ic, pkt);
         if (ret == AVERROR_EOF) break;
         if (ret < 0) {
-            if (cancel && *cancel) ret = AVERROR_EXIT;
+            if (cancelled(cancel)) ret = AVERROR_EXIT;
             else set_err(err, errlen, "Could not read the input", ret);
             goto done;
         }
@@ -350,7 +356,7 @@ int sae_decode(const char *path, const volatile int32_t *cancel, SaePcm *out, ch
 
 done:
     // What FFmpeg could not read then looks like a broken clip, or like a shorter one.
-    if (cancel && *cancel) ret = AVERROR_EXIT;
+    if (cancelled(cancel)) ret = AVERROR_EXIT;
     if (ret == AVERROR_EXIT) set_err(err, errlen, "cancelled", 0);
     else if (ret < 0 && err && !err[0]) set_err(err, errlen, "Could not decode the audio", ret);
     if (ret < 0) sae_pcm_free(out);

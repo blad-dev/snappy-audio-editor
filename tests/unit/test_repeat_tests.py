@@ -2,10 +2,12 @@
 
 from __future__ import annotations
 
+import subprocess
 import sys
 from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[2] / "scripts"))
+import pytest
 import repeat_tests
 
 DIFF = """diff --git a/tests/e2e/test_a.py b/tests/e2e/test_a.py
@@ -95,6 +97,31 @@ def test_what_failed_on_a_slow_computer_is_repeated_on_one():
     assert repeat_tests.slowness(["--data-safety", "--slow", "7", "-rf"]) == ["--slow", "7"]
     assert repeat_tests.slowness(["--slow=7"]) == ["--slow", "7"]
     assert repeat_tests.slowness(["--data-safety"]) == []
+
+
+@pytest.mark.parametrize(
+    ("ran", "late", "well"),
+    [
+        ("a::b a::b#2", False, True),
+        ("a::b[x] a::b[x]#2 a::b[y] a::b[y]#2", False, True),
+        ("a::b", False, False),  # pytest ended by itself, but too early
+        ("a::b[x] a::b[x]#2 a::b[y]", False, False),
+        ("", False, False),
+        ("a::b", True, True),  # the time was up: what ran counts
+        ("", True, False),
+    ],
+)
+def test_repetitions_that_are_missing_are_no_success(tmp_path, monkeypatch, ran: str, late: bool, well: bool):
+    monkeypatch.setattr(repeat_tests, "OUT", tmp_path)
+
+    def run(command, **_rest):
+        (tmp_path / "results.txt").write_text("".join(f"passed\t{name}\n" for name in ran.split()), encoding="utf-8")
+        if late:
+            raise subprocess.TimeoutExpired(command, 1)
+        return type("Ended", (), {"returncode": 0})()
+
+    monkeypatch.setattr(repeat_tests.subprocess, "run", run)
+    assert repeat_tests.again(["a::b"], 2, ["python"], {}) is well
 
 
 def test_the_repetition_is_told_how_slow_the_computer_is(tmp_path, monkeypatch):

@@ -62,9 +62,10 @@ def move(
     Anki may not have stored yet. One that is tried again stays in any case if it is needed by then."""
     pauses = iter(PAUSES_MS)
     moved = 0
+    of = mw.col if mw is not None else None
 
     def attempt(left: list[str], used_stay: bool, but: int = 0) -> None:
-        if mw is None or mw.col is None:  # Anki closes
+        if mw is None or mw.col is None or mw.col is not of:  # Anki closes, or has another profile by now
             return
         col = mw.col
         needed = None

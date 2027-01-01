@@ -2,6 +2,7 @@
 //
 // It tells Python which note the page shows and what is in its fields, and puts our edits into them. What Anki's page
 // offers for that: getNoteInfo, setFields, saveNow and reloadNote. It has no event for a new note in the Add window, so we look.
+import type { NewEditorCommand } from "../shared/contracts";
 import { type Back, keepCaret, keepPlace } from "./caret-keeper";
 
 export interface NoteInfo {
@@ -125,7 +126,7 @@ export class NotePage {
 
   constructor(
     private readonly anki: AnkiPage,
-    private readonly send: (message: object) => void,
+    private readonly send: (message: NewEditorCommand) => void,
   ) {}
 
   /** Tell Python about another note, or about fields that changed. */
@@ -637,7 +638,7 @@ export function tellsOfAdded(ask: Ask, added: (answer: Response) => Promise<void
   };
 }
 
-export function start(page: AnkiPage & { __snappyN?: NotePage; bridgeCommand?: Tell; fetch?: Ask }, send: (message: object) => void): void {
+export function start(page: AnkiPage & { __snappyN?: NotePage; bridgeCommand?: Tell; fetch?: Ask }, send: (message: NewEditorCommand) => void): void {
   const notes = (page.__snappyN = new NotePage(page, send));
   const load = page.loadNote;
   if (load) {

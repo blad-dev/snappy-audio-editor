@@ -3,8 +3,9 @@
   "$id": "https://github.com/blad-dev/snappy-audio-editor/contracts/bridge.schema.json",
   "title": "BridgeMessage",
   "description": "Messages between the editor webview and Python. Commands go through pycmd('snappy:' + JSON); events come back as window.__snappy.receive(JSON).",
-  "oneOf": [
+  "anyOf": [
     { "$ref": "#/$defs/BridgeCommand" },
+    { "$ref": "#/$defs/NewEditorCommand" },
     { "$ref": "#/$defs/BridgeEvent" },
     { "$ref": "#/$defs/MountData" },
     { "$ref": "#/$defs/DialogView" },
@@ -43,6 +44,58 @@
         { "$ref": "#/$defs/RemoveTakeCommand" },
         { "$ref": "#/$defs/SettingsCommand" }
       ]
+    },
+    "NewEditorCommand": {
+      "description": "What our script in the page of Anki's new editor says of the note there (editor-svelte.js).",
+      "oneOf": [
+        { "$ref": "#/$defs/NoteCommand" },
+        { "$ref": "#/$defs/AddingCommand" },
+        { "$ref": "#/$defs/AddedCommand" },
+        { "$ref": "#/$defs/UnstoredCommand" }
+      ]
+    },
+    "NoteCommand": {
+      "type": "object",
+      "description": "The page shows another note, or other fields, or answers a question of Python's.",
+      "required": ["cmd", "load", "writes", "id", "mid", "fields"],
+      "additionalProperties": false,
+      "properties": {
+        "cmd": { "const": "note" },
+        "load": { "type": "integer", "description": "Which of the page's notes it is, in their order." },
+        "writes": { "type": "integer", "description": "How many of Python's writes the fields hold." },
+        "id": { "type": "string", "description": "The note's number; 0 for one that is not added yet." },
+        "mid": { "type": "string" },
+        "fields": { "type": "array", "items": { "type": "string" } },
+        "typed": { "type": "boolean", "description": "The user has typed or taken out something in it." },
+        "answers": { "type": "integer", "description": "The number of the question it answers." }
+      }
+    },
+    "AddingCommand": {
+      "type": "object",
+      "description": "Add was pressed while something runs: Python says when to go on (SPEC C65).",
+      "required": ["cmd"],
+      "additionalProperties": false,
+      "properties": { "cmd": { "const": "adding" } }
+    },
+    "AddedCommand": {
+      "type": "object",
+      "description": "Anki has added the note of the Add window (SPEC C70).",
+      "required": ["cmd", "answer"],
+      "additionalProperties": false,
+      "properties": {
+        "cmd": { "const": "added" },
+        "answer": { "type": "string", "description": "Anki's AddNoteResponse, in base64." }
+      }
+    },
+    "UnstoredCommand": {
+      "type": "object",
+      "description": "Anki could not store a save of the page (SPEC C74).",
+      "required": ["cmd", "request"],
+      "additionalProperties": false,
+      "properties": {
+        "cmd": { "const": "unstored" },
+        "request": { "type": "string", "description": "The page's UpdateNotesRequest, in base64." }
+      }
     },
     "MeantFile": {
       "type": "string",

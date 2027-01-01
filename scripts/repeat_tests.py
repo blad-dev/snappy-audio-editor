@@ -112,6 +112,19 @@ def verdict(results: list[tuple[str, str]], times: int) -> tuple[list[str], bool
     return lines, not any(bad.values())
 
 
+def missing(tests: list[str], results: list[tuple[str, str]], times: int) -> list[str]:
+    """Those of ``tests``, with or without their parameters, that ran fewer than ``times`` times."""
+    ran: dict[str, set[str]] = {}
+    for _how, name in results:
+        ran.setdefault(name.partition("#")[0], set()).add(name)
+    short = []
+    for test in tests:
+        counts = [len(names) for each, names in ran.items() if each == test or each.startswith(f"{test}[")]
+        if not counts or min(counts) < times:
+            short.append(test)
+    return short
+
+
 def slowness(options: list[str]) -> list[str]:
     """Of pytest's options the one for a slow computer (tests/e2e/slow.py)."""
     for option, value in zip(options, [*options[1:], ""], strict=True):
@@ -146,6 +159,12 @@ def again(
     except subprocess.TimeoutExpired:
         code, ended = 0, False  # no fault of the tests: what ran counts
     lines, well = verdict(_results(), times)
+    if ended and (short := missing(tests, _results(), times)):
+        lines += [f"{test}: did not run {times} times" for test in short]
+        well = False
+    elif not ended and (none := missing(tests, _results(), 1)):
+        lines += [f"{test}: did not run at all" for test in none]
+        well = False
     if code not in (0, 1):
         lines.append(f"the run ended with {code}")
     if not ended:
