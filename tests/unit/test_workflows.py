@@ -65,7 +65,7 @@ def test_a_push_of_documentation_has_its_own_workflow_and_no_other() -> None:
 
 
 def test_whatever_a_run_does_the_next_step_waits_for_it() -> None:
-    for name in ("linux", "windows"):
+    for name in ("linux", "windows", "systems"):
         jobs = re.findall(r"^  ([\w-]+):$", text(f"workflows/{name}.yml").partition("\njobs:\n")[2], re.MULTILINE)
         needed = re.search(r"\n  after:\n    needs: \[(.*)\]", text(f"workflows/{name}.yml"))
         assert needed
@@ -128,3 +128,12 @@ def test_the_night_finds_every_other_add_on_by_its_name() -> None:
     )
     assert names == list(other_addons.known())
     assert "tests/other-add-ons.toml); do" in text("workflows/nightly.yml")
+
+
+def test_a_release_waits_for_an_older_windows_and_for_other_distributions() -> None:
+    full = {(part.workflow, part.title) for part in pipeline.FULL}
+    assert {("windows", "Anki stable, 2022"), ("systems", "Anki all")} <= full
+    assert "inputs.what == '2022' && 'windows-2022'" in text("workflows/windows.yml")
+    systems = text("workflows/systems.yml")
+    for how in ("fedora", "archlinux", "opensuse/tumbleweed", "gentoo/stage3", "debian:oldstable", "--cpu Nehalem"):
+        assert how in systems, how

@@ -52,9 +52,9 @@ class Difference:
 class Engine:
     """An engine over stdio, asked from any thread."""
 
-    def __init__(self, program: Path) -> None:
+    def __init__(self, command: list[str]) -> None:
         self._process = subprocess.Popen(
-            [str(program)],
+            command,
             stdin=subprocess.PIPE,
             stdout=subprocess.PIPE,
             env={**os.environ, "SNAPPY_BACKGROUND_WORKERS": "2"},
@@ -279,7 +279,7 @@ def main(target: str, tag: str = "", clips_like: str = "*", cases_like: str = "*
         clips = {name: path for name, path in build(folder / "clips", ffmpeg).items() if fnmatchcase(name, clips_like)}
         for name, which in itertools.product(clips, ("old", "new")):
             (folder / which / name).mkdir(parents=True)
-        engines = Engine(program), Engine(ROOT / "engine" / "target" / "release" / f"snappy-engine{EXE}")
+        engines = Engine([str(program)]), Engine([str(ROOT / "engine" / "target" / "release" / f"snappy-engine{EXE}")])
         try:
             probes = {name: engines[1].ask("probe", {"path": str(path)}) for name, path in clips.items()}
             lengths = {name: probe.get("ok", {}).get("duration_ms", 0) for name, probe in probes.items()}

@@ -28,6 +28,8 @@ Run it with the Python of `.venv` (made by `setup`). Commands:
   screenshots        suite #7: pictures of the UI's states beside the approved ones; --approve takes them as approved
   diff               does any sound or graph differ from the last release's? Each difference needs the owner's yes in
                      tests/diff/changes.toml; --against v1.0.0, --clips, --cases
+  elsewhere          does the Linux engine work in another distribution (--image fedora:latest, needs Docker) and on an
+                     old processor (--cpu Nehalem, needs qemu-x86_64)?
   fuzz               suite #6 with cargo-fuzz: --seconds N for each target (needs `cargo install cargo-fuzz`)
   mutants            suite #13: mutation tests: python (mutmut), ui (Stryker), rust (cargo-mutants), or all of them
   pack-engine        dist/snappy-engine-<version>-<target>.zip from the release engine, with every license (SPEC §7)
@@ -337,6 +339,12 @@ def diff(args: argparse.Namespace) -> None:
     raise SystemExit(differences.main(this_target(), args.against, args.clips, args.cases))
 
 
+def elsewhere(args: argparse.Namespace) -> None:
+    import elsewhere
+
+    raise SystemExit(elsewhere.main(args.image, args.cpu))
+
+
 def versions(args: argparse.Namespace) -> None:
     """Anki, Python, Qt and Chromium: writes the derived ones, and tells where another stands than in its source."""
     from versions import main
@@ -468,6 +476,11 @@ def main() -> None:
     sub.add_argument("--clips", default="*", help="only these, as noisy*")
     sub.add_argument("--cases", default="*", help="only these, as denoise_*")
     sub.set_defaults(func=diff)
+    sub = commands.add_parser("elsewhere")
+    place = sub.add_mutually_exclusive_group(required=True)
+    place.add_argument("--image", default="", help="a container, as fedora:latest")
+    place.add_argument("--cpu", default="", help="a processor as QEMU calls it, as Nehalem")
+    sub.set_defaults(func=elsewhere)
     sub = commands.add_parser("fuzz")
     sub.add_argument("--seconds", type=int, default=600)
     sub.set_defaults(func=fuzz)

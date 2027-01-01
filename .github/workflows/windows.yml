@@ -12,7 +12,7 @@ on:
   workflow_dispatch:
     inputs:
       anki: { type: choice, options: ["25.9", stable, beta], default: stable }
-      what: { type: choice, options: [tests, fresh, random], default: tests, description: "fresh: build the engine anew; random: only random users" }
+      what: { type: choice, options: [tests, fresh, random, "2022"], default: tests, description: "fresh: build the engine anew; random: only random users; 2022: on Windows Server 2022, which is close to Windows 10" }
 
 concurrency:
   group: ${{ github.workflow }}-${{ github.ref }}-${{ github.event_name }}-${{ inputs.anki }}-${{ inputs.what }}
@@ -27,7 +27,7 @@ env:
 jobs:
   checks:
     name: static checks and unit tests
-    if: ${{ inputs.what != 'random' && (inputs.anki || 'stable') == 'stable' }}
+    if: ${{ inputs.what != 'random' && inputs.what != '2022' && (inputs.anki || 'stable') == 'stable' }}
     runs-on: windows-latest
     steps:
       - run: git config --global core.autocrlf false # the same files as elsewhere: the caches' keys are made of them
@@ -113,7 +113,7 @@ jobs:
     name: Anki ${{ inputs.anki || 'stable' }}, part ${{ matrix.part }}
     needs: engine
     if: ${{ !cancelled() && needs.engine.result == 'success' }} # also when some of its own jobs were left out
-    runs-on: windows-latest
+    runs-on: ${{ inputs.what == '2022' && 'windows-2022' || 'windows-latest' }}
     strategy:
       fail-fast: false
       matrix:
@@ -136,7 +136,7 @@ jobs:
           anki: ${{ inputs.anki || 'stable' }}
           part: ${{ matrix.part }}
           what: ${{ inputs.what }}
-          unit-tests: ${{ (inputs.anki || 'stable') != 'stable' }} # `checks` has them
+          unit-tests: ${{ (inputs.anki || 'stable') != 'stable' || inputs.what == '2022' }} # `checks` has them
 
   # What comes next: scripts/pipeline.py.
   after:

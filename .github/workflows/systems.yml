@@ -1,0 +1,118 @@
+name: systems
+run-name: Anki all${{ (inputs.what || 'anki') != 'engine' && format(', {0}', inputs.what || 'anki') || '' }}
+
+# SPEC §8.2: other systems than those of GitHub's machines.
+# - engine, before each release: does the engine do the same in other Linux distributions, which have other libraries, and
+#   on an old processor (scripts/elsewhere.py)?
+# - anki, each week: Anki with the Python, Qt and mpv of each distribution, and all that guards notes and files. It holds
+#   up no release: a distribution can break its own packages on any day.
+
+on:
+  schedule:
+    - cron: "41 1 * * 6" # GitHub runs the schedule on the default branch only
+  workflow_dispatch:
+    inputs:
+      what: { type: choice, options: [engine, anki], default: engine }
+
+concurrency:
+  group: systems-${{ github.ref }}-${{ inputs.what }}
+  cancel-in-progress: true
+
+permissions:
+  contents: read
+
+env:
+  PYTHONUTF8: "1"
+
+jobs:
+  engine:
+    uses: ./.github/workflows/engine-linux.yml
+
+  elsewhere:
+    name: the engine, ${{ matrix.name }}
+    needs: engine
+    if: inputs.what == 'engine'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 45
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - { name: Fedora, how: --image fedora:latest }
+          - { name: Arch, how: --image archlinux:latest }
+          - { name: openSUSE, how: --image opensuse/tumbleweed:latest }
+          - { name: Gentoo, how: --image gentoo/stage3:latest }
+          - { name: the last but one Debian, how: --image debian:oldstable }
+          - { name: an old processor, how: --cpu Nehalem }
+    steps:
+      - uses: actions/checkout@v7
+      - uses: ./.github/actions/tools
+      - uses: actions/download-artifact@v8
+        with:
+          name: engine-x86_64-linux
+          path: engine
+      - name: QEMU
+        if: contains(matrix.how, '--cpu')
+        run: sudo apt-get install -yq --no-install-recommends qemu-user || { sudo apt-get update -q && sudo apt-get install -yq --no-install-recommends qemu-user; }
+      - run: |
+          chmod +x engine/target/release/snappy-engine engine/third_party/build/x86_64-linux/prefix/bin/*
+          python scripts/dev.py elsewhere ${{ matrix.how }}
+      - uses: actions/upload-artifact@v7
+        if: failure()
+        with:
+          name: differences-${{ matrix.name }}
+          path: e2e-artifacts/differences
+          if-no-files-found: ignore
+
+  anki:
+    name: Anki, ${{ matrix.system }}
+    needs: engine
+    if: inputs.what != 'engine'
+    runs-on: ubuntu-24.04
+    container:
+      image: ${{ matrix.image }}
+      options: --shm-size=2g # Chromium
+    timeout-minutes: 90
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - { system: fedora, image: "fedora:latest" }
+          - { system: arch, image: "archlinux:latest" }
+          - { system: opensuse, image: "opensuse/tumbleweed:latest" }
+    steps:
+      - uses: actions/checkout@v7
+      - name: Its own Python, Qt and mpv, and Anki
+        run: bash .github/anki-elsewhere.sh ${{ matrix.system }}
+      - uses: actions/download-artifact@v8
+        with:
+          name: engine-x86_64-linux
+          path: engine
+      - name: All that guards notes and files
+        env:
+          QT_QPA_PLATFORM: xcb
+          QTWEBENGINE_CHROMIUM_FLAGS: --disable-audio-output # as in actions/e2e
+        run: |
+          chmod +x engine/target/release/snappy-engine engine/third_party/build/x86_64-linux/prefix/bin/*
+          export SNAPPY_ANKI_PYTHON="$PWD/.venv/bin/python"
+          # Not as root: Chromium's sandbox refuses it, and root may write where a user may not.
+          chown -R tester . && runuser -u tester -- env HOME=/home/tester bash .github/on_a_display.sh \
+            .venv/bin/python scripts/dev.py test-e2e --data-safety -rfEs --tb=short
+      - uses: actions/upload-artifact@v7
+        if: always()
+        with:
+          name: e2e-artifacts-${{ matrix.system }}
+          path: e2e-artifacts
+          if-no-files-found: ignore
+
+  # What comes next: scripts/pipeline.py.
+  after:
+    needs: [engine, elsewhere, anki]
+    if: ${{ !cancelled() && inputs.what == 'engine' }}
+    runs-on: ubuntu-24.04
+    permissions:
+      actions: write
+    steps:
+      - run: gh workflow run pipeline.yml -R "$GITHUB_REPOSITORY" --ref "$GITHUB_REF_NAME" -f sha="$GITHUB_SHA"
+        env:
+          GH_TOKEN: ${{ github.token }}

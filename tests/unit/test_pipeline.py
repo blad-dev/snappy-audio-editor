@@ -208,7 +208,7 @@ def test_the_full_set_waits_for_the_push_and_runs_only_what_is_missing() -> None
     github.listed[slow - 1] |= {"status": "completed", "conclusion": "success"}
     github.add("windows", "Anki beta")
     pipeline.next_steps(github, SHA)
-    wanted = [(part.workflow, "v1", {"anki": part.anki}) for part in REST if part != Part("windows", "beta")]
+    wanted = [(part.workflow, "v1", part.inputs) for part in REST if part != Part("windows", "beta")]
     assert ("mac-apple", "v1", {"anki": "stable"}) in wanted
     assert github.started == wanted
     pipeline.next_steps(github, SHA)
@@ -247,7 +247,7 @@ def test_at_night_a_red_part_does_not_keep_the_others_from_running(tags: tuple[s
     github.listed[slow - 1] |= {"status": "completed", "conclusion": "failure"}
     github.of[slow][0] |= {"status": "completed", "conclusion": "failure"}
     pipeline.next_steps(github, SHA)
-    assert [(each[0], each[2]) for each in github.started] == [(part.workflow, {"anki": part.anki}) for part in REST]
+    assert [(each[0], each[2]) for each in github.started] == [(part.workflow, part.inputs) for part in REST]
     pipeline.next_steps(github, SHA)
     assert len(github.started) == len(REST)  # nothing twice, and the red one not again
     assert "release" not in [each[0] for each in github.started]

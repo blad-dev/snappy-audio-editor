@@ -349,6 +349,8 @@ Older engine versions are deleted after the new one has started and said so: the
 | Dimension | Values |
 |---|---|
 | Systems | ubuntu-24.04, windows-latest, macos-15 (arm64; GitHub no longer has macos-14), macos-15-intel (x86_64) |
+| Before a release also | windows-2022, close to Windows 10 (`windows.yml`); the engine in Fedora, Arch, openSUSE, Gentoo and an older Debian, and on a simulated processor of 2008 (`systems.yml`, `scripts/elsewhere.py`) |
+| Each week also | Anki with the Python and Qt of Fedora, Arch and openSUSE, and all that guards notes and files (`systems.yml`); it holds up no release, but has to have run before 1.0.0 |
 | Anki versions (§8.4 #14) | 25.09 (the minimum), latest stable, latest beta; installed with pip as `aqt[qt6]` |
 
 Pushes run Linux on all Anki versions, plus the other systems on latest stable. The full matrix runs at night (`nightly.yml`) and before a release, once the push's own runs are green (at night: once they have ended, so that one red part hides nothing), and only what of it that commit has not run yet.

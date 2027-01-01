@@ -33,7 +33,7 @@ class Part:
     workflow: str
     anki: str
     piece: str = ""  # of the scenarios, as "1/3"
-    what: str = ""  # "new": only what is new or changed, ten times
+    what: str = ""  # "new": only what is new or changed, ten times; "2022": on an older Windows
 
     @property
     def title(self) -> str:
@@ -46,7 +46,7 @@ class Part:
 
     @property
     def inputs(self) -> dict[str, str]:
-        if self.workflow == "linux":
+        if self.workflow in ("linux", "systems"):
             return {}  # all of them, always
         return (
             {"anki": self.anki}
@@ -65,6 +65,8 @@ FULL = (
     *PUSH,
     *(Part(system, anki) for system in ("windows", "mac-intel") for anki in ("25.9", "beta")),
     *(Part("mac-apple", anki) for anki in ("stable", "25.9", "beta")),
+    Part("windows", "stable", what="2022"),
+    Part("systems", "all"),  # the engine in other Linux distributions and on an old processor
 )
 EXPERIMENTAL = PUSH[:2]  # Linux and Windows: every scenario, so also those that guard notes, cards and sound files
 ENGINES = (PUSH[0], PUSH[1], INTEL[0], Part("mac-apple", "stable"))
