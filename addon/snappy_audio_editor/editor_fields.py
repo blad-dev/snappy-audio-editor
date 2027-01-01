@@ -185,6 +185,7 @@ def _field_for(editor_ref: weakref.ref[Any], token: str, fs: FieldSession, gener
         or fs.generation != generation
     ):
         return None
+    drop_late_saves(editor.note, session)  # a result can come just when Anki has put one into the note
     field_html = editor.note.fields[fs.ord]
     if html is not None:
         return editor if field_html == html else None
