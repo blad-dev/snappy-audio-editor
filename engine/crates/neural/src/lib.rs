@@ -21,6 +21,8 @@ pub enum NeuralError {
     Cancelled,
     /// The clip is shorter than the model's own delay, so nothing is left of it.
     TooShort,
+    /// Dialogue has left next to nothing of the clip.
+    NoSpeech,
     Failed(String),
 }
 
@@ -29,6 +31,7 @@ impl std::fmt::Display for NeuralError {
         match self {
             NeuralError::Cancelled => f.write_str("cancelled"),
             NeuralError::TooShort => f.write_str("The audio is too short for noise removal."),
+            NeuralError::NoSpeech => f.write_str("Dialogue found too little speech. The audio is unchanged."),
             NeuralError::Failed(message) => f.write_str(message),
         }
     }

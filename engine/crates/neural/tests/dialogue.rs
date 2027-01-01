@@ -43,10 +43,20 @@ fn extracts_the_speech_as_the_original_does() {
 fn any_length_stays_as_long_as_it_was() {
     let Some(model) = model() else { return };
     for length in [0, 1, 2, 511, 512, 1025, 20_000] {
-        assert_eq!(
-            extract(&model, &clip(length), &AtomicI32::new(0)).unwrap().len(),
-            length
-        );
+        let mut got = 0;
+        let ended = model.extract(&clip(length), &AtomicI32::new(0), &mut |piece| got += piece.len());
+        assert_eq!(got, length);
+        assert!(matches!(ended, Ok(()) | Err(NeuralError::NoSpeech)), "{ended:?}");
+    }
+}
+
+#[test]
+fn a_clip_without_speech_says_so() {
+    let Some(model) = model() else { return };
+    let tone = |i: usize| ((i as f64 * 440.0 * std::f64::consts::TAU / 48_000.0).sin() * 8000.0) as i16;
+    for clip in [(0..100_000).map(tone).collect(), vec![0; 50_000]] {
+        let clip: Vec<i16> = clip;
+        assert_eq!(extract(&model, &clip, &AtomicI32::new(0)), Err(NeuralError::NoSpeech));
     }
 }
 

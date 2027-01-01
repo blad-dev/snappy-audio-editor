@@ -3,7 +3,7 @@
 
 use std::f32::consts::TAU;
 use std::sync::atomic::{AtomicBool, AtomicI32, Ordering};
-use std::sync::Arc;
+use std::sync::{Arc, Mutex};
 use std::time::Duration;
 
 use realfft::num_complex::Complex;
@@ -18,11 +18,16 @@ const BINS: usize = WINDOW / 2 + 1;
 /// What the model hears at once, and how much of it the next stretch hears, too.
 const STRETCH: usize = 8 * 48_000;
 const SHARED: usize = 48_000;
+/// What is left is no speech if it is quieter than this, or by this much quieter than the clip, as in the original.
+const LEAST_DBFS: f64 = -70.0;
+const MOST_DROP_DB: f64 = 35.0;
 const CANCEL_POLL: Duration = Duration::from_millis(5);
 
 /// The loaded model, for any number of clips.
 pub struct Dialogue {
     model: Session,
+    /// One stretch at a time: it takes 500 MB and all the threads.
+    turn: Mutex<()>,
     forward: Arc<dyn RealToComplex<f32>>,
     inverse: Arc<dyn ComplexToReal<f32>>,
     window: Vec<f32>,
@@ -40,6 +45,7 @@ impl Dialogue {
         let window: Vec<f32> = (0..WINDOW).map(|i| 0.5 - 0.5 * turn(i).cos()).collect();
         Ok(Self {
             model: Session::load(model, [c"spec", c"speech"], threads)?,
+            turn: Mutex::new(()),
             forward: planner.plan_fft_forward(WINDOW),
             inverse: planner.plan_fft_inverse(WINDOW),
             scale: window.iter().map(|w| w * w).sum::<f32>().sqrt(),
@@ -56,6 +62,7 @@ impl Dialogue {
         sink: &mut dyn FnMut(&[i16]),
     ) -> Result<(), NeuralError> {
         let mut shared: Vec<f32> = Vec::new();
+        let mut left = 0.0;
         let mut start = 0;
         while start < samples.len() {
             let stretch = &samples[start..samples.len().min(start + STRETCH)];
@@ -67,11 +74,16 @@ impl Dialogue {
             let last = start + stretch.len() == samples.len();
             shared = speech.split_off(speech.len() - if last { 0 } else { SHARED });
             let piece: Vec<i16> = speech.iter().map(|s| (s * 32767.0).round() as i16).collect();
+            left += energy(&piece);
             sink(&piece);
             if last {
                 break;
             }
             start += STRETCH - SHARED;
+        }
+        let dbfs = |energy: f64| 10.0 * (energy / samples.len().max(1) as f64 / 32768f64.powi(2)).log10();
+        if dbfs(left) <= LEAST_DBFS.max(dbfs(energy(samples)) - MOST_DROP_DB) {
+            return Err(NeuralError::NoSpeech);
         }
         Ok(())
     }
@@ -119,6 +131,7 @@ impl Dialogue {
     }
 
     fn run(&self, mixed: &[f32], frames: usize, cancel: &AtomicI32) -> Result<Vec<f32>, NeuralError> {
+        let _turn = self.turn.lock().unwrap();
         let run = Run::new()?;
         let mut speech = vec![0.0; mixed.len()];
         let [frames, bins] = [frames as i64, BINS as i64];
@@ -148,4 +161,8 @@ impl Dialogue {
         }
         Ok(speech)
     }
+}
+
+fn energy(samples: &[i16]) -> f64 {
+    samples.iter().map(|s| f64::from(*s).powi(2)).sum()
 }
