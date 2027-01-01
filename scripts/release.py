@@ -6,6 +6,7 @@ from __future__ import annotations
 
 import hashlib
 import json
+import re
 import subprocess
 import time
 import urllib.error
@@ -78,8 +79,22 @@ def git(*args: str) -> str:
 # --- the engine pack ----------------------------------------------------------------------------
 
 
+# In the system's C++ library only since macOS 13.3 or later (LLVM's __configuration/availability.h). The engine is for
+# macOS 12, as Anki is, but a library built elsewhere can need them: Apple silicon then refuses to start the engine.
+NEW_IN_MACOS = re.compile("8to_charsE|from_chars_floating_point|verbose_abort|3pmr|hash_memory|is_terminal")
+
+
+def too_new_for_macos_12(undefined: str) -> list[str]:
+    """Of the names that ``nm -u`` prints, those that macOS 12 does not have."""
+    return [name for name in undefined.split() if NEW_IN_MACOS.search(name)]
+
+
 def pack_engine(binary: Path, target: str, out: Path) -> Path:
     """`snappy-engine-<version>-<target>.zip`: the program, every license, and what it was built from."""
+    if target.endswith("darwin"):
+        listed = subprocess.run(["nm", "-u", str(binary)], capture_output=True, text=True, check=True)
+        if new := too_new_for_macos_12(listed.stdout):
+            raise SystemExit("macOS 12 does not have: " + " ".join(new))
     version = constant("ENGINE_VERSION")
     program = "snappy-engine.exe" if target.endswith("win32") else "snappy-engine"
     files = {program: binary.read_bytes(), **{f"LICENSES/{name}": text for name, text in licenses(target).items()}}

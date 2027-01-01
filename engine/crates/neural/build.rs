@@ -80,6 +80,16 @@ fn main() {
         println!("cargo:rustc-link-lib=framework=CoreFoundation");
     }
 
+    if target_os != "windows" {
+        println!("cargo:rerun-if-changed=src/to_chars.cpp");
+        cc::Build::new()
+            .cpp(true)
+            .std("c++17")
+            .cpp_link_stdlib(None) // named above
+            .file("src/to_chars.cpp")
+            .compile("snappy_to_chars");
+    }
+
     println!("cargo:rerun-if-changed=src/onnx.c");
     cc::Build::new()
         .file("src/onnx.c")

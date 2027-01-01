@@ -8,6 +8,8 @@ mod onnx;
 mod rnnoise;
 mod silero;
 mod spleeter;
+#[cfg(not(windows))]
+mod to_chars;
 
 pub use deep_filter::DeepFilter;
 pub use dialogue::Dialogue;

@@ -202,3 +202,14 @@ def test_a_released_engine_may_differ_only_in_its_tests(tmp_path, changed: str, 
         check=False,
     )
     assert (done.returncode == 0) is accepted, done.stdout + done.stderr
+
+
+def test_what_macos_12_does_not_have_is_found() -> None:
+    """2027-01-01: the engine took to_chars for float numbers from the system, which has it only since 13.3."""
+    undefined = """
+    __ZNSt3__112__next_primeEm
+    __ZNSt3__18to_charsEPcS0_dNS_12chars_formatEi
+    __ZNSt3__16__itoa13__base_10_u32EPcj
+    _snprintf_l
+    """
+    assert release.too_new_for_macos_12(undefined) == ["__ZNSt3__18to_charsEPcS0_dNS_12chars_formatEi"]
