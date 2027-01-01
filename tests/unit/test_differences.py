@@ -39,13 +39,16 @@ def test_versions_are_in_order() -> None:
 
 
 def test_answers_are_compared_without_times_and_folders() -> None:
-    def reply(folder: str, **more: Any) -> dict[str, Any]:
-        return {"id": 7, "ok": {"output": f"{folder}/a", "compute_ms": len(folder), "duration_ms": 9, "argv": folder}}
+    old, new = Path("/x/old"), Path("/x/new!")  # with backslashes on Windows
 
-    assert differences.told(reply("/x/old"), Path("/x/old")) == {"duration_ms": 9, "argv": "FOLDER"}
-    assert differences.told(reply("/x/new!"), Path("/x/new!")) == {"duration_ms": 9, "argv": "FOLDER"}
-    failed = {"id": 1, "error": {"message": "no sound in /x/old/a"}}
-    assert differences.told(failed, Path("/x/old")) == {"error": {"message": "no sound in FOLDER/a"}}
+    def reply(folder: Path) -> dict[str, Any]:
+        argv = str(folder)
+        return {"id": 7, "ok": {"output": f"{folder}/a", "compute_ms": len(argv), "duration_ms": 9, "argv": argv}}
+
+    assert differences.told(reply(old), old) == {"duration_ms": 9, "argv": "FOLDER"}
+    assert differences.told(reply(new), new) == {"duration_ms": 9, "argv": "FOLDER"}
+    failed = {"id": 1, "error": {"message": f"no sound in {old}/a"}}
+    assert differences.told(failed, old) == {"error": {"message": "no sound in FOLDER/a"}}
 
 
 @pytest.fixture

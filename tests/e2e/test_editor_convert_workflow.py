@@ -7,10 +7,12 @@ test ids are `sae-split-*` here.
 
 from __future__ import annotations
 
+import shutil
 import subprocess
 from pathlib import Path
 
 from tests.e2e.conftest import ADDON_NUMERIC_ID, ffmpeg_tool, import_runtime_addon_module
+from tests.e2e.cursor_helpers import FIXTURES
 from tests.e2e.editor_helpers import (
     basic_audio_note,
     button_selector,
@@ -96,10 +98,11 @@ def test_editor_convert_same_extension_notifies_and_leaves_field_unchanged(anki_
 
 
 def test_unplayable_audio_offers_convert_to_mp3_which_plays_and_undoes(anki_mw) -> None:
-    """F-PLY-05 without the M2 graph: the page cannot play AAC, so it offers the MP3; undo brings the M4A back."""
+    """F-PLY-05 without the M2 graph: no Chromium plays ALAC, so it offers the MP3; undo brings the M4A back. (PyPI's
+    does not play AAC either, but that of Fedora, Arch and openSUSE does.)"""
     media_dir = Path(anki_mw.col.media.dir())
     source = media_dir / "editor_unplayable_source.m4a"
-    generate_tone(source, 1.0, "-c:a", "aac")
+    shutil.copyfile(FIXTURES / "tone_alac.m4a", source)
     note = basic_audio_note(anki_mw, source.name)
     configure(anki_mw, output_format="flac", repeat_playback_by_default=False)
 

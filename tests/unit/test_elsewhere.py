@@ -41,6 +41,7 @@ def test_everything_else_is_one(what: str) -> None:
     assert elsewhere.is_fault(what)
 
 
+@pytest.mark.skipif(sys.platform == "win32", reason="Linux containers, from Linux")
 def test_a_container_sees_only_the_clips_and_has_no_network() -> None:
     command = elsewhere.in_container("fedora:latest", Path("/clips"), Path("/clips/snappy-engine"))
     assert command[command.index("--network") + 1] == "none"
