@@ -164,6 +164,9 @@ pub enum Step {
     Denoise {
         algorithm: DenoiseAlgorithm,
         post_filter: bool,
+        /// Dialogue's model, which is not in the engine.
+        #[serde(default, skip_serializing_if = "Option::is_none")]
+        model_file: Option<String>,
         limit_db: f64,
     },
     /// Shorten Pauses (F-OPS-10): alone in its render, or with the field's volume and speed after it.
@@ -246,6 +249,7 @@ pub enum DenoiseAlgorithm {
     Rnnoise,
     Dpdfnet,
     VoiceOnly,
+    Dialogue,
 }
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Deserialize, Serialize)]
@@ -255,6 +259,7 @@ pub enum NeuralModel {
     Rnnoise,
     Dpdfnet,
     VoiceOnly,
+    Dialogue,
     SileroVad,
 }
 
@@ -263,6 +268,8 @@ pub enum NeuralModel {
 pub struct WarmParams {
     pub model: NeuralModel,
     pub post_filter: bool,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub model_file: Option<String>,
 }
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Deserialize, Serialize)]

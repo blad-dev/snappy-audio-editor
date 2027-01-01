@@ -81,7 +81,9 @@ impl Session {
         shapes: [&[i64; N]; 2],
     ) -> bool {
         assert_eq!(input.len(), output.len());
-        assert!(shapes.iter().all(|shape| shape.iter().product::<i64>() == input.len() as i64));
+        assert!(shapes
+            .iter()
+            .all(|shape| shape.iter().product::<i64>() == input.len() as i64));
         // SAFETY: both buffers have their shape's size and live until the call returns, and the runtime only reads the
         // input.
         unsafe {

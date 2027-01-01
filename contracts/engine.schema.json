@@ -226,7 +226,8 @@
         "op": { "const": "denoise" },
         "algorithm": { "$ref": "common.schema.json#/$defs/DenoiseAlgorithm" },
         "post_filter": { "type": "boolean", "description": "DeepFilterNet's post-filter; only standard has one." },
-        "limit_db": { "$ref": "common.schema.json#/$defs/DpdfnetAttnLimitDb", "description": "Only dpdfnet uses it." }
+        "limit_db": { "$ref": "common.schema.json#/$defs/DpdfnetAttnLimitDb", "description": "Only dpdfnet uses it." },
+        "model_file": { "type": "string", "description": "Only dialogue uses it: its model is not in the engine, but downloaded at its first use." }
       }
     },
     "CompressStep": {
@@ -308,7 +309,8 @@
       "additionalProperties": false,
       "properties": {
         "model": { "$ref": "common.schema.json#/$defs/NeuralModel" },
-        "post_filter": { "type": "boolean", "description": "As in DenoiseStep." }
+        "post_filter": { "type": "boolean", "description": "As in DenoiseStep." },
+        "model_file": { "type": "string", "description": "As in DenoiseStep." }
       }
     },
     "AnalyzeParams": {

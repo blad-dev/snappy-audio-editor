@@ -11,10 +11,10 @@ PAUSE_AGGRESSIVENESS_LEVELS = {
     "normal": {"silencedetect_threshold_db": -45.0, "silencedetect_min_silence_seconds": 0.3, "silencedetect_min_speech_seconds": 0.1, "silero_threshold": 0.5, "silero_min_silence_seconds": 0.45, "silero_min_speech_seconds": 0.1},
     "aggressive": {"silencedetect_threshold_db": -52.0, "silencedetect_min_silence_seconds": 0.14, "silencedetect_min_speech_seconds": 0.04, "silero_threshold": 0.85, "silero_min_silence_seconds": 0.15, "silero_min_speech_seconds": 0.04},
 }
-DENOISE_ALGORITHM_VALUES = ("standard", "rnnoise", "dpdfnet", "voice_only")
+DENOISE_ALGORITHM_VALUES = ("standard", "rnnoise", "dpdfnet", "voice_only", "dialogue")
 DECLICK_ALGORITHM_VALUES = ("speech", "decrackle", "declicker")
 PITCH_HUM_MODE_VALUES = ("direct", "pitch_tier")
-NEURAL_MODEL_VALUES = ("standard", "rnnoise", "dpdfnet", "voice_only", "silero_vad")
+NEURAL_MODEL_VALUES = ("standard", "rnnoise", "dpdfnet", "voice_only", "dialogue", "silero_vad")
 DPDFNET_ATTN_LIMIT_DB_VALUES = (6, 12, 18)
 SIZE_REDUCTION_MODE_VALUES = ("gentle", "normal", "aggressive")
 SIZE_REDUCTION_LEVELS = {
@@ -91,7 +91,7 @@ if TYPE_CHECKING:
     PauseAggressiveness: TypeAlias = 'Literal["gentle", "normal", "aggressive"]'
 
 
-    DenoiseAlgorithm: TypeAlias = 'Literal["standard", "rnnoise", "dpdfnet", "voice_only"]'
+    DenoiseAlgorithm: TypeAlias = 'Literal["standard", "rnnoise", "dpdfnet", "voice_only", "dialogue"]'
 
 
     DeclickAlgorithm: TypeAlias = 'Literal["speech", "decrackle", "declicker"]'
@@ -100,7 +100,7 @@ if TYPE_CHECKING:
     PitchHumMode: TypeAlias = 'Literal["direct", "pitch_tier"]'
 
 
-    NeuralModel: TypeAlias = 'Literal["standard", "rnnoise", "dpdfnet", "voice_only", "silero_vad"]'
+    NeuralModel: TypeAlias = 'Literal["standard", "rnnoise", "dpdfnet", "voice_only", "dialogue", "silero_vad"]'
 
 
     DpdfnetAttnLimitDb: TypeAlias = 'Literal[6, 12, 18]'
@@ -281,6 +281,7 @@ if TYPE_CHECKING:
         algorithm: DenoiseAlgorithm
         post_filter: bool
         limit_db: DpdfnetAttnLimitDb
+        model_file: NotRequired[str]
 
 
     class CompressStep(TypedDict):
@@ -337,6 +338,7 @@ if TYPE_CHECKING:
 
         model: NeuralModel
         post_filter: bool
+        model_file: NotRequired[str]
 
 
     class AnalyzeParams(TypedDict):

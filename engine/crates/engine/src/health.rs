@@ -181,6 +181,7 @@ impl Bench<'_> {
         let step = Step::Denoise {
             algorithm,
             post_filter: false,
+            model_file: None,
             limit_db: 12.0,
         };
         expect_duration(self.render("denoised", step)?, DURATION_MS)

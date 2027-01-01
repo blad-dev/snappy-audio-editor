@@ -13,9 +13,9 @@ export const PAUSE_AGGRESSIVENESS_LEVELS = {
   aggressive: { silencedetect_threshold_db: -52.0, silencedetect_min_silence_seconds: 0.14, silencedetect_min_speech_seconds: 0.04, silero_threshold: 0.85, silero_min_silence_seconds: 0.15, silero_min_speech_seconds: 0.04 },
 } as const;
 
-export type DenoiseAlgorithm = "standard" | "rnnoise" | "dpdfnet" | "voice_only";
+export type DenoiseAlgorithm = "standard" | "rnnoise" | "dpdfnet" | "voice_only" | "dialogue";
 
-export const DENOISE_ALGORITHM_VALUES = ["standard", "rnnoise", "dpdfnet", "voice_only"] as const;
+export const DENOISE_ALGORITHM_VALUES = ["standard", "rnnoise", "dpdfnet", "voice_only", "dialogue"] as const;
 
 export type DeclickAlgorithm = "speech" | "decrackle" | "declicker";
 
@@ -25,9 +25,9 @@ export type PitchHumMode = "direct" | "pitch_tier";
 
 export const PITCH_HUM_MODE_VALUES = ["direct", "pitch_tier"] as const;
 
-export type NeuralModel = "standard" | "rnnoise" | "dpdfnet" | "voice_only" | "silero_vad";
+export type NeuralModel = "standard" | "rnnoise" | "dpdfnet" | "voice_only" | "dialogue" | "silero_vad";
 
-export const NEURAL_MODEL_VALUES = ["standard", "rnnoise", "dpdfnet", "voice_only", "silero_vad"] as const;
+export const NEURAL_MODEL_VALUES = ["standard", "rnnoise", "dpdfnet", "voice_only", "dialogue", "silero_vad"] as const;
 
 export type DpdfnetAttnLimitDb = 6 | 12 | 18;
 
@@ -242,6 +242,7 @@ export interface DenoiseStep {
   algorithm: DenoiseAlgorithm;
   post_filter: boolean;
   limit_db: DpdfnetAttnLimitDb;
+  model_file?: string;
 }
 
 /** Compress Audio (F-OPS-18): always MP3, planned from the probed source; never raises a known bitrate, sample rate or channel count. Alone in its render. */
@@ -296,6 +297,7 @@ export interface RenderResult {
 export interface WarmParams {
   model: NeuralModel;
   post_filter: boolean;
+  model_file?: string;
 }
 
 export interface AnalyzeParams {

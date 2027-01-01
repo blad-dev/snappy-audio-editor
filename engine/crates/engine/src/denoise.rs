@@ -9,7 +9,9 @@ use std::thread::JoinHandle;
 use std::time::Instant;
 
 use snappy_media::Reader;
-use snappy_neural::{rnnoise, DeepFilter, DpdfNet, NeuralError, Silero, SileroSettings, Spleeter, RNNOISE_SAMPLE_RATE};
+use snappy_neural::{
+    rnnoise, DeepFilter, Dialogue, DpdfNet, NeuralError, Silero, SileroSettings, Spleeter, RNNOISE_SAMPLE_RATE,
+};
 use snappy_ops::{resolve_output_policy, OutputPolicy, SourceMeta};
 use snappy_protocol::{
     DenoiseAlgorithm, ErrorCode, Lane, NeuralModel, OutputFormat, PauseAggressiveness, RenderParams, WarmParams,
@@ -26,7 +28,12 @@ pub(crate) struct Models {
     silero: Arc<Mutex<Sileros>>,
     /// Any number of jobs use it at the same time.
     spleeter: Mutex<Option<Arc<Spleeter>>>,
+    /// The same.
+    dialogue: Mutex<Option<Arc<Dialogue>>>,
 }
+
+/// More make Dialogue hardly faster: 2.3 s for a second of sound with one, 1.2 with four, 1.2 with eight.
+const DIALOGUE_THREADS: usize = 4;
 
 /// A job takes a model out while it runs, so jobs at the same time have one each: a click never waits for a long
 /// background job. One of each kind stays.
@@ -117,6 +124,21 @@ impl Models {
         Ok(loaded.insert(model).clone())
     }
 
+    fn dialogue(&self, file: Option<&str>) -> Result<Arc<Dialogue>, Failure> {
+        let mut loaded = self.dialogue.lock().unwrap();
+        let model = match loaded.take() {
+            Some(model) => model,
+            None => {
+                let unreadable =
+                    || Failure::new(ErrorCode::AudioProcessingFailed, "Dialogue's model could not be read.");
+                let bytes = std::fs::read(file.ok_or_else(unreadable)?).map_err(|_| unreadable())?;
+                let threads = std::thread::available_parallelism().map_or(1, |n| n.get().min(DIALOGUE_THREADS));
+                Arc::new(Dialogue::load(&bytes, threads as i32)?)
+            }
+        };
+        Ok(loaded.insert(model).clone())
+    }
+
     pub(crate) fn warm(&self, p: &WarmParams) -> Result<(), Failure> {
         match p.model {
             NeuralModel::Standard => {
@@ -134,6 +156,9 @@ impl Models {
             }
             NeuralModel::VoiceOnly => {
                 self.spleeter()?;
+            }
+            NeuralModel::Dialogue => {
+                self.dialogue(p.model_file.as_deref())?;
             }
             NeuralModel::SileroVad => {
                 let mut pool = self.silero.lock().unwrap();
@@ -162,6 +187,7 @@ impl Models {
         pool.idle = None;
         pool.releases += 1;
         *self.spleeter.lock().unwrap() = None;
+        *self.dialogue.lock().unwrap() = None;
     }
 
     pub(crate) fn loaded(&self) -> Vec<NeuralModel> {
@@ -169,10 +195,12 @@ impl Models {
         let dpdfnet = self.dpdfnet.lock().unwrap().fresh.is_some();
         let silero = self.silero.lock().unwrap().idle.is_some();
         let spleeter = self.spleeter.lock().unwrap().is_some();
+        let dialogue = self.dialogue.lock().unwrap().is_some();
         let loaded = [
             (standard, NeuralModel::Standard),
             (dpdfnet, NeuralModel::Dpdfnet),
             (spleeter, NeuralModel::VoiceOnly),
+            (dialogue, NeuralModel::Dialogue),
             (silero, NeuralModel::SileroVad),
         ];
         loaded.iter().filter(|(is, _)| *is).map(|(_, model)| *model).collect()
@@ -232,12 +260,14 @@ fn deep_filter_policy(p: &RenderParams, source: &SourceMeta, sample_rate: u32) -
 
 /// What removes the noise, with its settings.
 #[derive(Clone, Copy)]
-pub(crate) struct Tool {
+pub(crate) struct Tool<'a> {
     pub(crate) algorithm: DenoiseAlgorithm,
     /// DeepFilterNet's.
     pub(crate) post_filter: bool,
     /// DPDFNet's.
     pub(crate) limit_db: f64,
+    /// Dialogue's.
+    pub(crate) model_file: Option<&'a str>,
 }
 
 /// The original's command lines, the names of the files between them, and how the result is encoded.
@@ -257,7 +287,7 @@ pub(crate) fn argv(args: &[&str]) -> Vec<String> {
 }
 
 impl Stages {
-    fn new(p: &RenderParams, source: &SourceMeta, tool: Tool) -> Self {
+    fn new(p: &RenderParams, source: &SourceMeta, tool: Tool<'_>) -> Self {
         let named = |name: &str| Path::new(&p.output_dir).join(format!("{}_{name}", p.output_stem));
         // The source's own rate, channels and bitrate.
         let kept = || resolve_output_policy(p.format, source);
@@ -325,6 +355,19 @@ impl Stages {
                     policy: kept(),
                 }
             }
+            DenoiseAlgorithm::Dialogue => {
+                let (mixed, clean) = (text(&named("input_48k_mono.wav")), named("speech.wav"));
+                let mono = ["-ac", "1", "-ar", "48000", "-codec:a", "pcm_s16le", &mixed];
+                Stages {
+                    rate: Dialogue::SAMPLE_RATE,
+                    channels: 1,
+                    prepare: Some(argv(&[&from_source[..], &mono].concat())),
+                    command: argv(&["bandit-v2", "speech", &mixed, &text(&clean)]),
+                    clean,
+                    raw: false,
+                    policy: kept(),
+                }
+            }
             DenoiseAlgorithm::VoiceOnly => {
                 let (mixed, clean) = (text(&named("input_44k_stereo.wav")), named("vocals.wav"));
                 let stereo = ["-ac", "2", "-ar", "44100", "-codec:a", "pcm_s16le", &mixed];
@@ -367,7 +410,7 @@ pub(crate) type Sink<'a> = &'a mut dyn FnMut(&[i16]);
 pub(crate) fn denoise(
     p: &RenderParams,
     source: &SourceMeta,
-    tool: Tool,
+    tool: Tool<'_>,
     lane: Lane,
     models: &Models,
     cancel: &AtomicI32,
@@ -417,6 +460,11 @@ pub(crate) fn denoise(
             let at_once = lane == Lane::Interactive; // several files at once are enough in the background
             let separate = |sink: Sink<'_>| model.separate(&mixed, at_once, cancel, sink);
             run(form, separate, encoder, &encoding)?
+        }
+        DenoiseAlgorithm::Dialogue => {
+            let mixed = samples()?;
+            let model = models.dialogue(tool.model_file)?;
+            run(form, |sink| model.extract(&mixed, cancel, sink), encoder, &encoding)?
         }
     };
     Ok(Denoised {

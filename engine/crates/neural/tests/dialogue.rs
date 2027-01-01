@@ -43,7 +43,10 @@ fn extracts_the_speech_as_the_original_does() {
 fn any_length_stays_as_long_as_it_was() {
     let Some(model) = model() else { return };
     for length in [0, 1, 2, 511, 512, 1025, 20_000] {
-        assert_eq!(extract(&model, &clip(length), &AtomicI32::new(0)).unwrap().len(), length);
+        assert_eq!(
+            extract(&model, &clip(length), &AtomicI32::new(0)).unwrap().len(),
+            length
+        );
     }
 }
 

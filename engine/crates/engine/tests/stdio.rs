@@ -913,6 +913,46 @@ fn denoise_with_dpdfnet_starts_afresh_for_every_clip() {
 }
 
 #[test]
+fn dialogue_gives_the_speech_with_the_model_it_is_told() {
+    // The sound itself is compared with the original's in neural/tests/dialogue.rs, which needs the model, too.
+    let dir = temp_dir("dialogue");
+    let source = repo_path("engine/crates/praat/tests/fixtures/vertrag_44k_stereo.mp3");
+    let (mut engine, _, _) = Engine::start();
+    let mut params = denoise(&source, &dir, "speech", true);
+    params["steps"][0]["algorithm"] = json!("dialogue");
+    params["format"] = json!("wav");
+    for file in [None, Some(dir.join("nowhere.onnx")), Some(source.clone())] {
+        params["steps"][0]["model_file"] = json!(file);
+        let error = engine.call(1, "render", params.clone())["error"].clone();
+        assert_eq!(error["code"], "AQE-AUDIO-001", "{error}");
+    }
+    assert_eq!(file_names(&dir), [] as [&str; 0]);
+    let Some(model) = std::env::var_os("SNAPPY_DIALOGUE_MODEL") else {
+        return;
+    };
+    let model = model.to_str().unwrap();
+    let warmed = engine.call(
+        2,
+        "warm",
+        json!({"model": "dialogue", "post_filter": true, "model_file": model}),
+    );
+    assert_eq!(warmed["ok"], json!({}));
+    assert_eq!(engine.call(3, "stats", json!({}))["ok"]["models"], json!(["dialogue"]));
+    params["steps"][0]["model_file"] = json!(model);
+    let (progress, reply) = engine.call_with_progress(4, "render", params);
+    let output = dir.join("speech.wav");
+    assert_eq!(reply["ok"]["output"], output.to_str().unwrap(), "{reply}");
+    let probe = |engine: &mut Engine, id, path: &Path| engine.call(id, "probe", json!({"path": path}))["ok"].clone();
+    let (before, after) = (probe(&mut engine, 5, &source), probe(&mut engine, 6, &output));
+    let seconds = |of: &Value| of["duration_ms"].as_f64().unwrap() / 1000.0;
+    assert!((seconds(&before) - seconds(&after)).abs() < 0.06, "{before} {after}");
+    let loud = wav_samples(&output).iter().fold(0.0f64, |peak, s| peak.max(s.abs()));
+    assert!((1000.0..32_767.0).contains(&loud), "{loud}");
+    assert_eq!(progress[1]["ffmpeg_equivalent"][0], "bandit-v2");
+    assert_eq!(file_names(&dir), ["speech.wav"], "files between the stages stay");
+}
+
+#[test]
 fn voice_only_gives_the_vocals_in_stereo_and_as_long_as_the_clip() {
     // F-OPS-15. The sound itself is compared with the original program's in neural/tests/spleeter.rs.
     let dir = temp_dir("voice_only");

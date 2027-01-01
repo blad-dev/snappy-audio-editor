@@ -521,12 +521,14 @@ pub(crate) fn render(
         algorithm,
         post_filter,
         limit_db,
+        model_file,
     }] = p.steps.as_slice()
     {
         let tool = Tool {
             algorithm: *algorithm,
             post_filter: *post_filter,
             limit_db: *limit_db,
+            model_file: model_file.as_deref(),
         };
         let started = Instant::now();
         let announce = |argv: &[String]| emit_progress(id, json!({ "ffmpeg_equivalent": argv }));
