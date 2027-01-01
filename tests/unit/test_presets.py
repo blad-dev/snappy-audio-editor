@@ -222,6 +222,16 @@ def test_mouth_de_click_runs_with_the_steps_own_numbers_beside_the_saved_ones(tm
     assert next(run.steps)["steps"] == [{**step, "algorithm": "decrackle", "strength": 0, "always": True}]
 
 
+def test_de_reverb_runs_with_the_steps_own_method_beside_the_saved_one(tmp_path: Path) -> None:
+    for own, method in (
+        ({}, "deep_filter"),
+        ({"dereverb_algorithm": "wpe"}, "wpe"),
+        ({"dereverb_algorithm": 3}, "deep_filter"),
+    ):
+        run = Run(tmp_path, preset(("dereverb", own)))
+        assert next(run.steps)["steps"] == [{"op": "dereverb", "method": method}]
+
+
 def test_a_run_closed_early_leaves_nothing(tmp_path: Path) -> None:
     run = Run(tmp_path, preset(("faster", {}), ("faster", {}), ("faster", {})))
     run.steps.send(run.make(next(run.steps), "mp3"))

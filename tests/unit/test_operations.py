@@ -22,6 +22,8 @@ from snappy_audio_editor.operations import (
     denoise_label,
     denoise_params,
     denoise_summary,
+    dereverb_params,
+    dereverb_summary,
     loudness_params,
     make_output_stem,
     make_visualization_stem,
@@ -452,6 +454,19 @@ def test_mouth_de_click_renders_the_current_file_with_the_quick_settings() -> No
     assert declick_params("/m/clip.ogg", "/out", "x", settings, None)["format"] == "source"
     assert declick_summary("speech") == "Reduced mouth clicks with Speech / Mouth Click."
     assert declick_summary("decrackle") == "Reduced mouth clicks with Airwindows DeCrackle."
+
+
+def test_de_reverb_renders_the_current_file_with_its_method() -> None:
+    assert dereverb_params("/m/clip.ogg", "/out", "x", "both", "flac") == {
+        "source": "/m/clip.ogg",
+        "output_dir": "/out",
+        "output_stem": "x",
+        "steps": [{"op": "dereverb", "method": "both"}],
+        "format": "flac",
+    }
+    assert dereverb_params("/m/clip.ogg", "/out", "x", "wpe", "wma")["format"] == "source"
+    summaries = [dereverb_summary(method) for method in ("deep_filter", "wpe", "both")]
+    assert summaries == [f"Reduced room echo: {name}." for name in ("Standard", "Gentle", "Strong")]
 
 
 @pytest.mark.parametrize(("chosen", "made"), [("mp3", "mp3"), ("wma", "source"), (None, "source")])

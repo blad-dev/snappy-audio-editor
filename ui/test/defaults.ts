@@ -12,6 +12,7 @@ export const DEFAULT_QUICK: QuickSettings = {
   size_reduction_channels: 1,
   denoise_algorithm: "standard",
   dpdfnet_attn_limit_db: 12,
+  dereverb_algorithm: "deep_filter",
   declick_algorithm: "speech",
   declick_sensitivity: 50,
   declick_strength: 100,

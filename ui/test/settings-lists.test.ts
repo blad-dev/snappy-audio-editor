@@ -135,7 +135,7 @@ describe("The Presets tab (F-SET-03)", () => {
 
   it("adds, moves and removes steps", () => {
     show("presets", { audio_processing_presets: [FASTER] });
-    expect(options("preset-add-step-operation")).toEqual(["Denoise", "Mouth De-click", "Shorten Pauses", "Convert", "Slower", "Faster", "Volume -", "Volume +", "Same Loudness"]);
+    expect(options("preset-add-step-operation")).toEqual(["Denoise", "De-reverb", "Mouth De-click", "Shorten Pauses", "Convert", "Slower", "Faster", "Volume -", "Volume +", "Same Loudness"]);
     pick("preset-add-step-operation", "volume_up");
     click("preset-add-step");
     click("preset-add-step");

@@ -39,6 +39,7 @@ PAUSE_DEFAULTS = {
     "pause_silero_min_silence_seconds": 0.45,
     "pause_silero_min_speech_seconds": 0.1,
     "pause_silero_preprocess_denoise": False,
+    "dereverb_algorithm": "deep_filter",
     "declick_algorithm": "speech",
     "declick_sensitivity": 50,
     "declick_strength": 100,
@@ -54,12 +55,12 @@ PAUSE_DEFAULTS = {
 
 
 def test_defaults_are_the_originals_18_visible_commands_and_our_three_and_per_command_modes() -> None:
-    assert len(DEFAULT_VISIBLE_EDITOR_BUTTONS) == 25
+    assert len(DEFAULT_VISIBLE_EDITOR_BUTTONS) == 26
     assert "aqe:record-voice" in DEFAULT_VISIBLE_EDITOR_BUTTONS
     assert "aqe:volume-up" not in DEFAULT_VISIBLE_EDITOR_BUTTONS
     assert DEFAULT_EDITOR_BUTTON_MODES["aqe:slower"] == "icon"
     assert DEFAULT_EDITOR_BUTTON_MODES["aqe:preset"] == "text"
-    assert len(DEFAULT_EDITOR_BUTTON_MODES) == 29
+    assert len(DEFAULT_EDITOR_BUTTON_MODES) == 30
 
 
 def test_the_default_toolbar_shows_the_built_commands_as_icons_and_hides_volume() -> None:
@@ -71,6 +72,7 @@ def test_the_default_toolbar_shows_the_built_commands_as_icons_and_hides_volume(
         {"command": "copy-file", "mode": "icon"},
         {"command": "preset", "mode": "text"},
         {"command": "denoise", "mode": "text"},
+        {"command": "dereverb", "mode": "text"},
         {"command": "declick", "mode": "text"},
         {"command": "remove-pauses", "mode": "text"},
         {"command": "slower", "mode": "icon"},
@@ -203,17 +205,19 @@ def test_a_saved_zero_of_mouth_de_click_is_a_value() -> None:
 @pytest.mark.parametrize(
     ("saved", "buttons"),
     [
-        ({"_config_version": 3, "visible_editor_buttons": ["aqe:play"]}, ["aqe:play", "aqe:declick"]),
-        ({"_config_version": 3, "visible_editor_buttons": ["aqe:declick"]}, ["aqe:declick"]),
+        ({"_config_version": 3, "visible_editor_buttons": ["aqe:play"]}, ["aqe:play", "aqe:declick", "aqe:dereverb"]),
+        ({"_config_version": 3, "visible_editor_buttons": ["aqe:declick"]}, ["aqe:declick", "aqe:dereverb"]),
+        ({"_config_version": 4, "visible_editor_buttons": ["aqe:play"]}, ["aqe:play", "aqe:dereverb"]),
+        ({"_config_version": 4, "visible_editor_buttons": ["aqe:dereverb"]}, ["aqe:dereverb"]),
         ({"_config_version": 3, "visible_editor_buttons": []}, []),
         ({"_config_version": 3, "visible_editor_buttons": "all"}, "all"),
-        ({"_config_version": 4, "visible_editor_buttons": ["aqe:play"]}, ["aqe:play"]),
+        ({"_config_version": 5, "visible_editor_buttons": ["aqe:play"]}, ["aqe:play"]),
     ],
 )
 def test_a_new_button_is_shown_once_beside_those_the_user_chose(saved: dict[str, Any], buttons: object) -> None:
     before = copy.deepcopy(saved)
     config = with_new_buttons(saved)
-    assert config == {"_config_version": 4, "visible_editor_buttons": buttons}
+    assert config == {"_config_version": 5, "visible_editor_buttons": buttons}
     assert with_new_buttons(config) == config
     assert saved == before
     assert with_new_buttons({}) == {}
@@ -257,6 +261,8 @@ def test_quick_settings_clamp_a_hand_edited_config() -> None:
         ("output_format", "ogg", None),
         ("output_format", 3, None),
         ("share_target", "catbox", "catbox"),
+        ("dereverb_algorithm", "wpe", "wpe"),
+        ("dereverb_algorithm", "localvqe", None),  # the original's, which is not here
         ("declick_algorithm", "decrackle", "decrackle"),
         ("declick_algorithm", "izotope", None),  # the original's way into a paid plug-in
         ("declick_sensitivity", 0, 0),

@@ -103,6 +103,7 @@ describe("mounting", () => {
       ["copy-file", "Copy to field"],
       ["preset", "Preset"],
       ["denoise", "Denoise"],
+      ["dereverb", "De-reverb"],
       ["declick", "Mouth De-click"],
       ["remove-pauses", "Shorten Pauses"],
       ["slower", "Slower"],
@@ -1616,7 +1617,7 @@ describe("Toolbar (F-TB-01..03)", () => {
     const runtime = await loadRuntime();
     runtime.mount({ note: "n1", fields: [{ ord: 0, files: ["a.mp3"] }] });
     expect(labels()).toEqual([
-      "Play", "Options", "Graph", "Options", "Folder", "Share", "Options", "Options", "Preset", "Options", "Denoise", "Options", "Mouth De-click", "Options", "Shorten Pauses", "Options", "Slower", "Faster", "Options", "Volume -", "Volume +", "Options", "Same Loudness", "Back", "Forward", "Record", "Play yours", "Share yours", "Show yours", "Options", "Pitch Hum", "Options", "Convert", "Options",
+      "Play", "Options", "Graph", "Options", "Folder", "Share", "Options", "Options", "Preset", "Options", "Denoise", "Options", "De-reverb", "Options", "Mouth De-click", "Options", "Shorten Pauses", "Options", "Slower", "Faster", "Options", "Volume -", "Volume +", "Options", "Same Loudness", "Back", "Forward", "Record", "Play yours", "Share yours", "Show yours", "Options", "Pitch Hum", "Options", "Convert", "Options",
       "Compress Audio", "Options", "Undo", "Options", "Redo", "Options", "Settings",
     ]);
   });
@@ -2545,6 +2546,29 @@ describe("menus load on first use (P12, SPEC §5.3)", () => {
   });
 });
 
+describe("De-reverb (SPEC C81)", () => {
+  const part = (name: string) => document.querySelector<HTMLElement>(`[data-testid="sae-split-0-dereverb-${name}"]`)!;
+
+  it("sends the field's method, and saves it as the default when asked", async () => {
+    const runtime = await loadRuntime();
+    const toolbar = ["play", "dereverb", "undo"].map((command) => ({ command, mode: "text" }));
+    runtime.mount({ note: "n1", fields: [{ ord: 0, files: ["a.mp3"] }], toolbar, quick: DEFAULT_QUICK } as unknown as MountData);
+    const commands = () => sent.map((message) => JSON.parse(message.slice("snappy:".length)));
+    const command = { cmd: "dereverb", note: "n1", ord: 0, file: 0 };
+    expect(titleOf(button(0, "dereverb"))).toBe("Reduce the echo of a room in speech.");
+    button(0, "dereverb").click();
+    expect(commands()).toEqual([{ ...command, method: "deep_filter" }]);
+    expect(document.querySelector(".sae-status")!.textContent).toContain("Reducing room echo...");
+    runtime.receive({ type: "status", note: "n1", ord: 0, kind: "done", text: "" } as never);
+    sent.length = 0;
+    document.querySelector<HTMLElement>('[data-sae-menu="dereverb"]')!.click();
+    expect(part("preset-deep_filter").getAttribute("aria-checked")).toBe("true");
+    part("preset-both").click();
+    part("save-default").click();
+    expect(commands()).toEqual([{ cmd: "defaults", note: "n1", ord: 0, values: { dereverb_algorithm: "both" } }]);
+  });
+});
+
 describe("Mouth De-click (SPEC C69)", () => {
   const part = (name: string) => document.querySelector<HTMLInputElement>(`[data-testid="sae-split-0-declick-${name}"]`)!;
   const checked = (name: string) => part(name).getAttribute("aria-checked") === "true";
@@ -2677,7 +2701,7 @@ describe("Tooltips and Help (F-STA-02, F-STA-03)", () => {
     expect(help().getAttribute("aria-expanded")).toBe("true");
     expect(Array.from(body.querySelectorAll("h4"), (node) => node.textContent)).toEqual(["Graph and regions", "Buttons", "Your own voice", "Good to know", "Resources"]);
     expect(Array.from(body.querySelectorAll(".sae-help-item > .sae-help-command"), (node) => node.textContent)).toEqual([
-      "Play", "Graph", "Folder", "Share", "Copy to field", "Convert", "Compress Audio", "Shorten Pauses", "Pitch Hum", "Mouth De-click", "Denoise", "Slower", "Faster", "Volume -", "Volume +", "Same Loudness", "Undo", "Redo", "Preset", "Markers", "Record", "Play yours", "Share yours", "Show yours", "Settings", "Copy Region", "Delete Region / Delete the rest",
+      "Play", "Graph", "Folder", "Share", "Copy to field", "Convert", "Compress Audio", "Shorten Pauses", "Pitch Hum", "De-reverb", "Mouth De-click", "Denoise", "Slower", "Faster", "Volume -", "Volume +", "Same Loudness", "Undo", "Redo", "Preset", "Markers", "Record", "Play yours", "Share yours", "Show yours", "Settings", "Copy Region", "Delete Region / Delete the rest",
     ]);
     expect(body.querySelector("a")!.href).toBe("https://ganqqwerty.github.io/anki-audio-tools/go/video-play/");
     help().click();

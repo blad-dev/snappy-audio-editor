@@ -23,7 +23,7 @@ def test_the_settings_of_every_past_version_come_over(version: str) -> None:
     assert config.keys() == OURS.keys()
     shown: dict[str, Any] = {**settings_config(config)}
     assert checked(shown) == shown, "Settings could not save what was imported"
-    kept = shown.keys() & theirs.keys() - {BUTTONS, MODES}
+    kept = shown.keys() & theirs.keys() - {BUTTONS, MODES, imports.DEREVERB}  # its method is ours (SPEC C81)
     assert {key: shown[key] for key in kept} == {key: theirs[key] for key in kept}
     # an old button order is ours now, a button that is no more is gone, and version 2's two buttons were added
     known = {button for button in theirs[BUTTONS] if button in OURS[MODES]} if BUTTONS in theirs else set(OURS[BUTTONS])
@@ -32,7 +32,7 @@ def test_the_settings_of_every_past_version_come_over(version: str) -> None:
         added.add("aqe:copy-selection")  # ours, beside them (SPEC C14)
     if known | added:
         added |= {"aqe:copy-file", "aqe:loudness"}  # ours too (SPEC C17, C18)
-        added.add("aqe:declick")  # the original's own after these versions (SPEC C69)
+        added |= {"aqe:declick", "aqe:dereverb"}  # the original's own after these versions (SPEC C69, C81)
     assert set(shown[BUTTONS]) == known | added
     assert shown[MODES] == OURS[MODES] | {
         key: mode for key, mode in theirs.get(MODES, {}).items() if key in OURS[MODES]

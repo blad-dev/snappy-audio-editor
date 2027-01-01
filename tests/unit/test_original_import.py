@@ -62,7 +62,13 @@ def test_settings_come_over_and_the_rest_keeps_its_defaults() -> None:
     assert config.keys() == OURS.keys()
     assert config["_config_version"] == OURS["_config_version"]
     assert config["speed_step"] == 1.2
-    assert config["visible_editor_buttons"] == ["aqe:play", "aqe:copy-file", "aqe:loudness", "aqe:declick"]
+    assert config["visible_editor_buttons"] == [
+        "aqe:play",
+        "aqe:copy-file",
+        "aqe:loudness",
+        "aqe:dereverb",
+        "aqe:declick",
+    ]
     assert config["editor_button_modes"] == {**OURS["editor_button_modes"], "aqe:play": "text"}
     assert config["audio_processing_presets"] == []
     assert config["volume_step_db"] == OURS["volume_step_db"]
@@ -85,12 +91,12 @@ def test_a_setting_of_another_kind_is_passed_on_for_its_reader_to_judge() -> Non
 COPY = "aqe:copy-selection"
 
 
-NEW = ["aqe:copy-file", "aqe:loudness", "aqe:declick"]
+NEW = ["aqe:copy-file", "aqe:loudness", "aqe:dereverb", "aqe:declick"]
 
 
 def test_the_buttons_the_original_does_not_have_come_along() -> None:
     def buttons(*theirs: str) -> list[str]:
-        config = {"_config_version": 3, "visible_editor_buttons": list(theirs)}
+        config = {"_config_version": 2, "visible_editor_buttons": list(theirs)}
         return imports.merged_config(config, OURS)["visible_editor_buttons"]
 
     assert buttons("aqe:play", "aqe:delete-rest") == ["aqe:play", "aqe:delete-rest", COPY, *NEW]
@@ -305,12 +311,12 @@ def test_presets_and_rules_made_here_since_stay_beside_the_originals() -> None:
     assert ours["audio_processing_presets"][1]["name"] == "Same name"
 
 
-def test_what_needs_the_originals_de_reverb_stays_there(caplog: pytest.LogCaptureFixture) -> None:
-    """Its 1.9 release candidates have that function, this add-on has not. One such preset hid all the others, and one
+def test_what_needs_a_function_that_is_not_here_stays_there(caplog: pytest.LogCaptureFixture) -> None:
+    """Normalize volume came to the original later. One such preset hid all the others, and one
     such rule kept Settings from being saved."""
     [shipped] = OURS["audio_processing_presets"]
-    dry = {"id": "dry", "operation": "dereverb", "parameters": {"dereverb_algorithm": "cathar", "dereverb_mix": 0.5}}
-    room = {**shipped, "id": "room", "name": "Less room", "steps": [*shipped["steps"], dry]}
+    level = {"id": "level", "operation": "normalize_volume", "parameters": {}}
+    room = {**shipped, "id": "room", "name": "Less room", "steps": [*shipped["steps"], level]}
 
     def rule(name: str, **action: Any) -> dict[str, Any]:
         return {
@@ -327,11 +333,11 @@ def test_what_needs_the_originals_de_reverb_stays_there(caplog: pytest.LogCaptur
 
     theirs = {
         "_config_version": 3,
-        "visible_editor_buttons": ["aqe:play", "aqe:dereverb", "aqe:slower"],
+        "visible_editor_buttons": ["aqe:play", "aqe:slower"],
         "audio_processing_presets": [shipped, room],
         "audio_trigger_rules": [
             rule("faster", action_type="operation", operation="faster"),
-            rule("dry", action_type="operation", operation="dereverb"),
+            rule("dry", action_type="operation", operation="normalize_volume"),
             rule("clean", action_type="preset", preset_id=shipped["id"]),
             rule("room", action_type="preset", preset_id="room"),
         ],
@@ -348,3 +354,27 @@ def test_what_needs_the_originals_de_reverb_stays_there(caplog: pytest.LogCaptur
     assert [record.getMessage() for record in caplog.records] == told
     assert imports.left_out(theirs) == (["Less room"], ["dry", "room"])  # for the user's eyes
     assert imports.left_out({}) == ([], [])
+
+
+@pytest.mark.parametrize(
+    ("method", "here"), [("nara_wpe", "wpe"), ("cathar", "deep_filter"), ("localvqe", "deep_filter")]
+)
+def test_de_reverb_comes_over_with_the_method_that_is_here(method: str, here: str) -> None:
+    """SPEC C81. Which one is preselected is ours: WPE was theirs, whoever chose it."""
+    step = {"id": "dry", "operation": "dereverb", "parameters": {"dereverb_algorithm": method, "dereverb_mix": 0.5}}
+    theirs = {
+        "_config_version": 5,
+        "dereverb_algorithm": method,
+        "visible_editor_buttons": ["aqe:play", "aqe:dereverb"],
+        "audio_processing_presets": [
+            {"id": "room", "name": "Less room", "steps": [step], "graph": {"enabled": False, "parameters": {}}}
+        ],
+    }
+    config = imports.merged_config(theirs, OURS, OURS, {"dereverb_algorithm": "nara_wpe"})
+    assert config["dereverb_algorithm"] == "deep_filter"
+    assert config["visible_editor_buttons"][:2] == ["aqe:play", "aqe:dereverb"]
+    room = next(preset for preset in read_presets(config) if preset.id == "room")
+    assert room.steps[0].parameters["dereverb_algorithm"] == here
+    assert imports.left_out(theirs) == ([], [])
+    hidden = imports.merged_config({"_config_version": 3, "visible_editor_buttons": ["aqe:play"]}, OURS)
+    assert "aqe:dereverb" not in hidden["visible_editor_buttons"], "it was hidden there"

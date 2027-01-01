@@ -504,6 +504,7 @@ def test_a_format_chosen_in_the_add_window_stays_when_the_note_is_added(anki_mw)
         "volume-up",
         "loudness",
         "denoise",
+        "dereverb",
         "declick",
         "remove-pauses",
         "pitch-hum",

@@ -196,8 +196,8 @@ def config() -> dict[str, Any]:
 
 
 def with_new_buttons(saved: dict[str, Any]) -> dict[str, Any]:
-    """A button that came after the user chose theirs is shown until they hide it (SPEC C69, C81). Whoever hid all of them
-    wants no toolbar."""
+    """A button that came after the user chose theirs is shown until they hide it (SPEC C69, C81). Whoever hid all of
+    them wants no toolbar."""
     version, buttons = saved.get("_config_version"), saved.get("visible_editor_buttons")
     if not isinstance(version, int) or version >= 5:
         return saved

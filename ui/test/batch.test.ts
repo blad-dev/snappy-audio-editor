@@ -82,7 +82,7 @@ describe("The Batch form", () => {
   it("offers the original's operations, Preset only when there is one, and every field of every note type", () => {
     show(VIEW);
     const texts = (id: string) => [...find<HTMLSelectElement>(id).options].map((option) => option.text);
-    expect(texts("batch-operation")).toEqual(["Graph", "Convert", "Compress Audio", "Denoise", "Mouth De-click", "Shorten Pauses", "Slower", "Faster", "Volume -", "Volume +", "Same Loudness", "Preset"]);
+    expect(texts("batch-operation")).toEqual(["Graph", "Convert", "Compress Audio", "Denoise", "De-reverb", "Mouth De-click", "Shorten Pauses", "Slower", "Faster", "Volume -", "Volume +", "Same Loudness", "Preset"]);
     expect(texts("batch-source-field")).toEqual(["Basic / Front", "Basic / Back", "Cloze / Text"]);
     expect(names()).toEqual(["Operation", "Source field", "Target field"]);
     show({ ...VIEW, presets: [] });
@@ -162,6 +162,15 @@ describe("The Batch form", () => {
     find("batch-start").click();
     expect(last().parameters).toEqual({ denoise_algorithm: "dpdfnet", dpdfnet_attn_limit_db: 18 });
     expect(start("convert").parameters).toEqual({ target_format: "source" });
+  });
+
+  it("sends De-reverb's method (SPEC C81)", () => {
+    show({ ...VIEW, quick: { ...QUICK, dereverb_algorithm: "deep_filter" } as QuickSettings });
+    choose("batch-operation", "dereverb");
+    expect(find("batch-dereverb-engine-deep_filter").getAttribute("aria-checked")).toBe("true");
+    find("batch-dereverb-engine-wpe").click();
+    find("batch-start").click();
+    expect(last().parameters).toEqual({ dereverb_algorithm: "wpe" });
   });
 
   it("sends Mouth De-click's filter and numbers, and shows which level they are (SPEC C69)", () => {

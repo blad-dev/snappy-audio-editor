@@ -272,7 +272,7 @@ describe("General: which buttons the toolbar shows (F-SET-02)", () => {
     await show();
     const cards = [...find("toolbar-visibility-buttons").children];
     expect(cards.map((node) => node.querySelector("h4")!.textContent)).toEqual([
-      "Play", "Graph", "Folder", "Share", "Copy to field", "Preset", "Denoise", "Mouth De-click", "Shorten Pauses", "Slower", "Faster", "Volume -", "Volume +", "Same Loudness", "Markers", "Record / Play yours",
+      "Play", "Graph", "Folder", "Share", "Copy to field", "Preset", "Denoise", "De-reverb", "Mouth De-click", "Shorten Pauses", "Slower", "Faster", "Volume -", "Volume +", "Same Loudness", "Markers", "Record / Play yours",
       "Pitch Hum", "Convert", "Compress Audio", "Copy Region", "Delete Region", "Delete the rest", "Undo", "Redo", "Settings",
     ]);
     expect(find("button-settings-denoise-standard-description").textContent).toBe("Removes noise and sometimes background music.");
@@ -375,6 +375,7 @@ describe("General: each button's own settings (F-SET-02)", () => {
     ["denoise-algorithm-voice_only", { denoise_algorithm: "voice_only" }],
     ["dpdfnet-attn-limit-db-18", { dpdfnet_attn_limit_db: 18 }],
     ["pitch-hum-mode-pitch_tier", { pitch_hum_mode: "pitch_tier" }],
+    ["dereverb-engine-both", { dereverb_algorithm: "both" }],
     ["declick-engine-declicker", { declick_algorithm: "declicker" }],
     ["declick-preset-strong", { declick_sensitivity: 80 }],
     ["pause-detection-algorithm-silero_vad", { pause_detection_algorithm: "silero_vad" }],

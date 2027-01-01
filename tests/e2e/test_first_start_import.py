@@ -113,7 +113,7 @@ def test_the_originals_data_comes_over_and_it_is_turned_off(anki_mw, original: P
 
 
 def test_what_cannot_come_over_is_named(anki_mw, original: Path) -> None:
-    dry = {"id": "1", "operation": "dereverb", "parameters": {}}
+    dry = {"id": "1", "operation": "normalize_volume", "parameters": {}}
     preset = {"id": "room", "name": "Less <b>room", "steps": [dry]}
     rule = {"id": "r", "name": "New words", "action_type": "preset", "preset_id": "room"}
     theirs = {"_config_version": 3, "audio_processing_presets": [preset], "audio_trigger_rules": [rule]}
