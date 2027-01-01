@@ -87,19 +87,31 @@ def stood_still_ms(editor) -> int:
 # loads that one: what a slow computer's browser needs is not ours, and neither is the way from there to the speaker.
 WATCH_OUR_SHARE = """
 window.__ourShare = null;
+window.__steps = [];
+window.__step = (name) => window.__steps.push([name, Math.round(performance.now() * 10) / 10]);
+{
+  const step = window.__step;
+  const made = URL.createObjectURL;
+  URL.createObjectURL = (blob) => { step("blob"); const url = made.call(URL, blob); step("blob made"); return url; };
+  for (const at of [0, 1, 2, 3, 5, 8, 12, 20, 30]) setTimeout(() => step("timer " + at), at);
+  requestAnimationFrame(() => { step("frame"); requestAnimationFrame(() => step("frame 2")); });
+  Promise.resolve().then(() => step("microtask"));
+  new PerformanceObserver((list) => { for (const e of list.getEntries()) window.__steps.push(["LONG " + Math.round(e.duration), Math.round(e.startTime * 10) / 10]); }).observe({ entryTypes: ["longtask"] });
+  const began = performance.now(); let n = 0; for (let i = 0; i < 2e6; i += 1) n += Math.sqrt(i); step("2e6 roots took " + (performance.now() - began).toFixed(1) + (n ? "" : " "));
+}
 {
   const audio = window.__snappyTest.audio(0);
   const { pause, play, load, setAttribute } = audio;
   let paused = null, asked = null, loading = 0;
   const loads = () => { asked ??= performance.now(); };
-  audio.addEventListener("loadedmetadata", () => {
+  audio.addEventListener("loadedmetadata", () => { window.__step("metadata");
     if (asked !== null) loading += performance.now() - asked;
     asked = null;
   }, { capture: true });
-  audio.pause = () => { paused ??= performance.now(); pause.call(audio); };
-  audio.load = () => { loads(); load.call(audio); };
-  audio.setAttribute = (name, value) => { if (name === "src") loads(); setAttribute.call(audio, name, value); };
-  audio.play = () => {
+  audio.pause = () => { window.__step("pause"); paused ??= performance.now(); pause.call(audio); };
+  audio.load = () => { window.__step("load"); loads(); load.call(audio); };
+  audio.setAttribute = (name, value) => { window.__step("set " + name); if (name === "src") loads(); setAttribute.call(audio, name, value); };
+  audio.play = () => { window.__step("play");
     const now = performance.now();
     const waited = loading + (asked === null ? 0 : now - asked);
     if (paused !== null) window.__ourShare ??= { ms: now - paused - waited, loading: waited };
@@ -111,6 +123,8 @@ window.__ourShare = null;
 
 def our_share_ms(editor) -> float:
     share = wait_for_js(editor.web, "__ourShare")
+    steps = sorted(wait_for_js(editor.web, "__steps"), key=lambda step: step[1])
+    print("STEPS " + "; ".join(f"{at - steps[0][1]:.1f} {name}" for name, at in steps))
     print(f"between the two sounds: ours {share['ms']:.1f} ms, the browser loaded for {share['loading']:.0f} ms")
     return share["ms"]
 

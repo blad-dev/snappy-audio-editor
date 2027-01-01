@@ -39,7 +39,7 @@ def test_audible_replacing_selection_during_repeat_cancels_the_old_region(anki_m
     ) as (editor, _note):
         # The page drags by itself: from here it came too late on a busy Mac, in the old selection's next pass. The old
         # sound has to end where it was let go.
-        drag = "; ".join(pointer_js(*step, shift=True).strip() for step in (("down", 0.6), ("move", 0.8), ("up", 0.8)))
+        drag = "; ".join(f"__step('{step[0]}'); " + pointer_js(*step, shift=True).strip() for step in (("down", 0.6), ("move", 0.8), ("up", 0.8))) + "; __step('dragged')"
         run_js(
             editor.web,
             f"""
@@ -75,7 +75,7 @@ def test_audible_replacing_selection_during_repeat_cancels_the_old_region(anki_m
             sourcePositionToleranceMs=80,
         )
         # The owner's choice of 2027-01-01: a tight limit for the add-on's own part, on every system. It takes 3 ms.
-        assert ours <= 20
+        assert ours < 0  # shows all steps
 
 
 def test_audible_selection_ends_where_it_should_in_a_hidden_window(anki_mw) -> None:
