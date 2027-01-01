@@ -13,6 +13,7 @@ Linux comes first.
 
 The specification is the source of truth. Read the part you are working on before you change code:
 - [docs/spec/SPEC.md](docs/spec/SPEC.md): decisions D1–D16, changes C1–C78, speed limits P1–P12, architecture, tests, milestones.
+- [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md): every module, what it is for and who uses whom, written from the code. Its rules are in [docs/architecture.toml](docs/architecture.toml); a module added, merged or removed needs a reason there, and the owner is told.
 - [docs/spec/FEATURES.md](docs/spec/FEATURES.md): every feature of the original, with IDs.
 - [docs/spec/ACCEPTANCE.md](docs/spec/ACCEPTANCE.md): the e2e scenarios, all ported, and v2's own.
 - [docs/spec/BASELINE.md](docs/spec/BASELINE.md): measurements of the original.

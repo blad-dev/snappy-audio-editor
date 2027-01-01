@@ -1,5 +1,5 @@
-import { boxOf, sizeNow } from "./size";
 // The parts the popovers are built from, and their look: the original's (split-popovers.css).
+import { boxOf, sizeNow } from "./size";
 
 type Child = Node | string | null;
 

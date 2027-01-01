@@ -297,30 +297,19 @@ The Rust workspace is in `engine/`. The C and C++ libraries are built from **pin
 
 #### Modules
 
-Each module hides a lot behind a small interface.
+[ARCHITECTURE.md](../ARCHITECTURE.md) lists every module with what it is for and what it uses, in Python, the pages and the engine, and draws them. `scripts/dev.py architecture` writes it from the code. Each module hides a lot behind a small interface.
 
-| Module | Responsibility |
-|---|---|
-| `engine_client` | Starting, the protocol, futures, cancel, restart, and halting while its files are replaced. |
-| `engine_install`, `engine_setup` | F-RUN-01, §7. The first downloads, verifies and unpacks a pack; the second decides when, retries, and says what the user reads meanwhile. |
-| `editor` | Hooks, bridge commands and field sessions for the editor. The reviewer reuses it through an editor-like adapter (F-REV-03). |
-| `field_session` | Edit state, base file, history and stale checks; pure. |
-| `operations` | Turns an operation, its parameters and the config into an engine job, with the original's validation and clamping; pure. |
-| `media` | Naming, adding to media and replacing the first reference. |
-| `persistent_undo` | SQLite with the original's schema (F-HIS-02), on its own worker thread: every query, write and media hash runs there. |
-| `browser_batch`, `export`, `presets`, `triggers` | F-BAT, F-EXP, F-PRE, F-TRG. |
-| `store_again` | Holds what Anki could not store on a full disk, and stores it once there is room (C74). |
-| `reviewer` | F-REV: the editor-like adapter, the toggle, and when an answer gets controls. |
-| `review_targets` | Which fields get them and where, and the template filter; pure. |
-| `card_templates` | The Card Templates window's hint and button (F-ENT-07). |
-| `dialog_host` | The pre-warmed hidden window (D12, P10). |
-| `settings`, `settings_dialog` | F-SET: every setting checked, only what was changed saved; pure. The window over it. |
-| `original_import`, `first_start`, `second_copy` | What comes over from the original (§6, D14); pure. The two questions about it. The question about a second copy (C50). |
-| `recording` | Qt and macOS recorder (F-REC-02). |
-| `share`, `reveal` | F-TB-09 and F-TB-08. |
-| `error_reports`, `error_window` | C75. The first decides what the user is told of and writes the report, pure; the second is the window. |
-| `diagnostics`, `support_report` | Logs, events, crash data and failed jobs, all from the package's loggers (F-RUN-02); pure. A thread of their own writes the files: a slow disk holds nobody who logs (P7). The report over them (F-RUN-03). A crash of the process is in Anki's own `crash.log`: Python can write to one file only, so the add-on does not take it over. |
-| `l10n` | F-UX-01: `tr("…")` looks a text up by its English wording in `locales/<language>.json`. The pages mark theirs with ``t`…` ``, have catalogs of their own (`ui/locales/`) and get a build per language (`ui/l10n.mjs`), so they look nothing up. |
+[architecture.toml](../architecture.toml) holds the rules, and `scripts/dev.py check` fails when the code breaks one:
+
+- A module uses its own layer and the layers below it, never one above, and never in a circle.
+- `debt` lists the uses that break this since before the rules. It only gets shorter.
+- Only the modules named under `only` may use Anki, the network, SQLite, other programs.
+- A module that is added, merged or removed is entered under `changed` with its reason, and the owner is told.
+
+What the code does not say itself:
+
+- **Logs.** A thread of their own writes the files: a slow disk holds nobody who logs (P7). A crash of the process is in Anki's own `crash.log`: Python can write to one file only, so the add-on does not take it over.
+- **Texts.** `tr("…")` looks a text up by its English wording in `locales/<language>.json`. The pages mark theirs with ``t`…` ``, have catalogs of their own (`ui/locales/`) and get a build per language (`ui/l10n.mjs`), so they look nothing up.
 
 ### 5.3 Web UI (`ui/`)
 

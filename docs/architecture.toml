@@ -1,0 +1,150 @@
+# The rules of docs/ARCHITECTURE.md, checked by `scripts/dev.py check` (scripts/architecture.py).
+#
+# layers   from the lowest to the highest. A module may use its own layer and those below it, and never in a circle.
+# debt     uses that break this since before the rules. The list may only get shorter; never add to it.
+# only     who may import something from outside: all other modules may not.
+# never    what a module may not use, not even by way of another.
+# changed  each module added or gone since the rules began: name = "added: why" or "gone: where its work went".
+#          Who enters one tells the owner (their decision, 2027-01-01).
+
+[python]
+what = "The package that Anki loads. All but the lowest layers run in Anki's process, most of it on its main thread."
+started_as = "6e716b553710"
+
+[python.layers.basics]
+what = "What needs nothing else of ours, and what Anki itself would offer. No rule about sounds."
+modules = [
+  "contracts", "errors", "l10n", "records", "sound_refs", "text_size", "stand_in", "windows_job", "models",
+  "pause_artifacts",
+]
+
+[python.layers.sounds]
+what = "What an edit, a preset, a rule and the history are, as data. Nothing here waits for the engine or draws."
+modules = [
+  "operations", "jobs", "presets", "toolbar", "batch", "triggers", "export", "field_session",
+  "persistent_undo", "review_targets", "editor_mount", "file_sharing", "file_reveal", "original_import",
+]
+
+[python.layers.engine]
+what = "The engine: fetched, started, asked."
+modules = [
+  "engine_client", "engine_install", "engine_setup", "dialogue_model", "graph_prefetch",
+]
+
+[python.layers.runtime]
+what = "What there is once for the whole of Anki: the engine, the folders, the kept window, the reports."
+modules = [
+  "runtime", "dialog_host", "diagnostics", "error_reports", "support_report", "error_window", "recording",
+  "store_again", "shortcuts", "trigger_hooks",
+]
+
+[python.layers.settings]
+what = "The Settings window, and the first start beside the original."
+modules = [
+  "settings", "settings_dialog", "first_start", "second_copy",
+]
+
+[python.layers.editor]
+what = "The toolbar at a note, in each of Anki's windows."
+modules = [
+  "editor_session", "media_trash", "needed_files", "recordings_offer", "recording_question", "share_notice",
+  "reviewer", "editor_fields", "editor_edits", "editor_files", "editor_graph", "editor", "new_editor",
+  "add_waits",
+]
+
+[python.layers.windows]
+what = "What is opened from the browser and from Anki's menus."
+modules = [
+  "run_dialog", "batch_dialog", "export_dialog", "browser_menu", "card_templates", "media_check",
+]
+
+[python.layers.start]
+what = "Registers the hooks; everything else is imported when first used."
+modules = [
+  "__init__",
+]
+
+[python.debt]
+# With the shared Python state (beta 5):
+runtime = ["dialog_host", "editor", "error_window", "first_start", "reviewer", "second_copy", "settings_dialog"]
+# With the editor (beta 6):
+editor = ["editor_edits", "editor_graph"]
+media_trash = ["needed_files"]
+new_editor = ["editor"]
+reviewer = ["editor"]
+trigger_hooks = ["editor_session"]
+
+[python.only]
+"aqt" = [
+  "__init__", "add_waits", "batch_dialog", "browser_menu", "card_templates", "dialog_host", "editor",
+  "editor_edits", "editor_fields", "editor_files", "editor_graph", "editor_session", "error_window",
+  "export_dialog", "file_reveal", "first_start", "l10n", "media_check", "media_trash", "needed_files",
+  "new_editor", "recording", "recording_question", "recordings_offer", "reviewer", "run_dialog", "runtime",
+  "second_copy", "settings_dialog", "share_notice", "shortcuts", "store_again", "trigger_hooks",
+]
+"anki" = [
+  "__init__", "editor_fields", "l10n", "media_trash", "new_editor", "store_again",
+]
+"sqlite3" = ["persistent_undo"]
+"subprocess" = ["engine_client", "file_reveal", "windows_job"]
+"http" = ["engine_install", "file_sharing"]
+"urllib.request" = ["engine_install", "file_sharing"]
+"ctypes" = ["recording", "windows_job"]
+"zipfile" = ["engine_install", "export"]
+
+[python.changed]
+
+[ui]
+what = "TypeScript. editor-core.js is on the page before the toolbar shows, and everything else comes later (P12)."
+started_as = "8eb78cda799b"
+
+[ui.layers.shared]
+what = "For both: the contracts, the texts, the keys."
+modules = ["shared/contracts", "shared/keys", "shared/t"]
+
+[ui.layers.editor]
+what = "The toolbar at a field: its core first, then menus, graph and recording."
+modules = [
+  "editor/align", "editor/beside", "editor/buttons", "editor/cancel", "editor/caret", "editor/caret-keeper",
+  "editor/closeness", "editor/commands", "editor/core", "editor/graph", "editor/graph-model",
+  "editor/graph-options", "editor/graph-settings", "editor/handover", "editor/help", "editor/help-style",
+  "editor/icons", "editor/icons-lent", "editor/lazy", "editor/links", "editor/markers", "editor/menu-specs",
+  "editor/next-focus", "editor/options", "editor/playback", "editor/popover", "editor/rating",
+  "editor/recording", "editor/region", "editor/region-buttons", "editor/resources", "editor/review",
+  "editor/seekable", "editor/selection-toolbar", "editor/shared", "editor/size", "editor/svelte",
+  "editor/test-api", "editor/titles", "editor/toolbar", "editor/tooltip", "editor/viewport",
+]
+
+[ui.layers.dialogs]
+what = "The kept window: Settings, Batch and Export."
+modules = [
+  "dialogs/assets", "dialogs/batch", "dialogs/drag", "dialogs/export", "dialogs/form", "dialogs/host",
+  "dialogs/icons", "dialogs/matching", "dialogs/operations", "dialogs/quick-fields", "dialogs/run",
+  "dialogs/settings-diagnostics", "dialogs/settings-general", "dialogs/settings-list",
+  "dialogs/settings-presets", "dialogs/settings-search", "dialogs/settings-shortcuts",
+  "dialogs/settings-style", "dialogs/settings-triggers", "dialogs/settings",
+]
+
+[ui.never]
+"editor/core" = ["editor/commands", "editor/graph", "editor/lazy", "editor/popover", "editor/recording", "editor/tooltip"]
+"dialogs/host" = ["editor/core", "editor/graph", "editor/lazy", "editor/playback", "editor/recording"]
+
+[ui.changed]
+
+[engine]
+what = "Rust. Each crate hides one library or one task; only the program itself knows them all."
+started_as = "8e5b51ed5dc0"
+
+[engine.layers.parts]
+what = "Each of one thing, and none knows another."
+modules = ["protocol", "media", "praat", "neural"]
+
+[engine.layers.plans]
+what = "What an operation is, without doing it."
+modules = ["ops"]
+
+[engine.layers.program]
+what = "Reads the jobs, runs them side by side, keeps the caches."
+modules = ["engine"]
+
+[engine.changed]

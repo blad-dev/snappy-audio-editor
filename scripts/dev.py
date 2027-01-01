@@ -11,7 +11,9 @@ Run it with the Python of `.venv` (made by `setup`). Commands:
   build-sherpa       static sherpa-onnx 1.13.2 (Silero VAD, Spleeter) and the models, from the pinned release
   build              all of the above builds, the release engine and the UI bundles
   codegen            regenerate the contract types
-  check              ruff, pyright (for each system), tsc, eslint, clippy, rustfmt, codegen freshness
+  architecture       write docs/ARCHITECTURE.md, the modules and the diagrams, from the code; --check: is it up to date,
+                     and does the code keep the rules of docs/architecture.toml
+  check              ruff, pyright (for each system), tsc, eslint, clippy, rustfmt, codegen freshness, the architecture
   test               Python unit tests, cargo tests, vitest
   try                an Anki of its own (dist/try) with the add-on as it is now, to use by hand
   test-e2e           acceptance scenarios in real Anki (pytest args pass through)
@@ -128,12 +130,20 @@ def codegen(_: argparse.Namespace) -> None:
     run(sys.executable, "contracts/codegen.py")
 
 
+def architecture(args: argparse.Namespace) -> None:
+    import architecture
+
+    if wrong := architecture.main(only_check=args.check):
+        raise SystemExit("\n".join(["The architecture (docs/architecture.toml says the rules):", *wrong]))
+
+
 def check(args: argparse.Namespace) -> None:
     run(sys.executable, "-m", "ruff", "check", ".")
     run(sys.executable, "-m", "ruff", "format", "--check", ".")
     for system in ("Linux", "Windows", "Darwin"):  # each has functions that the others lack, such as os.getuid
         run(*node_tool("pyright", "index.js"), "--pythonpath", sys.executable, "--pythonplatform", system)
     run(sys.executable, "contracts/codegen.py", "--check")
+    architecture(argparse.Namespace(check=True))
     run(*node_tool("typescript", "bin/tsc"), "--noEmit", cwd=UI)
     run(*node_tool("eslint", "bin/eslint.js"), ".", cwd=UI)
     run("cargo", "fmt", "--all", "--check", cwd=ENGINE)
@@ -439,6 +449,9 @@ def main() -> None:
         ("outdated", outdated),
     ]:
         commands.add_parser(name).set_defaults(func=func)
+    sub = commands.add_parser("architecture")
+    sub.add_argument("--check", action="store_true")
+    sub.set_defaults(func=architecture)
     sub = commands.add_parser("diff")
     sub.add_argument("rest", nargs=argparse.REMAINDER)
     sub.set_defaults(func=diff)
