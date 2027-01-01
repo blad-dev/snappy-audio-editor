@@ -68,6 +68,13 @@ This is a beta: please [tell us](https://github.com/blad-dev/snappy-audio-editor
 
 **Known so far**
 
+- If another sound has taken the place of the one you see in a field, and the toolbar does not show it yet, Share uploads that other sound. This is also so in beta 2. The repair comes with beta 4.
+- Batch: if you replace a note's sound while it runs, the graph or the preset's result can still be the one of the old sound. This is also so in beta 2. The repair comes with beta 4.
+- If another program replaces an edited sound file under the same name, Undo does not notice it, and puts the older sound in its place. This is also so in beta 2. The repair comes with beta 4.
+- If a graph fails while the same sound is being edited, the toolbar is unlocked before the edit has ended. This is also so in beta 2. The repair comes with beta 4.
+- Removing a recording from the graph, or a copy with "Remove again", can move its file to Anki's trash although another note uses the same file. Tools → Check Media → Restore Deleted brings it back. The repair comes with beta 4.
+- If you leave the field or the window while an edit runs and come back with the keyboard, letters that you type can land in the sound's name. No sound file is lost: delete the letters. The repair comes with beta 4.
+- In Anki's new editor: if you type while an edit is being stored, and that takes longer than 3 seconds (a very slow computer, or a Mac when you close the window at once), the letters typed in that time can be lost. This is also so in beta 2. The repair comes with beta 4.
 - De-reverb and Denoise → Dialogue of Anki Audio Quick Editor 2.0 are not in it yet.
 - Undo no longer offers older edits of a sound once the fields of its note type have changed their order, or once the Anki folder has been moved or renamed. Your notes and sounds are not affected. This will be repaired next.
 
