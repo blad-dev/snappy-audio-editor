@@ -60,7 +60,11 @@ def open_files(pid: int | str) -> Counter[str]:
             target = os.readlink(link)
         except OSError:
             continue
-        kinds[str(Path(target).parent) if target.startswith("/") else target.partition(":")[0]] += 1
+        kind = str(Path(target).parent) if target.startswith("/") else target.partition(":")[0]
+        if kind == "/dev/shm" or "memfd" in target:  # the size tells a page's sound from its pictures
+            with suppress(OSError):
+                kind += f", {link.stat().st_size} bytes"
+        kinds[kind] += 1
     return kinds
 
 
