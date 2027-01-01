@@ -187,10 +187,9 @@ def send(editor: Any, *events: BridgeEvent) -> None:
 
 
 def events_script(events: tuple[BridgeEvent, ...] | list[BridgeEvent]) -> str:
-    return (
-        "(function(e){var w=window;if(w.__snappy)e.forEach(function(x){w.__snappy.receive(x)});"
-        f"else(w.__snappyE=w.__snappyE||[]).push.apply(w.__snappyE,e)}})({json.dumps(events, ensure_ascii=False)})"
-    )
+    """Without a function of its own: the page keeps every script that it ran, and a function in it twice over (P9)."""
+    said = ",".join(json.dumps(event, ensure_ascii=False) for event in events)
+    return f"(window.__snappyE=window.__snappyE||[]).push({said});window.__snappy&&__snappy.take()"
 
 
 def history_event(token: str, fs: FieldSession) -> HistoryEvent:

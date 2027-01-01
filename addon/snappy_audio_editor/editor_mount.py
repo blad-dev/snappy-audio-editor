@@ -104,16 +104,19 @@ def bootstrap_js(data: dict[str, Any], script_url: str, config: dict[str, Any] |
     """Mount ``data`` now, or queue it and load editor-core.js once per page.
 
     ``config`` (play, toolbar, quick settings) is stored on the page only when given, so a switch sends just
-    this note's fields: the page keeps every distinct script it ran, literals included (SPEC §5.3, P9).
+    this note's fields: the page keeps every distinct script it ran, literals and functions included (SPEC §5.3, P9).
+    So does what mounts them, ``__snappyB``.
     """
-    keep = f"window.__snappyC={_json(config)};{_WATCH}" if config is not None else ""
+    keep = ""
+    if config is not None:
+        keep = f"window.__snappyC={_json(config)};{_WATCH}" + (
+            "window.__snappyB=function(d){var w=window;d=Object.assign({},w.__snappyC,d);"
+            "if(w.__snappy){w.__snappy.mount(d);return}"
+            "(w.__snappyQ=w.__snappyQ||[]).push(d);if(w.__snappyL)return;w.__snappyL=1;"
+            "var s=document.createElement('script');s.src=" + json.dumps(script_url) + ";document.head.appendChild(s)};"
+        )
     if not data["fields"]:
         # While editor-core.js loads, the note before still waits for it and must not appear now.
         mount = f"__snappy.mount(Object.assign({{}},window.__snappyC,{_json(data)}))"
         return f"{keep}window.__snappy?{mount}:window.__snappyQ=[];"
-    return (
-        keep + "(function(d){var w=window;d=Object.assign({},w.__snappyC,d);if(w.__snappy){w.__snappy.mount(d);return}"
-        "(w.__snappyQ=w.__snappyQ||[]).push(d);if(w.__snappyL)return;w.__snappyL=1;"
-        "var s=document.createElement('script');s.src=" + json.dumps(script_url) + ";document.head.appendChild(s)})"
-        f"({_json(data)});"
-    )
+    return f"{keep}window.__snappyB&&__snappyB({_json(data)});"

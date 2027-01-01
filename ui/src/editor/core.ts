@@ -1092,6 +1092,13 @@ class Runtime extends Playback implements MenuHost {
     this.drawNext();
   }
 
+  /** What Python said, here or before this script was there (editor_session.py, events_script). */
+  take(): void {
+    const events = win.__snappyE ?? [];
+    win.__snappyE = [];
+    for (const event of events) this.receive(event);
+  }
+
   // Anki leaves the input that has the caret as it is.
   private showSounds(field: FieldControls, html?: string, old?: string | null): void {
     if (html !== undefined) this.withMenus(field, (menus) => menus.showSounds(field.root.previousElementSibling, html, old, field.filename));
@@ -1118,7 +1125,5 @@ const queued = win.__snappyQ ?? [];
 win.__snappyQ = [];
 const last = queued[queued.length - 1];
 if (last) runtime.mount(last);
-const events = win.__snappyE ?? [];
-win.__snappyE = [];
-for (const event of events) runtime.receive(event);
+runtime.take();
 runtime.loadMs = performance.now() - loadStarted;

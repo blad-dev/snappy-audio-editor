@@ -37,8 +37,7 @@ def test_each_field_with_a_supported_reference_gets_controls_for_all_its_support
 
 def test_bootstrap_mounts_or_queues_and_loads_the_core_once() -> None:
     data = {"note": "7", "fields": [{"ord": 0, "files": ["a.mp3"]}]}
-    js = bootstrap_js(data, URL)
-    assert len(js.encode()) <= 1024
+    js = bootstrap_js(data, URL, {})
     assert json.dumps(data, separators=(",", ":")) in js
     assert URL in js
     assert "__snappyQ" in js and "__snappy.mount" in js
@@ -51,7 +50,9 @@ def test_the_config_rides_along_only_when_given_and_every_mount_merges_the_page_
     first = bootstrap_js(data, URL, config)
     later = bootstrap_js(data, URL)
     assert first.startswith("window.__snappyC=" + json.dumps(config, separators=(",", ":")) + ";")
-    assert "window.__snappyC=" not in later and "Object.assign({},w.__snappyC,d)" in later
+    assert "Object.assign({},w.__snappyC,d)" in first
+    # Nor a function: the page would keep it with every switch.
+    assert later == "window.__snappyB&&__snappyB(" + json.dumps(data, separators=(",", ":")) + ");"
     empty = bootstrap_js({"note": "8", "fields": []}, URL, config)
     assert empty.startswith("window.__snappyC=") and "__snappyC" in empty.split(";", 1)[1]
 
@@ -60,6 +61,14 @@ def test_a_note_without_audio_only_clears_controls_and_loads_nothing() -> None:
     js = bootstrap_js({"note": "8", "fields": []}, URL)
     mount = '__snappy.mount(Object.assign({},window.__snappyC,{"note":"8","fields":[]}))'
     assert js == f"window.__snappy?{mount}:window.__snappyQ=[];"  # nor shows the one before, still waiting for it
+
+
+def test_what_python_says_needs_no_function_and_waits_for_the_core() -> None:
+    from snappy_audio_editor.editor_session import events_script
+
+    script = events_script([{"type": "engine", "text": "a"}, {"type": "engine", "text": "b"}])
+    assert "function" not in script and "=>" not in script
+    assert script.index("__snappyE") < script.index('"a"') < script.index('"b"') < script.index("__snappy.take()")
 
 
 def test_the_bootstrap_stays_under_1_kb_for_a_typical_note() -> None:

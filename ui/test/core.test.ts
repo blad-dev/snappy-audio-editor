@@ -5,7 +5,7 @@ import type { FieldControls, MenuHost } from "../src/editor/shared";
 
 import type { MountData, ToolbarButton } from "../src/shared/contracts";
 
-type Runtime = { mount(data: MountData): void; receive(event: unknown): void; key(command: string): void; quiet(): void };
+type Runtime = { mount(data: MountData): void; receive(event: unknown): void; take(): void; key(command: string): void; quiet(): void };
 declare global {
   interface Window {
     __snappy?: Runtime;
@@ -426,6 +426,17 @@ describe("Undo and redo", () => {
     expect(button(0, "undo").disabled).toBe(false);
     toggle(0, "undo").click();
     expect(items(0, "undo").map((node) => node.textContent)).toEqual(["Increased speed to x1.5."]);
+  });
+
+  it("take what Python puts into the page's list while the script is there, in its order", async () => {
+    const runtime = await mounted();
+    const said = ["Increased speed to x1.5.", "Decreased speed to x1.5."].map((undo) => ({ type: "history", note: "n1", ord: 0, file: 0, undo: [undo], redo: [] }));
+    (window as unknown as { __snappyE: unknown[] }).__snappyE.push(...said);
+    runtime.take();
+    runtime.take(); // nothing twice
+    toggle(0, "undo").click();
+    expect(items(0, "undo").map((node) => node.textContent)).toEqual(["Decreased speed to x1.5."]);
+    expect((window as unknown as { __snappyE: unknown[] }).__snappyE).toEqual([]);
   });
 
   it("close the menu on Escape, on a second toggle click and on a click elsewhere", async () => {
