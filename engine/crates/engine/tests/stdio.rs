@@ -1152,6 +1152,71 @@ fn declick(source: &Path, dir: &Path, stem: &str, algorithm: &str) -> Value {
     })
 }
 
+fn dereverb(source: &Path, dir: &Path, stem: &str, method: &str) -> Value {
+    json!({"source": source, "output_dir": dir, "output_stem": stem, "format": "source",
+           "steps": [{"op": "dereverb", "method": method}]})
+}
+
+/// SPEC C80. What WPE gives, crates/ops/tests/dereverb.rs shows.
+#[test]
+fn dereverb_keeps_the_clip_and_leaves_one_file() {
+    let dir = temp_dir("dereverb");
+    let (mut engine, ..) = Engine::start();
+    let mp3 = repo_path("engine/crates/praat/tests/fixtures/vertrag_44k_stereo.mp3");
+    let mut render = |id, params| {
+        let reply = engine.call(id, "render", params);
+        PathBuf::from(reply["ok"]["output"].as_str().unwrap_or_else(|| panic!("{reply}")))
+    };
+    let source = dir.join("source.flac");
+    ffmpeg(&["-i", mp3.to_str().unwrap(), source.to_str().unwrap()]);
+    let before = decoded(&source);
+
+    let wpe = decoded(&render(1, dereverb(&source, &dir, "wpe", "wpe")));
+    assert_eq!(wpe.len(), before.len());
+    assert!(wpe != before);
+    let level = |samples: &[f64]| (samples.iter().map(|s| s * s).sum::<f64>() / samples.len() as f64).sqrt();
+    assert!((level(&wpe) / level(&before) - 1.0).abs() < 0.3);
+
+    // DeepFilterNet3 is what Denoise, Standard, is.
+    let filtered = decoded(&render(2, dereverb(&source, &dir, "filtered", "deep_filter")));
+    assert_eq!(filtered, decoded(&render(3, denoise(&source, &dir, "standard", false))));
+    let both = decoded(&render(4, dereverb(&source, &dir, "both", "both")));
+    assert_eq!(both.len(), filtered.len());
+    assert!(both != filtered);
+
+    for (id, method) in [(5, "wpe"), (6, "deep_filter"), (7, "both")] {
+        let output = render(id, dereverb(&mp3, &dir, &format!("same_{method}"), method));
+        assert_eq!(output.extension(), mp3.extension());
+        assert!(
+            ffprobe_duration_ms(&mp3).abs_diff(ffprobe_duration_ms(&output)) < 80,
+            "{method}"
+        );
+    }
+    let left =
+        "both.flac filtered.flac same_both.mp3 same_deep_filter.mp3 same_wpe.mp3 source.flac standard.flac wpe.flac";
+    assert_eq!(file_names(&dir).join(" "), left);
+}
+
+#[test]
+fn dereverb_stops_when_told_and_refuses_what_it_cannot_do() {
+    let dir = temp_dir("dereverb_stop");
+    let (mut engine, ..) = Engine::start();
+    let long = tone(&dir, "long.wav", 40.0, &["-ar", "48000", "-ac", "2"]);
+    let params = dereverb(&long, &dir, "stopped", "both");
+    engine.send(json!({"id": 1, "method": "render", "params": params, "lane": "interactive"}));
+    std::thread::sleep(Duration::from_millis(400));
+    let asked = Instant::now();
+    engine.send(json!({"control": "cancel", "id": 1}));
+    assert_eq!(engine.next_reply()["error"]["code"], json!("AQE-ENGINE-CANCELLED"));
+    assert!(asked.elapsed() < Duration::from_secs(1), "{:?}", asked.elapsed());
+    assert_eq!(file_names(&dir), ["long.wav"]);
+
+    let surround = tone(&dir, "surround.wav", 0.5, &["-ac", "6"]);
+    let refused = engine.call(2, "render", dereverb(&surround, &dir, "six", "wpe"));
+    let message = refused["error"]["message"].as_str().unwrap();
+    assert!(message.contains("mono or stereo"), "{refused}");
+}
+
 /// SPEC C69. That the numbers are the original's, crates/ops/tests/declick.rs shows.
 #[test]
 fn declick_takes_the_clicks_out_and_keeps_the_rest() {

@@ -64,14 +64,27 @@ pub(crate) fn without_clicks(
         return Err(Failure::unchanged("No mouth clicks were found in this audio."));
     }
     drop(clip.channels);
+    encode_samples(p, source, "declick.wav", clip.sample_rate, samples, cancel, announce)
+}
+
+/// Writes the samples as the render's output, in the source's format; `made` is the name ffmpeg's command gives them.
+pub(crate) fn encode_samples(
+    p: &RenderParams,
+    source: &SourceMeta,
+    made: &str,
+    sample_rate: u32,
+    samples: Vec<Vec<f64>>,
+    cancel: &AtomicI32,
+    announce: &dyn Fn(&[String]),
+) -> Result<Repaired, Failure> {
     let policy = resolve_output_policy(p.format, source);
     let output = Path::new(&p.output_dir).join(format!("{}{}", p.output_stem, policy.extension));
-    let made = Path::new(&p.output_dir).join("declick.wav");
+    let made = Path::new(&p.output_dir).join(made);
     let mut command = argv(&["ffmpeg", "-y", "-i", &text(&made), "-vn"]);
     command.extend(policy.codec_args.iter().cloned());
     command.push(text(&output));
     announce(&command);
-    let bytes = float_wav(clip.sample_rate, &samples);
+    let bytes = float_wav(sample_rate, &samples);
     drop(samples);
     let mut rest = bytes.as_slice();
     let mut read = |buf: &mut [u8]| {

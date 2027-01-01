@@ -185,11 +185,24 @@ pub enum Step {
         #[serde(default)]
         always: bool,
     },
+    /// De-reverb (SPEC C80): alone in its render.
+    Dereverb {
+        method: DereverbMethod,
+    },
     /// Same Loudness (SPEC C17): alone in its render; ``always``: also a clip that has it already.
     Loudness {
         #[serde(default)]
         always: bool,
     },
+}
+
+/// What takes the echo out; `Both`: WPE first, which needs the echo as the room made it.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Deserialize, Serialize)]
+#[serde(rename_all = "snake_case")]
+pub enum DereverbMethod {
+    Wpe,
+    DeepFilter,
+    Both,
 }
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Deserialize, Serialize)]

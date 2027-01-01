@@ -20,6 +20,7 @@ use snappy_protocol::{
 use crate::analysis::{analyze, svg, Analyses};
 use crate::declick::{settings, without_clicks};
 use crate::denoise::{denoise, Models, Tool};
+use crate::dereverb::without_echo;
 use crate::export::export;
 use crate::health::health;
 use crate::hum::pitch_hum;
@@ -444,9 +445,10 @@ fn edit_of(steps: &[Step]) -> Result<Edit, Failure> {
                 | Step::ShortenPauses(_)
                 | Step::PitchHum { .. }
                 | Step::Declick { .. }
+                | Step::Dereverb { .. }
                 | Step::Loudness { .. } => return Err(Failure::new(
                     ErrorCode::Protocol,
-                    "compress, region, denoise, pitch_hum, declick and loudness stand alone, and pauses are cut once",
+                    "compress, region, denoise, pitch_hum, declick, dereverb and loudness stand alone, and pauses are cut once",
                 )),
             };
         if seen {
@@ -595,6 +597,20 @@ pub(crate) fn render(
             duration_ms: finished_ms(&repaired.output)?,
             format: repaired.format,
             ffmpeg_equivalent: repaired.command,
+            compute_ms,
+            model_ms: None,
+        });
+    }
+    if let [Step::Dereverb { method }] = p.steps.as_slice() {
+        let started = Instant::now();
+        let announce = |argv: &[String]| emit_progress(id, json!({ "ffmpeg_equivalent": argv }));
+        let clean = without_echo(p, *method, &probed.meta, lane, &shared.models, cancel, &announce)?;
+        let compute_ms = started.elapsed().as_secs_f64() * 1000.0;
+        return Ok(RenderResult {
+            output: clean.output.to_string_lossy().into_owned(),
+            duration_ms: finished_ms(&clean.output)?,
+            format: clean.format,
+            ffmpeg_equivalent: clean.command,
             compute_ms,
             model_ms: None,
         });
