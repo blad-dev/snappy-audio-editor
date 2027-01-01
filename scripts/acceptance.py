@@ -1,5 +1,5 @@
 """docs/spec/ACCEPTANCE.md, the list of all scenarios that run in real Anki, written from the tests themselves: what
-each file is about (its docstring, with the features) and what each scenario checks (its docstring, or else its name)."""
+each file is about (its docstring, with the features) and what each scenario checks (its docstring, else its name)."""
 
 from __future__ import annotations
 
