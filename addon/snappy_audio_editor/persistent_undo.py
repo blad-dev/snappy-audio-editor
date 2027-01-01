@@ -546,6 +546,8 @@ class PersistentUndo:
         self._post = post
         self._queue: queue.SimpleQueue[Callable[[], None] | None] = queue.SimpleQueue()
         self._thread: threading.Thread | None = None
+        self._turn = threading.Lock()  # so that nothing comes behind the end of the thread, and waits for ever
+        self._closed = False
         self._not_added: deque[dict[str, Any]] = deque(maxlen=MAX_NOT_ADDED)  # rows without a note, oldest first
 
     def record(self, edit: Edit) -> None:
@@ -616,14 +618,17 @@ class PersistentUndo:
         self._submit(finished.set)
         finished.wait()
 
-    def close(self) -> None:
-        if self._thread is not None:
-            self._queue.put(None)
-            self._thread.join()
-            self._thread = None
+    def close(self, *, for_good: bool = False) -> None:
+        """End the thread, which lets go of the file. Unless ``for_good``, the next work starts it again."""
+        with self._turn:
+            self._closed = for_good
+            if self._thread is not None:
+                self._queue.put(None)
+                self._thread.join()
+                self._thread = None
 
     def _submit(self, work: Callable[[], None], then: Callable[[], None] = lambda: None) -> None:
-        """``work`` on the thread, and once it has ended or failed, ``then``."""
+        """``work`` on the thread, and once it has ended or failed, ``then``; that alone once this is closed."""
 
         def whole() -> None:
             try:
@@ -631,10 +636,14 @@ class PersistentUndo:
             finally:
                 then()
 
-        if self._thread is None:
-            self._thread = threading.Thread(target=self._run, name="snappy-persistent-undo", daemon=True)
-            self._thread.start()
-        self._queue.put(whole)
+        with self._turn:
+            if not self._closed:
+                if self._thread is None:
+                    self._thread = threading.Thread(target=self._run, name="snappy-persistent-undo", daemon=True)
+                    self._thread.start()
+                self._queue.put(whole)
+                return
+        then()
 
     def _run(self) -> None:
         try:

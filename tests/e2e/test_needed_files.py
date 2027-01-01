@@ -175,8 +175,9 @@ def test_check_media_leaves_the_original_of_a_sound_in_an_add_window(
         window.window._close()
 
 
-def test_edits_of_an_add_window_are_not_forgotten_when_the_user_stays(anki_mw, monkeypatch) -> None:
-    """Anki asks whether to quit, the user presses Cancel, and adds the note after all: Undo is still there."""
+def test_edits_of_an_add_window_are_not_forgotten_when_the_user_stays(anki_mw, monkeypatch, check_media) -> None:  # noqa: F811
+    """Anki asks whether to quit, the user presses Cancel, and adds the note after all: Undo is still there, and its
+    file, too, whatever Check Media deletes before."""
     reset_persistent_undo_db(anki_mw)
     configure(anki_mw)
     name = tone(anki_mw, "needed_quit.wav")
@@ -188,11 +189,14 @@ def test_edits_of_an_add_window_are_not_forgotten_when_the_user_stays(anki_mw, m
         with monkeypatch.context() as held:
             _quit_and_keep_anki_open(anki_mw, held)
         a_moment()
+        media = Path(anki_mw.col.media.dir())
+        (media / "nobody.wav").write_bytes(b"of no note")
+        check_media()
+        assert ((media / "nobody.wav").exists(), (media / name).exists()) == (False, True)
         window.add()
         window.wait_for_note()
         note_id = anki_mw.col.db.scalar("select max(id) from notes")
         journal = import_runtime_addon_module(".runtime").persistent_undo()
-        media = Path(anki_mw.col.media.dir())
         wait_for_condition(lambda: bool(journal.edits(media).get(note_id)), timeout=5.0, message="no Undo any more")
     finally:
         window.editor.set_note(None)

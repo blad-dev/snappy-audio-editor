@@ -22,7 +22,6 @@ This is a beta: please [tell us](https://github.com/blad-dev/snappy-audio-editor
 - When Pause was pressed in the very moment a selection had finished playing, the next Play started at the beginning of the clip instead of the selection.
 - In the new editor that Anki 26 offers to try, an edit no longer writes over what came into the note from outside, for example by a sync, in the split second before it. We found this with new tests; nobody has reported it.
 - In the same editor, letters are no longer lost when a trigger, a sync or another window changes the note while you type into it: both come together.
-- Edits made in the Add window can still be undone after you have wanted to quit Anki, pressed Cancel and then added the note.
 - Should the audio engine ever answer with nonsense, the edit fails with a message, and the next one works. No sound file of yours can be touched by it. We found this with new tests; nobody has reported it.
 
 **Known so far**
@@ -52,6 +51,7 @@ This is a beta: please [tell us](https://github.com/blad-dev/snappy-audio-editor
 - A closed editor window no longer stays in memory until Anki is closed.
 - The editor's buttons no longer stay locked at "Downloading audio engine… 0%" when the engine arrives in the very second you open the editor.
 - "Remove again" after Copy Region or Copy to field, and removing one of your recordings, no longer move a sound to Anki's trash that another note still uses or that Undo needs. If this has happened to you, Tools → Check Media → "Restore Deleted" brings the sound back, as long as the trash has not been emptied.
+- Edits made in the Add window can still be undone after you have wanted to quit Anki, pressed Cancel and then added the note.
 - When Undo cannot go back because the earlier sound file has been deleted, it says so. Before, it blamed a missing database in Anki.
 - Check Media also leaves the original of a sound that you have edited in an Add window that is still open.
 - Check Media no longer lists the sound of an edit that you made less than a second before, or that finished while Check Media was running. Delete Unused would have moved it to Anki's trash. We found this with our tests; nobody has reported it.

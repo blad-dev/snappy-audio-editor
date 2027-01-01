@@ -145,10 +145,20 @@ def test_what_undo_needs_stays(anki: Anki) -> None:
     assert anki.names() == ["first.wav", "middle.wav"]
 
 
-def test_a_history_that_cannot_be_read_holds_nothing(anki: Anki) -> None:
+def test_nothing_goes_while_the_history_cannot_be_read(anki: Anki) -> None:
     anki.add("a.wav")
     anki.edits = None
-    assert moved(["a.wav"], used_stay=True) == [1]
+    assert moved(["a.wav"], used_stay=True) == [0]
+    assert moved(["a.wav"]) == [1]
+
+
+def test_the_note_that_has_let_go_of_it_does_not_count_at_the_next_try_either(anki: Anki) -> None:
+    """Windows still reads the file, and Anki has not stored the note yet; a second later it has."""
+    anki.add("a.wav", "b.wav")
+    anki.used = {"a.wav", "b.wav"}
+    anki.held = {"a.wav": 2, "b.wav": 3}
+    assert moved(["a.wav", "b.wav"], used_stay=True, but=1) == [1]
+    assert anki.names() == ["b.wav"]  # the note has it again
 
 
 def test_a_file_that_came_into_a_note_meanwhile_stays(anki: Anki) -> None:

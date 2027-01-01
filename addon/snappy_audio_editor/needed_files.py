@@ -54,7 +54,9 @@ class Needed:
 
     def among(self, col: Any, names: list[str]) -> set[str]:
         """Those of ``names`` that a note, an open editor or Undo needs."""
-        edits = self._history.edits(Path(col.media.dir())) or {}
+        edits = self._history.edits(Path(col.media.dir()))
+        if edits is None:  # nobody knows what Undo needs: Check Media can still find the files later
+            return set(names)
         kept = self._open | for_undo(col, edits, self._opened, named(names))
         return {
             name

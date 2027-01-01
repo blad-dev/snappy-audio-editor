@@ -17,6 +17,7 @@ if TYPE_CHECKING:
     from .needed_files import Needed
 
 PAUSES_MS = (200, 500, 1000, 2000, 4000)
+STORED_MS = 1000  # after the pauses up to this one, Anki has stored the note: its page waits 600 ms
 logger = logging.getLogger(__name__)
 
 
@@ -84,7 +85,8 @@ def move(
         if result.error is None:
             done(moved)
         elif mw is not None and (pause := next(pauses, None)) is not None:
-            mw.progress.single_shot(pause, lambda: attempt(result.held, True))
+            left_by = but if pause < STORED_MS else 0
+            mw.progress.single_shot(pause, lambda: attempt(result.held, True, left_by))
         else:
             failed(result.error)
 
