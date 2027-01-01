@@ -79,6 +79,14 @@ def pytest_runtest_makereport(item, call):
         report.sections.append(("The pages and the engine then", told))
         with FAILURES.open("a", encoding="utf-8") as failures:  # read by scripts/runs.py
             failures.write(f"== {item.nodeid} ({report.when})\n{report.longreprtext}\n-- then\n{told}\n")
+        if "GITHUB_ACTIONS" in os.environ:  # a run that is canceled shows its log only
+            why = next(
+                (line for line in report.longreprtext.splitlines() if line.startswith("E ")), report.longreprtext
+            )
+            seed, now = item.config.getoption("randomly_seed", None), time.strftime("%X")
+            item.config.pluginmanager.get_plugin("terminalreporter").write_line(
+                f"\n{now} {item.nodeid} ({report.when}, seed {seed}): {why[:300]}"
+            )
 
 
 def pytest_addoption(parser) -> None:
@@ -174,6 +182,7 @@ E2E_VISIBLE_EDITOR_BUTTONS = (
     "aqe:reduce-size",
     "aqe:remove-pauses",
     "aqe:denoise-standard",
+    "aqe:dereverb",
     "aqe:declick",
     "aqe:pitch-hum",
     "aqe:slower",

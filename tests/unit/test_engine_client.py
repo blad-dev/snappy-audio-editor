@@ -459,7 +459,7 @@ def test_an_engine_that_hangs_is_replaced(main_thread) -> None:
 
 
 def test_a_job_that_hangs_is_found_while_others_are_answered(main_thread) -> None:
-    subject = client(main_thread, "echo", silent_seconds=60, hang_seconds=2.0, backoff=(0.05,))
+    subject = client(main_thread, "echo", silent_seconds=4, hang_seconds=2.0, backoff=(0.05,))
     try:
         stuck: list = []
         subject.request("say", {"lines": [], "silent": True}, callback=stuck.append)
@@ -476,7 +476,7 @@ def test_a_job_that_hangs_is_found_while_others_are_answered(main_thread) -> Non
 
 
 def test_waiting_behind_others_is_no_hang(main_thread) -> None:
-    subject = client(main_thread, "echo", silent_seconds=60, hang_seconds=2.0, backoff=(0.05,))
+    subject = client(main_thread, "echo", silent_seconds=4, hang_seconds=2.0, backoff=(0.05,))
     try:
         replies: list = []
         for _ in range(4):  # one after the other: the last one waits for 2.4 s

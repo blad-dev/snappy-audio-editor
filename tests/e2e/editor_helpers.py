@@ -153,6 +153,15 @@ def focused() -> QWidget:
     return widget
 
 
+def change_unseen(editor, text: str) -> None:
+    """Changes the first field without the page. A page tells Anki each new text once by itself, 0.6 s after it came:
+    later than the change, that would bring the old text back, with or without us."""
+    told: list[bool] = []
+    editor.call_after_note_saved(lambda: told.append(True), keepFocus=True)
+    wait_for_condition(lambda: bool(told), timeout=10.0, message="the page did not tell its text")
+    editor.note.fields[0] = text
+
+
 def press_shortcut(editor, key: str) -> None:
     """Press Ctrl+Shift with the letter or ``Space``, wherever the focus is; on a Mac with the letter it has there."""
     from PyQt6.QtCore import Qt

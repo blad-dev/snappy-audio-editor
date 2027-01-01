@@ -48,7 +48,7 @@ runs:
         FIRST: ${{ inputs.anki == 'stable' && (inputs.new-since || 'HEAD~1') || '' }}
       run: |
         [ -z "$FIRST" ] || git rev-parse -q --verify "$FIRST^{commit}" >/dev/null || FIRST=HEAD~1 # "the last green"
-        bash .github/on_a_display.sh python scripts/dev.py test-e2e ${PART:+--part "$PART"} ${FIRST:+--likely-first "$FIRST"} $ONLY -rfEs --tb=short
+        bash .github/on_a_display.sh python scripts/dev.py test-e2e ${PART:+--part "$PART"} ${FIRST:+--likely-first "$FIRST"} $ONLY -rfEs --tb=short --maxfail 20 # then the machine or Anki is broken, and each waits for its time limits
     - name: New and changed scenarios, ten times
       if: ${{ !cancelled() && steps.engine.outcome == 'success' && inputs.new-since != '' && (inputs.what == 'new' || inputs.what == 'tests' && inputs.part == '') }}
       shell: bash

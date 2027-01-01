@@ -33,7 +33,7 @@ from tests.e2e.audible_scenarios import (
 from tests.e2e.conftest import ADDON_NUMERIC_ID
 from tests.e2e.cursor_helpers import drag_cursor, wait_for_graph
 from tests.e2e.editor_helpers import button_selector, sound_filename, status_js, wait_for_generated_file
-from tests.e2e.helpers import click_selector, wait_for_condition, wait_for_js_condition
+from tests.e2e.helpers import click_selector, run_js, wait_for_condition, wait_for_js_condition
 from tests.e2e.playback_helpers import stop_audio, trusted_click
 
 pytestmark = [pytest.mark.shared_desktop]
@@ -160,6 +160,12 @@ def test_audible_pause_reposition_resume_emits_silence_then_new_cursor(anki_mw) 
     """Moving the cursor while paused is silent, and Play goes on from there."""
     with audible_editor(anki_mw, AUDIBLE_SOURCE_NAME, capture_ms=5000, selection=(0.2, 0.5)) as (editor, _note):
         trusted_click(editor, SELECTION_PLAY)
+        run_js(
+            editor.web,
+            """{ const at = (window.testHeard = {});
+                 document.addEventListener("pause", () => (at.pause ??= performance.now()), true);
+                 document.addEventListener("play", () => at.pause && (at.play ??= performance.now()), true); }""",
+        )
         wait_for_audio(editor, lambda value: value["currentTimeMs"] >= 2500)
         trusted_click(editor, SELECTION_PLAY)  # on a slow machine this comes late
         paused = wait_for_audio(editor, lambda value: value["state"]["state"] == "paused")["currentTimeMs"]
@@ -167,11 +173,17 @@ def test_audible_pause_reposition_resume_emits_silence_then_new_cursor(anki_mw) 
         wait_for_frames(editor, audible_capture_status(editor)["totalFrames"], 0.2)
         trusted_click(editor, SELECTION_PLAY)
         wait_for_audio(editor, lambda value: value["playCalls"] == 2 and value["currentTimeMs"] >= 4400)
+        # As long as the pause was: this test's own steps took 0.3 s here, and 1.3 s on GitHub's Intel Mac.
+        rested = wait_for_js_condition(editor.web, "testHeard.play - testHeard.pause", lambda ms: bool(ms))
         stop_audio(editor)  # late, too
         stopped = wait_for_audio(editor, lambda value: value["state"]["state"] == "paused")["currentTimeMs"]
         expect_heard(
             finish_audible_capture(editor),
-            [segment(2000, round(paused), 80, 160), silence(150, 800), segment(4000, round(stopped), 90, 160)],
+            [
+                segment(2000, round(paused), 80, 160),
+                silence(150, round(rested) + 250),
+                segment(4000, round(stopped), 90, 160),
+            ],
             oracle={"transitionMaxMs": 40},  # the end, as an Intel Mac heard it: 30 ms that were part silence
             maxTransitionMs=40,
             durationToleranceMs=170,
