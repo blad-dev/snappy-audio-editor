@@ -446,6 +446,8 @@ class Runtime extends Playback implements MenuHost {
         due: false,
         held: false,
         asked: 0,
+        hushed: -Infinity,
+        next: null,
         once: null,
         copy: null,
         graph: false,
@@ -634,12 +636,19 @@ class Runtime extends Playback implements MenuHost {
     }
     // Paused or playing audio keeps the source it has: a new one would start over.
     const src = field.audio.getAttribute("src");
-    if (src !== url && (field.state === "stopped" || src !== media)) this.setSource(field, field.audio, url);
+    if (src !== url && (field.state === "stopped" || src !== media)) {
+      const rest = src === null ? 0 : this.rest(field);
+      if (rest > 0) {
+        field.next = url;
+        setTimeout(() => this.shows(field) && field.state === "stopped" && this.prepare(field), rest);
+      } else this.setSource(field, field.audio, url);
+    }
     return field.audio;
   }
 
   protected setSource(field: FieldControls, audio: HTMLAudioElement, url: string): void {
     audio.setAttribute("src", url);
+    field.next = null;
     audio.load?.();
     field.exhausted = false;
     field.sourceEnd = url === field.copy?.sound?.url ? field.copy.sound.endMs : Infinity;

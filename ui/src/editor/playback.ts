@@ -8,6 +8,8 @@ import { icon } from "./icons";
 import { playbackWindow, type Range } from "./region";
 import { END_UNTOLD_MS, JUST_STARTED_MS, type FieldControls, type Mark, type Menus, type PlayState } from "./shared";
 
+const REST_MS = 60; // of an <audio> that has just played, before it gets another file
+
 const TEXT = { play: BUTTONS.play[0], pause: t`Pause`, noAudio: t`No [sound:...] reference found in the current field.` };
 // The clips Qt WebEngine plays wrong even as a whole: after a seek, and some at their first or last few ms. They play from
 // a WAV copy whenever there can be one; the others only from a cursor or to a selection's end (seekable.ts).
@@ -73,7 +75,7 @@ export abstract class Playback {
     field.due = field.wait !== null; // the next pass was on its way
     this.clearWait(field);
     field.held = true;
-    field.audio?.pause();
+    this.hush(field);
     return true;
   }
 
@@ -193,7 +195,7 @@ export abstract class Playback {
       this.countPasses(field);
       field.passStart = region?.startMs ?? 0;
       this.playFrom(field, audio, field.passStart, afterEdit);
-    } else if (field.awaited !== null) this.playFrom(field, audio, field.awaited, false); // paused before it could start
+    } else if (field.awaited !== null || field.next !== null) this.playFrom(field, audio, field.awaited ?? 0, false); // paused before it could start
     else this.playAudio(field, audio);
     this.send({ cmd: "playing", note: this.note, filename: field.filename });
     this.tick(field);
@@ -207,7 +209,7 @@ export abstract class Playback {
     if (part) this.makeCopy(field, true);
     if (part && field.copy?.made && field.copy.filename === field.filename) {
       let wanted = true;
-      audio.pause(); // not on with what played before
+      this.hush(field); // not on with what played before
       field.awaited = ms;
       field.ready = () => (wanted = false);
       void field.copy.made.then(() => {
@@ -218,7 +220,22 @@ export abstract class Playback {
       return;
     }
     const copy = this.copyOf(field);
-    if (copy !== null && audio.getAttribute("src") !== copy) this.setSource(field, audio, copy);
+    const next = copy ?? field.next;
+    if (next !== null && audio.getAttribute("src") !== next) {
+      const rest = this.rest(field);
+      if (rest > 0) {
+        let wanted = true;
+        field.awaited = ms;
+        field.ready = () => (wanted = false);
+        setTimeout(() => {
+          if (!wanted || field.audio !== audio || field.state !== "playing") return;
+          field.ready = null;
+          this.playFrom(field, audio, ms, afterEdit);
+        }, rest);
+        return;
+      }
+      this.setSource(field, audio, next);
+    }
     const away = () => audio.readyState >= LOADED && Math.abs(audio.currentTime * 1000 - ms) > 1;
     // Of a sound that is over a busy browser can still tell an older place. Sent to just that place it stays at the end,
     // and plays from 0.
@@ -247,6 +264,20 @@ export abstract class Playback {
     field.ready = () => audio.removeEventListener("loadedmetadata", loaded);
   }
 
+  // Every pause of ours. Chromium gives the sound output back a moment later; an <audio> that gets another file before
+  // that leaves it open until Anki ends (1 of 1,000), with two more open files.
+  protected hush(field: FieldControls): void {
+    const { audio } = field;
+    if (audio && !audio.paused) field.hushed = performance.now();
+    audio?.pause();
+  }
+
+  /** How long the field's <audio> still has to rest before it gets another file, in ms. */
+  protected rest(field: FieldControls): number {
+    if (field.audio && !field.audio.paused) this.hush(field);
+    return field.hushed + REST_MS - performance.now();
+  }
+
   // A refused play (no autoplay without a gesture) leaves the field stopped; an AbortError is our own pause.
   private playAudio(field: FieldControls, audio: HTMLAudioElement): void {
     audio.playbackRate = this.quickValue(field.ord, "playback_speed_percent") / 100;
@@ -260,7 +291,7 @@ export abstract class Playback {
   protected pausePlayback(field: FieldControls): void {
     if (field.wait !== null) field.moved = true; // the pass is over: the next Play starts one
     this.clearWait(field);
-    field.audio?.pause();
+    this.hush(field);
     this.menus?.paused(field);
     this.setPlayState(field, "paused");
   }
@@ -272,7 +303,7 @@ export abstract class Playback {
 
   protected stopPlayback(field: FieldControls): void {
     this.clearWait(field);
-    field.audio?.pause();
+    this.hush(field);
     this.setPlayState(field, "stopped");
   }
 
@@ -293,6 +324,7 @@ export abstract class Playback {
   // The browser may pause by itself (another program takes the sound, a media key): the button says so, and plays on.
   // Rarely Chromium does so a few hundredths of a second after our own start: then it is started again, once.
   protected onPaused(field: FieldControls, audio: HTMLAudioElement): void {
+    if (audio.paused) field.hushed = performance.now();
     if (field.audio !== audio || field.state !== "playing" || !audio.paused || field.held || field.wait !== null || field.ready) return;
     if (audio.ended) setTimeout(() => audio.ended && !field.ready && this.onEnded(field, audio), END_UNTOLD_MS);
     else if (performance.now() - field.asked < JUST_STARTED_MS) {
@@ -311,7 +343,7 @@ export abstract class Playback {
   // one starts; with it that comes after the field's pause (F-PLY-02).
   private passEnded(field: FieldControls, audio: HTMLAudioElement): void {
     if (field.state !== "playing" || field.wait !== null) return; // or its end was seen already
-    audio.pause();
+    this.hush(field);
     const { once } = field;
     if (once) {
       this.stopPlayback(field);
