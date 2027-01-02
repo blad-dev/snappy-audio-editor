@@ -2,7 +2,7 @@
 
 Written by `scripts/dev.py acceptance` from `tests/e2e/`. Do not edit: `scripts/dev.py check` fails when it differs.
 
-650 scenarios run in real Anki, many of them in several forms. The 443 with a ★ are promised to the owner: they
+651 scenarios run in real Anki, many of them in several forms. The 443 with a ★ are promised to the owner: they
 may not be removed, nor check less, without the owner's yes (`tests/e2e/promised.txt`).
 
 ## add waits for the edit
@@ -406,6 +406,12 @@ The pitch line shows the movements learners look for: accents and tones (F-GRA-1
 Anki's page saves a field 600 ms after it changed, so an edit's save can come after the next edit is there.
 
 - ★ `test_a_late_save_of_the_last_edit_does_not_undo_the_next_one`
+
+## editor log
+
+The editor's steps are in the log in their order, and no word of the note (F-RUN-02).
+
+- `test_the_log_has_the_editors_steps_and_no_word_of_the_note`
 
 ## editor multi file workflow
 
