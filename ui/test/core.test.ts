@@ -101,6 +101,7 @@ describe("mounting", () => {
       ["show-file", "Folder"],
       ["share", "Share"],
       ["copy-file", "Copy to field"],
+      ["transcribe", "Transcribe"],
       ["preset", "Preset"],
       ["denoise", "Denoise"],
       ["dereverb", "De-reverb"],
@@ -1644,7 +1645,7 @@ describe("Toolbar (F-TB-01..03)", () => {
     const runtime = await loadRuntime();
     runtime.mount({ note: "n1", fields: [{ ord: 0, files: ["a.mp3"] }] });
     expect(labels()).toEqual([
-      "Play", "Options", "Graph", "Options", "Folder", "Share", "Options", "Options", "Preset", "Options", "Denoise", "Options", "De-reverb", "Options", "Mouth De-click", "Options", "Shorten Pauses", "Options", "Slower", "Faster", "Options", "Volume -", "Volume +", "Options", "Same Loudness", "Back", "Forward", "Record", "Play yours", "Share yours", "Show yours", "Options", "Pitch Hum", "Options", "Convert", "Options",
+      "Play", "Options", "Graph", "Options", "Folder", "Share", "Options", "Options", "Transcribe", "Options", "Preset", "Options", "Denoise", "Options", "De-reverb", "Options", "Mouth De-click", "Options", "Shorten Pauses", "Options", "Slower", "Faster", "Options", "Volume -", "Volume +", "Options", "Same Loudness", "Back", "Forward", "Record", "Play yours", "Share yours", "Show yours", "Options", "Pitch Hum", "Options", "Convert", "Options",
       "Compress Audio", "Options", "Undo", "Options", "Redo", "Options", "Settings",
     ]);
   });
@@ -2745,7 +2746,7 @@ describe("Tooltips and Help (F-STA-02, F-STA-03)", () => {
     expect(help().getAttribute("aria-expanded")).toBe("true");
     expect(Array.from(body.querySelectorAll("h4"), (node) => node.textContent)).toEqual(["Graph and regions", "Buttons", "Your own voice", "Good to know", "Resources"]);
     expect(Array.from(body.querySelectorAll(".sae-help-item > .sae-help-command"), (node) => node.textContent)).toEqual([
-      "Play", "Graph", "Folder", "Share", "Copy to field", "Convert", "Compress Audio", "Shorten Pauses", "Pitch Hum", "De-reverb", "Mouth De-click", "Denoise", "Slower", "Faster", "Volume -", "Volume +", "Same Loudness", "Undo", "Redo", "Preset", "Markers", "Record", "Play yours", "Share yours", "Show yours", "Settings", "Copy Region", "Delete Region / Delete the rest",
+      "Play", "Graph", "Folder", "Share", "Copy to field", "Transcribe", "Convert", "Compress Audio", "Shorten Pauses", "Pitch Hum", "De-reverb", "Mouth De-click", "Denoise", "Slower", "Faster", "Volume -", "Volume +", "Same Loudness", "Undo", "Redo", "Preset", "Markers", "Record", "Play yours", "Share yours", "Show yours", "Settings", "Copy Region", "Delete Region / Delete the rest",
     ]);
     expect(body.querySelector("a")!.href).toBe("https://ganqqwerty.github.io/anki-audio-tools/go/video-play/");
     help().click();

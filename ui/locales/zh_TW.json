@@ -646,5 +646,21 @@
  "Anki remembers closed fields for each note type. The editor comes back when you open the field.": "Anki 會依筆記類型記住摺疊的欄位。展開欄位後，編輯器會重新出現。",
  "Still play the sound of a closed field": "仍然播放已摺疊欄位的聲音",
  "Fold or open the audio editor": "摺疊或展開音訊編輯器",
- "To one line and back, for every sound": "摺疊為一行或還原，對所有聲音生效"
+ "To one line and back, for every sound": "摺疊為一行或還原，對所有聲音生效",
+ "Transcribe": "轉寫",
+ "Transcribing...": "正在轉寫...",
+ "Write down what is said, into a field of this note or the clipboard": "將說的內容寫入此筆記的欄位或剪貼簿",
+ "Writes down what is said. Experimental: check the text.": "寫下說的內容。實驗性功能：請檢查文字。",
+ "Write into": "寫入",
+ "Clipboard": "剪貼簿",
+ "Recognized text": "辨識出的文字",
+ "Put the text at the end of the field": "將文字放到欄位末尾",
+ "Put the text in the place of the field's words. Its sounds and pictures stay.": "用該文字取代欄位中的文字。聲音和圖片會保留。",
+ "Replace": "取代",
+ "Copy": "複製",
+ "The recognized text is in no field yet.": "辨識出的文字尚未寫入任何欄位。",
+ "Gulf": "海灣",
+ "Levantine": "黎凡特",
+ "Always add the text at the end of the field, without showing it first": "一律將文字加到欄位末尾，不先顯示",
+ "A field without words gets the text at once in any case. Experimental: check what was recognized.": "沒有文字的欄位一律會立即得到文字。實驗性功能：請檢查辨識結果。"
 }

@@ -209,5 +209,11 @@
  "Downloading the model for Dialogue… {0}%": "正在下載「對白」所需的模型… {0}%",
  "The model for recognition could not be downloaded: {0}": "無法下載語音辨識所需的模型：{0}",
  "Downloading the model for recognition… {0}%": "正在下載語音辨識所需的模型… {0}%",
- "This result is {0} dB louder than the original. Lower your volume before you play it.": "處理結果比原音訊大聲 {0} 分貝。播放前請先調低音量。"
+ "This result is {0} dB louder than the original. Lower your volume before you play it.": "處理結果比原音訊大聲 {0} 分貝。播放前請先調低音量。",
+ "Transcribing...": "正在轉寫...",
+ "No speech was recognized.": "未辨識到語音。",
+ "Copied the text.": "已複製文字。",
+ "Wrote the text into {0}.": "已將文字寫入 {0}。",
+ "The field was changed since, so it stays as it is.": "該欄位之後已被更改，因此保持原樣。",
+ "Removed the text again.": "已移除文字。"
 }

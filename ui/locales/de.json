@@ -646,5 +646,21 @@
  "Anki remembers closed fields for each note type. The editor comes back when you open the field.": "Anki merkt sich zugeklappte Felder für jeden Notiztyp. Der Editor kommt zurück, wenn Sie das Feld aufklappen.",
  "Still play the sound of a closed field": "Den Ton eines zugeklappten Feldes trotzdem abspielen",
  "Fold or open the audio editor": "Audio-Editor ein- oder ausklappen",
- "To one line and back, for every sound": "Zu einer Zeile und zurück, für alle Töne"
+ "To one line and back, for every sound": "Zu einer Zeile und zurück, für alle Töne",
+ "Transcribe": "Transkribieren",
+ "Transcribing...": "Wird transkribiert...",
+ "Write down what is said, into a field of this note or the clipboard": "Gesprochenes aufschreiben, in ein Feld dieser Notiz oder die Zwischenablage",
+ "Writes down what is said. Experimental: check the text.": "Schreibt Gesprochenes auf. Experimentell: Prüfe den Text.",
+ "Write into": "Schreiben in",
+ "Clipboard": "Zwischenablage",
+ "Recognized text": "Erkannter Text",
+ "Put the text at the end of the field": "Text ans Ende des Feldes setzen",
+ "Put the text in the place of the field's words. Its sounds and pictures stay.": "Text anstelle der Wörter des Feldes einsetzen. Töne und Bilder bleiben.",
+ "Replace": "Ersetzen",
+ "Copy": "Kopieren",
+ "The recognized text is in no field yet.": "Der erkannte Text steht noch in keinem Feld.",
+ "Gulf": "Golf",
+ "Levantine": "Levante",
+ "Always add the text at the end of the field, without showing it first": "Text immer am Ende des Feldes hinzufügen, ohne ihn vorher zu zeigen",
+ "A field without words gets the text at once in any case. Experimental: check what was recognized.": "Ein Feld ohne Wörter erhält den Text immer sofort. Experimentell: Prüfe, was erkannt wurde."
 }

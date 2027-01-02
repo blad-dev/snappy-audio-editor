@@ -2,7 +2,7 @@
 
 Written by `scripts/dev.py acceptance` from `tests/e2e/`. Do not edit: `scripts/dev.py check` fails when it differs.
 
-624 scenarios run in real Anki, many of them in several forms. The 443 with a ★ are promised to the owner: they
+629 scenarios run in real Anki, many of them in several forms. The 443 with a ★ are promised to the owner: they
 may not be removed, nor check less, without the owner's yes (`tests/e2e/promised.txt`).
 
 ## add waits for the edit
@@ -958,6 +958,7 @@ The toolbar in Anki's new editor (SPEC C39), which Anki opens with its experimen
 - ★ `test_a_click_on_our_buttons_ends_the_tag_as_any_other_click_does`: They leave the focus where it is, and the edit would wait for as long.
 - ★ `test_a_tag_ended_while_the_page_reads_the_note_is_not_overwritten`: Anki stores the tag, but what the page has read is from before it: our save must not put that over the tag.
 - ★ `test_a_save_that_arrives_late_does_not_take_a_tag_away`: From a field into the tags: Anki's page saves the field, then the tag, and does not wait for the first save.
+- `test_an_older_text_that_arrives_late_does_not_take_letters_away`: Out of a field, and back into it to type on: each time Anki's page has the field's text made ready for the note, and puts in what it gets.
 - ★ `test_the_page_reads_a_note_whose_type_has_changed_though_its_fields_are_the_same`: As without this add-on: only what is stored already is not read again.
 - ★ `test_keys_in_a_tag_while_an_edit_is_stored_do_what_they_always_do`
 - ★ `test_the_window_of_the_current_card_closes_with_the_edit_stored`: The page is hidden then, and Anki's page saves by itself: its word of that closed the window too early.
@@ -1139,6 +1140,15 @@ An engine that hangs: Anki stays usable, the edit can be stopped, and after a wh
 
 - ★ `test_what_holds_us_up_is_told_from_a_pause_of_the_machine`
 - ★ `test_the_user_goes_on_and_the_engine_comes_back`
+
+## transcribe workflow
+
+Transcribe (beta 6): what is heard goes into a field.
+
+- `test_an_empty_field_gets_the_text_at_once_and_it_can_be_taken_back`
+- `test_a_field_with_words_gets_the_corrected_text_only_when_the_user_says_so`
+- `test_silence_changes_nothing`
+- `test_a_real_recording_is_written_down`
 
 ## trigger action workflows
 

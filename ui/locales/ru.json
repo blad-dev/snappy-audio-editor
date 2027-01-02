@@ -646,5 +646,21 @@
  "Anki remembers closed fields for each note type. The editor comes back when you open the field.": "Anki запоминает свёрнутые поля для каждого типа записи. Редактор вернётся, когда вы развернёте поле.",
  "Still play the sound of a closed field": "Всё равно воспроизводить звук свёрнутого поля",
  "Fold or open the audio editor": "Свернуть или развернуть аудиоредактор",
- "To one line and back, for every sound": "В одну строку и обратно, для всех звуков"
+ "To one line and back, for every sound": "В одну строку и обратно, для всех звуков",
+ "Transcribe": "Расшифровать",
+ "Transcribing...": "Расшифровка...",
+ "Write down what is said, into a field of this note or the clipboard": "Записать сказанное в поле этой записи или в буфер обмена",
+ "Writes down what is said. Experimental: check the text.": "Записывает сказанное. Экспериментальная функция: проверяйте текст.",
+ "Write into": "Записать в",
+ "Clipboard": "Буфер обмена",
+ "Recognized text": "Распознанный текст",
+ "Put the text at the end of the field": "Поместить текст в конец поля",
+ "Put the text in the place of the field's words. Its sounds and pictures stay.": "Заменить слова в поле этим текстом. Звуки и картинки останутся.",
+ "Replace": "Заменить",
+ "Copy": "Копировать",
+ "The recognized text is in no field yet.": "Распознанный текст ещё не записан ни в одно поле.",
+ "Gulf": "Персидский залив",
+ "Levantine": "Левант",
+ "Always add the text at the end of the field, without showing it first": "Всегда добавлять текст в конец поля, не показывая его заранее",
+ "A field without words gets the text at once in any case. Experimental: check what was recognized.": "В поле без слов текст в любом случае попадает сразу. Экспериментальная функция: проверяйте распознанное."
 }

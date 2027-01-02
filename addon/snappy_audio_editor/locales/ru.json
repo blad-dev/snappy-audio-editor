@@ -209,5 +209,11 @@
  "Downloading the model for Dialogue… {0}%": "Загрузка модели для «Диалога»… {0}%",
  "The model for recognition could not be downloaded: {0}": "Не удалось загрузить модель для распознавания речи: {0}",
  "Downloading the model for recognition… {0}%": "Загрузка модели для распознавания речи… {0}%",
- "This result is {0} dB louder than the original. Lower your volume before you play it.": "Результат на {0} дБ громче оригинала. Убавьте громкость, прежде чем его включить."
+ "This result is {0} dB louder than the original. Lower your volume before you play it.": "Результат на {0} дБ громче оригинала. Убавьте громкость, прежде чем его включить.",
+ "Transcribing...": "Расшифровка...",
+ "No speech was recognized.": "Речь не распознана.",
+ "Copied the text.": "Текст скопирован.",
+ "Wrote the text into {0}.": "Текст записан в {0}.",
+ "The field was changed since, so it stays as it is.": "Поле с тех пор изменилось, поэтому остаётся как есть.",
+ "Removed the text again.": "Текст снова убран."
 }

@@ -42,6 +42,7 @@ const BUTTONS: ReadonlyArray<readonly [IconName, string, string, string?]> = [
   ["folder-open", t`Folder`, t`Show the current audio file in its folder.`],
   ["share", t`Share`, t`Share this file online. The link will be copied to the clipboard.`, VIDEOS.share],
   ["copy", t`Copy to field`, BUTTON_TITLES["copy-file"]],
+  ["captions", t`Transcribe`, BUTTON_TITLES.transcribe],
   ["file-audio", t`Convert`, t`Creates a new file in a different format.`, VIDEOS.convert],
   ["minimize-2", t`Compress Audio`, t`Creates a compressed MP3 by lowering safe audio parameters.`],
   ["timer-reset", t`Shorten Pauses`, t`Creates a new file with shorter pauses between sentences.`, VIDEOS.pauses],

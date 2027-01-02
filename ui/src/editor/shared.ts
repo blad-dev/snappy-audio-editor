@@ -18,6 +18,7 @@ import type {
   SizeReductionMode,
   SourceInfoEvent,
   ToolbarButton,
+  TranscribedEvent,
   KeyCommand,
   ToolbarCommand,
 } from "../shared/contracts";
@@ -37,7 +38,7 @@ export function on<K extends keyof DocumentEventMap>(type: K, act: (event: Docum
 }
 export type QuickKind = "speed" | "volume";
 export type ChoiceKind = "convert" | "share" | "reduce-size" | "denoise" | "dereverb" | "declick" | "remove-pauses" | "pitch-hum";
-export type MenuKind = HistoryDirection | "play" | "file" | "graph" | "record-voice" | "preset" | "copy-file" | "copy-selection" | "copy-recording" | "region" | QuickKind | ChoiceKind;
+export type MenuKind = HistoryDirection | "play" | "file" | "graph" | "record-voice" | "preset" | "copy-file" | "copy-selection" | "copy-recording" | "region" | "transcribe" | "transcribed" | QuickKind | ChoiceKind;
 export type TakeCommand = Extract<ToolbarCommand, "record-voice" | "play-recording" | "share-recording" | "show-recording-file">;
 export type PlayState = "stopped" | "playing" | "paused";
 
@@ -215,6 +216,10 @@ export interface Menus {
   /** After a copy its status offers to remove it again (SPEC C18). */
   offerAnyway(field: FieldControls): void;
   offerRemoval(field: FieldControls, copied: Copied): void;
+  /** A recognized text is in its field: the status offers to take it back. */
+  offerTakeBack(field: FieldControls): void;
+  /** A recognized text that the user is to see first. */
+  transcribed(field: FieldControls, event: TranscribedEvent): void;
   /** A coded error in the status links to its help page (F-STA-01). */
   explained(field: FieldControls, code: string): void;
   /** A click anywhere: closes the menu when outside it; true when the click belonged to the menu. */

@@ -71,6 +71,7 @@ DECLICK_MAX_CLICK_MS_RANGE = (0.1, 5)
 PAUSE_THRESHOLD_DB_RANGE = (-100, 0)
 PAUSE_THRESHOLD_RANGE = (0, 1)
 PAUSE_SECONDS_RANGE = (0.01, 10)
+HOW_TO_WRITE_VALUES = ("add", "replace")
 ERROR_WINDOW_VALUES = ("few", "every", "never")
 PLAY_RESTARTS_AT_VALUES = ("cursor", "selection", "view", "border")
 SHARE_TARGET_VALUES = ("catbox", "litterbox")
@@ -78,7 +79,7 @@ CONVERT_FORMAT_VALUES = ("mp3", "m4a", "wav", "flac", "source")
 QUICK_KEY_VALUES = ("speed_step", "volume_step_db", "output_format", "share_target", "size_reduction_mode", "size_reduction_bitrate_kbps", "size_reduction_sample_rate_hz", "size_reduction_channels", "denoise_algorithm", "dpdfnet_attn_limit_db", "pause_aggressiveness", "pause_detection_algorithm", "pause_silencedetect_threshold_db", "pause_silencedetect_min_silence_seconds", "pause_silencedetect_min_speech_seconds", "pause_silencedetect_preprocess_denoise", "pause_silero_threshold", "pause_silero_min_silence_seconds", "pause_silero_min_speech_seconds", "pause_silero_preprocess_denoise", "dereverb_algorithm", "declick_algorithm", "declick_sensitivity", "declick_strength", "declick_max_click_ms", "pitch_hum_mode", "chorusing_auto_advance_by_default", "chorusing_auto_advance_repeats", "play_restarts_at", "playback_speed_percent", "voice_recording_countdown_seconds", "compare_after_recording", "graph_voice_range", "graph_recording_condition", "graph_smoothness", "graph_voice_lock", "graph_connect_short_dropouts_ms")
 HISTORY_DIRECTION_VALUES = ("undo", "redo")
 STATUS_KIND_VALUES = ("idle", "processing", "info", "error")
-TOOLBAR_COMMAND_VALUES = ("play", "graph", "show-file", "share", "copy-file", "preset", "denoise", "dereverb", "declick", "remove-pauses", "slower", "faster", "volume-down", "volume-up", "loudness", "chorusing-back", "chorusing-forward", "record-voice", "play-recording", "share-recording", "show-recording-file", "pitch-hum", "convert", "reduce-size", "undo", "redo", "settings", "copy-selection", "delete-selection", "delete-rest")
+TOOLBAR_COMMAND_VALUES = ("play", "graph", "show-file", "share", "copy-file", "transcribe", "preset", "denoise", "dereverb", "declick", "remove-pauses", "slower", "faster", "volume-down", "volume-up", "loudness", "chorusing-back", "chorusing-forward", "record-voice", "play-recording", "share-recording", "show-recording-file", "pitch-hum", "convert", "reduce-size", "undo", "redo", "settings", "copy-selection", "delete-selection", "delete-rest")
 BATCH_OPERATION_VALUES = ("graph", "convert", "reduce_size", "denoise", "dereverb", "declick", "remove_pauses", "slower", "faster", "volume_down", "volume_up", "loudness", "preset")
 EXPORT_MODE_VALUES = ("zip", "combined_mp3")
 KEY_COMMAND_VALUES = ("play-from-start", "compare-recording", "copy-recording", "stop", "fold")
@@ -438,7 +439,7 @@ if TYPE_CHECKING:
     EditOp: TypeAlias = 'Literal["slower", "faster", "volume-down", "volume-up"]'
 
 
-    BridgeCommand: TypeAlias = 'PageErrorCommand | EditCommand | LoudnessCommand | CopyFileCommand | RemoveCopyCommand | HistoryCommand | DefaultsCommand | ConvertCommand | RevealCommand | ShareCommand | CompressCommand | SourceInfoCommand | AnalyzeCommand | RegionCommand | DenoiseCommand | WarmCommand | TypingCommand | PlayingCommand | RemovePausesCommand | DeclickCommand | DereverbCommand | PitchHumCommand | PresetCommand | RecordCommand | RecordStopCommand | StopCommand | RemoveTakeCommand | SettingsCommand | FoldCommand'
+    BridgeCommand: TypeAlias = 'PageErrorCommand | EditCommand | LoudnessCommand | CopyFileCommand | RemoveCopyCommand | TranscribeCommand | WriteTextCommand | TakeTextBackCommand | HistoryCommand | DefaultsCommand | ConvertCommand | RevealCommand | ShareCommand | CompressCommand | SourceInfoCommand | AnalyzeCommand | RegionCommand | DenoiseCommand | WarmCommand | TypingCommand | PlayingCommand | RemovePausesCommand | DeclickCommand | DereverbCommand | PitchHumCommand | PresetCommand | RecordCommand | RecordStopCommand | StopCommand | RemoveTakeCommand | SettingsCommand | FoldCommand'
 
 
     NewEditorCommand: TypeAlias = 'NoteCommand | AddingCommand | AddedCommand | UnstoredCommand'
@@ -700,6 +701,59 @@ if TYPE_CHECKING:
         take: NotRequired[str]
 
 
+    class TranscribeCommand(TypedDict):
+        """Transcribe: write down what is said in the current file. The note type keeps the language and the field."""
+
+        cmd: Literal["transcribe"]
+        note: str
+        ord: int
+        file: int
+        name: NotRequired[MeantFile]
+        language: str
+        to: int
+
+
+    class WriteTextCommand(TypedDict):
+        """Put a recognized text, as the user has corrected it, into a field or the clipboard."""
+
+        cmd: Literal["write-text"]
+        note: str
+        ord: int
+        to: int
+        text: str
+        how: HowToWrite
+
+
+    HowToWrite: TypeAlias = 'Literal["add", "replace"]'
+
+
+    class TakeTextBackCommand(TypedDict):
+        """The field gets back what it had before the last recognized text, unless it was changed since."""
+
+        cmd: Literal["take-text-back"]
+        note: str
+        ord: int
+
+
+    class TranscribedEvent(TypedDict):
+        """What was heard, for a field that has words already, or for the clipboard: the user sees it first."""
+
+        type: Literal["transcribed"]
+        note: str
+        ord: int
+        text: str
+        to: int
+
+
+    class SpeechSettings(TypedDict):
+        """For Transcribe: the languages there are, and what this note type had last."""
+
+        languages: list[str]
+        locale: str
+        language: NotRequired[str]
+        to: NotRequired[int]
+
+
     class RemoveCopyCommand(TypedDict):
         """Remove again (SPEC C18): takes what the last copy from this field added back out."""
 
@@ -840,7 +894,7 @@ if TYPE_CHECKING:
     StatusKind: TypeAlias = 'Literal["idle", "processing", "info", "error"]'
 
 
-    BridgeEvent: TypeAlias = 'StatusEvent | FieldEvent | HistoryEvent | SourceEvent | DefaultsEvent | SourceInfoEvent | GraphEvent | RecordingEvent | TakeEvent | DrawEvent | EngineEvent'
+    BridgeEvent: TypeAlias = 'StatusEvent | FieldEvent | HistoryEvent | SourceEvent | DefaultsEvent | SourceInfoEvent | GraphEvent | RecordingEvent | TakeEvent | DrawEvent | EngineEvent | TranscribedEvent'
 
 
     class EngineEvent(TypedDict):
@@ -885,6 +939,7 @@ if TYPE_CHECKING:
         graph: NotRequired[bool]
         insist: NotRequired[bool]
         copied: NotRequired[Copied]
+        wrote: NotRequired[bool]
         title: NotRequired[str]
 
 
@@ -1012,7 +1067,7 @@ if TYPE_CHECKING:
         graph_connect_short_dropouts_ms: GraphConnectShortDropoutsMs
 
 
-    ToolbarCommand: TypeAlias = 'Literal["play", "graph", "show-file", "share", "copy-file", "preset", "denoise", "dereverb", "declick", "remove-pauses", "slower", "faster", "volume-down", "volume-up", "loudness", "chorusing-back", "chorusing-forward", "record-voice", "play-recording", "share-recording", "show-recording-file", "pitch-hum", "convert", "reduce-size", "undo", "redo", "settings", "copy-selection", "delete-selection", "delete-rest"]'
+    ToolbarCommand: TypeAlias = 'Literal["play", "graph", "show-file", "share", "copy-file", "transcribe", "preset", "denoise", "dereverb", "declick", "remove-pauses", "slower", "faster", "volume-down", "volume-up", "loudness", "chorusing-back", "chorusing-forward", "record-voice", "play-recording", "share-recording", "show-recording-file", "pitch-hum", "convert", "reduce-size", "undo", "redo", "settings", "copy-selection", "delete-selection", "delete-rest"]'
 
 
     class ToolbarButton(TypedDict):
@@ -1168,6 +1223,7 @@ if TYPE_CHECKING:
         editor_history_size: int
         language: Literal["", "en", "de", "ja", "ru", "vi", "zh_CN", "zh_TW"]
         interface_size_percent: int
+        transcribe_always_adds: bool
         recordings_after_note: RecordingsAfterNote
         recording_reminder: bool
         recording_reminder_minutes: float
@@ -1395,6 +1451,7 @@ if TYPE_CHECKING:
         away: NotRequired[bool]
         mute: NotRequired[bool]
         names: NotRequired[list[str]]
+        speech: NotRequired[SpeechSettings]
         keys: NotRequired[Shortcuts]
         size: NotRequired[float]
         test: NotRequired[bool]

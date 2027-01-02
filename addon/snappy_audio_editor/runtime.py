@@ -32,6 +32,7 @@ if TYPE_CHECKING:
     from .engine_client import EngineClient
     from .engine_setup import EngineSetup
     from .persistent_undo import PersistentUndo
+    from .speech_models import SpeechModels
 
 VERSION = "1.0.0b5"
 ENGINE_VERSION = "0.4.0"  # and engine.lock.json's
@@ -101,6 +102,7 @@ _output_dir: Path | None = None
 _persistent_undo: PersistentUndo | None = None
 _diagnostics: Diagnostics | None = None
 _dialogue: DialogueModel | None = None
+_speech: SpeechModels | None = None
 _diagnostics_lock = threading.Lock()
 logger = logging.getLogger(__name__)
 
@@ -199,11 +201,11 @@ def with_new_buttons(saved: dict[str, Any]) -> dict[str, Any]:
     """A button that came after the user chose theirs is shown until they hide it (SPEC C69, C81). Whoever hid all of
     them wants no toolbar."""
     version, buttons = saved.get("_config_version"), saved.get("visible_editor_buttons")
-    if not isinstance(version, int) or version >= 5:
+    if not isinstance(version, int) or version >= 6:
         return saved
-    new = {**saved, "_config_version": 5}
+    new = {**saved, "_config_version": 6}
     if isinstance(buttons, list) and buttons:
-        came = ((4, "aqe:declick"), (5, "aqe:dereverb"))
+        came = ((4, "aqe:declick"), (5, "aqe:dereverb"), (6, "aqe:transcribe"))
         later = [button for when, button in came if version < when and button not in buttons]
         new["visible_editor_buttons"] = [*buttons, *later]
     return new
@@ -376,6 +378,19 @@ def dialogue_model() -> DialogueModel:
 
         _dialogue = DialogueModel(USER_FILES / "models")
     return _dialogue
+
+
+def speech_models() -> SpeechModels:
+    global _speech
+    if _speech is None:
+        from .speech_models import SpeechModels
+
+        _speech = SpeechModels(USER_FILES / "models")
+    return _speech
+
+
+def speech_languages() -> list[str]:
+    return speech_models().languages()
 
 
 def engine_call(
@@ -560,7 +575,7 @@ def _go_on_with_engine() -> None:
 def shutdown(*, anki_asks: bool = False) -> None:
     """Stop all that runs; what is needed again starts again. With ``anki_asks``, Anki is about to close its windows
     and stays open if the user cancels that."""
-    global _client, _closed, _dialogue, _engine_setup, _persistent_undo
+    global _client, _closed, _dialogue, _engine_setup, _persistent_undo, _speech
     _closed = True
     if _engine_setup is not None:
         _engine_setup.close()
@@ -570,6 +585,9 @@ def shutdown(*, anki_asks: bool = False) -> None:
     if _dialogue is not None:
         _dialogue.close()
         _dialogue = None
+    if _speech is not None:
+        _speech.close()
+        _speech = None
     editors = sys.modules.get(f"{__package__}.editor")
     if editors is not None:
         editors.stop_all()

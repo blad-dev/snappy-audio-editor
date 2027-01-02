@@ -30,6 +30,7 @@ from .toolbar import (
     quick_settings,
     quick_value,
 )
+from .transcription import ALWAYS_ADD
 from .triggers import KEY as RULES
 from .triggers import check_rules
 
@@ -52,6 +53,7 @@ _SWITCHES = {
     "debug_logging": True,
     "show_ffmpeg_commands": False,
     REMIND: True,
+    ALWAYS_ADD: False,
     WARN: True,
 }
 # Lowest, highest and default.

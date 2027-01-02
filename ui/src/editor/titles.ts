@@ -28,6 +28,7 @@ export const BUTTON_TITLES: Readonly<Record<Exclude<ToolbarCommand, RegionOp>, s
   "show-file": t`Show the current audio file in its folder`,
   share: SHARE_TITLE,
   "copy-file": t`Add the current audio file to another field of this note`,
+  transcribe: t`Write down what is said, into a field of this note or the clipboard`,
   preset: "", // it says which one (see syncTitles)
   denoise: denoiseTitle("standard"),
   dereverb: ECHO_TITLE,

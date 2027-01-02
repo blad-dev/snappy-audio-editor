@@ -283,7 +283,7 @@ describe("General: which buttons the toolbar shows (F-SET-02)", () => {
     await show();
     const cards = [...find("toolbar-visibility-buttons").children];
     expect(cards.map((node) => node.querySelector("h4")!.textContent)).toEqual([
-      "Play", "Graph", "Folder", "Share", "Copy to field", "Preset", "Denoise", "De-reverb", "Mouth De-click", "Shorten Pauses", "Slower", "Faster", "Volume -", "Volume +", "Same Loudness", "Markers", "Record / Play yours",
+      "Play", "Graph", "Folder", "Share", "Copy to field", "Transcribe", "Preset", "Denoise", "De-reverb", "Mouth De-click", "Shorten Pauses", "Slower", "Faster", "Volume -", "Volume +", "Same Loudness", "Markers", "Record / Play yours",
       "Pitch Hum", "Convert", "Compress Audio", "Copy Region", "Delete Region", "Delete the rest", "Undo", "Redo", "Settings",
     ]);
     expect(find("button-settings-denoise-standard-description").textContent).toBe("Removes noise and sometimes background music.");

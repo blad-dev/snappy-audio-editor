@@ -23,6 +23,7 @@ what = "What an edit, a preset, a rule and the history are, as data. Nothing her
 modules = [
   "operations", "jobs", "presets", "toolbar", "batch", "triggers", "export", "field_session",
   "persistent_undo", "review_targets", "editor_mount", "file_sharing", "file_reveal", "original_import",
+  "transcription",
 ]
 
 [python.layers.engine]
@@ -50,7 +51,7 @@ what = "The toolbar at a note, in each of Anki's windows."
 modules = [
   "editor_session", "media_trash", "needed_files", "recordings_offer", "recording_question", "share_notice",
   "reviewer", "editor_fields", "editor_edits", "editor_files", "editor_graph", "editor", "new_editor",
-  "add_waits",
+  "editor_speech", "add_waits",
 ]
 
 [python.layers.windows]
@@ -78,7 +79,7 @@ trigger_hooks = ["editor_session"]
 [python.only]
 "aqt" = [
   "__init__", "add_waits", "batch_dialog", "browser_menu", "card_templates", "dialog_host", "editor",
-  "editor_edits", "editor_fields", "editor_files", "editor_graph", "editor_session", "error_window",
+  "editor_edits", "editor_fields", "editor_files", "editor_graph", "editor_session", "editor_speech", "error_window",
   "export_dialog", "file_reveal", "first_start", "l10n", "media_check", "media_trash", "needed_files",
   "new_editor", "recording", "recording_question", "recordings_offer", "reviewer", "run_dialog", "runtime",
   "second_copy", "settings_dialog", "share_notice", "shortcuts", "store_again", "trigger_hooks",
@@ -96,6 +97,8 @@ trigger_hooks = ["editor_session"]
 [python.changed]
 downloaded_model = "added: out of dialogue_model: recognition fetches its models in the same way"
 speech_models = "added: which model of recognition knows a language (beta 6)"
+transcription = "added: how a recognized text goes into a field, without Anki, so that it is tested alone (beta 6)"
+editor_speech = "added: Transcribe at a field; editor_edits only makes sounds (beta 6)"
 
 [ui]
 what = "TypeScript. editor-core.js is on the page before the toolbar shows, and everything else comes later (P12)."
@@ -115,7 +118,7 @@ modules = [
   "editor/next-focus", "editor/options", "editor/playback", "editor/popover", "editor/rating",
   "editor/recording", "editor/region", "editor/region-buttons", "editor/resources", "editor/review",
   "editor/seekable", "editor/selection-toolbar", "editor/shared", "editor/size", "editor/svelte",
-  "editor/test-api", "editor/titles", "editor/toolbar", "editor/tooltip", "editor/viewport",
+  "editor/test-api", "editor/titles", "editor/toolbar", "editor/tooltip", "editor/transcribe", "editor/viewport",
 ]
 
 [ui.layers.dialogs]
@@ -133,6 +136,7 @@ modules = [
 "dialogs/host" = ["editor/core", "editor/graph", "editor/lazy", "editor/playback", "editor/recording"]
 
 [ui.changed]
+"editor/transcribe" = "added: the two windows of Transcribe; lazy.ts is long enough (beta 6)"
 
 [engine]
 what = "Rust. Each crate hides one library or one task; only the program itself knows them all."

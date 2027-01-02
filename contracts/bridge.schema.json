@@ -21,6 +21,9 @@
         { "$ref": "#/$defs/LoudnessCommand" },
         { "$ref": "#/$defs/CopyFileCommand" },
         { "$ref": "#/$defs/RemoveCopyCommand" },
+        { "$ref": "#/$defs/TranscribeCommand" },
+        { "$ref": "#/$defs/WriteTextCommand" },
+        { "$ref": "#/$defs/TakeTextBackCommand" },
         { "$ref": "#/$defs/HistoryCommand" },
         { "$ref": "#/$defs/DefaultsCommand" },
         { "$ref": "#/$defs/ConvertCommand" },
@@ -371,6 +374,72 @@
         "take": { "type": "string", "description": "One of the field's recordings instead of its file; that one can go into the field itself, too (SPEC C33)." }
       }
     },
+    "TranscribeCommand": {
+      "type": "object",
+      "description": "Transcribe: write down what is said in the current file. The note type keeps the language and the field.",
+      "required": ["cmd", "note", "ord", "file", "language", "to"],
+      "additionalProperties": false,
+      "properties": {
+        "cmd": { "const": "transcribe" },
+        "note": { "type": "string" },
+        "ord": { "type": "integer", "minimum": 0 },
+        "file": { "type": "integer", "minimum": 0, "description": "The file in the field: its position among the field's supported audio files (SPEC C8)." },
+        "name": { "$ref": "#/$defs/MeantFile" },
+        "language": { "type": "string", "description": "As the models call it, e.g. de or ar-Gulf." },
+        "to": { "type": "integer", "minimum": -1, "description": "The field that gets the text; -1: the clipboard." }
+      }
+    },
+    "WriteTextCommand": {
+      "type": "object",
+      "description": "Put a recognized text, as the user has corrected it, into a field or the clipboard.",
+      "required": ["cmd", "note", "ord", "to", "text", "how"],
+      "additionalProperties": false,
+      "properties": {
+        "cmd": { "const": "write-text" },
+        "note": { "type": "string" },
+        "ord": { "type": "integer", "minimum": 0 },
+        "to": { "type": "integer", "minimum": -1, "description": "The field that gets the text; -1: the clipboard." },
+        "text": { "type": "string" },
+        "how": { "$ref": "#/$defs/HowToWrite" }
+      }
+    },
+    "HowToWrite": { "type": "string", "enum": ["add", "replace"], "description": "At the field's end, or in the place of its words; its sounds and pictures stay." },
+    "TakeTextBackCommand": {
+      "type": "object",
+      "description": "The field gets back what it had before the last recognized text, unless it was changed since.",
+      "required": ["cmd", "note", "ord"],
+      "additionalProperties": false,
+      "properties": {
+        "cmd": { "const": "take-text-back" },
+        "note": { "type": "string" },
+        "ord": { "type": "integer", "minimum": 0 }
+      }
+    },
+    "TranscribedEvent": {
+      "type": "object",
+      "description": "What was heard, for a field that has words already, or for the clipboard: the user sees it first.",
+      "required": ["type", "note", "ord", "text", "to"],
+      "additionalProperties": false,
+      "properties": {
+        "type": { "const": "transcribed" },
+        "note": { "type": "string" },
+        "ord": { "type": "integer", "minimum": 0 },
+        "text": { "type": "string" },
+        "to": { "type": "integer", "minimum": -1, "description": "The field that gets the text; -1: the clipboard." }
+      }
+    },
+    "SpeechSettings": {
+      "type": "object",
+      "description": "For Transcribe: the languages there are, and what this note type had last.",
+      "required": ["languages", "locale"],
+      "additionalProperties": false,
+      "properties": {
+        "languages": { "type": "array", "items": { "type": "string" } },
+        "locale": { "type": "string", "description": "The language in which to name them." },
+        "language": { "type": "string" },
+        "to": { "type": "integer", "minimum": -1 }
+      }
+    },
     "RemoveCopyCommand": {
       "type": "object",
       "description": "Remove again (SPEC C18): takes what the last copy from this field added back out.",
@@ -571,7 +640,8 @@
         { "$ref": "#/$defs/RecordingEvent" },
         { "$ref": "#/$defs/TakeEvent" },
         { "$ref": "#/$defs/DrawEvent" },
-        { "$ref": "#/$defs/EngineEvent" }
+        { "$ref": "#/$defs/EngineEvent" },
+        { "$ref": "#/$defs/TranscribedEvent" }
       ]
     },
     "EngineEvent": {
@@ -629,6 +699,7 @@
         "graph": { "type": "boolean", "description": "A graph failed: it ends no lock but its own." },
         "insist": { "type": "boolean", "description": "Dialogue lost much of the voice: the status offers its sound all the same (SPEC C79)." },
         "copied": { "$ref": "#/$defs/Copied", "description": "What was just copied: the status offers to remove it again (SPEC C18)." },
+        "wrote": { "type": "boolean", "description": "A recognized text is in its field: the status offers to take it back." },
         "title": { "type": "string", "description": "Tooltip of the status line, e.g. the engine's command (F-STA-01)." }
       }
     },
@@ -807,7 +878,7 @@
     "ToolbarCommand": {
       "type": "string",
       "description": "The toolbar buttons v2 has built so far, in toolbar order (F-TB-01); the last three sit in the graph's selection toolbar (F-TB-18).",
-      "enum": ["play", "graph", "show-file", "share", "copy-file", "preset", "denoise", "dereverb", "declick", "remove-pauses", "slower", "faster", "volume-down", "volume-up", "loudness", "chorusing-back", "chorusing-forward", "record-voice", "play-recording", "share-recording", "show-recording-file", "pitch-hum", "convert", "reduce-size", "undo", "redo", "settings", "copy-selection", "delete-selection", "delete-rest"]
+      "enum": ["play", "graph", "show-file", "share", "copy-file", "transcribe", "preset", "denoise", "dereverb", "declick", "remove-pauses", "slower", "faster", "volume-down", "volume-up", "loudness", "chorusing-back", "chorusing-forward", "record-voice", "play-recording", "share-recording", "show-recording-file", "pitch-hum", "convert", "reduce-size", "undo", "redo", "settings", "copy-selection", "delete-selection", "delete-rest"]
     },
     "ToolbarButton": {
       "type": "object",
@@ -941,7 +1012,7 @@
     "SettingsConfig": {
       "type": "object",
       "description": "Every setting the Settings window edits (F-SET-02..05), by its key in the config.",
-      "required": ["speed_step", "volume_step_db", "output_format", "share_target", "size_reduction_mode", "size_reduction_bitrate_kbps", "size_reduction_sample_rate_hz", "size_reduction_channels", "denoise_algorithm", "dpdfnet_attn_limit_db", "pause_aggressiveness", "pause_detection_algorithm", "pause_silencedetect_threshold_db", "pause_silencedetect_min_silence_seconds", "pause_silencedetect_min_speech_seconds", "pause_silencedetect_preprocess_denoise", "pause_silero_threshold", "pause_silero_min_silence_seconds", "pause_silero_min_speech_seconds", "pause_silero_preprocess_denoise", "dereverb_algorithm", "dereverb_keeps_loudness", "declick_algorithm", "declick_sensitivity", "declick_strength", "declick_max_click_ms", "pitch_hum_mode", "chorusing_auto_advance_by_default", "chorusing_auto_advance_repeats", "play_restarts_at", "playback_speed_percent", "voice_recording_countdown_seconds", "compare_after_recording", "graph_voice_range", "graph_recording_condition", "graph_smoothness", "graph_voice_lock", "graph_connect_short_dropouts_ms", "deep_filter_post_filter", "denoise_keeps_loudness", "min_speed", "max_speed", "min_volume_db", "max_volume_db", "repeat_playback_by_default", "repeat_pause_seconds", "show_graph_by_default", "play_on_open", "play_on_open_in_review", "play_on_open_in_add", "selection_marker_shift_buttons_enabled", "chorusing_marker_interval_ms", "check_media_keeps_originals", "check_media_keeps_versions", "editor_history_size", "language", "interface_size_percent", "recordings_after_note", "recording_reminder", "recording_reminder_minutes", "recording_stop_minutes", "recording_reminder_again_minutes", "batch_files_at_once", "batch_warn_before_replacing", "enable_reviewer_editor", "editor_folded", "editor_hides_with_field", "play_hidden_fields", "error_window", "debug_logging", "show_ffmpeg_commands", "visible_editor_buttons", "editor_button_modes", "keyboard_shortcuts", "audio_processing_presets", "audio_trigger_rules"],
+      "required": ["speed_step", "volume_step_db", "output_format", "share_target", "size_reduction_mode", "size_reduction_bitrate_kbps", "size_reduction_sample_rate_hz", "size_reduction_channels", "denoise_algorithm", "dpdfnet_attn_limit_db", "pause_aggressiveness", "pause_detection_algorithm", "pause_silencedetect_threshold_db", "pause_silencedetect_min_silence_seconds", "pause_silencedetect_min_speech_seconds", "pause_silencedetect_preprocess_denoise", "pause_silero_threshold", "pause_silero_min_silence_seconds", "pause_silero_min_speech_seconds", "pause_silero_preprocess_denoise", "dereverb_algorithm", "dereverb_keeps_loudness", "declick_algorithm", "declick_sensitivity", "declick_strength", "declick_max_click_ms", "pitch_hum_mode", "chorusing_auto_advance_by_default", "chorusing_auto_advance_repeats", "play_restarts_at", "playback_speed_percent", "voice_recording_countdown_seconds", "compare_after_recording", "graph_voice_range", "graph_recording_condition", "graph_smoothness", "graph_voice_lock", "graph_connect_short_dropouts_ms", "deep_filter_post_filter", "denoise_keeps_loudness", "min_speed", "max_speed", "min_volume_db", "max_volume_db", "repeat_playback_by_default", "repeat_pause_seconds", "show_graph_by_default", "play_on_open", "play_on_open_in_review", "play_on_open_in_add", "selection_marker_shift_buttons_enabled", "chorusing_marker_interval_ms", "check_media_keeps_originals", "check_media_keeps_versions", "editor_history_size", "language", "interface_size_percent", "transcribe_always_adds", "recordings_after_note", "recording_reminder", "recording_reminder_minutes", "recording_stop_minutes", "recording_reminder_again_minutes", "batch_files_at_once", "batch_warn_before_replacing", "enable_reviewer_editor", "editor_folded", "editor_hides_with_field", "play_hidden_fields", "error_window", "debug_logging", "show_ffmpeg_commands", "visible_editor_buttons", "editor_button_modes", "keyboard_shortcuts", "audio_processing_presets", "audio_trigger_rules"],
       "additionalProperties": false,
       "properties": {
         "speed_step": { "type": "number", "minimum": 1.01, "maximum": 5 },
@@ -1001,6 +1072,7 @@
         "editor_history_size": { "type": "integer", "minimum": 1, "maximum": 100 },
         "language": { "type": "string", "enum": ["", "en", "de", "ja", "ru", "vi", "zh_CN", "zh_TW"], "description": "The add-on's language, read when Anki starts; empty: Anki's (SPEC C15)." },
         "interface_size_percent": { "type": "integer", "minimum": 80, "maximum": 200, "description": "The size of the toolbar, its menus and the windows (SPEC C21)." },
+        "transcribe_always_adds": { "type": "boolean", "description": "Transcribe adds its text to a field that has one without asking." },
         "recordings_after_note": { "$ref": "#/$defs/RecordingsAfterNote", "description": "What becomes of the user's recordings on a note they have left (SPEC C30)." },
         "recording_reminder": { "type": "boolean", "description": "Whether a long recording is asked about (SPEC C40)." },
         "recording_reminder_minutes": { "type": "number", "minimum": 1, "maximum": 120, "description": "When a recording is first asked about." },
@@ -1315,6 +1387,7 @@
         "away": { "type": "boolean", "description": "A toolbar goes away while Anki's field is closed (F-TB-26)." },
         "mute": { "type": "boolean", "description": "Nor does its sound play by itself then." },
         "names": { "type": "array", "items": { "type": "string" }, "description": "All fields of the note in order: where a copy can go (SPEC C18)." },
+        "speech": { "$ref": "#/$defs/SpeechSettings" },
         "keys": { "$ref": "#/$defs/Shortcuts", "description": "Every button's shortcut, for the tooltips (SPEC C20)." },
         "size": { "type": "number", "minimum": 1, "maximum": 2, "description": "How much larger the toolbar and its menus are (SPEC C21)." },
         "test": { "type": "boolean", "description": "Turns on window.__snappyTest (e2e only)." }

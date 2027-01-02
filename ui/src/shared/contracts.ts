@@ -392,7 +392,7 @@ export type EditOp = "slower" | "faster" | "volume-down" | "volume-up";
 
 export const EDIT_OP_VALUES = ["slower", "faster", "volume-down", "volume-up"] as const;
 
-export type BridgeCommand = PageErrorCommand | EditCommand | LoudnessCommand | CopyFileCommand | RemoveCopyCommand | HistoryCommand | DefaultsCommand | ConvertCommand | RevealCommand | ShareCommand | CompressCommand | SourceInfoCommand | AnalyzeCommand | RegionCommand | DenoiseCommand | WarmCommand | TypingCommand | PlayingCommand | RemovePausesCommand | DeclickCommand | DereverbCommand | PitchHumCommand | PresetCommand | RecordCommand | RecordStopCommand | StopCommand | RemoveTakeCommand | SettingsCommand | FoldCommand;
+export type BridgeCommand = PageErrorCommand | EditCommand | LoudnessCommand | CopyFileCommand | RemoveCopyCommand | TranscribeCommand | WriteTextCommand | TakeTextBackCommand | HistoryCommand | DefaultsCommand | ConvertCommand | RevealCommand | ShareCommand | CompressCommand | SourceInfoCommand | AnalyzeCommand | RegionCommand | DenoiseCommand | WarmCommand | TypingCommand | PlayingCommand | RemovePausesCommand | DeclickCommand | DereverbCommand | PitchHumCommand | PresetCommand | RecordCommand | RecordStopCommand | StopCommand | RemoveTakeCommand | SettingsCommand | FoldCommand;
 
 export type NewEditorCommand = NoteCommand | AddingCommand | AddedCommand | UnstoredCommand;
 
@@ -633,6 +633,55 @@ export interface CopyFileCommand {
   take?: string;
 }
 
+/** Transcribe: write down what is said in the current file. The note type keeps the language and the field. */
+export interface TranscribeCommand {
+  cmd: "transcribe";
+  note: string;
+  ord: number;
+  file: number;
+  name?: MeantFile;
+  language: string;
+  to: number;
+}
+
+/** Put a recognized text, as the user has corrected it, into a field or the clipboard. */
+export interface WriteTextCommand {
+  cmd: "write-text";
+  note: string;
+  ord: number;
+  to: number;
+  text: string;
+  how: HowToWrite;
+}
+
+export type HowToWrite = "add" | "replace";
+
+export const HOW_TO_WRITE_VALUES = ["add", "replace"] as const;
+
+/** The field gets back what it had before the last recognized text, unless it was changed since. */
+export interface TakeTextBackCommand {
+  cmd: "take-text-back";
+  note: string;
+  ord: number;
+}
+
+/** What was heard, for a field that has words already, or for the clipboard: the user sees it first. */
+export interface TranscribedEvent {
+  type: "transcribed";
+  note: string;
+  ord: number;
+  text: string;
+  to: number;
+}
+
+/** For Transcribe: the languages there are, and what this note type had last. */
+export interface SpeechSettings {
+  languages: Array<string>;
+  locale: string;
+  language?: string;
+  to?: number;
+}
+
 /** Remove again (SPEC C18): takes what the last copy from this field added back out. */
 export interface RemoveCopyCommand {
   cmd: "remove-copy";
@@ -770,7 +819,7 @@ export type StatusKind = "idle" | "processing" | "info" | "error";
 
 export const STATUS_KIND_VALUES = ["idle", "processing", "info", "error"] as const;
 
-export type BridgeEvent = StatusEvent | FieldEvent | HistoryEvent | SourceEvent | DefaultsEvent | SourceInfoEvent | GraphEvent | RecordingEvent | TakeEvent | DrawEvent | EngineEvent;
+export type BridgeEvent = StatusEvent | FieldEvent | HistoryEvent | SourceEvent | DefaultsEvent | SourceInfoEvent | GraphEvent | RecordingEvent | TakeEvent | DrawEvent | EngineEvent | TranscribedEvent;
 
 /** Why the audio engine cannot work yet, e.g. how far its download is (SPEC §7): the page disables what needs it. Empty once it can. For every field of the page. */
 export interface EngineEvent {
@@ -811,6 +860,7 @@ export interface StatusEvent {
   graph?: boolean;
   insist?: boolean;
   copied?: Copied;
+  wrote?: boolean;
   title?: string;
 }
 
@@ -931,9 +981,9 @@ export interface QuickSettings {
   graph_connect_short_dropouts_ms: GraphConnectShortDropoutsMs;
 }
 
-export type ToolbarCommand = "play" | "graph" | "show-file" | "share" | "copy-file" | "preset" | "denoise" | "dereverb" | "declick" | "remove-pauses" | "slower" | "faster" | "volume-down" | "volume-up" | "loudness" | "chorusing-back" | "chorusing-forward" | "record-voice" | "play-recording" | "share-recording" | "show-recording-file" | "pitch-hum" | "convert" | "reduce-size" | "undo" | "redo" | "settings" | "copy-selection" | "delete-selection" | "delete-rest";
+export type ToolbarCommand = "play" | "graph" | "show-file" | "share" | "copy-file" | "transcribe" | "preset" | "denoise" | "dereverb" | "declick" | "remove-pauses" | "slower" | "faster" | "volume-down" | "volume-up" | "loudness" | "chorusing-back" | "chorusing-forward" | "record-voice" | "play-recording" | "share-recording" | "show-recording-file" | "pitch-hum" | "convert" | "reduce-size" | "undo" | "redo" | "settings" | "copy-selection" | "delete-selection" | "delete-rest";
 
-export const TOOLBAR_COMMAND_VALUES = ["play", "graph", "show-file", "share", "copy-file", "preset", "denoise", "dereverb", "declick", "remove-pauses", "slower", "faster", "volume-down", "volume-up", "loudness", "chorusing-back", "chorusing-forward", "record-voice", "play-recording", "share-recording", "show-recording-file", "pitch-hum", "convert", "reduce-size", "undo", "redo", "settings", "copy-selection", "delete-selection", "delete-rest"] as const;
+export const TOOLBAR_COMMAND_VALUES = ["play", "graph", "show-file", "share", "copy-file", "transcribe", "preset", "denoise", "dereverb", "declick", "remove-pauses", "slower", "faster", "volume-down", "volume-up", "loudness", "chorusing-back", "chorusing-forward", "record-voice", "play-recording", "share-recording", "show-recording-file", "pitch-hum", "convert", "reduce-size", "undo", "redo", "settings", "copy-selection", "delete-selection", "delete-rest"] as const;
 
 export interface ToolbarButton {
   command: ToolbarCommand;
@@ -1085,6 +1135,7 @@ export interface SettingsConfig {
   editor_history_size: number;
   language: "" | "en" | "de" | "ja" | "ru" | "vi" | "zh_CN" | "zh_TW";
   interface_size_percent: number;
+  transcribe_always_adds: boolean;
   recordings_after_note: RecordingsAfterNote;
   recording_reminder: boolean;
   recording_reminder_minutes: number;
@@ -1291,6 +1342,7 @@ export interface MountData {
   away?: boolean;
   mute?: boolean;
   names?: Array<string>;
+  speech?: SpeechSettings;
   keys?: Shortcuts;
   size?: number;
   test?: boolean;

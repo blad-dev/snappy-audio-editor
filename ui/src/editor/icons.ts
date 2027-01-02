@@ -12,6 +12,7 @@ const LUCIDE = {
   pause: '<rect x="14" y="3" width="5" height="18" rx="1"/><rect x="5" y="3" width="5" height="18" rx="1"/>',
   "folder-open": "m6 14 1.5-2.9A2 2 0 0 1 9.24 10H20a2 2 0 0 1 1.94 2.5l-1.54 6a2 2 0 0 1-1.95 1.5H4a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h3.9a2 2 0 0 1 1.69.9l.81 1.2a2 2 0 0 0 1.67.9H18a2 2 0 0 1 2 2v2",
   share: "M12 2v13|m16 6-4-4-4 4|M4 12v8a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2v-8",
+  captions: '<rect width="18" height="14" x="3" y="5" rx="2" ry="2|M7 15h4M15 15h2M7 11h2M13 11h4"/>',
   copy: '<rect width="14" height="14" x="8" y="8" rx="2|M4 16c-1.1 0-2-.9-2-2V4c0-1.1.9-2 2-2h10c1.1 0 2 .9 2 2"/>',
   "audio-lines": "M2 10v3|M6 6v11|M10 3v18|M14 8v7|M18 5v13|M22 10v3",
   // Our own: a mouth, its clicks, crossed out.

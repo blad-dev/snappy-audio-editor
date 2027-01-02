@@ -646,5 +646,21 @@
  "Anki remembers closed fields for each note type. The editor comes back when you open the field.": "Anki 会按笔记类型记住折叠的字段。展开字段后，编辑器会重新出现。",
  "Still play the sound of a closed field": "仍然播放已折叠字段的声音",
  "Fold or open the audio editor": "折叠或展开音频编辑器",
- "To one line and back, for every sound": "折叠为一行或恢复，对所有声音生效"
+ "To one line and back, for every sound": "折叠为一行或恢复，对所有声音生效",
+ "Transcribe": "转写",
+ "Transcribing...": "正在转写...",
+ "Write down what is said, into a field of this note or the clipboard": "将说的内容写入此笔记的字段或剪贴板",
+ "Writes down what is said. Experimental: check the text.": "写下说的内容。实验性功能：请检查文本。",
+ "Write into": "写入",
+ "Clipboard": "剪贴板",
+ "Recognized text": "识别出的文本",
+ "Put the text at the end of the field": "将文本放到字段末尾",
+ "Put the text in the place of the field's words. Its sounds and pictures stay.": "用该文本替换字段中的文字。声音和图片会保留。",
+ "Replace": "替换",
+ "Copy": "复制",
+ "The recognized text is in no field yet.": "识别出的文本尚未写入任何字段。",
+ "Gulf": "海湾",
+ "Levantine": "黎凡特",
+ "Always add the text at the end of the field, without showing it first": "始终将文本添加到字段末尾，不先显示",
+ "A field without words gets the text at once in any case. Experimental: check what was recognized.": "没有文字的字段总会立即得到文本。实验性功能：请检查识别结果。"
 }

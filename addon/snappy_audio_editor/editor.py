@@ -13,7 +13,7 @@ from typing import TYPE_CHECKING, Any
 
 from aqt import mw
 
-from . import new_editor, recording, reviewer, runtime, shortcuts, store_again
+from . import editor_speech, new_editor, recording, reviewer, runtime, shortcuts, store_again
 from .editor_mount import (
     AGAIN_JS,
     PLAY_KEYS,
@@ -108,6 +108,9 @@ COMMANDS = frozenset(
         "loudness",
         "copy-file",
         "remove-copy",
+        "transcribe",
+        "write-text",
+        "take-text-back",
         "declick",
         "dereverb",
         "denoise",
@@ -293,6 +296,8 @@ def _page_config(note: Any, config: dict[str, Any]) -> dict[str, Any]:
     }
     if presets:
         page_config["presets"] = presets
+    if any(item["command"] == "transcribe" for item in toolbar):
+        page_config["speech"] = editor_speech.speech_settings(note, config)
     if bool(config.get("show_graph_by_default", True)):
         page_config["graph"] = True
     if runtime.TEST_MODE:
@@ -602,6 +607,15 @@ def _run_command(editor: Any, session: EditorSession, ord_: int, command: dict[s
         copied = command.get("copied")
         once_saved(editor, lambda: session_of(editor) is session and remove_copy(editor, session, ord_, copied))
         return
+    if command["cmd"] == "write-text" and not session.busy:
+        text = command.get("to"), command.get("text"), command.get("how")
+        once_saved(
+            editor, lambda: session_of(editor) is session and editor_speech.write_text(editor, session, ord_, *text)
+        )
+        return
+    if command["cmd"] == "take-text-back" and not session.busy:
+        once_saved(editor, lambda: session_of(editor) is session and editor_speech.take_back(editor, session, ord_))
+        return
     if not is_index(index):
         return
     assert isinstance(index, int)
@@ -645,6 +659,8 @@ def _run_command(editor: Any, session: EditorSession, ord_: int, command: dict[s
     elif command["cmd"] == "copy-file":
         to, take = command.get("to"), command.get("take")
         once_saved(editor, lambda: session_of(editor) is session and copy_file(editor, session, fs, to, take))
+    elif command["cmd"] == "transcribe":
+        editor_speech.transcribe(editor, session, fs, command.get("language"), command.get("to"))
     elif command["cmd"] == "region":
         editor_edits.delete_region(editor, session, fs, command)
     elif command["cmd"] == "declick":

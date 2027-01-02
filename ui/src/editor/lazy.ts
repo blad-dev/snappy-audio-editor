@@ -16,6 +16,7 @@ import type {
   SizeReductionMode,
   SourceInfoEvent,
   TakeEvent,
+  TranscribedEvent,
   KeyCommand,
   ToolbarCommand,
 } from "../shared/contracts";
@@ -31,6 +32,7 @@ import { CANCEL, cancelStep, CROSS, recallSelection } from "./cancel";
 import { Commands } from "./commands";
 import { showSounds } from "./caret";
 import { seekableCopy } from "./seekable";
+import { TRANSCRIBE, TRANSCRIBED, Transcribe } from "./transcribe";
 import { FieldGraph } from "./graph";
 import { DROPOUTS, GRAPH_CHOICES, GRAPH_TEXT, clampDropouts } from "./graph-options";
 import { icon } from "./icons";
@@ -98,6 +100,7 @@ const win = window as Window & { __snappyLazy?: MenusFactory; __snappyHelp?: (or
 
 class SplitMenus implements Menus {
   readonly commands: Commands;
+  private readonly speech: Transcribe;
   private menu: OpenMenu | null = null;
   private saving: OpenMenu | null = null; // its save button was pressed; Python has not answered yet
   private readonly tooltips: Tooltips;
@@ -127,6 +130,7 @@ class SplitMenus implements Menus {
 
   constructor(private readonly host: MenuHost) {
     this.commands = new Commands(host);
+    this.speech = new Transcribe(host);
     this.voices = new Voices(host, this.commands, (field) => this.graphs.get(field));
     // Anki switches its theme by these attributes; the canvas has the old theme's colour until it is painted again.
     const themed = new MutationObserver(() => {
@@ -244,6 +248,7 @@ class SplitMenus implements Menus {
     const menu = this.menu;
     if (!menu) return;
     this.menu = null;
+    if (menu.kind === TRANSCRIBED && this.speech.has(menu.field)) this.offerText(menu.field);
     menu.node.remove();
     menu.arrow.remove();
     const { toggle } = menu;
@@ -579,6 +584,10 @@ class SplitMenus implements Menus {
       this.fillFields(menu);
     } else if (kind === "region") {
       this.fillRegion(menu);
+    } else if (kind === TRANSCRIBE) {
+      menu.node.replaceChildren(...this.speech.ask(field, () => (this.close(true), this.speech.run(field))));
+    } else if (kind === TRANSCRIBED) {
+      menu.node.replaceChildren(...this.speech.check(field, () => this.close(false)));
     } else {
       const steps = field.history[kind].map((label, index) =>
         button({ class: "sae-menu-item", role: "menuitem", "data-sae-history": kind, "data-sae-steps": String(index + 1) }, label),
@@ -601,7 +610,10 @@ class SplitMenus implements Menus {
     if (saeRecover !== undefined) this.commands.convert(field, "mp3", saeRecover);
     else if (command === "show-file") this.host.send({ cmd: "reveal", ...at, file: field.file });
     else if (command === "settings") this.host.send({ cmd: "settings", ...at });
-    else if (isTake(command)) this.record(field, command);
+    else if (command === TRANSCRIBE) {
+      if (this.speech.chosen) this.speech.run(field);
+      else this.openAt(field, command);
+    } else if (isTake(command)) this.record(field, command);
     else if (command in REGION_BUTTONS) this.commands.cut(field, command as RegionOp);
     else if (isChoice(command) || command === "loudness" || command === "preset") this.commands.run(field, command);
   }
@@ -636,16 +648,32 @@ class SplitMenus implements Menus {
     const region = command in REGION_BUTTONS; // with a part selected these have a button in the graph
     if (region || (this.host.engine && needsEngine(hidden)) || ((command === "undo" || command === "redo") && !field.history[command].length)) return;
     if (command === "copy-file") {
-      const anchor = h("span", { class: "sae-menu-anchor", tabindex: "-1" });
-      this.close(false);
-      field.root.prepend(anchor);
-      if (!this.host.busy) this.open(field, command, anchor);
+      this.openAt(field, command);
       return;
     }
     hidden.hidden = true;
     field.root.append(hidden);
     hidden.click();
     hidden.remove();
+  }
+
+  /** Opens a menu at its button, or where the toolbar begins if that is hidden. */
+  private openAt(field: FieldControls, kind: MenuKind, at: string = kind): void {
+    if (this.host.busy) return;
+    this.close(false);
+    const shown = field.root.querySelector<HTMLElement>(`[data-sae-menu="${at}"]`);
+    if (shown) {
+      this.open(field, kind, shown);
+      return;
+    }
+    const anchor = h("span", { class: "sae-menu-anchor", tabindex: "-1" });
+    field.root.prepend(anchor);
+    this.open(field, kind, anchor);
+  }
+
+  transcribed(field: FieldControls, event: TranscribedEvent): void {
+    this.speech.heard(field, event);
+    this.openAt(field, TRANSCRIBED, TRANSCRIBE);
   }
 
   untip(): void {
@@ -766,6 +794,28 @@ class SplitMenus implements Menus {
       if (this.host.busy) return;
       this.host.lock(field);
       this.host.send({ cmd: "remove-copy", note: this.host.note, ord: field.ord, copied });
+    });
+    field.status.append(action);
+  }
+
+  offerTakeBack(field: FieldControls): void {
+    const action = button({ "data-testid": `sae-take-text-back-${field.ord}` }, t`Remove again`);
+    action.addEventListener("click", () => {
+      if (this.host.busy) return;
+      this.host.lock(field);
+      this.host.send({ cmd: "take-text-back", note: this.host.note, ord: field.ord });
+    });
+    field.status.append(action);
+  }
+
+  // The window with the recognized text was closed without writing it.
+  private offerText(field: FieldControls): void {
+    if (this.host.busy) return;
+    this.host.setStatus(field, "info", t`The recognized text is in no field yet.`);
+    const action = button({ "data-testid": `sae-show-text-${field.ord}` }, t`Show`);
+    action.addEventListener("click", (event) => {
+      event.stopPropagation(); // a click outside a menu closes it
+      this.openAt(field, TRANSCRIBED, TRANSCRIBE);
     });
     field.status.append(action);
   }
@@ -1320,7 +1370,7 @@ class SplitMenus implements Menus {
     }
     if (event.key === "Tab") {
       // The focus stays in the menu (SPEC §5.3): from its last control on to the first, and back.
-      const all = Array.from(menu.node.querySelectorAll<HTMLElement>("button,a[href],input,select,summary")).filter((node) =>
+      const all = Array.from(menu.node.querySelectorAll<HTMLElement>("button,a[href],input,select,textarea,summary")).filter((node) =>
         node.matches(":not(:disabled)") && node.tabIndex >= 0 && node.checkVisibility({ visibilityProperty: true }),
       );
       const at = all.indexOf(document.activeElement as HTMLElement);
@@ -1334,7 +1384,7 @@ class SplitMenus implements Menus {
     const items = Array.from(menu.node.querySelectorAll<HTMLElement>("[role^=menuitem],[role=radio]"));
     const index = items.indexOf(document.activeElement as HTMLElement);
     // Arrows step a number and pick in a select.
-    if (index < 0 && (document.activeElement instanceof HTMLInputElement || document.activeElement instanceof HTMLSelectElement)) return;
+    if (index < 0 && (document.activeElement instanceof HTMLInputElement || document.activeElement instanceof HTMLSelectElement || document.activeElement instanceof HTMLTextAreaElement)) return;
     const next =
       event.key === "ArrowDown" ? index + 1 : event.key === "ArrowUp" ? index - 1 : event.key === "Home" ? 0 : event.key === "End" ? -1 : null;
     if (next === null || !items.length) return;

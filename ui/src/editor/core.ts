@@ -325,6 +325,10 @@ class Runtime extends Playback implements MenuHost {
       this.drawPreset(field, event.settings);
     } else if (event.type === "recording" || event.type === "take") {
       this.menus?.recording(field, event);
+    } else if (event.type === "transcribed") {
+      const { note, ord } = event;
+      this.applyStatus(field, { type: "status", note, ord, kind: "info", text: "" });
+      this.withMenus(field, (menus) => menus.transcribed(field, event));
     } else {
       this.applyStatus(field, event);
     }
@@ -1050,6 +1054,7 @@ class Runtime extends Playback implements MenuHost {
     const { copied } = event;
     if (event.insist) this.withMenus(field, (menus) => menus.offerAnyway(field));
     if (copied) this.withMenus(field, (menus) => menus.offerRemoval(field, copied));
+    if (event.wrote) this.withMenus(field, (menus) => menus.offerTakeBack(field));
     if (event.kind === "processing" || event.aside) return;
     if (this.analyzing === field || (this.drawing === field && this.busy !== field && event.kind === "error")) {
       // Graph or Redraw failed: the graph area stays, empty, and the button reads Redraw (F-TB-07).

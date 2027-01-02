@@ -63,6 +63,7 @@ const CARDS: readonly Card[] = [
   single("show-file"),
   single("share"),
   single("copy-file"),
+  single("transcribe"),
   single("preset", PRESET),
   single("denoise", t`Removes noise and sometimes background music.`),
   single("dereverb"),
@@ -102,7 +103,7 @@ const FOLDS: ReadonlyArray<readonly [number, string, string]> = [
   [0, t`Open`, ""],
   [1, t`Folded to one line`, ""],
 ];
-type SwitchKey = "dereverb_keeps_loudness" | "editor_hides_with_field" | "play_hidden_fields" | "check_media_keeps_originals" | "enable_reviewer_editor" | "batch_warn_before_replacing" | "repeat_playback_by_default" | "chorusing_auto_advance_by_default" | "compare_after_recording" | "recording_reminder" | "selection_marker_shift_buttons_enabled" | "show_graph_by_default" | "play_on_open" | "play_on_open_in_review" | "play_on_open_in_add" | "deep_filter_post_filter" | "denoise_keeps_loudness";
+type SwitchKey = "transcribe_always_adds" | "dereverb_keeps_loudness" | "editor_hides_with_field" | "play_hidden_fields" | "check_media_keeps_originals" | "enable_reviewer_editor" | "batch_warn_before_replacing" | "repeat_playback_by_default" | "chorusing_auto_advance_by_default" | "compare_after_recording" | "recording_reminder" | "selection_marker_shift_buttons_enabled" | "show_graph_by_default" | "play_on_open" | "play_on_open_in_review" | "play_on_open_in_add" | "deep_filter_post_filter" | "denoise_keeps_loudness";
 
 // The cards that fill the window at its first frame (P10): the others, far below its edge, follow right after it.
 const FIRST = 1;
@@ -342,6 +343,11 @@ export class General {
           this.number("recording_stop_minutes", t`Without an answer, stop after another`, minutes),
           last,
         ];
+      }
+      case "transcribe": {
+        const field = this.toggle("transcribe_always_adds", t`Always add the text at the end of the field, without showing it first`);
+        field.append(h("span", { class: "sae-note" }, t`A field without words gets the text at once in any case. Experimental: check what was recognized.`));
+        return [field];
       }
       case "share":
         return [

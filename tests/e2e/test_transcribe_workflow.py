@@ -1,0 +1,154 @@
+"""Transcribe (beta 6): what is heard goes into a field. The engine's answer is given here, so that the tests are about
+the way into the field; the last one hears a real recording, where TinyASR's models lie (SNAPPY_TINYASR_MODELS)."""
+
+from __future__ import annotations
+
+import os
+from pathlib import Path
+from typing import Any
+
+import pytest
+
+from tests.e2e.conftest import import_runtime_addon_module
+from tests.e2e.cursor_helpers import real_clip
+from tests.e2e.editor_helpers import basic_audio_note, button_selector, open_editor, status_js
+from tests.e2e.helpers import run_js, wait_for_condition, wait_for_js_condition
+from tests.e2e.playback_helpers import configure, trusted_click
+
+MODELS = os.environ.get("SNAPPY_TINYASR_MODELS")
+TEXT = '[data-testid="sae-transcribed-0-text"]'
+
+
+def _models(folder: Path, monkeypatch: pytest.MonkeyPatch) -> Any:
+    models = import_runtime_addon_module(".speech_models").SpeechModels(folder, pauses=(0.0,))
+    monkeypatch.setattr(import_runtime_addon_module(".runtime"), "_speech", models)
+    return models
+
+
+@pytest.fixture
+def says(anki_mw, tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> list[str]:
+    """The words the engine will answer with; the model is there already."""
+    model = _models(tmp_path, monkeypatch).model("de")
+    model.path.write_bytes(b"x")
+    model._whole = True
+    words: list[str] = []
+    client = import_runtime_addon_module(".runtime").client()
+    real = client.request
+
+    def request(method: str, params: dict[str, Any], **more: Any) -> int:
+        if method != "transcribe":
+            return real(method, params, **more)
+        assert params["language"] == "de" and Path(params["path"]).is_file()
+        reply = {"ok": {"words": [{"text": word, "start_ms": 0, "end_ms": 1} for word in words]}}
+        anki_mw.progress.single_shot(50, lambda: more["callback"](reply))
+        return -1
+
+    monkeypatch.setattr(client, "request", request)
+    return words
+
+
+def _set(editor: Any, test_id: str, value: str) -> None:
+    run_js(
+        editor.web,
+        f"(() => {{ const node = document.querySelector('[data-testid=\"{test_id}\"]'); node.value = {value!r};"
+        " node.dispatchEvent(new Event(node.tagName === 'SELECT' ? 'change' : 'input', { bubbles: true })); })()",
+    )
+
+
+def _begin(editor: Any, to: int) -> None:
+    trusted_click(editor, button_selector("transcribe"))
+    wait_for_js_condition(editor.web, "!!document.querySelector('[data-testid=\"sae-transcribe-language\"]')", bool)
+    _set(editor, "sae-transcribe-language", "de")
+    _set(editor, "sae-transcribe-to-0", str(to))
+    trusted_click(editor, '[data-testid="sae-transcribe-0-run"]')
+
+
+def _status(editor: Any, wanted: str, timeout: float = 30.0) -> None:
+    wait_for_js_condition(editor.web, status_js(), lambda text: text is not None and wanted in text, timeout=timeout)
+
+
+def _stored(anki_mw: Any, note: Any, ord_: int, wanted: str) -> None:
+    wait_for_condition(lambda: note.fields[ord_] == wanted, message=f"the note has not {wanted!r}")
+    wait_for_condition(
+        lambda: anki_mw.col.get_note(note.id).fields[ord_] == wanted, message=f"{wanted!r} is not stored"
+    )
+
+
+def test_an_empty_field_gets_the_text_at_once_and_it_can_be_taken_back(anki_mw, says) -> None:
+    says += ["Ein", "<Vertrag>."]
+    note = basic_audio_note(anki_mw, real_clip(anki_mw).name)
+    sound = note.fields[0]
+    configure(anki_mw)
+    editor, parent = open_editor(anki_mw, note)
+    try:
+        _begin(editor, 1)
+        _status(editor, "Wrote the text into Back.")
+        _stored(anki_mw, note, 1, "Ein &lt;Vertrag&gt;.")
+        trusted_click(editor, '[data-testid="sae-take-text-back-0"]')
+        _status(editor, "Removed the text again.")
+        _stored(anki_mw, note, 1, "")
+        trusted_click(editor, button_selector("transcribe"))  # the note type has its choice now
+        _status(editor, "Wrote the text into Back.")
+        _stored(anki_mw, note, 1, "Ein &lt;Vertrag&gt;.")
+        assert note.fields[0] == sound
+    finally:
+        editor.set_note(None)
+        parent.close()
+
+
+@pytest.mark.parametrize(
+    ("how", "wanted"),
+    [("add", "<b>old</b> [sound:x.mp3]<br>Ein Vertrag."), ("replace", "Ein Vertrag.<br>[sound:x.mp3]")],
+)
+def test_a_field_with_words_gets_the_corrected_text_only_when_the_user_says_so(anki_mw, says, how, wanted) -> None:
+    says += ["Ein", "Fertrag."]
+    note = basic_audio_note(anki_mw, real_clip(anki_mw).name)
+    note.fields[1] = before = "<b>old</b> [sound:x.mp3]"
+    anki_mw.col.update_note(note)
+    configure(anki_mw)
+    editor, parent = open_editor(anki_mw, note)
+    try:
+        _begin(editor, 1)
+        wait_for_js_condition(
+            editor.web, f"document.querySelector({TEXT!r})?.value", lambda text: text == "Ein Fertrag."
+        )
+        assert note.fields[1] == before
+        _set(editor, "sae-transcribed-0-text", "Ein Vertrag.")
+        trusted_click(editor, f'[data-testid="sae-transcribed-0-{how}"]')
+        _status(editor, "Wrote the text into Back.")
+        _stored(anki_mw, note, 1, wanted)
+        trusted_click(editor, '[data-testid="sae-take-text-back-0"]')
+        _stored(anki_mw, note, 1, before)
+    finally:
+        editor.set_note(None)
+        parent.close()
+
+
+def test_silence_changes_nothing(anki_mw, says) -> None:
+    note = basic_audio_note(anki_mw, real_clip(anki_mw).name)
+    before = list(note.fields)
+    configure(anki_mw)
+    editor, parent = open_editor(anki_mw, note)
+    try:
+        _begin(editor, 1)
+        _status(editor, "No speech was recognized.")
+        assert list(note.fields) == before
+    finally:
+        editor.set_note(None)
+        parent.close()
+
+
+@pytest.mark.skipif(MODELS is None, reason="SNAPPY_TINYASR_MODELS says where the models lie")
+def test_a_real_recording_is_written_down(anki_mw, monkeypatch) -> None:
+    assert MODELS is not None
+    _models(Path(MODELS), monkeypatch)
+    note = basic_audio_note(anki_mw, real_clip(anki_mw).name)
+    configure(anki_mw)
+    editor, parent = open_editor(anki_mw, note)
+    try:
+        _begin(editor, 1)
+        _status(editor, "Wrote the text into Back.", timeout=60.0)
+        assert "vertrag" in note.fields[1].lower()
+    finally:
+        editor.set_note(None)
+        parent.close()

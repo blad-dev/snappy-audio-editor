@@ -457,7 +457,7 @@ These apply to every operation.
 <!-- written by dev.py settings-table -->
 | Key | Default | May be |
 |---|---|---|
-| `_config_version` | `5` |  |
+| `_config_version` | `6` |  |
 | `enable_reviewer_editor` | `false` | true, false |
 | `editor_folded` | `false` | true, false |
 | `editor_hides_with_field` | `true` | true, false |
@@ -526,12 +526,14 @@ These apply to every operation.
 | `voice_recording_countdown_seconds` | `0` | 0 to 10 |
 | `compare_after_recording` | `false` | true, false |
 | `recordings_after_note` | `"ask"` | ask, trash, keep |
+| `transcribe_always_adds` | `false` | true, false |
+| `transcribe_choices` | `{}` |  |
 | `recording_reminder` | `true` | true, false |
 | `recording_reminder_minutes` | `5` | 1 to 120 |
 | `recording_stop_minutes` | `5` | 1 to 120 |
 | `recording_reminder_again_minutes` | `10` | 1 to 120 |
-| `visible_editor_buttons` | 26 entries | array |
-| `editor_button_modes` | 30 entries | object |
+| `visible_editor_buttons` | 27 entries | array |
+| `editor_button_modes` | 31 entries | object |
 | `keyboard_shortcuts` | `{}` | object |
 | `audio_processing_presets` | 1 entries | array |
 | `audio_trigger_rules` | `[]` | array |

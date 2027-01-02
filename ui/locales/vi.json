@@ -646,5 +646,21 @@
  "Anki remembers closed fields for each note type. The editor comes back when you open the field.": "Anki nhớ các trường đã đóng theo từng loại ghi chú. Trình sửa sẽ trở lại khi bạn mở trường.",
  "Still play the sound of a closed field": "Vẫn phát âm thanh của trường đang đóng",
  "Fold or open the audio editor": "Thu gọn hoặc mở trình sửa âm thanh",
- "To one line and back, for every sound": "Thành một dòng và ngược lại, cho mọi âm thanh"
+ "To one line and back, for every sound": "Thành một dòng và ngược lại, cho mọi âm thanh",
+ "Transcribe": "Chép lời",
+ "Transcribing...": "Đang chép lời...",
+ "Write down what is said, into a field of this note or the clipboard": "Chép lại lời nói vào một trường của ghi chú này hoặc bảng nhớ tạm",
+ "Writes down what is said. Experimental: check the text.": "Chép lại lời nói. Tính năng thử nghiệm: hãy kiểm tra văn bản.",
+ "Write into": "Ghi vào",
+ "Clipboard": "Bảng nhớ tạm",
+ "Recognized text": "Văn bản nhận dạng được",
+ "Put the text at the end of the field": "Đặt văn bản vào cuối trường",
+ "Put the text in the place of the field's words. Its sounds and pictures stay.": "Thay chữ trong trường bằng văn bản này. Âm thanh và hình ảnh được giữ lại.",
+ "Replace": "Thay thế",
+ "Copy": "Sao chép",
+ "The recognized text is in no field yet.": "Văn bản nhận dạng được chưa nằm trong trường nào.",
+ "Gulf": "Vùng Vịnh",
+ "Levantine": "Levant",
+ "Always add the text at the end of the field, without showing it first": "Luôn thêm văn bản vào cuối trường mà không hiện trước",
+ "A field without words gets the text at once in any case. Experimental: check what was recognized.": "Trường chưa có chữ luôn nhận văn bản ngay. Tính năng thử nghiệm: hãy kiểm tra kết quả nhận dạng."
 }

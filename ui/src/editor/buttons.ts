@@ -12,6 +12,7 @@ export const BUTTONS: Readonly<Record<RowCommand, readonly [string, IconName]>> 
   "show-file": [t`Folder`, "folder-open"],
   share: [t`Share`, "share"],
   "copy-file": [t`Copy to field`, "copy"],
+  transcribe: [t`Transcribe`, "captions"],
   preset: [t`Preset`, "refresh-cw"],
   denoise: [t`Denoise`, "sparkles"],
   dereverb: [t`De-reverb`, "echo"],

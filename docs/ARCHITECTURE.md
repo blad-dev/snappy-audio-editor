@@ -8,7 +8,7 @@ Do not edit: `scripts/dev.py check` fails when this file, the rules and the code
 ```mermaid
 flowchart LR
   anki["Anki<br/>editor, review screen, browser"]
-  python["Python, addon/snappy_audio_editor<br/>66 modules"]
+  python["Python, addon/snappy_audio_editor<br/>68 modules"]
   page["The pages, ui/<br/>editor-core.js<br/>editor-lazy.js<br/>editor-help.js<br/>editor-rating.js<br/>editor-review.js<br/>editor-svelte.js"]
   engine["The engine, engine/<br/>a process of its own<br/>crates: media, neural, ops, praat, protocol"]
   media[("Anki's media folder")]
@@ -29,11 +29,11 @@ The package that Anki loads. All but the lowest layers run in Anki's process, mo
 flowchart TB
   n_start["<b>start</b><br/>__init__"]
   n_windows["<b>windows</b><br/>run_dialog, batch_dialog, export_dialog<br/>browser_menu, card_templates, media_check"]
-  n_editor["<b>editor</b><br/>editor_session, media_trash, needed_files<br/>recordings_offer, recording_question, share_notice<br/>reviewer, editor_fields, editor_edits<br/>editor_files, editor_graph, editor<br/>new_editor, add_waits"]
+  n_editor["<b>editor</b><br/>editor_session, media_trash, needed_files<br/>recordings_offer, recording_question, share_notice<br/>reviewer, editor_fields, editor_edits<br/>editor_files, editor_graph, editor<br/>new_editor, editor_speech, add_waits"]
   n_settings["<b>settings</b><br/>settings, settings_dialog, first_start<br/>second_copy"]
   n_runtime["<b>runtime</b><br/>runtime, dialog_host, diagnostics<br/>error_reports, support_report, error_window<br/>recording, store_again, shortcuts<br/>trigger_hooks"]
   n_engine["<b>engine</b><br/>engine_client, engine_install, engine_setup<br/>downloaded_model, dialogue_model, speech_models<br/>graph_prefetch"]
-  n_sounds["<b>sounds</b><br/>operations, jobs, presets<br/>toolbar, batch, triggers<br/>export, field_session, persistent_undo<br/>review_targets, editor_mount, file_sharing<br/>file_reveal, original_import"]
+  n_sounds["<b>sounds</b><br/>operations, jobs, presets<br/>toolbar, batch, triggers<br/>export, field_session, persistent_undo<br/>review_targets, editor_mount, file_sharing<br/>file_reveal, original_import, transcription"]
   n_basics["<b>basics</b><br/>contracts, errors, l10n<br/>records, sound_refs, text_size<br/>stand_in, windows_job, models<br/>pause_artifacts"]
   n_sounds ==>|all layers| n_basics
   n_start -->|3| n_windows
@@ -46,13 +46,13 @@ flowchart TB
   n_windows -->|8| n_runtime
   n_windows -->|6| n_sounds
   n_editor -->|1| n_settings
-  n_editor -->|21| n_runtime
-  n_editor -->|3| n_engine
-  n_editor -->|25| n_sounds
+  n_editor -->|22| n_runtime
+  n_editor -->|5| n_engine
+  n_editor -->|27| n_sounds
   n_settings -->|11| n_runtime
   n_settings -->|2| n_engine
-  n_settings -->|10| n_sounds
-  n_runtime -->|4| n_engine
+  n_settings -->|11| n_sounds
+  n_runtime -->|5| n_engine
   n_runtime -->|6| n_sounds
   n_engine -->|1| n_sounds
   n_runtime -.->|debt| n_editor
@@ -63,7 +63,7 @@ flowchart TB
 
 ### What is still to untangle
 
-23 modules use one another in a circle, because of the 13 uses in red.
+24 modules use one another in a circle, because of the 13 uses in red.
 
 ```mermaid
 flowchart LR
@@ -129,15 +129,16 @@ flowchart LR
 | `editor_edits` | The commands that make a new file | contracts, dialogue_model, editor, editor_fields, editor_session, engine_install, errors, field_session, jobs, l10n, operations, pause_artifacts, persistent_undo, presets, runtime, sound_refs, toolbar, trigger_hooks |
 | `editor_files` | What the buttons do with a file as it is | contracts, editor_session, errors, field_session, file_reveal, file_sharing, l10n, operations, runtime, share_notice |
 | `editor_graph` | The graph, and the user's own recordings, which are drawn into it | contracts, editor_edits, editor_session, errors, field_session, l10n, new_editor, recording, recording_question, runtime, toolbar |
-| `editor` | Editor glue | contracts, editor_edits, editor_fields, editor_files, editor_graph, editor_mount, editor_session, errors, field_session, l10n, new_editor, operations, presets, recording, reviewer, runtime, settings_dialog, shortcuts, stand_in, store_again, text_size, toolbar |
+| `editor` | Editor glue | contracts, editor_edits, editor_fields, editor_files, editor_graph, editor_mount, editor_session, editor_speech, errors, field_session, l10n, new_editor, operations, presets, recording, reviewer, runtime, settings_dialog, shortcuts, stand_in, store_again, text_size, toolbar |
 | `new_editor` | The toolbar in Anki's new editor (SPEC C39) | add_waits, editor, runtime, stand_in, trigger_hooks |
+| `editor_speech` | Transcribe | contracts, editor_fields, editor_session, engine_install, errors, field_session, l10n, runtime, speech_models, transcription |
 | `add_waits` | Add, pressed while a sound is still being made, waits for it (SPEC C65) | editor_session |
 
 **settings**: The Settings window, and the first start beside the original.
 
 | Module | What it is for | Uses |
 |---|---|---|
-| `settings` | The Settings window's config | batch, contracts, editor_mount, engine_client, error_reports, field_session, l10n, presets, recording, shortcuts, text_size, toolbar, triggers |
+| `settings` | The Settings window's config | batch, contracts, editor_mount, engine_client, error_reports, field_session, l10n, presets, recording, shortcuts, text_size, toolbar, transcription, triggers |
 | `settings_dialog` | The Settings window | contracts, dialog_host, engine_install, error_window, errors, file_reveal, first_start, l10n, original_import, runtime, settings, shortcuts, support_report, text_size |
 | `first_start` | The first start next to the original add-on (D14) | l10n, original_import, runtime, trigger_hooks |
 | `second_copy` | This add-on installed twice (SPEC C50) | first_start, l10n, original_import, runtime |
@@ -146,7 +147,7 @@ flowchart LR
 
 | Module | What it is for | Uses |
 |---|---|---|
-| `runtime` | Process-wide state in Anki | batch, contracts, diagnostics, dialog_host, dialogue_model, editor, engine_client, engine_install, engine_setup, error_window, errors, first_start, jobs, l10n, pause_artifacts, persistent_undo, reviewer, second_copy, settings_dialog |
+| `runtime` | Process-wide state in Anki | batch, contracts, diagnostics, dialog_host, dialogue_model, editor, engine_client, engine_install, engine_setup, error_window, errors, first_start, jobs, l10n, pause_artifacts, persistent_undo, reviewer, second_copy, settings_dialog, speech_models |
 | `dialog_host` | The pre-warmed hidden window for Settings, Batch and Export (D12, SPEC §5.3, P10) | contracts, runtime, text_size |
 | `diagnostics` | Logs, recent events, crash data and failed jobs, for the support report (F-RUN-02, F-RUN-03) | – |
 | `error_reports` | Unexpected errors of ours since Anki started | contracts, support_report |
@@ -187,6 +188,7 @@ flowchart LR
 | `file_sharing` | Share uploads to Catbox and Litterbox (F-TB-09) | errors |
 | `file_reveal` | Folder | l10n |
 | `original_import` | What a user of the original add-on brings along (D14) | jobs, persistent_undo, presets, triggers |
+| `transcription` | What was heard, on its way into a field | – |
 
 **basics**: What needs nothing else of ours, and what Anki itself would offer. No rule about sounds.
 
@@ -207,7 +209,7 @@ flowchart LR
 
 | What | Who |
 |---|---|
-| `aqt` | `__init__`, `add_waits`, `batch_dialog`, `browser_menu`, `card_templates`, `dialog_host`, `editor`, `editor_edits`, `editor_fields`, `editor_files`, `editor_graph`, `editor_session`, `error_window`, `export_dialog`, `file_reveal`, `first_start`, `l10n`, `media_check`, `media_trash`, `needed_files`, `new_editor`, `recording`, `recording_question`, `recordings_offer`, `reviewer`, `run_dialog`, `runtime`, `second_copy`, `settings_dialog`, `share_notice`, `shortcuts`, `store_again`, `trigger_hooks` |
+| `aqt` | `__init__`, `add_waits`, `batch_dialog`, `browser_menu`, `card_templates`, `dialog_host`, `editor`, `editor_edits`, `editor_fields`, `editor_files`, `editor_graph`, `editor_session`, `editor_speech`, `error_window`, `export_dialog`, `file_reveal`, `first_start`, `l10n`, `media_check`, `media_trash`, `needed_files`, `new_editor`, `recording`, `recording_question`, `recordings_offer`, `reviewer`, `run_dialog`, `runtime`, `second_copy`, `settings_dialog`, `share_notice`, `shortcuts`, `store_again`, `trigger_hooks` |
 | `anki` | `__init__`, `editor_fields`, `l10n`, `media_trash`, `new_editor`, `store_again` |
 | `sqlite3` | `persistent_undo` |
 | `subprocess` | `engine_client`, `file_reveal`, `windows_job` |
@@ -223,11 +225,11 @@ TypeScript. editor-core.js is on the page before the toolbar shows, and everythi
 ```mermaid
 flowchart TB
   n_dialogs["<b>dialogs</b><br/>assets, batch, drag<br/>export, form, host<br/>icons, matching, operations<br/>quick-fields, run, settings-diagnostics<br/>settings-general, settings-list, settings-presets<br/>settings-search, settings-shortcuts, settings-style<br/>settings-triggers, settings"]
-  n_editor["<b>editor</b><br/>align, beside, buttons<br/>cancel, caret, caret-keeper<br/>closeness, commands, core<br/>graph, graph-model, graph-options<br/>graph-settings, handover, help<br/>help-style, icons, icons-lent<br/>lazy, links, markers<br/>menu-specs, next-focus, options<br/>playback, popover, rating<br/>recording, region, region-buttons<br/>resources, review, seekable<br/>selection-toolbar, shared, size<br/>svelte, test-api, titles<br/>toolbar, tooltip, viewport"]
+  n_editor["<b>editor</b><br/>align, beside, buttons<br/>cancel, caret, caret-keeper<br/>closeness, commands, core<br/>graph, graph-model, graph-options<br/>graph-settings, handover, help<br/>help-style, icons, icons-lent<br/>lazy, links, markers<br/>menu-specs, next-focus, options<br/>playback, popover, rating<br/>recording, region, region-buttons<br/>resources, review, seekable<br/>selection-toolbar, shared, size<br/>svelte, test-api, titles<br/>toolbar, tooltip, transcribe<br/>viewport"]
   n_shared["<b>shared</b><br/>contracts, keys, t"]
   n_dialogs -->|47| n_editor
   n_dialogs -->|19| n_shared
-  n_editor -->|24| n_shared
+  n_editor -->|25| n_shared
 ```
 
 ### Modules
@@ -279,7 +281,7 @@ flowchart TB
 | `editor/help-style` | The Help panel's styles, which come with all others of editor-lazy.js, and a drawing that Record needs, too | editor/icons |
 | `editor/icons` | Toolbar icons, as the original drew them (F-TB-03) | – |
 | `editor/icons-lent` | What build.mjs puts in the place of icons.ts where editor-core.js is there first | – |
-| `editor/lazy` | editor-lazy.js | editor/beside, editor/buttons, editor/cancel, editor/caret, editor/commands, editor/graph, editor/graph-options, editor/icons, editor/links, editor/menu-specs, editor/options, editor/popover, editor/recording, editor/region-buttons, editor/seekable, editor/shared, editor/size, editor/titles, editor/tooltip, shared/contracts, shared/keys, shared/t |
+| `editor/lazy` | editor-lazy.js | editor/beside, editor/buttons, editor/cancel, editor/caret, editor/commands, editor/graph, editor/graph-options, editor/icons, editor/links, editor/menu-specs, editor/options, editor/popover, editor/recording, editor/region-buttons, editor/seekable, editor/shared, editor/size, editor/titles, editor/tooltip, editor/transcribe, shared/contracts, shared/keys, shared/t |
 | `editor/links` | Where the editor's links go (SPEC D13) | – |
 | `editor/markers` | The marker strip over the graph and the four buttons that move a selection's edge from marker to marker (F-GRA-07, F-CHO-01) | editor/region, editor/size, shared/t |
 | `editor/menu-specs` | What the split buttons' menus are made of | editor/graph-options, editor/help-style, editor/links, editor/markers, editor/options, editor/popover, editor/recording, editor/selection-toolbar, editor/shared, editor/titles, editor/tooltip, shared/t |
@@ -302,6 +304,7 @@ flowchart TB
 | `editor/titles` | What each toolbar button does, as its tooltip says it | editor/shared, shared/t |
 | `editor/toolbar` | The toolbar's buttons and look (F-TB) | editor/buttons, editor/icons, editor/shared, shared/t |
 | `editor/tooltip` | The editor's tooltips (F-STA-02) | editor/shared, editor/size |
+| `editor/transcribe` | Transcribe | editor/menu-specs, editor/popover, shared/t |
 | `editor/viewport` | The graph's time viewport (F-GRA-04) | editor/region |
 
 **shared**: For both: the contracts, the texts, the keys.

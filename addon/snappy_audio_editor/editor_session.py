@@ -74,6 +74,7 @@ class EditorSession:
         "typed_at",
         "unseen",
         "waiting",
+        "wrote",
     )
 
     def __init__(self, token: str, fields: dict[int, list[FieldSession]], note: Any = None) -> None:
@@ -95,6 +96,7 @@ class EditorSession:
         self.adding = False  # Add was pressed and waits for an edit (SPEC C65)
         self.waiting = 0  # commands that have not begun: the page is still to say what the fields have
         self.failed = False  # that edit has failed, or was stopped
+        self.wrote: tuple[int, str, str] | None = None  # the last recognized text: its field, before and after
         self.typed_at = float("-inf")  # when the page last said that the user types
 
     @property

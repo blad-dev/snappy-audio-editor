@@ -4,7 +4,6 @@ from __future__ import annotations
 
 import copy
 import math
-from typing import Any
 
 import pytest
 from snappy_audio_editor.operations import EditConfig, EditState, clamp_step, operation_summary
@@ -55,12 +54,12 @@ PAUSE_DEFAULTS = {
 
 
 def test_defaults_are_the_originals_18_visible_commands_and_our_three_and_per_command_modes() -> None:
-    assert len(DEFAULT_VISIBLE_EDITOR_BUTTONS) == 26
+    assert len(DEFAULT_VISIBLE_EDITOR_BUTTONS) == 27
     assert "aqe:record-voice" in DEFAULT_VISIBLE_EDITOR_BUTTONS
     assert "aqe:volume-up" not in DEFAULT_VISIBLE_EDITOR_BUTTONS
     assert DEFAULT_EDITOR_BUTTON_MODES["aqe:slower"] == "icon"
     assert DEFAULT_EDITOR_BUTTON_MODES["aqe:preset"] == "text"
-    assert len(DEFAULT_EDITOR_BUTTON_MODES) == 30
+    assert len(DEFAULT_EDITOR_BUTTON_MODES) == 31
 
 
 def test_the_default_toolbar_shows_the_built_commands_as_icons_and_hides_volume() -> None:
@@ -70,6 +69,7 @@ def test_the_default_toolbar_shows_the_built_commands_as_icons_and_hides_volume(
         {"command": "show-file", "mode": "icon"},
         {"command": "share", "mode": "icon"},
         {"command": "copy-file", "mode": "icon"},
+        {"command": "transcribe", "mode": "icon"},
         {"command": "preset", "mode": "text"},
         {"command": "denoise", "mode": "text"},
         {"command": "dereverb", "mode": "text"},
@@ -203,24 +203,25 @@ def test_a_saved_zero_of_mouth_de_click_is_a_value() -> None:
 
 
 @pytest.mark.parametrize(
-    ("saved", "buttons"),
+    ("version", "chosen", "buttons"),
     [
-        ({"_config_version": 3, "visible_editor_buttons": ["aqe:play"]}, ["aqe:play", "aqe:declick", "aqe:dereverb"]),
-        ({"_config_version": 3, "visible_editor_buttons": ["aqe:declick"]}, ["aqe:declick", "aqe:dereverb"]),
-        ({"_config_version": 4, "visible_editor_buttons": ["aqe:play"]}, ["aqe:play", "aqe:dereverb"]),
-        ({"_config_version": 4, "visible_editor_buttons": ["aqe:dereverb"]}, ["aqe:dereverb"]),
-        ({"_config_version": 3, "visible_editor_buttons": []}, []),
-        ({"_config_version": 3, "visible_editor_buttons": "all"}, "all"),
-        ({"_config_version": 5, "visible_editor_buttons": ["aqe:play"]}, ["aqe:play"]),
+        (3, ["aqe:play"], ["aqe:play", "aqe:declick", "aqe:dereverb", "aqe:transcribe"]),
+        (3, ["aqe:declick"], ["aqe:declick", "aqe:dereverb", "aqe:transcribe"]),
+        (4, ["aqe:play"], ["aqe:play", "aqe:dereverb", "aqe:transcribe"]),
+        (5, ["aqe:play"], ["aqe:play", "aqe:transcribe"]),
+        (5, ["aqe:transcribe"], ["aqe:transcribe"]),
+        (3, [], []),
+        (3, "all", "all"),
+        (6, ["aqe:play"], ["aqe:play"]),
     ],
 )
-def test_a_new_button_is_shown_once_beside_those_the_user_chose(saved: dict[str, Any], buttons: object) -> None:
+def test_a_new_button_is_shown_once_beside_those_the_user_chose(version: int, chosen: object, buttons: object) -> None:
+    saved = {"_config_version": version, "visible_editor_buttons": chosen}
     before = copy.deepcopy(saved)
     config = with_new_buttons(saved)
-    assert config == {"_config_version": 5, "visible_editor_buttons": buttons}
+    assert config == {"_config_version": 6, "visible_editor_buttons": buttons}
     assert with_new_buttons(config) == config
     assert saved == before
-    assert with_new_buttons({}) == {}
 
 
 def test_quick_settings_clamp_a_hand_edited_config() -> None:

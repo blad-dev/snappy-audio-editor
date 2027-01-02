@@ -1,0 +1,128 @@
+// Transcribe: what it asks, what it sends, and that a recognized text is never lost by a click.
+import { beforeEach, describe, expect, it, vi } from "vitest";
+
+import { unnamed, withDefaults } from "./defaults";
+import { languageName } from "../src/editor/transcribe";
+
+// What the page of the test before listens to: jsdom keeps the document.
+const listening: Parameters<Document["removeEventListener"]>[] = [];
+const listen = document.addEventListener.bind(document);
+document.addEventListener = (...added: Parameters<Document["addEventListener"]>) => {
+  listening.push(added);
+  listen(...added);
+};
+
+const sent: string[] = [];
+const commands = () => sent.map((message) => JSON.parse(message.slice("snappy:".length)) as Record<string, unknown>);
+const $ = <T extends HTMLElement>(id: string) => document.querySelector<T>(`[data-testid="${id}"]`);
+const pick = (id: string, value: string) => {
+  const node = $<HTMLSelectElement>(id)!;
+  node.value = value;
+  node.dispatchEvent(new Event("change", { bubbles: true }));
+};
+const press = () => document.querySelector<HTMLButtonElement>('[data-sae-command="transcribe"]')!.click();
+const status = () => document.querySelector<HTMLElement>("[role=status]")!;
+
+async function mounted(speech: object, names = ["Front", "Back"]) {
+  (window as { __snappyC?: object }).__snappyC = { names, speech: { languages: ["de", "en", "ar-Gulf"], locale: "en", ...speech } };
+  document.body.innerHTML = `<div class="fields">${names.map((_, at) => `<div class="field-container" data-index="${at}"><div class="field"></div></div>`).join("")}</div>`;
+  const page = window as unknown as Record<string, unknown>;
+  page.pycmd = (message: string) => sent.push(unnamed(message));
+  for (const args of listening.splice(0)) document.removeEventListener(...args);
+  vi.resetModules();
+  delete page.__snappy;
+  delete page.__snappyLazy;
+  await import("../src/editor/lazy");
+  await import("../src/editor/test-api");
+  await import("../src/editor/core");
+  const runtime = withDefaults(page.__snappy as { mount(data: object): void; receive(event: object): void });
+  runtime.mount({ note: "n1", fields: [{ ord: 0, files: ["a.mp3"] }], test: true });
+  sent.length = 0;
+  return runtime;
+}
+
+beforeEach(() => {
+  sent.length = 0;
+});
+
+describe("Transcribe", () => {
+  it("asks for the language and the field the first time, and then begins", async () => {
+    await mounted({});
+    press();
+    expect(commands()).toEqual([]);
+    const run = $<HTMLButtonElement>("sae-transcribe-0-run")!;
+    expect(run.disabled).toBe(true);
+    expect(Array.from($<HTMLSelectElement>("sae-transcribe-language")!.options, (each) => each.text)).toEqual(["Choose...", "Arabic (Gulf)", "English", "German"]);
+    expect(Array.from($<HTMLSelectElement>("sae-transcribe-to-0")!.options, (each) => each.text)).toEqual(["Choose...", "Front", "Back", "Clipboard"]);
+    pick("sae-transcribe-language", "de");
+    expect(run.disabled).toBe(true);
+    pick("sae-transcribe-to-0", "1");
+    expect(run.disabled).toBe(false);
+    run.click();
+    expect(commands()).toEqual([{ cmd: "transcribe", note: "n1", ord: 0, file: 0, language: "de", to: 1 }]);
+    expect(document.querySelector(".sae-menu")).toBeNull();
+    expect(status().textContent).toContain("Transcribing...");
+  });
+
+  it("begins at once when the note type has both already", async () => {
+    await mounted({ language: "en", to: -1 });
+    press();
+    expect(commands()).toEqual([{ cmd: "transcribe", note: "n1", ord: 0, file: 0, language: "en", to: -1 }]);
+    press(); // locked
+    expect(commands()).toHaveLength(1);
+  });
+
+  it.each(["add", "replace"])("shows the text first, as the field has words: corrected, then %s", async (how) => {
+    const runtime = await mounted({ language: "de", to: 1 });
+    press();
+    runtime.receive({ type: "transcribed", note: "n1", ord: 0, text: "Guten Dag.", to: 1 });
+    const text = $<HTMLTextAreaElement>("sae-transcribed-0-text")!;
+    expect(text.value).toBe("Guten Dag.");
+    text.value = "Guten Tag.";
+    text.dispatchEvent(new Event("input", { bubbles: true }));
+    $(`sae-transcribed-0-${how}`)!.click();
+    expect(commands()[1]).toEqual({ cmd: "write-text", note: "n1", ord: 0, to: 1, text: "Guten Tag.", how });
+    expect(document.querySelector(".sae-menu")).toBeNull();
+  });
+
+  it("only copies to the clipboard", async () => {
+    const runtime = await mounted({ language: "de", to: -1 });
+    press();
+    runtime.receive({ type: "transcribed", note: "n1", ord: 0, text: "Guten Tag.", to: -1 });
+    expect($("sae-transcribed-0-replace")!.hidden).toBe(true);
+    expect($("sae-transcribed-0-add")!.textContent).toBe("Copy");
+    pick("sae-transcribe-to-0", "0"); // another field after all
+    expect($("sae-transcribed-0-replace")!.hidden).toBe(false);
+  });
+
+  it("keeps a corrected text when the window is closed by accident", async () => {
+    const runtime = await mounted({ language: "de", to: 1 });
+    press();
+    runtime.receive({ type: "transcribed", note: "n1", ord: 0, text: "one", to: 1 });
+    const text = $<HTMLTextAreaElement>("sae-transcribed-0-text")!;
+    text.value = "two";
+    text.dispatchEvent(new Event("input", { bubbles: true }));
+    document.body.click();
+    expect($("sae-transcribed-0-text")).toBeNull();
+    $("sae-show-text-0")!.click();
+    expect($<HTMLTextAreaElement>("sae-transcribed-0-text")!.value).toBe("two");
+  });
+
+  it("offers to take a written text back", async () => {
+    const runtime = await mounted({ language: "de", to: 1 });
+    press();
+    runtime.receive({ type: "status", note: "n1", ord: 0, kind: "info", text: "Wrote the text into Back.", wrote: true });
+    $("sae-take-text-back-0")!.click();
+    expect(commands()[1]).toEqual({ cmd: "take-text-back", note: "n1", ord: 0 });
+  });
+});
+
+describe("the languages' names", () => {
+  it.each([
+    ["de", "de", "Deutsch"],
+    ["ar-Levantine", "en", "Arabic (Levantine)"],
+    ["zh-Hans", "pt_BR", "chinês simplificado"],
+    ["no-Nynorsk", "en", "Norwegian Nynorsk"],
+    ["xx-??", "en", "xx-??"],
+  ])("%s in %s is %s", (code, locale, name) => expect(languageName(code, locale)).toBe(name));
+});
