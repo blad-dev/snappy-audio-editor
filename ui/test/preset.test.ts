@@ -78,7 +78,7 @@ describe("The Preset button (F-TB-10)", () => {
 describe("A preset with a graph (F-PRE-02)", () => {
   it("draws the new file with the preset's own settings and locks nothing", () => {
     preset().click();
-    receive({ type: "field", file: 0, filename: "a__aqe_1.wav", html: "[sound:a__aqe_1.wav]", text: "Clean" });
+    receive({ type: "field", file: 0, filename: "a__aqe_1.wav", text: "Clean" });
     expect(root().dataset.busy).not.toBe("true");
     receive({ type: "draw", settings: SETTINGS });
     expect(commands("analyze")).toEqual([{ cmd: "analyze", note: "n1", ord: 0, file: 0, settings: SETTINGS }]);

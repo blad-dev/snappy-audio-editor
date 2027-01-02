@@ -1114,7 +1114,7 @@ class Runtime extends Playback implements MenuHost {
     for (const event of events) this.receive(event);
   }
 
-  // Anki leaves the input that has the caret as it is.
+  // Anki leaves the input that has the caret as it is. After an edit, editor-left.js has shown the new name already.
   private showSounds(field: FieldControls, html?: string): void {
     if (html === undefined) return;
     const menus = this.loadMenus();
@@ -1127,7 +1127,6 @@ class Runtime extends Playback implements MenuHost {
       field.files[event.file] = event.filename;
       this.select(field, event.file);
     }
-    this.showSounds(field, event.html);
     this.setStatus(field, event.too_loud ? "error" : "info", event.too_loud ?? event.text ?? "");
     this.unlock(field);
     if (event.too_loud) this.stopPlayback(field); // nobody is startled: it waits for Play (C85)
