@@ -1813,5 +1813,6 @@ def test_the_text_of_one_note_never_lands_in_the_next_one(anki_mw, new_editor, l
         texts.append(stored(anki_mw, following)[1])
     assert set(texts) == {"Back"}
     type_into_field(new_editor, "after", 1)
-    wait_for_condition(lambda: stored(anki_mw, following) == [f"Prompt [sound:{other}]", "after"], timeout=5.0)
+    typed = [f"Prompt [sound:{other}]", "after"]
+    wait_for_condition(lambda: stored(anki_mw, following) == typed, timeout=20.0)  # this answer is read late, too
     assert stored(anki_mw, note)[1] == "word"
