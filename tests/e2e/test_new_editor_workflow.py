@@ -1093,6 +1093,46 @@ def test_a_save_that_arrives_late_does_not_take_a_tag_away(anki_mw, new_editor, 
     assert stored(anki_mw, note)[1] == "front again"
 
 
+def test_an_older_text_that_arrives_late_does_not_take_letters_away(anki_mw, new_editor, monkeypatch) -> None:
+    """Out of a field, and back into it to type on: each time Anki's page has the field's text made ready for the note,
+    and puts in what it gets. On a busy computer the older text comes last. Anki's fault, but our edits make it likely:
+    they move the caret away and back."""
+    import aqt.mediasrv
+    from flask import request
+
+    name = tone(anki_mw, "new_editor_text_order.wav")
+    note = basic_audio_note(anki_mw, name)
+    configure(anki_mw)
+    new_editor.set_note(note)
+    wait_for_single_controls(new_editor, name, timeout=15.0)
+    type_into_field(new_editor, "word", 1)
+    wait_for_condition(lambda: stored(anki_mw, note)[1] == "word", timeout=5.0, message="nothing is stored")
+    a_moment(0.5)
+    ready = aqt.mediasrv.post_handlers["decodeIriPaths"]
+    order: list[str] = []
+
+    def busy() -> bytes:
+        old = b"word" in request.data and b"abc" not in request.data
+        if old:
+            time.sleep(1.5)
+        answer = ready()
+        order.append("old" if old else "new")
+        return answer
+
+    monkeypatch.setitem(aqt.mediasrv.post_handlers, "decodeIriPaths", busy)
+    activate(new_editor)
+    run_js(new_editor.web, "focusField(0)")
+    a_moment(0.2)
+    run_js(new_editor.web, "focusField(1)")
+    a_moment(0.2)
+    QTest.keyClick(focused(), Qt.Key.Key_End)
+    QTest.keyClicks(focused(), "abc")
+    wait_for_condition(lambda: "old" in order, timeout=9.0, message="the field was not left")
+    a_moment(1.5)
+    assert order.index("new") < order.index("old"), "the older text did not come last"
+    assert stored(anki_mw, note)[1] == "wordabc", order
+
+
 def test_the_page_reads_a_note_whose_type_has_changed_though_its_fields_are_the_same(anki_mw, new_editor) -> None:
     """As without this add-on: only what is stored already is not read again."""
     from aqt.operations.notetype import change_notetype_of_notes
