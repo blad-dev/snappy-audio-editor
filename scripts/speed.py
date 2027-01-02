@@ -23,7 +23,8 @@ from pathlib import Path
 import release
 
 ROOT = release.ROOT
-PARTS = ("addon", "ui/src", "contracts")  # of the last release; the tests and tools are this commit's
+# Of the last release, with the script that builds its pages; the tests and the other tools are this commit's.
+PARTS = ("addon", "ui/src", "ui/build.mjs", "contracts")
 RESULTS = "e2e-artifacts/perf.json"
 FACTOR, LEAST = 1.2, {"ms": 1.0, "MB": 3.0}  # less is nothing that anybody feels, and often chance
 
@@ -108,8 +109,7 @@ def _engine(tag: str, folder: Path, target: str) -> None:
 def prepare(tag: str, folder: Path, target: str) -> None:
     """``tag``'s add-on, pages and engine in ``folder``, with the tests and tools of this commit."""
     subprocess.run(["git", "worktree", "add", "--force", "--detach", str(folder), "HEAD"], cwd=ROOT, check=True)
-    for part in PARTS:
-        shutil.rmtree(folder / part)
+    subprocess.run(["git", "rm", "-rq", "--", *PARTS], cwd=folder, check=True)
     subprocess.run(["git", "checkout", "-q", tag, "--", *PARTS], cwd=folder, check=True)
     try:
         (folder / "ui" / "node_modules").symlink_to(ROOT / "ui" / "node_modules", target_is_directory=True)
