@@ -132,6 +132,14 @@ def test_transcribe_writes_what_is_said_into_the_target_field(world: World) -> N
     assert world.asked == [("a.mp3", "de")]
 
 
+def test_readings_are_written_as_the_target_field_shows_them(world: World) -> None:
+    for brackets, written in ((True, "猫[ねこ]"), (False, "<ruby>猫<rt>ねこ</rt></ruby>")):
+        tools = world.tools._replace(hear=lambda path, language: "猫[ねこ]")
+        request = HEARD._replace(parameters={"language": "ja", "brackets": brackets})
+        result = process_note(7, {"Front": world.clip("a.mp3"), "Back": ""}, request, tools)
+        assert result.fields == {"Back": ("", written)}
+
+
 def test_transcribe_skips_a_field_with_text_and_replaces_none(world: World) -> None:
     fields = {"Front": world.clip("a.mp3"), "Back": "<b>mine</b>"}
     result = world.process(HEARD, **fields)

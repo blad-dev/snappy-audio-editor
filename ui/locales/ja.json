@@ -697,5 +697,7 @@
  "Show words on graph": "グラフに単語を表示",
  "Hide words": "単語を隠す",
  "Shows each word under the pitch curve where it is said. During playback the word that is heard lights up.": "各単語を、発音される位置でピッチ曲線の下に表示します。再生中は、聞こえている単語が強調されます。",
+ "Japanese: add the readings of the kanji": "日本語：漢字に読みを付ける",
+ "In square brackets where your cards use Anki's furigana filter, otherwise above the kanji. Needs another 8 MB.": "カードで Anki の furigana フィルターを使っている場合は角かっこ内に、それ以外は漢字の上に付きます。さらに 8 MB が必要です。",
  "Two lines for the words under the pitch curve, so that more of them have room": "ピッチ曲線の下の単語を2行にして、より多く表示する"
 }

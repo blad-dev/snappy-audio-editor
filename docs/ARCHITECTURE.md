@@ -8,9 +8,9 @@ Do not edit: `scripts/dev.py check` fails when this file, the rules and the code
 ```mermaid
 flowchart LR
   anki["Anki<br/>editor, review screen, browser"]
-  python["Python, addon/snappy_audio_editor<br/>68 modules"]
+  python["Python, addon/snappy_audio_editor<br/>69 modules"]
   page["The pages, ui/<br/>editor-core.js<br/>editor-lazy.js<br/>editor-help.js<br/>editor-rating.js<br/>editor-speech.js<br/>editor-words.js<br/>editor-review.js<br/>editor-svelte.js"]
-  engine["The engine, engine/<br/>a process of its own<br/>crates: media, neural, ops, praat, protocol"]
+  engine["The engine, engine/<br/>a process of its own<br/>crates: media, neural, ops, praat, protocol, readings"]
   media[("Anki's media folder")]
   anki -->|"hooks"| python
   python -->|"scripts and events, bridge.schema.json"| page
@@ -33,7 +33,7 @@ flowchart TB
   n_settings["<b>settings</b><br/>settings, settings_dialog, first_start<br/>second_copy"]
   n_runtime["<b>runtime</b><br/>runtime, dialog_host, diagnostics<br/>error_reports, support_report, error_window<br/>recording, store_again, shortcuts<br/>trigger_hooks"]
   n_engine["<b>engine</b><br/>engine_client, engine_install, engine_setup<br/>downloaded_model, dialogue_model, speech_models<br/>graph_prefetch"]
-  n_sounds["<b>sounds</b><br/>operations, jobs, presets<br/>toolbar, batch, triggers<br/>export, field_session, persistent_undo<br/>review_targets, editor_mount, file_sharing<br/>file_reveal, original_import, transcription"]
+  n_sounds["<b>sounds</b><br/>operations, jobs, presets<br/>toolbar, batch, triggers<br/>export, field_session, persistent_undo<br/>review_targets, editor_mount, file_sharing<br/>file_reveal, original_import, readings<br/>transcription"]
   n_basics["<b>basics</b><br/>contracts, errors, l10n<br/>records, sound_refs, text_size<br/>stand_in, windows_job, models<br/>pause_artifacts"]
   n_sounds ==>|all layers| n_basics
   n_start -->|3| n_windows
@@ -49,12 +49,12 @@ flowchart TB
   n_editor -->|1| n_settings
   n_editor -->|22| n_runtime
   n_editor -->|6| n_engine
-  n_editor -->|27| n_sounds
+  n_editor -->|28| n_sounds
   n_settings -->|11| n_runtime
   n_settings -->|5| n_engine
   n_settings -->|11| n_sounds
   n_runtime -->|6| n_engine
-  n_runtime -->|7| n_sounds
+  n_runtime -->|8| n_sounds
   n_engine -->|1| n_sounds
   n_runtime -.->|debt| n_editor
   linkStyle 21 stroke:#d33,color:#d33
@@ -132,7 +132,7 @@ flowchart LR
 | `editor_graph` | The graph, and the user's own recordings, which are drawn into it | contracts, editor_edits, editor_session, errors, field_session, l10n, new_editor, recording, recording_question, runtime, toolbar |
 | `editor` | Editor glue | contracts, editor_edits, editor_fields, editor_files, editor_graph, editor_mount, editor_session, editor_speech, errors, field_session, l10n, new_editor, operations, presets, recording, reviewer, runtime, settings_dialog, shortcuts, stand_in, store_again, text_size, toolbar |
 | `new_editor` | The toolbar in Anki's new editor (SPEC C39) | add_waits, editor, runtime, stand_in, trigger_hooks |
-| `editor_speech` | Transcribe | contracts, downloaded_model, editor_fields, editor_session, engine_install, errors, field_session, l10n, runtime, speech_models, transcription |
+| `editor_speech` | Transcribe | contracts, downloaded_model, editor_fields, editor_session, engine_install, errors, field_session, l10n, readings, runtime, speech_models, transcription |
 | `add_waits` | Add, pressed while a sound is still being made, waits for it (SPEC C65) | editor_session |
 
 **settings**: The Settings window, and the first start beside the original.
@@ -148,7 +148,7 @@ flowchart LR
 
 | Module | What it is for | Uses |
 |---|---|---|
-| `runtime` | Process-wide state in Anki | batch, contracts, diagnostics, dialog_host, dialogue_model, downloaded_model, editor, engine_client, engine_install, engine_setup, error_window, errors, first_start, jobs, l10n, pause_artifacts, persistent_undo, reviewer, second_copy, settings_dialog, speech_models, transcription |
+| `runtime` | Process-wide state in Anki | batch, contracts, diagnostics, dialog_host, dialogue_model, downloaded_model, editor, engine_client, engine_install, engine_setup, error_window, errors, first_start, jobs, l10n, pause_artifacts, persistent_undo, readings, reviewer, second_copy, settings_dialog, speech_models, transcription |
 | `dialog_host` | The pre-warmed hidden window for Settings, Batch and Export (D12, SPEC §5.3, P10) | contracts, runtime, text_size |
 | `diagnostics` | Logs, recent events, crash data and failed jobs, for the support report (F-RUN-02, F-RUN-03) | – |
 | `error_reports` | Unexpected errors of ours since Anki started | contracts, support_report |
@@ -179,7 +179,7 @@ flowchart LR
 | `jobs` | One audio operation with settings of its own as an engine job | contracts, l10n, operations, toolbar |
 | `presets` | Processing presets | contracts, jobs, toolbar |
 | `toolbar` | Which toolbar buttons show and how, and where the Speed/Volume popovers start | contracts, operations |
-| `batch` | One operation on the audio of many notes (F-BAT) | contracts, errors, jobs, l10n, operations, presets, sound_refs, toolbar, transcription |
+| `batch` | One operation on the audio of many notes (F-BAT) | contracts, errors, jobs, l10n, operations, presets, readings, sound_refs, toolbar, transcription |
 | `triggers` | Triggers | batch, contracts, errors, presets, sound_refs, toolbar |
 | `export` | Export | batch, contracts, jobs, l10n, sound_refs |
 | `field_session` | Per-file edit state, base file, history and stale checks | l10n, operations, records |
@@ -189,7 +189,8 @@ flowchart LR
 | `file_sharing` | Share uploads to Catbox and Litterbox (F-TB-09) | errors |
 | `file_reveal` | Folder | l10n |
 | `original_import` | What a user of the original add-on brings along (D14) | jobs, persistent_undo, presets, triggers |
-| `transcription` | What was heard, on its way into a field | contracts |
+| `readings` | The readings of a Japanese text's kanji, on their way into a field (C88) | – |
+| `transcription` | What was heard, on its way into a field | contracts, readings |
 
 **basics**: What needs nothing else of ours, and what Anki itself would offer. No rule about sounds.
 
@@ -328,9 +329,9 @@ Rust. Each crate hides one library or one task; only the program itself knows th
 flowchart TB
   n_program["<b>program</b><br/>engine"]
   n_plans["<b>plans</b><br/>ops"]
-  n_parts["<b>parts</b><br/>protocol, media, praat<br/>neural"]
+  n_parts["<b>parts</b><br/>protocol, media, praat<br/>neural, readings"]
   n_program -->|1| n_plans
-  n_program -->|4| n_parts
+  n_program -->|5| n_parts
   n_plans -->|1| n_parts
 ```
 
@@ -340,7 +341,7 @@ flowchart TB
 
 | Module | What it is for | Uses |
 |---|---|---|
-| `engine` | snappy-engine | media, neural, ops, praat, protocol |
+| `engine` | snappy-engine | media, neural, ops, praat, protocol, readings |
 
 **plans**: What an operation is, without doing it.
 
@@ -356,3 +357,4 @@ flowchart TB
 | `media` | Safe wrapper over the C shim in `csrc/sae_media.c` (static FFmpeg 8.1.4) | – |
 | `praat` | Praat 6.1.38, linked statically as parselmouth 0.4.7 builds it (SPEC D7) | – |
 | `neural` | The neural models, each with exactly the processing the original's tool had around it | – |
+| `readings` | The readings of a Japanese text's kanji (C88) | – |

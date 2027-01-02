@@ -21,6 +21,11 @@ Transcribe downloads these models, each at its first use or with the button in S
 - [ONNX Runtime's WebGPU plugin](https://pypi.org/project/onnxruntime-ep-webgpu/) by Microsoft, for the graphics card,
   under the MIT License. Its licence and the notices of what it contains are in the downloaded file.
 
+The readings of Japanese kanji come from a dictionary that is downloaded with the first Japanese text and used
+unchanged: [IPADIC 2.7.0](https://taku910.github.io/mecab/) by the Nara Institute of Science and Technology and ICOT,
+[in the form of vibrato](https://github.com/daac-tools/vibrato/releases/tag/v0.5.0) by LegalOn Technologies. Its licence is
+in the downloaded file.
+
 The error rates in Settings are from TinyASR's
 [benchmark page](https://dkaraush.github.io/tinyasr/benchmark.html) of 2027-01-01, measured with Google's FLEURS.
 

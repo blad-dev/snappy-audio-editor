@@ -697,5 +697,7 @@
  "Show words on graph": "Hiện từ trên đồ thị",
  "Hide words": "Ẩn từ",
  "Shows each word under the pitch curve where it is said. During playback the word that is heard lights up.": "Hiện từng từ dưới đường cao độ, tại chỗ từ đó được nói. Khi phát, từ đang nghe sẽ sáng lên.",
+ "Japanese: add the readings of the kanji": "Tiếng Nhật: thêm cách đọc của kanji",
+ "In square brackets where your cards use Anki's furigana filter, otherwise above the kanji. Needs another 8 MB.": "Trong ngoặc vuông nếu thẻ của bạn dùng bộ lọc furigana của Anki, nếu không thì ở phía trên kanji. Cần thêm 8 MB.",
  "Two lines for the words under the pitch curve, so that more of them have room": "Hai dòng cho các từ dưới đường cao độ, để có chỗ cho nhiều từ hơn"
 }

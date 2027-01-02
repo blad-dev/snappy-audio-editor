@@ -3,7 +3,9 @@ the way into the field; the last one hears a real recording, where TinyASR's mod
 
 from __future__ import annotations
 
+import array
 import os
+import wave
 from pathlib import Path
 from typing import Any
 
@@ -20,6 +22,8 @@ from tests.e2e.playback_helpers import configure, trusted_click
 MODELS = os.environ.get("SNAPPY_TINYASR_MODELS")
 LARGE = os.environ.get("SNAPPY_LARGE_SPEECH_MODELS")  # a folder with parakeet, cohere-nano and cohere
 WHEEL = os.environ.get("SNAPPY_WEBGPU_WHEEL")  # onnxruntime's plugin for the graphics card
+JAPANESE = os.environ.get("SNAPPY_TINYASR_JAPANESE")  # speech, 16,000 floats a second
+DICTIONARY = os.environ.get("SNAPPY_IPADIC_ARCHIVE")
 TEXT = '[data-testid="sae-transcribed-0-text"]'
 
 
@@ -231,6 +235,51 @@ def test_a_real_recording_is_written_down(anki_mw, monkeypatch, language) -> Non
     finally:
         editor.set_note(None)
         parent.close()
+
+
+@pytest.mark.skipif(None in (MODELS, JAPANESE, DICTIONARY), reason="the Japanese model, a recording, the dictionary")
+@pytest.mark.parametrize("brackets", [True, False])
+def test_japanese_gets_readings_as_the_cards_show_them(anki_mw, monkeypatch, tmp_path, brackets) -> None:
+    """C88, in the editor and in Batch, with the real engine, model and dictionary."""
+    assert MODELS and JAPANESE and DICTIONARY
+    folder = tmp_path / f"models-{brackets}"
+    folder.mkdir()
+    for file in (Path(MODELS) / "ja.tzf.gz", Path(DICTIONARY)):
+        (folder / file.name).symlink_to(file)
+    models = _models(folder, monkeypatch)
+    assert models.dictionary().path.is_file()
+    samples = array.array("f", Path(JAPANESE).read_bytes()[: 4 * 16_000 * 12])
+    clip = Path(anki_mw.col.media.dir()) / "japanese.wav"
+    with wave.open(str(clip), "wb") as written:
+        written.setparams((1, 2, 16_000, 0, "NONE", ""))
+        written.writeframes(array.array("h", (int(32_000 * max(-1, min(1, each))) for each in samples)).tobytes())
+    note = _note(anki_mw, clip.name)
+    if brackets:
+        note_type = note.note_type()
+        note_type["tmpls"][0]["afmt"] += "{{furigana:Back}}"
+        anki_mw.col.models.update_dict(note_type)
+        note = anki_mw.col.get_note(note.id)
+    configure(anki_mw, transcribe_readings=True)
+    editor, parent = open_editor(anki_mw, note)
+    try:
+        _begin(editor, 1, language="ja")
+        _status(editor, "Wrote the text into Back.", timeout=60.0)
+        text = note.fields[1]
+        assert ("[" in text and "<" not in text) if brackets else ("<ruby>" in text and "[" not in text), text
+        trusted_click(editor, '[data-sae-menu="transcribe"]')
+        trusted_click(editor, '[data-testid="sae-transcribe-0-check"]')  # readings are not compared
+        _status(editor, "The text matches the recording.", timeout=60.0)
+    finally:
+        editor.set_note(None)
+        parent.close()
+    other = _note(anki_mw, clip.name)
+    with browser_dialog(anki_mw, other) as dialog:
+        choose(dialog, "batch-operation", "transcribe")
+        choose(dialog, "batch-language", "ja")
+        choose(dialog, "batch-target-field", "Back")
+        press(dialog, "batch-start")
+        finish(dialog)
+    assert anki_mw.col.get_note(other.id).fields[1] == text
 
 
 @pytest.mark.skipif(LARGE is None, reason="SNAPPY_LARGE_SPEECH_MODELS says where the models lie")

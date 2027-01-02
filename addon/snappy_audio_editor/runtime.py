@@ -479,15 +479,17 @@ def batch_tools(config: dict[str, Any], canceled: Callable[[], bool] = lambda: F
 
 
 def _hear(path: Path, language: str, config: dict[str, Any], canceled: Callable[[], bool]) -> str:
-    """What is said in a file, for a thread; a model that is missing is fetched."""
+    """What is said in a file, for a thread, which fetches a missing model. Japanese has its readings in brackets."""
     from .batch import EngineError
+    from .readings import bracketed, wanted
+    from .speech_models import at_clip
     from .transcription import AUTO, my_languages, spoken
 
     models = speech_models()
 
     def ask(method: Method, model: DownloadedModel | Together, params: Callable[[], dict[str, Any]]) -> Any:
         model.ensure(canceled=canceled, again=False)
-        full = {"path": str(path), "model_file": str(model.path), **params()}
+        full = params()
         reply = engine_call(method, full, gives_up=canceled)
         if "card" in full:
             card_answered(reply)
@@ -496,13 +498,18 @@ def _hear(path: Path, language: str, config: dict[str, Any], canceled: Callable[
         return reply["ok"]
 
     if language == AUTO:
-        among = {"among": my_languages(config, models.languages())}
-        found = ask("spoken_language", models.telling_languages_apart(), lambda: among)["language"]
+        apart = models.telling_languages_apart()
+        among = {**at_clip(path, apart), "among": my_languages(config, models.languages())}
+        found = ask("spoken_language", apart, lambda: among)["language"]
         if found is None:
             return ""
         language = found
     listener = models.listener(language, config)
-    return spoken(ask("transcribe", listener.model, lambda: models.asked(listener))["words"])
+    clip = at_clip(path, listener.model)
+    text = spoken(ask("transcribe", listener.model, lambda: {**clip, **models.asked(listener)})["words"])
+    if not text or not wanted(config, language):
+        return text
+    return bracketed(ask("readings", models.dictionary(), lambda: models.asked_for_readings(text))["parts"])
 
 
 @main_thread_work("clean_up_artifacts")

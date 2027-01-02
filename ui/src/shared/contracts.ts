@@ -1208,6 +1208,7 @@ export interface SettingsConfig {
   interface_size_percent: number;
   transcribe_languages: Array<string>;
   transcribe_models: ChosenModels;
+  transcribe_readings: boolean;
   words_in_two_lines: boolean;
   transcribe_on_card: boolean;
   transcribe_always_adds: boolean;

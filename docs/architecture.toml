@@ -23,7 +23,7 @@ what = "What an edit, a preset, a rule and the history are, as data. Nothing her
 modules = [
   "operations", "jobs", "presets", "toolbar", "batch", "triggers", "export", "field_session",
   "persistent_undo", "review_targets", "editor_mount", "file_sharing", "file_reveal", "original_import",
-  "transcription",
+  "readings", "transcription",
 ]
 
 [python.layers.engine]
@@ -97,6 +97,7 @@ trigger_hooks = ["editor_session"]
 [python.changed]
 downloaded_model = "added: out of dialogue_model: recognition fetches its models in the same way"
 speech_models = "added: which model of recognition knows a language (beta 6)"
+readings = "added: how Anki writes the readings of Japanese kanji, apart from what was heard (beta 6)"
 transcription = "added: how a recognized text goes into a field, without Anki, so that it is tested alone (beta 6)"
 editor_speech = "added: Transcribe at a field; editor_edits only makes sounds (beta 6)"
 
@@ -160,3 +161,4 @@ what = "Reads the jobs, runs them side by side, keeps the caches."
 modules = ["engine"]
 
 [engine.changed]
+"readings" = "added: how Japanese kanji are read; it alone knows vibrato and its dictionary (beta 6)"

@@ -9,6 +9,8 @@ from collections.abc import Iterable, Mapping
 from difflib import SequenceMatcher
 from typing import TYPE_CHECKING, Any, Literal, NamedTuple
 
+from .readings import as_ruby
+
 if TYPE_CHECKING:
     from .contracts import SpeechSettings
 
@@ -66,9 +68,12 @@ def has_text(field_html: str) -> bool:
     return bool(html.unescape(_TAG.sub("", _MEDIA.sub("", field_html))).strip())
 
 
-def with_text(field_html: str, text: str, how: str) -> str:
-    """``field_html`` with ``text`` at its end, or in the place of its words (``how``: "add" or "replace")."""
+def with_text(field_html: str, text: str, how: str, *, ruby: bool = False) -> str:
+    """``field_html`` with ``text`` at its end, or in the place of its words (``how``: "add" or "replace"). ``ruby``:
+    the readings in brackets go above their kanji."""
     new = "<br>".join(html.escape(line, quote=False) for line in text.splitlines())
+    if ruby:
+        new = as_ruby(new)
     media = [found.group() for found in _MEDIA.finditer(field_html)]
     if how == "replace":
         return f"{new}<br>{' '.join(media)}" if media else new

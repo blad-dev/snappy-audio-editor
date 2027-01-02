@@ -32,7 +32,9 @@ from .errors import (
 )
 from .field_session import FieldSession
 from .l10n import tr
-from .speech_models import downloading
+from .readings import ON as READINGS
+from .readings import bracketed, shows_brackets, wanted
+from .speech_models import at_clip, downloading
 from .transcription import (
     ALWAYS_ADD,
     AUTO,
@@ -137,14 +139,15 @@ def transcribe(
             if (found := here()) is None:
                 return
             tell(tr("Transcribing..."))
-            full = {"path": str(source), "model_file": str(model.path), **params}
-            found[1].requests[fs.key] = runtime.client().request(method, full, key=fs.key, callback=answered)
+            found[1].requests[fs.key] = runtime.client().request(
+                method, params, key=fs.key, callback=functools.partial(answered, "card" in params)
+            )
 
-        def answered(reply: dict[str, Any]) -> None:
+        def answered(on_card: bool, reply: dict[str, Any]) -> None:
             if (found := here()) is None:
                 return
             found[1].requests.pop(fs.key, None)
-            if not at_once:
+            if on_card:
                 runtime.card_answered(reply)
             if "ok" in reply:
                 then(reply["ok"])
@@ -159,7 +162,7 @@ def transcribe(
                     lambda: not fs.is_current(generation),
                 )
                 told = params()
-            except InstallError as error:
+            except (InstallError, OSError) as error:
                 text = str(error)
                 runtime.run_on_main(lambda: failed(text, AQE_RUNTIME_ASSET_MISSING))
             except StoppedError:
@@ -174,32 +177,48 @@ def transcribe(
 
     def listen(language: str) -> None:
         listener = models.listener(language, current_config())
-        asked = functools.partial(models.asked, listener)
-        ask("transcribe", listener.model, asked, heard, at_once=listener.card is None)
+
+        def asked() -> dict[str, Any]:
+            return {**at_clip(source, listener.model), **models.asked(listener)}
+
+        def then(answer: Any) -> None:
+            heard(answer, language)
+
+        ask("transcribe", listener.model, asked, then, at_once=listener.card is None)
 
     def found_out(answer: Any) -> None:
         if answer["language"] is None:
-            heard({"words": []})
+            heard({"words": []}, "")
         else:
             listen(answer["language"])
 
-    def heard(answer: Any) -> None:
+    def heard(answer: Any, language: str) -> None:
         found = here()
         assert found is not None  # asked just now, on this thread
-        editor, session = found
-        fs.abandon(generation)
+        editor, _ = found
         text = spoken(answer["words"])
         if text:
             send(editor, words_event(token, fs.ord, filename, answer["words"]))
-        if text and show:
-            send_status(editor, token, fs.ord, "info", "")
-        elif text:
-            _bring(editor, session, fs.ord, to, text, check)
+        if text and not show and wanted(current_config(), language):
+            read = functools.partial(models.asked_for_readings, text)
+            ask(
+                "readings", models.dictionary(), read, lambda told: bring(text, bracketed(told["parts"])), at_once=False
+            )
+        elif text and not show:
+            bring(text, text)
         else:
-            send_status(editor, token, fs.ord, "info", tr("No speech was recognized."))
+            fs.abandon(generation)
+            send_status(editor, token, fs.ord, "info", "" if text else tr("No speech was recognized."))
+
+    def bring(text: str, read: str) -> None:
+        found = here()
+        assert found is not None
+        fs.abandon(generation)
+        _bring(*found, fs.ord, to, text, check, read)
 
     if language == AUTO:
-        ask("spoken_language", models.telling_languages_apart(), lambda: {"among": offered["mine"]}, found_out)
+        apart = models.telling_languages_apart()
+        ask("spoken_language", apart, lambda: {**at_clip(source, apart), "among": offered["mine"]}, found_out)
     else:
         listen(language)
 
@@ -223,13 +242,14 @@ def _keep_choice(editor: Any, language: str, to: int) -> None:
         mw.addonManager.writeConfig(__name__, with_choice(config, editor.note.mid, choice))
 
 
-def _bring(editor: Any, session: EditorSession, ord_: int, to: int, text: str, check: bool) -> None:
-    """Nothing can be lost in a field without words: it gets the text at once. Otherwise the user sees it first."""
+def _bring(editor: Any, session: EditorSession, ord_: int, to: int, text: str, check: bool, read: str) -> None:
+    """Nothing can be lost in a field without words: it gets the text at once. Otherwise the user sees it first.
+    ``read``: the text with its readings, if it has any; they are not compared."""
     field = "" if to == TO_CLIPBOARD else editor.note.fields[to]
     if to != TO_CLIPBOARD and not check and (not has_text(field) or current_config().get(ALWAYS_ADD) is True):
-        write_text(editor, session, ord_, to, text, "add")
+        write_text(editor, session, ord_, to, read, "add")
         return
-    event: TranscribedEvent = {"type": "transcribed", "note": session.token, "ord": ord_, "text": text, "to": to}
+    event: TranscribedEvent = {"type": "transcribed", "note": session.token, "ord": ord_, "text": read, "to": to}
     if (found := compare(field, text)) is not None:
         if check and found.percent == 100:
             send_status(editor, session.token, ord_, "info", tr("The text matches the recording."))
@@ -252,11 +272,11 @@ def write_text(editor: Any, session: EditorSession, ord_: int, to: object, text:
         clipboard.setText(text.strip())
         send_status(editor, session.token, ord_, "info", tr("Copied the text."))
         return
-    before = editor.note.fields[to]
-    after = with_text(before, text.strip(), how)
+    before, name = editor.note.fields[to], list(editor.note.keys())[to]
+    ruby = current_config().get(READINGS) is not False and not shows_brackets(editor.note.note_type(), name)
+    after = with_text(before, text.strip(), how, ruby=ruby)
     _write(editor, session, to, after)
     session.wrote = (to, before, after)
-    name = list(editor.note.keys())[to]
     send(
         editor,
         {

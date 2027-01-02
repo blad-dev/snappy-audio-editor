@@ -1302,6 +1302,7 @@ if TYPE_CHECKING:
         interface_size_percent: int
         transcribe_languages: list[str]
         transcribe_models: ChosenModels
+        transcribe_readings: bool
         words_in_two_lines: bool
         transcribe_on_card: bool
         transcribe_always_adds: bool

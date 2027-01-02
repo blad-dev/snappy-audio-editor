@@ -27,6 +27,7 @@ from .jobs import discard, job, with_parameters
 from .l10n import tr, tr_later
 from .operations import already_in_format, format_label, make_visualization_stem
 from .presets import Preset, preset_by_id, run_steps
+from .readings import shows_brackets
 from .sound_refs import SoundReference, replace_sound_reference, safe_media_basename, select_first_sound_reference
 from .toolbar import graph_settings
 from .transcription import has_text, with_text
@@ -209,7 +210,8 @@ def _transcribe(
     if not text:
         return "skipped", "no speech was recognized", {}
     old = fields[request.target_field]
-    return "written", f"wrote {len(text)} characters", {request.target_field: (old, with_text(old, text, "add"))}
+    new = with_text(old, text, "add", ruby=not request.parameters.get("brackets"))
+    return "written", f"wrote {len(text)} characters", {request.target_field: (old, new)}
 
 
 def _transform(
@@ -376,7 +378,11 @@ def run(
 
 def _process(col: Any, note_id: int, request: Request, tools: Tools) -> Result:
     try:
-        fields = dict(col.get_note(note_id).items())
+        note = col.get_note(note_id)
+        fields = dict(note.items())
+        if request.operation == "transcribe" and request.target_field is not None:
+            brackets = shows_brackets(note.note_type(), request.target_field)
+            request = request._replace(parameters={**request.parameters, "brackets": brackets})
     except Exception as error:
         return Result(note_id, "failed", coded(AQE_BATCH_INVALID_REQUEST, str(error) or "note load failed"))
     return process_note(note_id, fields, request, tools)
