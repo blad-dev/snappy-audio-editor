@@ -739,7 +739,7 @@ export function start(page: AnkiPage & { __snappyN?: NotePage; bridgeCommand?: T
   if (tell)
     page.bridgeCommand = (message, ...more) => {
       if (notes.silences(message)) return undefined;
-      if (message !== "saved" || !waits()) return tell(message, ...more);
+      if (message !== "saved" || !queue.last) return tell(message, ...more);
       return void over().then(() => tell(message, ...more));
     };
   notes.look();
