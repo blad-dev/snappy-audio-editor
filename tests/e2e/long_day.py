@@ -68,6 +68,41 @@ def open_files(pid: int | str) -> Counter[str]:
     return kinds
 
 
+def sound_outputs() -> Counter[str]:
+    """Whose page has each sound output that Anki holds: a piece of shared memory that both have."""
+    from PyQt6.QtWebEngineCore import QWebEnginePage
+
+    held = {}
+    for link in Path("/proc/self/fd").iterdir():
+        with suppress(OSError):
+            if os.readlink(link).startswith("/dev/shm/") and link.stat().st_size in (2096, 4144, 8240):
+                held[link.stat().st_ino] = link.stat().st_size
+    names: dict[int, list[str]] = {}
+    for each in gc.get_objects():
+        if isinstance(each, QWebEnginePage):
+            with suppress(RuntimeError):
+                owner = type(each.parent()).__name__ if each.parent() else "-"
+                names.setdefault(each.renderProcessPid(), []).append(f"{owner}:{each.title() or each.url().path()}"[:60])
+    found: Counter[str] = Counter()
+    seen = set()
+    for pid, name in below(os.getpid()).items():
+        if "QtWebEngine" not in name:
+            continue
+        inodes = set()
+        with suppress(OSError):
+            for line in Path(f"/proc/{pid}/maps").read_text().splitlines():
+                inodes.add(int(line.split()[4]))
+        with suppress(OSError):
+            for link in Path(f"/proc/{pid}/fd").iterdir():
+                with suppress(OSError):
+                    inodes.add(link.stat().st_ino)
+        for inode in held.keys() & inodes:
+            seen.add(inode)
+            found[f"sound output of {pid} {names.get(pid, 'no page')}"] += 1
+    found["sound output of nobody"] = len(held.keys() - seen)
+    return found
+
+
 def objects(modules: Iterable[str]) -> Counter[str]:
     """The living objects of classes from these modules, by class."""
     wanted = tuple(modules)
@@ -105,4 +140,4 @@ def look(engine: int, addon: str) -> tuple[dict[str, float], Counter[str]]:
     parts += Counter({f"engine, open: {name}": count for name, count in theirs.items()})
     parts += Counter(f"process: {name}" for name in processes.values())
     parts += Counter(f"thread: {thread.name}" for thread in threading.enumerate())
-    return numbers, parts + memory
+    return numbers, parts + memory + sound_outputs()

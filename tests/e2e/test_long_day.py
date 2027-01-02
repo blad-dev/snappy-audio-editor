@@ -42,7 +42,7 @@ MINUTES = float(os.environ.get("SNAPPY_LONG_DAY_MINUTES", "0"))
 ROUNDS = 3  # of new notes in one window, STEPS steps each
 EDITS = 5  # timed at each look
 REPORT = ROOT / "e2e-artifacts" / f"long-day-{FIRST}.txt"
-FEWEST_LOOKS = 12  # fewer say nothing about growth
+FEWEST_LOOKS = int(os.environ.get("SNAPPY_LOOKS", "12"))
 # How much more there may be at the end of the day than in the morning. The memory of Anki itself goes up and down by
 # 200 MB, its open files by 18, and the engine keeps what it has loaded once; the rest stays the same (four users,
 # 17 minutes each, 2026-12-31).
@@ -161,6 +161,7 @@ def test_a_long_day_leaves_nothing_behind(anki_mw, tmp_path, monkeypatch, caplog
         numbers["files left in the temporary folder"] = len(list(runtime.output_dir().iterdir()))
         numbers["open a note (ms)"], numbers["edit (ms)"] = 1000 * opened, 1000 * edited
         looks.append(numbers)
+        report(f"    {dict((name, n) for name, n in made_of.items() if name.startswith('sound output'))}")
         parts.append(made_of)
         minutes = (time.monotonic() - begun) / 60
         report(
