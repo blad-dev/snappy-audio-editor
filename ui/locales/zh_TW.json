@@ -699,5 +699,6 @@
  "Shows each word under the pitch curve where it is said. During playback the word that is heard lights up.": "在音高曲線下方，於每個詞說出的位置顯示該詞。播放時，正在聽到的詞會亮起。",
  "Japanese: add the readings of the kanji": "日語：為漢字加上讀音",
  "In square brackets where your cards use Anki's furigana filter, otherwise above the kanji. Needs another 8 MB.": "如果卡片使用 Anki 的 furigana 篩選器，讀音放在方括號中，否則顯示在漢字上方。另需 8 MB。",
- "Two lines for the words under the pitch curve, so that more of them have room": "音高曲線下方的詞語佔兩行，以便顯示更多詞"
+ "Two lines for the words under the pitch curve, so that more of them have room": "音高曲線下方的詞語佔兩行，以便顯示更多詞",
+ "What has come stays: the next download goes on from there.": "已下載的部分會保留，下次下載會從那裡繼續。"
 }

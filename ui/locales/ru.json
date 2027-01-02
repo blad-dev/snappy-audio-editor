@@ -699,5 +699,6 @@
  "Shows each word under the pitch curve where it is said. During playback the word that is heard lights up.": "Показывает каждое слово под кривой высоты тона, там, где оно произносится. При воспроизведении звучащее слово подсвечивается.",
  "Japanese: add the readings of the kanji": "Японский: добавлять чтения кандзи",
  "In square brackets where your cards use Anki's furigana filter, otherwise above the kanji. Needs another 8 MB.": "В квадратных скобках, если карточки используют фильтр furigana, иначе над кандзи. Нужно ещё 8 МБ.",
- "Two lines for the words under the pitch curve, so that more of them have room": "Две строки для слов под кривой высоты тона, чтобы их помещалось больше"
+ "Two lines for the words under the pitch curve, so that more of them have room": "Две строки для слов под кривой высоты тона, чтобы их помещалось больше",
+ "What has come stays: the next download goes on from there.": "Загруженное сохранится: следующая загрузка продолжится с этого места."
 }

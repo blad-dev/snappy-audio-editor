@@ -7,6 +7,7 @@ import { check } from "./form";
 
 const SMALL = "tinyasr"; // what is used without a choice
 
+const downloading = (percent: number): string => t`Downloading… ${percent}%`;
 function size(mb: number): string {
   return mb < 1000 ? t`${mb} MB` : t`${(mb / 1000).toFixed(1)} GB`;
 }
@@ -96,6 +97,11 @@ export class SpeechFields {
     const focused = node.contains(document.activeElement) ? (document.activeElement as HTMLElement).dataset.testid : undefined;
     const wanted = this.config.transcribe_models[language] ?? SMALL;
     const chosen = told.offers.find(({ id }) => id === wanted) ?? told.offers[0]!;
+    const state = node.querySelector<HTMLElement>(`[data-testid="transcribe-model-${language}-state"]`);
+    if (state?.dataset.id === chosen.id && chosen.percent !== undefined && !told.error) {
+      state.textContent = downloading(chosen.percent); // the rest stays: an open list, and the button under a click
+      return;
+    }
     const name = languageName(language, this.speech.locale);
     const list = h("select", { "aria-label": t`Model for ${name}`, "data-testid": `transcribe-model-${language}-choice` });
     list.append(...told.offers.map((offer) => new Option(this.described(offer, told.by_character === true), offer.id)));
@@ -117,11 +123,16 @@ export class SpeechFields {
   }
 
   private state(language: string, { id, mb, here, percent, missing = mb }: SpeechModelOffer): HTMLElement {
-    if (percent !== undefined) return h("span", { class: "sae-note", role: "status" }, t`Downloading… ${percent}%`);
-    const act = here ? "remove" : "fetch";
-    const node = button({ class: "sae-button", "data-testid": `transcribe-model-${language}-${act}` }, here ? t`Remove from this computer` : t`Download (${size(missing)})`);
-    node.title = here ? t`Free ${size(mb)}. The next use downloads it again.` : t`Otherwise the first use downloads it.`;
-    node.addEventListener("click", () => this.send({ cmd: "speech-models", language, act, id, card: this.config.transcribe_on_card }));
-    return node;
+    const does = (act: "fetch" | "cancel" | "remove", label: string, title = ""): HTMLElement => {
+      const node = button({ class: "sae-button", title, "data-testid": `transcribe-model-${language}-${act}` }, label);
+      node.addEventListener("click", () => this.send({ cmd: "speech-models", language, act, id, card: this.config.transcribe_on_card }));
+      return node;
+    };
+    if (percent !== undefined) {
+      const state = h("span", { class: "sae-note", role: "status", "data-id": id, "data-testid": `transcribe-model-${language}-state` }, downloading(percent));
+      return h("span", { class: "sae-model-comes" }, state, does("cancel", t`Cancel`, t`What has come stays: the next download goes on from there.`));
+    }
+    if (here) return does("remove", t`Remove from this computer`, t`Free ${size(mb)}. The next use downloads it again.`);
+    return does("fetch", t`Download (${size(missing)})`, t`Otherwise the first use downloads it.`);
   }
 }

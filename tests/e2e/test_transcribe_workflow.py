@@ -4,6 +4,7 @@ the way into the field; the last one hears a real recording, where TinyASR's mod
 from __future__ import annotations
 
 import array
+import hashlib
 import os
 import wave
 from collections.abc import Iterator
@@ -17,6 +18,7 @@ from PyQt6.QtTest import QTest
 from tests.e2e.browser_helpers import browser_dialog, choose, finish, press
 from tests.e2e.conftest import import_runtime_addon_module
 from tests.e2e.cursor_helpers import real_clip
+from tests.e2e.dialog_helpers import open_settings_dialog
 from tests.e2e.editor_helpers import (
     basic_audio_note,
     button_selector,
@@ -28,11 +30,13 @@ from tests.e2e.editor_helpers import (
     wait_for_single_controls,
 )
 from tests.e2e.graph_helpers import wait_for_track
-from tests.e2e.helpers import run_js, wait_for_condition, wait_for_js_condition
+from tests.e2e.helpers import click_selector, run_js, wait_for_condition, wait_for_js_condition
 from tests.e2e.playback_helpers import configure, trusted_click
 from tests.e2e.reviewer_helpers import leave_review, prepare_reviewer, show_answer, wait_for_controls
 from tests.e2e.test_editor_typing_workflow import type_js
 from tests.e2e.test_new_editor_workflow import new_editor, open_html_view  # noqa: F401
+from tests.fake_server import FakeServer, use_proxy
+from tests.fake_server import file as sends
 
 MODELS = os.environ.get("SNAPPY_TINYASR_MODELS")
 LARGE = os.environ.get("SNAPPY_LARGE_SPEECH_MODELS")  # a folder with parakeet, cohere-nano and cohere
@@ -656,6 +660,36 @@ def test_batch_fetches_the_model_that_listens_and_says_so(anki_mw, tmp_path, mon
     assert anki_mw.col.get_note(note.id).fields[1] == "Hallo", lines
     assert list(dict.fromkeys(came)) == fetched
     assert any("Downloading" in line and " MB)" in line for line in lines), lines  # the large one
+
+
+def test_the_download_of_a_model_is_canceled_in_settings_and_goes_on_later(anki_mw, tmp_path, monkeypatch) -> None:
+    """Also while the server says nothing any more. What has come stays."""
+    use_proxy(monkeypatch, None)
+    downloaded = import_runtime_addon_module(".downloaded_model")
+    tiny = import_runtime_addon_module(".speech_models").SpeechModels(tmp_path).model("de")
+    (_path, pack), *_ = tiny._files.items()
+    data = pack.starts + bytes(3_000_000 - len(pack.starts))
+    server = FakeServer(sends(data, cut=2_000_000, stall=True), sends(data))
+    sha = hashlib.sha256(data).hexdigest()
+    small = pack._replace(url=f"{server.url}/de.onnx", size=len(data), sha256=sha)
+    model = downloaded.DownloadedModel("recognition", tmp_path, small, pauses=(0.0,))
+    models = _models(tmp_path, monkeypatch)
+    monkeypatch.setattr(models, "model", lambda _language: model)
+    configure(anki_mw, transcribe_languages=["de"])
+    dialog = open_settings_dialog(anki_mw)
+    row = "document.querySelector('[data-testid=\"transcribe-model-de\"]')?.textContent ?? ''"
+    try:
+        click_selector(dialog, '[data-testid="transcribe-model-de-fetch"]', timeout=5.0)
+        wait_for_js_condition(dialog, row, lambda text: "Downloading… 66%" in text, timeout=5.0)
+        click_selector(dialog, '[data-testid="transcribe-model-de-cancel"]', timeout=5.0)
+        wait_for_js_condition(dialog, row, lambda text: "Download (1 MB)" in text, timeout=2.0)
+        server.closed.set()  # the silent connection ends
+        click_selector(dialog, '[data-testid="transcribe-model-de-fetch"]', timeout=5.0)
+        wait_for_js_condition(dialog, row, lambda text: "Remove from this computer" in text, timeout=10.0)
+        assert model.path.read_bytes() == data
+    finally:
+        server.close()
+        dialog.close()
 
 
 @pytest.mark.skipif(MODELS is None, reason="SNAPPY_TINYASR_MODELS says where the models lie")

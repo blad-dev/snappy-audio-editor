@@ -11,6 +11,7 @@ from pathlib import Path
 
 import pytest
 from snappy_audio_editor.dialogue_model import MODEL, DialogueModel, downloading, steps_with_it
+from snappy_audio_editor.downloaded_model import CanceledError
 from snappy_audio_editor.engine_install import InstallError, StoppedError
 
 from tests.fake_server import FakeServer, Handler, file, use_proxy
@@ -25,10 +26,11 @@ class Server(FakeServer):
         self.data = DATA
         self.hold = threading.Event()
         self.hold.set()
+        self.half: int | None = None  # only so much is sent, and then nothing
 
     def _serve(self, handler: Handler) -> None:
         self.hold.wait(5)
-        file(self.data)(handler)
+        file(self.data, cut=self.half, stall=self.half is not None)(handler)
 
 
 @pytest.fixture
@@ -102,6 +104,46 @@ def test_whoever_stops_leaves_the_download_to_go_on(server, model) -> None:
         time.sleep(0.01)
     assert model.ready()
     assert len(server.asked) == 1
+
+
+def test_cancel_ends_the_download_for_all_and_the_next_one_goes_on_from_there(server, model, monkeypatch) -> None:
+    half = len(DATA) // 2
+    server.half = half
+    said: list[object] = []
+
+    def waits(again: bool) -> None:
+        try:
+            model.ensure(again=again)
+        except InstallError as error:
+            said.append(error)
+
+    both = [threading.Thread(target=waits, args=(again,)) for again in (True, False)]
+    for each in both:
+        each.start()
+    until = time.monotonic() + 10
+    while (model.coming() or 0) < 49 and time.monotonic() < until:
+        time.sleep(0.01)
+    clicked = time.monotonic()
+    model.cancel()
+    for each in both:
+        each.join(10)
+    assert time.monotonic() - clicked < 1  # though the server says nothing any more
+    assert [type(error) for error in said] == [CanceledError, CanceledError]
+    assert str(said[0]) == "The download was stopped."
+    assert model.coming() is None and not model.here()
+    assert 0 < model.missing() <= len(DATA) - half  # what has come stays
+    monkeypatch.setattr("snappy_audio_editor.downloaded_model.FAILED_SECONDS", 0.0)
+    asked = len(server.asked)
+    with pytest.raises(CanceledError):  # a batch does not begin it again against the user's will, however late
+        model.ensure(again=False)
+    assert len(server.asked) == asked
+    server.half = None
+    threading.Timer(0.3, server.closed.set).start()  # the silent connection ends
+    model.ensure()
+    assert int(server.asked[-1].headers["Range"].strip("bytes=-")) >= half
+    assert model.path.read_bytes() == DATA
+    model.cancel()  # nothing is fetched: nothing to do
+    model.ensure(again=False)
 
 
 def test_closing_ends_the_wait(server, model) -> None:

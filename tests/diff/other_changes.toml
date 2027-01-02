@@ -179,6 +179,8 @@ what = [
   "text: Check text",
   "text: Choose the language and the field again.",
   "text: Choose the language that is spoken.",
+  "text: The download was stopped.",
+  "text: What has come stays: the next download goes on from there.",
   "text: Clipboard",
   "text: Compares what is said with the text of the field and shows the *",
   "text: Download ({0})",

@@ -1323,11 +1323,11 @@ export interface SettingsActionCommand {
   cmd: "note-types" | "settings-reset" | "settings-import" | "check-media" | "health-check" | "repair-engine" | "install-engine" | "support-report" | "show-log" | "show-errors";
 }
 
-/** Settings, Transcribe: look which models know the language, or fetch or remove one of them. */
+/** Settings, Transcribe: look which models know the language, or fetch or remove one of them, or stop fetching it. */
 export interface SpeechModelsCommand {
   cmd: "speech-models";
   language: string;
-  act: "look" | "fetch" | "remove";
+  act: "look" | "fetch" | "cancel" | "remove";
   id?: string;
   card?: boolean;
 }

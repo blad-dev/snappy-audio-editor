@@ -1280,13 +1280,13 @@
     },
     "SpeechModelsCommand": {
       "type": "object",
-      "description": "Settings, Transcribe: look which models know the language, or fetch or remove one of them.",
+      "description": "Settings, Transcribe: look which models know the language, or fetch or remove one of them, or stop fetching it.",
       "required": ["cmd", "language", "act"],
       "additionalProperties": false,
       "properties": {
         "cmd": { "const": "speech-models" },
         "language": { "type": "string" },
-        "act": { "enum": ["look", "fetch", "remove"] },
+        "act": { "enum": ["look", "fetch", "cancel", "remove"] },
         "id": { "type": "string" },
         "card": { "type": "boolean", "description": "With what the large models need for the graphics card." }
       }

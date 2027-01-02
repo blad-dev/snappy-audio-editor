@@ -197,12 +197,16 @@ class SettingsController:
 
     def _speech_models(self, dialog: HostDialog, command: SpeechModelsCommand) -> None:
         """What there is for a language; one that is being fetched is told of until it is here."""
+        from .downloaded_model import CanceledError
         from .engine_install import InstallError, StoppedError
 
         language, act, chosen = command["language"], command["act"], command.get("id", "")
         on_card = command.get("card", False)
         offers = {offer.id: offer.model for offer in runtime.speech_models().offers(language, on_card=on_card)}
         failure = ""
+        if act == "cancel" and chosen in offers:
+            offers[chosen].cancel()  # and follow() below tells of it
+            return
         if act == "remove" and chosen in offers:
             try:
                 offers[chosen].remove()
@@ -216,6 +220,8 @@ class SettingsController:
                 model.ensure(lambda _percent: runtime.run_on_main(tell), lambda: dialog.controller is not self)
             except StoppedError:
                 return
+            except CanceledError:
+                runtime.run_on_main(tell)
             except InstallError as error:
                 text = str(error)
                 runtime.run_on_main(lambda: tell(text))

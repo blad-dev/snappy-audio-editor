@@ -2,7 +2,7 @@
 
 Written by `scripts/dev.py acceptance` from `tests/e2e/`. Do not edit: `scripts/dev.py check` fails when it differs.
 
-644 scenarios run in real Anki, many of them in several forms. The 443 with a ★ are promised to the owner: they
+645 scenarios run in real Anki, many of them in several forms. The 443 with a ★ are promised to the owner: they
 may not be removed, nor check less, without the owner's yes (`tests/e2e/promised.txt`).
 
 ## add waits for the edit
@@ -1162,6 +1162,7 @@ Transcribe (beta 6): what is heard goes into a field.
 - `test_japanese_gets_readings_as_the_cards_show_them`: C88, in the editor and in Batch, with the real engine, model and dictionary.
 - `test_a_large_model_writes_a_recording_down_when_the_user_chose_it`: Also on the graphics card, where the computer has one; if that fails, the processor does it.
 - `test_batch_fetches_the_model_that_listens_and_says_so`: It fetched TinyASR's for a language that has another chosen, and stopped at one that only a large model knows.
+- `test_the_download_of_a_model_is_canceled_in_settings_and_goes_on_later`: Also while the server says nothing any more.
 - `test_batch_writes_down_the_recordings_of_many_notes`
 
 ## trigger action workflows

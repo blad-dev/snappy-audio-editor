@@ -166,7 +166,7 @@ flowchart LR
 | `engine_client` | The engine process | contracts, errors, jobs, l10n, windows_job |
 | `engine_install` | Fetch the engine pack and put it in place (F-RUN-01, SPEC §7) | errors, l10n |
 | `engine_setup` | When the engine is fetched, repaired or taken from a file, and what the user reads meanwhile (F-RUN-01, SPEC §7) | engine_install, l10n |
-| `downloaded_model` | A model that few need | engine_install |
+| `downloaded_model` | A model that few need | engine_install, l10n |
 | `dialogue_model` | Dialogue's model (SPEC C79) | downloaded_model, engine_install, l10n |
 | `speech_models` | The models that write speech down, fetched at their first use | contracts, downloaded_model, engine_install, l10n |
 | `graph_prefetch` | Analyze a shown clip before Graph is clicked, so that click finds the result in the engine's cache (P5) | contracts, engine_client |

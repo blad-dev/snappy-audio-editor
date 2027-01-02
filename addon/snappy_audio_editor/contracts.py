@@ -1427,11 +1427,11 @@ if TYPE_CHECKING:
 
 
     class SpeechModelsCommand(TypedDict):
-        """Settings, Transcribe: look which models know the language, or fetch or remove one of them."""
+        """Settings, Transcribe: look which models know the language, or fetch or remove one of them, or stop fetching it."""
 
         cmd: Literal["speech-models"]
         language: str
-        act: Literal["look", "fetch", "remove"]
+        act: Literal["look", "fetch", "cancel", "remove"]
         id: NotRequired[str]
         card: NotRequired[bool]
 

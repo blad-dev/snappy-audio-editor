@@ -15,7 +15,7 @@ Everything is recognized on your computer; your recordings are sent nowhere. The
 - The words can stand under the pitch curve, each where it is said, and the word you hear lights up. Transcribe's arrow shows and hides them. If they get too tight, zoom in, or give them two lines in Settings → General.
 - Batch can transcribe many notes. Fields that have words are left out, unless you let it add the text at their end.
 - Japanese text gets the readings of its kanji: in square brackets if your cards use Anki's furigana filter, otherwise above the kanji. A dictionary adds them, so check them, too. You can switch them off in Settings → General.
-- In Settings → General you choose your languages and a model for each: TinyASR (small and fast), or Parakeet or Cohere Transcribe, which make fewer mistakes but need 0.5 to 2.2 GB of disk and more memory. The list says how many words in 100 each gets wrong.
+- In Settings → General you choose your languages and a model for each: TinyASR (small and fast), or Parakeet or Cohere Transcribe, which make fewer mistakes but need 0.5 to 2.2 GB of disk and more memory. The list says how many words in 100 each gets wrong. A download can be canceled there; the next one goes on where it stopped.
 - The large models can work on the graphics card, if you switch that on. It needs another download. If the card cannot do it, the processor does.
 
 ## 1.0.0 beta 5 (January 2027)

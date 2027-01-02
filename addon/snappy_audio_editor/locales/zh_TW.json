@@ -221,5 +221,6 @@
  "The model could not be removed: {0}": "無法移除模型：{0}",
  "Downloading the model for recognition ({0} MB)… {1}%": "正在下載辨識模型（{0} MB）… {1}%",
  "The graphics card could not be used. Until Anki's next start the processor does the work.": "無法使用顯示卡。在下次啟動 Anki 之前，由處理器完成這項工作。",
- "Choose the language and the field again.": "請重新選擇語言和欄位。"
+ "Choose the language and the field again.": "請重新選擇語言和欄位。",
+ "The download was stopped.": "下載已停止。"
 }

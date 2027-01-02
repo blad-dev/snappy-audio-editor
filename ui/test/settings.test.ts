@@ -204,7 +204,15 @@ describe("The Settings window (F-SET-01)", () => {
     find("transcribe-model-de-fetch").click();
     expect(sent[sent.length - 1]).toEqual({ cmd: "speech-models", language: "de", act: "fetch", id: "parakeet", card: false });
     tell({ percent: 12 });
-    expect(row()).toBe("Downloading… 12%");
+    expect(find("transcribe-model-de-state").textContent).toBe("Downloading… 12%");
+    const cancel = find("transcribe-model-de-cancel");
+    tell({ percent: 13 });
+    expect(find("transcribe-model-de-state").textContent).toBe("Downloading… 13%");
+    expect(find("transcribe-model-de-cancel")).toBe(cancel); // the same button: a click on it lasts longer than a percent
+    cancel.click();
+    expect(sent[sent.length - 1]).toEqual({ cmd: "speech-models", language: "de", act: "cancel", id: "parakeet", card: false });
+    tell({ missing: 300 });
+    expect(row()).toBe("Download (300 MB)");
     tell({}, { error: "No space left.", by_character: true });
     expect([row(), choice().options[1]!.text]).toEqual(["No space left.", "Parakeet, 660 MB: 5.0 wrong characters in 100"]);
     tell({ here: true });

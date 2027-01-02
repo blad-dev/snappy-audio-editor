@@ -699,5 +699,6 @@
  "Shows each word under the pitch curve where it is said. During playback the word that is heard lights up.": "Zeigt jedes Wort unter der Tonhöhenkurve, dort wo es gesprochen wird. Beim Abspielen leuchtet das Wort auf, das gerade zu hören ist.",
  "Japanese: add the readings of the kanji": "Japanisch: die Lesungen der Kanji hinzufügen",
  "In square brackets where your cards use Anki's furigana filter, otherwise above the kanji. Needs another 8 MB.": "In eckigen Klammern, wo deine Karten Ankis furigana-Filter verwenden, sonst über den Kanji. Braucht weitere 8 MB.",
- "Two lines for the words under the pitch curve, so that more of them have room": "Zwei Zeilen für die Wörter unter der Tonhöhenkurve, damit mehr von ihnen Platz haben"
+ "Two lines for the words under the pitch curve, so that more of them have room": "Zwei Zeilen für die Wörter unter der Tonhöhenkurve, damit mehr von ihnen Platz haben",
+ "What has come stays: the next download goes on from there.": "Was schon da ist, bleibt: Der nächste Download macht dort weiter."
 }
