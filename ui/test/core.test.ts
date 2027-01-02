@@ -261,7 +261,7 @@ describe("Edits", () => {
     expect(status(0).textContent).toBe("Processing with ffmpeg: ffmpeg -i a.mp3");
     expect(status(0).title).toBe("ffmpeg -i a.mp3");
     expect(button(0, "slower").disabled).toBe(true);
-    runtime.receive({ type: "field", note: "n1", ord: 0, file: 0, filename: "a__aqe_1.mp3", html: "[sound:a__aqe_1.mp3]", text: "Decreased speed to x1.5." });
+    runtime.receive({ type: "field", note: "n1", ord: 0, file: 0, filename: "a__aqe_1.mp3", text: "Decreased speed to x1.5." });
     expect(status(0).title).toBe("");
   });
 
@@ -285,7 +285,7 @@ describe("Edits", () => {
     const runtime = await loadRuntime();
     runtime.mount({ note: "n1", fields: [{ ord: 0, files: ["a.mp3"] }] });
     button(0, "faster").click();
-    runtime.receive({ type: "field", note: "n1", ord: 0, file: 0, filename: "a__aqe_1.mp3", html: "x [sound:a__aqe_1.mp3]", text: "Increased speed to x1.5." });
+    runtime.receive({ type: "field", note: "n1", ord: 0, file: 0, filename: "a__aqe_1.mp3", text: "Increased speed to x1.5." });
     expect(controls()[0].dataset.saeSource).toBe("a__aqe_1.mp3");
     expect(button(0, "faster").disabled).toBe(false);
     expect(status(0).textContent).toBe("Increased speed to x1.5.");
@@ -380,7 +380,7 @@ describe("Undo and redo", () => {
     expect(toggle(0, "undo").disabled).toBe(true);
     runtime.receive({ type: "history", note: "n1", ord: 0, file: 0, undo: [], redo: ["Increased speed to x1.5."] });
     expect(button(0, "redo").disabled).toBe(true);
-    runtime.receive({ type: "field", note: "n1", ord: 0, file: 0, filename: "a.mp3", html: "[sound:a.mp3]", text: "Undid: Original audio." });
+    runtime.receive({ type: "field", note: "n1", ord: 0, file: 0, filename: "a.mp3", text: "Undid: Original audio." });
     expect(status(0).textContent).toBe("Undid: Original audio.");
     expect(button(0, "faster").disabled).toBe(false);
     expect(button(0, "undo").disabled).toBe(true);
@@ -479,7 +479,7 @@ describe("One operation at a time (F-OPS-22)", () => {
     button(1, "faster").click();
     button(2, "volume-up").click();
     expect(sent).toHaveLength(1);
-    runtime.receive({ type: "field", note: "n1", ord: 0, file: 0, filename: "0b.mp3", html: "[sound:0b.mp3]", text: "Increased speed to x1.5." });
+    runtime.receive({ type: "field", note: "n1", ord: 0, file: 0, filename: "0b.mp3", text: "Increased speed to x1.5." });
     expect([0, 1, 2].map((ord) => [button(ord, "play").disabled, button(ord, "faster").disabled])).toEqual([
       [false, false],
       [false, false],
@@ -546,7 +546,7 @@ describe("Play", () => {
     const runtime = await loadRuntime();
     runtime.mount({ note: "n1", fields: [{ ord: 0, files: ["a.mp3"] }] });
     button(0, "faster").click();
-    runtime.receive({ type: "field", note: "n1", ord: 0, file: 0, filename: "new.mp3", html: "[sound:new.mp3]" });
+    runtime.receive({ type: "field", note: "n1", ord: 0, file: 0, filename: "new.mp3" });
     button(0, "play").click();
     expect(calls).toEqual(["play new.mp3", "pause"]);
   });
@@ -1005,7 +1005,7 @@ describe("Playback (F-PLY-01..03, F-TB-06)", () => {
       await copied();
       const text = "Deleted selection 1000-3000 ms.";
       button(0, "faster").click();
-      runtime.receive({ type: "field", note: "n1", ord: 0, file: 0, filename: "a__aqe_1.ogg", html: "[sound:a__aqe_1.ogg]", text });
+      runtime.receive({ type: "field", note: "n1", ord: 0, file: 0, filename: "a__aqe_1.ogg", text });
       expect(field.copy?.filename).toBe("a__aqe_1.ogg"); // it plays at once, from its copy
       await copied();
       expect(field.status.textContent).toBe(text);
@@ -1397,13 +1397,13 @@ describe("Playback (F-PLY-01..03, F-TB-06)", () => {
     const { calls } = fakeAudio();
     const runtime = await mounted(true);
     button(0, "faster").click();
-    runtime.receive({ type: "field", note: "n1", ord: 0, file: 0, filename: "a2.mp3", html: "[sound:a2.mp3]", text: "Increased speed to x1.5." });
+    runtime.receive({ type: "field", note: "n1", ord: 0, file: 0, filename: "a2.mp3", text: "Increased speed to x1.5." });
     expect(calls).toEqual(["play a2.mp3 at 0"]);
     expect(api().playback(0)).toMatchObject({ state: "playing", label: "Pause", repeat: true });
     runtime.receive({ type: "history", note: "n1", ord: 0, file: 0, undo: ["Previous edit"], redo: [] });
     button(0, "undo").click();
     expect(api().playback(0)).toMatchObject({ state: "stopped", label: "Play" });
-    runtime.receive({ type: "field", note: "n1", ord: 0, file: 0, filename: "a.mp3", html: "[sound:a.mp3]", text: "Undid: Original audio." });
+    runtime.receive({ type: "field", note: "n1", ord: 0, file: 0, filename: "a.mp3", text: "Undid: Original audio." });
     expect(calls).toEqual(["play a2.mp3 at 0", "play a.mp3 at 0"]);
     button(1, "faster").click();
     runtime.receive({ type: "status", note: "n1", ord: 1, kind: "error", text: "Audio processing failed.", code: "AQE-AUDIO-001" });
@@ -1420,7 +1420,7 @@ describe("Playback (F-PLY-01..03, F-TB-06)", () => {
     const runtime = await mounted(false);
     expect(readiness()).toEqual({ state: "none", reason: null });
     button(0, "faster").click();
-    runtime.receive({ type: "field", note: "n1", ord: 0, file: 0, filename: "a2.mp3", html: "[sound:a2.mp3]", text: "Increased speed to x1.5." });
+    runtime.receive({ type: "field", note: "n1", ord: 0, file: 0, filename: "a2.mp3", text: "Increased speed to x1.5." });
     expect(calls).toEqual([]);
     expect(api().playback(0)).toMatchObject({ state: "playing", label: "Pause", src: "a2.mp3" });
     expect(readiness()).toEqual({ state: "loading_metadata", reason: null });
@@ -1437,7 +1437,7 @@ describe("Playback (F-PLY-01..03, F-TB-06)", () => {
     vi.spyOn(window.HTMLMediaElement.prototype, "readyState", "get").mockReturnValue(0);
     const runtime = await mounted(false);
     button(0, "faster").click();
-    runtime.receive({ type: "field", note: "n1", ord: 0, file: 0, filename: "a2.mp3", html: "[sound:a2.mp3]", text: "Increased speed to x1.5." });
+    runtime.receive({ type: "field", note: "n1", ord: 0, file: 0, filename: "a2.mp3", text: "Increased speed to x1.5." });
     button(0, "play").click();
     expect(api().playback(0)).toMatchObject({ state: "paused", label: "Play" });
     audio(0).dispatchEvent(new Event("loadedmetadata"));
@@ -1501,7 +1501,7 @@ describe("Playback (F-PLY-01..03, F-TB-06)", () => {
   it("a sound tag changed by hand: the old file stops, nothing autoplays, and Play then plays the new file", async () => {
     const { calls } = fakeAudio();
     const runtime = await mounted(false);
-    runtime.receive({ type: "field", note: "n1", ord: 0, file: 0, filename: "a2.mp3", html: "[sound:a2.mp3]", text: "Faster" });
+    runtime.receive({ type: "field", note: "n1", ord: 0, file: 0, filename: "a2.mp3", text: "Faster" });
     button(1, "play").click();
     runtime.receive({ type: "source", note: "n1", ord: 0, files: ["c d.mp3"] });
     runtime.receive({ type: "source", note: "n2", ord: 1, files: ["other.mp3"] });
@@ -1548,7 +1548,7 @@ describe("Playback (F-PLY-01..03, F-TB-06)", () => {
     runtime.receive({ type: "source", note: "n1", ord: 0, files: ["c.mp3"] });
     expect(button(1, "play").disabled).toBe(true);
     expect(status(0).textContent).toBe("Processing...");
-    runtime.receive({ type: "field", note: "n1", ord: 0, file: 0, filename: "c2.mp3", html: "[sound:c2.mp3]" });
+    runtime.receive({ type: "field", note: "n1", ord: 0, file: 0, filename: "c2.mp3" });
     expect(button(1, "play").disabled).toBe(false);
   });
 });
@@ -2532,7 +2532,7 @@ describe("menus load on first use (P12, SPEC §5.3)", () => {
     expect(lazyScripts()).toHaveLength(1);
   });
 
-  it("a sound's new name that came before them reaches the input with the caret, whatever was clicked since", async () => {
+  it("a second sound that came before them reaches the input with the caret, whatever was clicked since", async () => {
     const runtime = await loadRuntime(false);
     const host = document.querySelector<HTMLElement>(".field")!;
     host.className = "rich-text-editable";
@@ -2541,11 +2541,11 @@ describe("menus load on first use (P12, SPEC §5.3)", () => {
     root.innerHTML = "<anki-editable>x [sound:a.mp3]y</anki-editable>";
     runtime.mount({ note: "n1", fields: [{ ord: 0, files: ["a.mp3"] }] });
     host.focus();
-    runtime.receive({ type: "field", note: "n1", ord: 0, file: 0, filename: "a__aqe_1.mp3", html: "x [sound:a__aqe_1.mp3]", text: "" });
+    runtime.receive({ type: "source", note: "n1", ord: 0, files: ["a.mp3", "b.mp3"], html: "x [sound:a.mp3] [sound:b.mp3]y" });
     toggle(0, "play").click(); // a later wish
     await import("../src/editor/lazy");
     lazyScripts()[0].dispatchEvent(new Event("load"));
-    expect(root.textContent).toBe("x [sound:a__aqe_1.mp3]y");
+    expect(root.textContent).toBe("x [sound:a.mp3] [sound:b.mp3]y");
   });
 
   it("starts fetching the menus when the pointer reaches a toolbar, so the click finds them loaded", async () => {
@@ -2892,7 +2892,6 @@ describe("Several files in one field (SPEC C8)", () => {
       ord: 0,
       file: 1,
       filename: "b2.mp3",
-      html: "[sound:a.mp3] [sound:b2.mp3]",
       text: "Increased speed to x1.5.",
     });
     expect(chip()!.disabled).toBe(false);
