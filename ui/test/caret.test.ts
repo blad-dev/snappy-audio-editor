@@ -1,7 +1,7 @@
 // The input with the caret shows an edit's new file, which Anki leaves out there (its next key would save the old one).
 import { afterEach, beforeEach, describe, expect, it } from "vitest";
 
-import { moved, showSounds } from "../src/editor/caret";
+import { moved, showSounds, showText } from "../src/editor/caret";
 
 let container: HTMLElement;
 
@@ -180,5 +180,63 @@ describe("the caret of a field that was left before its sounds got longer names"
   it("goes behind a sound that it was in, and stays in the text", () => {
     expect(moved(after, "x [sound:".length, names)).toBe("x [sound:a__1.mp3]".length);
     expect(moved("short", 30, names)).toBe(5);
+  });
+});
+
+describe("a text that Transcribe has written", () => {
+  /** What the input with the caret shows after it came, which had ``before``. */
+  function written(before: string, html: string, added?: boolean, to = 1): string {
+    container.dataset.index = "1";
+    const host = container.querySelector<HTMLElement>(".rich-text-editable")!;
+    const root = host.shadowRoot ?? host.attachShadow({ mode: "open" });
+    root.innerHTML = `<anki-editable>${before}</anki-editable>`;
+    host.focus();
+    showText({ type: "written", note: "n", ord: 0, to, html, ...(added && { added }) });
+    return root.querySelector("anki-editable")!.innerHTML;
+  }
+
+  it("goes after what was typed since, or takes the place of all", () => {
+    expect(written("typed on", "<br>Ein &lt;b&gt;.", true)).toBe("typed on<br>Ein &lt;b&gt;.");
+    expect(written("typed on<br>", "<br>Ein", true)).toBe("typed on<br>Ein"); // the <br> is Chromium's own
+    expect(written("typed on<br>", "Ein", true)).toBe("typed on<br>Ein");
+    expect(written("<br>", "Ein", true)).toBe("Ein");
+    expect(written("old <b>words</b>", "<ruby>猫<rt>ねこ</rt></ruby>")).toBe("<ruby>猫<rt>ねこ</rt></ruby>");
+    expect(written("taken back", "")).toBe("");
+  });
+
+  it("leaves another field alone, and what Anki shows itself", () => {
+    expect(written("mine", "new", false, 2)).toBe("mine");
+    (document.activeElement as HTMLElement).blur();
+    const page = window as { __snappyN?: unknown; getNoteInfo?: () => { id: string } };
+    page.__snappyN = {};
+    try {
+      page.getNoteInfo = () => ({ id: "7" });
+      expect(written("mine", "new")).toBe("mine");
+      page.getNoteInfo = () => ({ id: "0" });
+      expect(written("mine", "new")).toBe("new");
+    } finally {
+      delete page.__snappyN;
+      delete page.getNoteInfo;
+    }
+  });
+
+  it("does the same in the HTML view", () => {
+    const box = document.createElement("div") as unknown as HTMLElement & { CodeMirror: unknown };
+    box.className = "CodeMirror";
+    box.tabIndex = 0;
+    container.append(box);
+    let value = "typed";
+    box.CodeMirror = {
+      hasFocus: () => document.activeElement === box,
+      getValue: () => value,
+      posFromIndex: (index: number) => index,
+      replaceRange: (text: string, from: number, to: number) => (value = value.slice(0, from) + text + value.slice(to)),
+    };
+    container.dataset.index = "1";
+    box.focus();
+    showText({ type: "written", note: "n", ord: 0, to: 1, html: "<br>new", added: true });
+    expect(value).toBe("typed<br>new");
+    showText({ type: "written", note: "n", ord: 0, to: 1, html: "other" });
+    expect(value).toBe("other");
   });
 });

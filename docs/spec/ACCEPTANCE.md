@@ -2,7 +2,7 @@
 
 Written by `scripts/dev.py acceptance` from `tests/e2e/`. Do not edit: `scripts/dev.py check` fails when it differs.
 
-634 scenarios run in real Anki, many of them in several forms. The 443 with a ★ are promised to the owner: they
+639 scenarios run in real Anki, many of them in several forms. The 443 with a ★ are promised to the owner: they
 may not be removed, nor check less, without the owner's yes (`tests/e2e/promised.txt`).
 
 ## add waits for the edit
@@ -1149,6 +1149,10 @@ Transcribe (beta 6): what is heard goes into a field.
 - `test_an_empty_field_gets_the_text_at_once_and_it_can_be_taken_back`
 - `test_a_field_with_words_gets_the_corrected_text_only_when_the_user_says_so`
 - `test_a_cards_text_is_checked_and_what_was_heard_can_be_taken_over`
+- `test_what_is_typed_while_the_text_comes_stays`: A field that was empty at the click gets the text at once, but not over letters that Anki has not stored yet.
+- `test_typing_on_in_the_field_that_gets_the_text_keeps_both`: The letters come before, while and after the text is added at the end.
+- `test_in_review_the_text_goes_into_the_note_too`
+- `test_the_field_with_the_caret_shows_the_text`: Anki leaves the input with the caret as it is, and its next key would store what that shows.
 - `test_silence_changes_nothing`
 - `test_a_real_recording_is_written_down`
 - `test_japanese_gets_readings_as_the_cards_show_them`: C88, in the editor and in Batch, with the real engine, model and dictionary.
@@ -1161,6 +1165,7 @@ Triggers in real Anki: a saved edit and an added note (F-TRG).
 
 - ★ `test_editor_edit_trigger_converts_once_across_later_text_edits`
 - ★ `test_the_rule_runs_for_the_note_that_was_edited_not_for_the_next_one`: Anki saves in the background, and shows the next note before it is done.
+- `test_a_rule_made_later_leaves_a_note_alone_that_was_only_left`: Leaving the field told of the note once more, after it was stored, and it waited for the next save of any other note: GitHub's Linux, 2027-01-02, where the rule converted the sound of a note from before the rule.
 - ★ `test_a_rule_leaves_the_toolbars_results_alone_and_undo_goes_back`: After Volume + the rule made the clip faster once more, and Undo was empty (owner, 2026-12-25).
 - ★ `test_a_rule_writes_after_what_is_being_typed`: Anki's windows read the note anew after it, and what Anki had not saved yet was lost.
 - ★ `test_a_trigger_asks_for_the_collection_on_the_main_thread`: Anki calls it a bug elsewhere.

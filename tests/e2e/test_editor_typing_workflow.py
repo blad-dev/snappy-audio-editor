@@ -29,7 +29,7 @@ def _editable(ord_: int) -> str:
     return f"document.querySelector({json.dumps(field)})?.shadowRoot?.querySelector('anki-editable')"
 
 
-def _type(ord_: int, text: str) -> str:
+def type_js(ord_: int, text: str) -> str:
     """JS that types ``text`` at the end of a field, as the keyboard does."""
     return f"""
     {{
@@ -71,10 +71,10 @@ def test_text_just_typed_survives(anki_mw, when: str, ord_: int) -> None:
             wait_for_js_condition(
                 editor.web, f"!document.querySelector({json.dumps(button_selector('undo'))}).disabled"
             )
-            run_js(editor.web, _type(ord_, " typed") + _click("undo"))
+            run_js(editor.web, type_js(ord_, " typed") + _click("undo"))
             wait_for_condition(lambda: sound_filename(note.fields[0]) == source, message="undo")
         else:  # one that takes a while
-            run_js(editor.web, _click("denoise") + _type(ord_, " typed"))
+            run_js(editor.web, _click("denoise") + type_js(ord_, " typed"))
             wait_for_condition(lambda: sound_filename(note.fields[0]) != source, message="the edit")
 
         now = sound_filename(note.fields[0])
@@ -113,7 +113,7 @@ def test_typing_on_in_the_audio_field_keeps_the_new_file(anki_mw, view: str) -> 
             wait_for_js_condition(editor.web, f"{cm}.hasFocus()")
             shown, write = f"{cm}.getValue()", f"{cm}.replaceSelection(' typed')"
         else:
-            run_js(editor.web, _type(0, ""))
+            run_js(editor.web, type_js(0, ""))
             shown, write = f"{_editable(0)}.textContent", "document.execCommand('insertText', false, ' typed')"
         _settle(editor)
         if view == "HTML":
@@ -158,7 +158,7 @@ def test_the_undo_of_an_earlier_session_goes_on_while_typing(anki_mw, monkeypatc
             chain(target, limit, lambda rows: anki_mw.progress.single_shot(300, lambda: done(rows), False))
 
         monkeypatch.setattr(undo_log, "chain", slow_chain)
-        run_js(editor.web, _click("undo") + _type(0, " typed"))
+        run_js(editor.web, _click("undo") + type_js(0, " typed"))
         wait_for_condition(lambda: sound_filename(note.fields[0]) == source, message="undo")
         _settle(editor)
         assert "typed" in note.fields[0] and sound_filename(note.fields[0]) == source
@@ -178,7 +178,7 @@ def test_a_presets_graph_is_drawn_while_typing(anki_mw) -> None:
     try:
         wait_for_single_controls(editor, source)
         wait_for_js_condition(editor.web, f"!!{_editable(1)}")
-        run_js(editor.web, _type(1, " typed") + _click("preset"))
+        run_js(editor.web, type_js(1, " typed") + _click("preset"))
         wait_for_condition(lambda: sound_filename(note.fields[0]) != source, message="the preset")
         wait_for_track(editor, lambda state: state["sourceFilename"] == sound_filename(note.fields[0]))
         assert "typed" in note.fields[1]
@@ -203,7 +203,7 @@ def test_a_change_from_elsewhere_survives_an_edit_right_after_it(anki_mw, sound:
     try:
         wait_for_js_condition(editor.web, "document.querySelectorAll('.sae-controls').length", lambda n: n == 1 + sound)
         wait_for_js_condition(editor.web, f"!!{_editable(1)}")
-        run_js(editor.web, _type(1, "old "))
+        run_js(editor.web, type_js(1, "old "))
         _settle(editor)
         _settle(editor)  # what was typed longer ago than TYPING_S is no reason to wait any more
         assert "old" in anki_mw.col.get_note(note.id).fields[1]

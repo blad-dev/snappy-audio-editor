@@ -1,6 +1,7 @@
 // Anki leaves the input the caret is in as it is when the note changes, and its next key would save the text it
 // shows: the old file would be back. So the file names are changed in there as well, around the caret.
 
+import type { WrittenEvent } from "../shared/contracts";
 import { atNextFocus } from "./next-focus";
 
 interface CodeMirror {
@@ -31,6 +32,15 @@ function outdated<T>(found: [string, T][], wanted: readonly string[]): [string, 
   }
   if (found.length !== wanted.length) return [];
   return found.flatMap(([old, at], index) => (old === wanted[index] ? [] : [[old, at, wanted[index]] as [string, T, string]])).reverse();
+}
+
+/**
+ * Anki's new editor shows our change even there once it is made (svelte.ts), but for a note that is not added yet. It
+ * would take ours for typing, save it on its own and read the note anew after that, over what was typed since.
+ */
+function showsItself(): boolean {
+  const page = window as { __snappyN?: unknown; getNoteInfo?: () => { id: string } };
+  return !!page.__snappyN && page.getNoteInfo?.().id !== "0";
 }
 
 const squeezed = (text: string): string => text.replace(/\s/g, "");
@@ -108,10 +118,7 @@ export function showSounds(container: Element | null, html: string, was?: string
   const rich = container.querySelector(".rich-text-editable")?.shadowRoot?.querySelector<HTMLElement>("anki-editable");
   const code = container.querySelector<CodeBox>(".CodeMirror");
   const active = container.contains(document.activeElement);
-  // So does Anki's new editor once our change is made there (svelte.ts), but for a note that is not added yet. It would
-  // take ours for typing, save it on its own and read the note anew after that, over what was typed since.
-  const page = window as { __snappyN?: unknown; getNoteInfo?: () => { id: string } };
-  const itself = !!page.__snappyN && page.getNoteInfo?.().id !== "0";
+  const itself = showsItself();
   if (was && is && !(active && (itself || document.hasFocus()))) keepPlaces(rich, code, was, is);
   if (!active || itself) return; // Anki shows the new text itself
   const source = code?.CodeMirror;
@@ -151,4 +158,26 @@ export function showSounds(container: Element | null, html: string, was?: string
   const gone = takenOut(found, wanted, now, text);
   if (gone) gone[1][0].deleteData(gone[1][1], gone[0].length);
   for (const [old, [node, index], name] of outdated(found, wanted)) node.replaceData(index, old.length, name);
+}
+
+/** The same for a text that Transcribe has written: what is ``added`` goes after all that was typed until now. */
+export function showText({ to, html, added }: WrittenEvent): void {
+  const container = document.querySelector(`.field-container[data-index="${to}"]`);
+  if (!container?.contains(document.activeElement) || showsItself()) return;
+  const source = container.querySelector<CodeBox>(".CodeMirror")?.CodeMirror;
+  if (source?.hasFocus()) {
+    const length = source.getValue().length;
+    source.replaceRange(html, source.posFromIndex(added ? length : 0), source.posFromIndex(length));
+    return;
+  }
+  const rich = container.querySelector(".rich-text-editable")?.shadowRoot?.querySelector<HTMLElement>("anki-editable");
+  if (!rich) return;
+  const { body } = new DOMParser().parseFromString(html, "text/html");
+  const last = rich.lastChild;
+  if (!added) rich.replaceChildren(...body.childNodes);
+  else {
+    // Chromium has one of its own at the end of what is being typed, which shows nothing.
+    if (last?.nodeName === "BR" && (rich.childNodes.length === 1 || body.firstChild?.nodeName === "BR")) last.remove();
+    rich.append(...body.childNodes);
+  }
 }

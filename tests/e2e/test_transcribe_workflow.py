@@ -9,15 +9,29 @@ import wave
 from pathlib import Path
 from typing import Any
 
+import aqt.editor
 import pytest
+from PyQt6.QtTest import QTest
 
 from tests.e2e.browser_helpers import browser_dialog, choose, finish, press
 from tests.e2e.conftest import import_runtime_addon_module
 from tests.e2e.cursor_helpers import real_clip
-from tests.e2e.editor_helpers import basic_audio_note, button_selector, open_editor, status_js
+from tests.e2e.editor_helpers import (
+    basic_audio_note,
+    button_selector,
+    focused,
+    open_editor,
+    sound_filename,
+    status_js,
+    type_into_field,
+    wait_for_single_controls,
+)
 from tests.e2e.graph_helpers import wait_for_track
 from tests.e2e.helpers import run_js, wait_for_condition, wait_for_js_condition
 from tests.e2e.playback_helpers import configure, trusted_click
+from tests.e2e.reviewer_helpers import leave_review, prepare_reviewer, show_answer, wait_for_controls
+from tests.e2e.test_editor_typing_workflow import type_js
+from tests.e2e.test_new_editor_workflow import new_editor, open_html_view  # noqa: F401
 
 MODELS = os.environ.get("SNAPPY_TINYASR_MODELS")
 LARGE = os.environ.get("SNAPPY_LARGE_SPEECH_MODELS")  # a folder with parakeet, cohere-nano and cohere
@@ -130,9 +144,14 @@ def test_an_empty_field_gets_the_text_at_once_and_it_can_be_taken_back(anki_mw, 
     sound = note.fields[0]
     configure(anki_mw)
     editor, parent = open_editor(anki_mw, note)
+    button = f"document.querySelector({button_selector('transcribe')!r})"
     try:
+        wait_for_single_controls(editor, sound_filename(sound))
+        run_js(editor.web, f"{button}.theSame = true")
         _begin(editor, 1)
         _status(editor, "Wrote the text into Back.")
+        # to remember the choice builds no toolbar anew
+        assert wait_for_js_condition(editor.web, f"[{button}.theSame]") == [True]
         _stored(anki_mw, note, 1, "Ein &lt;Vertrag&gt;.")
         trusted_click(editor, '[data-testid="sae-take-text-back-0"]')
         _status(editor, "Removed the text again.")
@@ -204,6 +223,131 @@ def test_a_cards_text_is_checked_and_what_was_heard_can_be_taken_over(anki_mw, s
     finally:
         editor.set_note(None)
         parent.close()
+
+
+@pytest.mark.parametrize("always_add", [True, False])
+def test_what_is_typed_while_the_text_comes_stays(anki_mw, says, always_add: bool) -> None:
+    """A field that was empty at the click gets the text at once, but not over letters that Anki has not stored yet."""
+    says += ["Ein", "Vertrag."]
+    note = _note(anki_mw, real_clip(anki_mw).name)
+    configure(anki_mw, transcribe_always_adds=always_add)
+    editor, parent = open_editor(anki_mw, note)
+    try:
+        _begin(editor, 1)
+        _stored(anki_mw, note, 1, "Ein Vertrag.")
+        trusted_click(editor, '[data-testid="sae-take-text-back-0"]')
+        _stored(anki_mw, note, 1, "")
+        click = f"document.querySelector({button_selector('transcribe')!r}).click();"
+        run_js(editor.web, click + type_js(1, "typed"))
+        if always_add:
+            _stored(anki_mw, note, 1, "typed<br>Ein Vertrag.")
+        else:
+            wait_for_js_condition(
+                editor.web, f"document.querySelector({TEXT!r})?.value", lambda text: text == "Ein Vertrag."
+            )
+            _stored(anki_mw, note, 1, "typed")
+    finally:
+        editor.set_note(None)
+        parent.close()
+
+
+@pytest.mark.parametrize("kind", ["classic", "new"])
+def test_typing_on_in_the_field_that_gets_the_text_keeps_both(anki_mw, says, request, kind: str) -> None:
+    """The letters come before, while and after the text is added at the end."""
+    says += ["Ein", "Vertrag."]
+    note = _note(anki_mw, real_clip(anki_mw).name)
+    configure(anki_mw, transcribe_always_adds=True)
+    parent = None
+    if kind == "new":
+        if not hasattr(aqt.editor, "NewEditor"):
+            pytest.skip("this Anki has only the classic editor")
+        editor = request.getfixturevalue("new_editor")
+        editor.set_note(note)
+    else:
+        editor, parent = open_editor(anki_mw, note)
+    try:
+        wait_for_single_controls(editor, Path(sound_filename(note.fields[0])).name)
+        _begin(editor, 1)
+        _stored(anki_mw, note, 1, "Ein Vertrag.") if kind == "classic" else _in_collection(
+            anki_mw, note, "Ein Vertrag."
+        )
+        type_into_field(editor, "a", 1)  # over what was there
+        run_js(editor.web, f"document.querySelector({button_selector('transcribe')!r}).click()")
+        text = "abcdefghijklmnopqrstuvwxyz"
+        for letter in text[1:]:
+            QTest.keyClicks(focused(), letter)
+            QTest.qWait(50)
+        _in_collection(anki_mw, note, f"{text}<br>Ein Vertrag.")
+    finally:
+        editor.set_note(None)
+        if parent is not None:
+            parent.close()
+
+
+def test_in_review_the_text_goes_into_the_note_too(anki_mw, says) -> None:
+    says += ["Ein", "Vertrag."]
+    configure(anki_mw, enable_reviewer_editor=True)
+    reviewer, note, _, ord_ = prepare_reviewer(anki_mw, "transcribe_review.mp3")
+    target = next(at for at in range(len(note.fields)) if at != ord_)
+    before = list(note.fields)
+    try:
+        show_answer(reviewer)
+        wait_for_controls(reviewer.web)
+        trusted_click(reviewer, button_selector("transcribe", ord_))
+        wait_for_js_condition(
+            reviewer.web, "!!document.querySelector('[data-testid=\"sae-transcribe-language\"]')", bool
+        )
+        _set(reviewer, "sae-transcribe-language", "de")
+        _set(reviewer, f"sae-transcribe-to-{ord_}", str(target))
+        trusted_click(reviewer, f'[data-testid="sae-transcribe-{ord_}-run"]')
+        heard = f"document.querySelector('[data-testid=\"sae-transcribed-{ord_}-text\"]')?.value"
+        wait_for_js_condition(reviewer.web, heard, lambda text: text == "Ein Vertrag.")
+        trusted_click(reviewer, f'[data-testid="sae-transcribed-{ord_}-add"]')
+        wanted = f"{before[target]}<br>Ein Vertrag."
+        wait_for_condition(lambda: anki_mw.col.get_note(note.id).fields[target] == wanted, timeout=10.0)
+        assert anki_mw.col.get_note(note.id).fields[ord_] == before[ord_]
+    finally:
+        leave_review(anki_mw)
+
+
+@pytest.mark.parametrize("view", ["rich", "html"])
+def test_the_field_with_the_caret_shows_the_text(anki_mw, says, view: str) -> None:
+    """Anki leaves the input with the caret as it is, and its next key would store what that shows."""
+    says += ["Ein", "Vertrag."]
+    note = _note(anki_mw, real_clip(anki_mw).name)
+    configure(anki_mw)
+    editor, parent = open_editor(anki_mw, note)
+    shown = "document.querySelector('.field-container[data-index=\"1\"] .rich-text-editable').shadowRoot"
+    shown += ".querySelector('anki-editable').innerHTML"
+    if view == "html":
+        shown = "document.querySelector('.field-container[data-index=\"1\"] .CodeMirror').CodeMirror.getValue()"
+    try:
+        wait_for_single_controls(editor, sound_filename(note.fields[0]))
+        if view == "html":
+            open_html_view(editor, "", 1)
+        else:
+            type_into_field(editor, "", 1)
+        _begin(editor, 1)
+        wait_for_js_condition(editor.web, shown, lambda text: text.removesuffix("<br>") == "Ein Vertrag.")
+        QTest.qWait(900)  # past the page's own save
+        _stored(anki_mw, note, 1, "Ein Vertrag.")
+        run_js(editor.web, "focusField(1)") if view == "rich" else None
+        trusted_click(editor, '[data-testid="sae-take-text-back-0"]')
+        wait_for_js_condition(editor.web, shown, lambda text: text in ("", "<br>"))
+        _stored(anki_mw, note, 1, "")
+    finally:
+        editor.set_note(None)
+        parent.close()
+
+
+def _in_collection(anki_mw: Any, note: Any, wanted: str) -> None:
+    def there() -> str:
+        return anki_mw.col.get_note(note.id).fields[1]
+
+    try:
+        wait_for_condition(lambda: there() == wanted, timeout=10.0)
+    except TimeoutError:
+        raise AssertionError(f"stored is {there()!r}, not {wanted!r}") from None
 
 
 def test_silence_changes_nothing(anki_mw, says) -> None:

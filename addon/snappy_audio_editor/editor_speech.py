@@ -19,6 +19,7 @@ from .editor_session import (
     EditorSession,
     current_config,
     is_index,
+    once_saved,
     send,
     send_error,
     send_status,
@@ -52,7 +53,7 @@ from .transcription import (
 if TYPE_CHECKING:
     from collections.abc import Callable, Iterable, Mapping
 
-    from .contracts import Method, SpeechSettings, TextPart, TimedWord, TranscribedEvent, WordsEvent
+    from .contracts import Method, SpeechSettings, TextPart, TimedWord, TranscribedEvent, WordsEvent, WrittenEvent
     from .downloaded_model import DownloadedModel, Together
 
 TO_CLIPBOARD = -1
@@ -211,10 +212,12 @@ def transcribe(
             send_status(editor, token, fs.ord, "info", "" if text else tr("No speech was recognized."))
 
     def bring(text: str, read: str) -> None:
-        found = here()
-        assert found is not None
-        fs.abandon(generation)
-        _bring(*found, fs.ord, to, text, check, read)
+        def work() -> None:
+            if (found := here()) is not None:
+                fs.abandon(generation)
+                _bring(*found, fs.ord, to, text, check, read)
+
+        once_saved(editor_ref(), work)  # the user may have typed in that field meanwhile
 
     if language == AUTO:
         apart = models.telling_languages_apart()
@@ -275,7 +278,7 @@ def write_text(editor: Any, session: EditorSession, ord_: int, to: object, text:
     before, name = editor.note.fields[to], list(editor.note.keys())[to]
     ruby = current_config().get(READINGS) is not False and not shows_brackets(editor.note.note_type(), name)
     after = with_text(before, text.strip(), how, ruby=ruby)
-    _write(editor, session, to, after)
+    _write(editor, session, ord_, to, after, added=after[len(before) :] if after.startswith(before) else "")
     session.wrote = (to, before, after)
     send(
         editor,
@@ -298,11 +301,16 @@ def take_back(editor: Any, session: EditorSession, ord_: int) -> None:
     if to >= len(editor.note.fields) or editor.note.fields[to] != after:
         send_status(editor, session.token, ord_, "info", tr("The field was changed since, so it stays as it is."))
         return
-    _write(editor, session, to, before)
+    _write(editor, session, ord_, to, before)
     send_status(editor, session.token, ord_, "info", tr("Removed the text again."))
 
 
-def _write(editor: Any, session: EditorSession, to: int, html: str) -> None:
+def _write(editor: Any, session: EditorSession, ord_: int, to: int, html: str, *, added: str = "") -> None:
+    """``added``: what is new at the field's end, if that is all that changes."""
     write_field(editor, to, html)
+    written: WrittenEvent = {"type": "written", "note": session.token, "ord": ord_, "to": to, "html": added or html}
+    if added:
+        written["added"] = True
+    send(editor, written)
     if to in session.fields:
         follow(editor, session, to, shown=html)

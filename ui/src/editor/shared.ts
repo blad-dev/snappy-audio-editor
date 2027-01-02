@@ -20,6 +20,7 @@ import type {
   ToolbarButton,
   TranscribedEvent,
   WordsEvent,
+  WrittenEvent,
   KeyCommand,
   ToolbarCommand,
 } from "../shared/contracts";
@@ -269,6 +270,8 @@ export interface Menus {
   step(field: FieldControls, direction: "previous" | "next"): void;
   /** Shows the sounds of a field's new ``html`` in the input of ``container`` that has the caret. */
   showSounds(container: Element | null, html: string, was?: string | null, is?: string | null): void;
+  /** Shows what Transcribe has written into a field, if that has the caret. */
+  showText(event: WrittenEvent): void;
   /** The buttons with reasons of their own to be disabled: Back, Forward and the recording panel's. */
   syncButtons(field: FieldControls): void;
   /** Auto-advance: the selection goes back a marker; false when none is left. */

@@ -797,6 +797,17 @@ if TYPE_CHECKING:
         words: list[TimedWord]
 
 
+    class WrittenEvent(TypedDict):
+        """Transcribe has changed a field. Anki leaves the input with the caret as it is, so the page changes that one."""
+
+        type: Literal["written"]
+        note: str
+        ord: int
+        to: int
+        html: str
+        added: NotRequired[bool]
+
+
     class TimedWord(TypedDict):
         text: str
         start_ms: int
@@ -967,7 +978,7 @@ if TYPE_CHECKING:
     StatusKind: TypeAlias = 'Literal["idle", "processing", "info", "error"]'
 
 
-    BridgeEvent: TypeAlias = 'StatusEvent | FieldEvent | HistoryEvent | SourceEvent | DefaultsEvent | SourceInfoEvent | GraphEvent | RecordingEvent | TakeEvent | DrawEvent | EngineEvent | TranscribedEvent | WordsEvent'
+    BridgeEvent: TypeAlias = 'StatusEvent | FieldEvent | HistoryEvent | SourceEvent | DefaultsEvent | SourceInfoEvent | GraphEvent | RecordingEvent | TakeEvent | DrawEvent | EngineEvent | TranscribedEvent | WordsEvent | WrittenEvent'
 
 
     class EngineEvent(TypedDict):

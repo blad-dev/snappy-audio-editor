@@ -449,6 +449,20 @@
         "words": { "type": "array", "items": { "$ref": "#/$defs/TimedWord" } }
       }
     },
+    "WrittenEvent": {
+      "type": "object",
+      "description": "Transcribe has changed a field. Anki leaves the input with the caret as it is, so the page changes that one.",
+      "required": ["type", "note", "ord", "to", "html"],
+      "additionalProperties": false,
+      "properties": {
+        "type": { "const": "written" },
+        "note": { "type": "string" },
+        "ord": { "type": "integer", "minimum": 0, "description": "The field with the sound." },
+        "to": { "type": "integer", "minimum": 0, "description": "The field that was changed." },
+        "html": { "type": "string", "description": "All that is in it now, or with `added` what was put at its end." },
+        "added": { "type": "boolean" }
+      }
+    },
     "TimedWord": {
       "type": "object",
       "required": ["text", "start_ms", "end_ms"],
@@ -691,7 +705,8 @@
         { "$ref": "#/$defs/DrawEvent" },
         { "$ref": "#/$defs/EngineEvent" },
         { "$ref": "#/$defs/TranscribedEvent" },
-        { "$ref": "#/$defs/WordsEvent" }
+        { "$ref": "#/$defs/WordsEvent" },
+        { "$ref": "#/$defs/WrittenEvent" }
       ]
     },
     "EngineEvent": {

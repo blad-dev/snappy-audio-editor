@@ -722,6 +722,16 @@ export interface WordsEvent {
   words: Array<TimedWord>;
 }
 
+/** Transcribe has changed a field. Anki leaves the input with the caret as it is, so the page changes that one. */
+export interface WrittenEvent {
+  type: "written";
+  note: string;
+  ord: number;
+  to: number;
+  html: string;
+  added?: boolean;
+}
+
 export interface TimedWord {
   text: string;
   start_ms: number;
@@ -887,7 +897,7 @@ export type StatusKind = "idle" | "processing" | "info" | "error";
 
 export const STATUS_KIND_VALUES = ["idle", "processing", "info", "error"] as const;
 
-export type BridgeEvent = StatusEvent | FieldEvent | HistoryEvent | SourceEvent | DefaultsEvent | SourceInfoEvent | GraphEvent | RecordingEvent | TakeEvent | DrawEvent | EngineEvent | TranscribedEvent | WordsEvent;
+export type BridgeEvent = StatusEvent | FieldEvent | HistoryEvent | SourceEvent | DefaultsEvent | SourceInfoEvent | GraphEvent | RecordingEvent | TakeEvent | DrawEvent | EngineEvent | TranscribedEvent | WordsEvent | WrittenEvent;
 
 /** Why the audio engine cannot work yet, e.g. how far its download is (SPEC §7): the page disables what needs it. Empty once it can. For every field of the page. */
 export interface EngineEvent {

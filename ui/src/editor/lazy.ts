@@ -31,7 +31,7 @@ import { beside } from "./beside";
 import { BUTTONS } from "./buttons";
 import { CANCEL, cancelStep, CROSS, recallSelection } from "./cancel";
 import { Commands } from "./commands";
-import { showSounds } from "./caret";
+import { showSounds, showText } from "./caret";
 import { seekableCopy } from "./seekable";
 import { TRANSCRIBE, TRANSCRIBED, Transcribe } from "./transcribe";
 import { FieldGraph } from "./graph";
@@ -470,6 +470,7 @@ class SplitMenus implements Menus {
   }
 
   showSounds = showSounds;
+  showText = showText;
 
   // The page stops decoding where a file's sound changes or is damaged (SPEC C59), the engine does not: its graph goes
   // on. The clip's length would not do, for some files only let one guess it. An edited clip plays before its graph is
