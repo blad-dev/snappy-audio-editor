@@ -256,7 +256,7 @@ flowchart TB
 | `dialogs/settings-presets` | Settings, Presets tab | dialogs/drag, dialogs/form, dialogs/operations, dialogs/quick-fields, dialogs/settings-list, editor/graph-options, editor/icons, editor/options, editor/popover, editor/shared, shared/t |
 | `dialogs/settings-search` | The search in the Settings window (SPEC C76) | dialogs/matching, editor/popover, shared/t |
 | `dialogs/settings-shortcuts` | Settings, Shortcuts (SPEC C20) | editor/buttons, editor/icons, editor/popover, editor/region-buttons, shared/contracts, shared/keys, shared/t |
-| `dialogs/settings-speech` | Settings, the card of Transcribe | editor/languages, editor/popover, shared/t |
+| `dialogs/settings-speech` | Settings, the card of Transcribe | dialogs/form, editor/languages, editor/popover, shared/t |
 | `dialogs/settings-style` | The Settings window's look | dialogs/run, editor/toolbar |
 | `dialogs/settings-triggers` | Settings, Triggers tab | dialogs/form, dialogs/operations, dialogs/settings-list, dialogs/settings-presets, editor/popover, editor/shared, shared/t |
 | `dialogs/settings` | The Settings window (F-SET-01) | dialogs/form, dialogs/settings-diagnostics, dialogs/settings-general, dialogs/settings-presets, dialogs/settings-search, dialogs/settings-shortcuts, dialogs/settings-triggers, editor/popover, shared/t |

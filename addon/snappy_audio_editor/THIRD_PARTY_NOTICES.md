@@ -18,6 +18,8 @@ Transcribe downloads these models, each at its first use or with the button in S
   [its Nano version](https://huggingface.co/CohereLabs/cohere-transcribe-2.0-nano) by Cohere Labs, in the ONNX versions by
   Ilya Stupakov ([large](https://huggingface.co/istupakov/cohere-transcribe-2.0-onnx),
   [Nano](https://huggingface.co/istupakov/cohere-transcribe-2.0-nano-onnx)), under the Apache License 2.0.
+- [ONNX Runtime's WebGPU plugin](https://pypi.org/project/onnxruntime-ep-webgpu/) by Microsoft, for the graphics card,
+  under the MIT License. Its licence and the notices of what it contains are in the downloaded file.
 
 The error rates in Settings are from TinyASR's
 [benchmark page](https://dkaraush.github.io/tinyasr/benchmark.html) of 2027-01-01, measured with Google's FLEURS.
