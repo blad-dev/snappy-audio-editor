@@ -651,7 +651,7 @@
     },
     "FieldEvent": {
       "type": "object",
-      "required": ["type", "note", "ord", "file", "filename", "html"],
+      "required": ["type", "note", "ord", "file", "filename"],
       "additionalProperties": false,
       "properties": {
         "type": { "const": "field" },
@@ -659,7 +659,6 @@
         "ord": { "type": "integer", "minimum": 0 },
         "file": { "type": "integer", "minimum": 0, "description": "The file in the field: its position among the field's supported audio files (SPEC C8)." },
         "filename": { "type": "string", "description": "The new audio file in the media folder." },
-        "html": { "type": "string", "description": "The new field HTML." },
         "text": { "type": "string", "description": "Status text to show." },
         "too_loud": { "type": "string", "description": "A warning in place of the status text: the edit came out far too loud by fault, so the file waits for the user's Play (C85)." }
       }

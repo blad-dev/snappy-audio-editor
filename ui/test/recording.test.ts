@@ -611,7 +611,7 @@ describe("Recording (F-REC-01)", () => {
     expect(enabled()).toEqual(["record-voice"]);
     recorded();
     button("slower").click();
-    receive({ type: "field", file: 0, filename: "a2.wav", html: "[sound:a2.wav]" });
+    receive({ type: "field", file: 0, filename: "a2.wav" });
     expect(enabled()).toEqual(["record-voice"]); // the new graph is still to come: a press would wait for it
     receive({ type: "graph", file: 0, filename: "a2.wav", duration_ms: 1500, pitch_min_hz: null, pitch_max_hz: null, times_ms: [0], pitch_hz: [null], intensity: [0], decoder: "praat" });
     expect(graph()).toMatchObject({ take: null, durationMs: 1500 });
@@ -621,7 +621,7 @@ describe("Recording (F-REC-01)", () => {
   it("an edit that keeps the clip's length keeps the recording, another file of the field does not (F-GRA-02)", () => {
     recorded();
     button("slower").click();
-    receive({ type: "field", file: 0, filename: "a2.wav", html: "[sound:a2.wav]" });
+    receive({ type: "field", file: 0, filename: "a2.wav" });
     const second = { type: "graph", file: 0, filename: "a2.wav", duration_ms: 1100, pitch_min_hz: null, pitch_max_hz: null, times_ms: [0], pitch_hz: [null], intensity: [0], decoder: "praat" };
     receive(second);
     expect(graph()).toMatchObject({ take: { phase: "ready" } });

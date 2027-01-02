@@ -431,14 +431,13 @@ def show_file(editor: Any, fs: FieldSession, token: str, new_html: str, text: st
         "ord": fs.ord,
         "file": fs.index,
         "filename": name,
-        "html": new_html,
         "text": text,
     }
     if (louder_db := _too_loud.get(name)) is not None:
         field["too_loud"] = tr(
             "This result is {0} dB louder than the original. Lower your volume before you play it.", round(louder_db)
         )
-    edited = json.dumps([fs.ord, was, name])
+    edited = json.dumps([fs.ord, was, name, new_html])
     shown = events_script([field, history_event(token, fs)])
     script = f"window.__snappyEdited={edited};\n{_caret_script()}{shown}"
     write_field(editor, fs.ord, new_html, script)

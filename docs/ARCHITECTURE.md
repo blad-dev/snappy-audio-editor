@@ -279,7 +279,7 @@ flowchart TB
 | `editor/icons-lent` | What build.mjs puts in the place of icons.ts where editor-core.js is there first | – |
 | `editor/lazy` | editor-lazy.js | editor/beside, editor/buttons, editor/cancel, editor/caret, editor/commands, editor/graph, editor/graph-options, editor/icons, editor/links, editor/menu-specs, editor/options, editor/popover, editor/recording, editor/region-buttons, editor/seekable, editor/shared, editor/size, editor/titles, editor/tooltip, shared/contracts, shared/keys, shared/t |
 | `editor/left` | The caret of an input that the user has left, whose sound gets another name meanwhile | editor/next-focus |
-| `editor/left-script` | editor-left.js | editor/left |
+| `editor/left-script` | editor-left.js | editor/caret, editor/left |
 | `editor/links` | Where the editor's links go (SPEC D13) | – |
 | `editor/markers` | The marker strip over the graph and the four buttons that move a selection's edge from marker to marker (F-GRA-07, F-CHO-01) | editor/region, editor/size, shared/t |
 | `editor/menu-specs` | What the split buttons' menus are made of | editor/graph-options, editor/help-style, editor/links, editor/markers, editor/options, editor/popover, editor/recording, editor/selection-toolbar, editor/shared, editor/titles, editor/tooltip, shared/t |

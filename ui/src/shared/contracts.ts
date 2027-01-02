@@ -804,7 +804,6 @@ export interface FieldEvent {
   ord: number;
   file: number;
   filename: string;
-  html: string;
   text?: string;
   too_loud?: string;
 }
