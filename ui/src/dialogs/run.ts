@@ -229,7 +229,7 @@ export const RUN_STYLE =
   ".sae-advanced{grid-column:1/-1}.sae-advanced summary{color:var(--sae-subtle,currentColor);cursor:pointer;font-size:.85rem;font-weight:700}" +
   ".sae-advanced>div{display:grid;gap:10px;grid-template-columns:repeat(auto-fit,minmax(160px,1fr));margin-top:10px}.sae-name{align-items:center;display:flex;gap:6px}.sae-advanced span:not(.sae-unit,.sae-block,.sae-number){font-size:.85rem;font-weight:600}" +
   ".sae-advanced :is(select,.sae-number input){font-size:inherit}.sae-run .sae-advanced label{align-content:end}.sae-mark{display:inline-flex;cursor:help;margin:0 4px;position:relative;top:-2px}.sae-mark svg{width:14px;height:14px}" +
-  ".sae-run .sae-check{align-items:center;align-self:end;display:flex;gap:8px;min-height:30px}.sae-check>span{display:inline-flex}" +
+  ".sae-run :is(.sae-check,.sae-toggle){align-items:center;align-self:end;display:flex;gap:8px;min-height:30px}.sae-run .sae-toggle{grid-column:1/-1}.sae-check>span{display:inline-flex}" +
   // the run
   ".sae-progress{display:grid;gap:8px}.sae-meta{align-items:center;color:var(--sae-subtle,currentColor);display:flex;flex-wrap:wrap;font-size:11px;gap:10px;justify-content:space-between}.sae-meta-text{flex:1 1 auto;text-align:right}" +
   ".sae-run progress{height:12px;width:100%}.sae-run .sae-cancel:hover{text-decoration:underline}" +

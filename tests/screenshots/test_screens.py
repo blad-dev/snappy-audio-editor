@@ -54,6 +54,7 @@ POPOVERS = (
     "speed",
     "volume",
     "record-voice",
+    "transcribe",
 )
 GROUPS = [{"name": "Basic", "fields": ["Front", "Back"]}, {"name": "Sentences", "fields": ["Text", "Audio", "Graph"]}]
 NOTE_TYPES = [{"id": index, **group} for index, group in enumerate(GROUPS, 1)]
@@ -176,6 +177,8 @@ def test_popovers(anki_mw, camera) -> None:
         assert sorted(kinds) == sorted([*POPOVERS, "undo", "redo"]), "a popover has no picture"
         for kind in POPOVERS:
             with popover(editor, kind):
+                if kind == "transcribe":  # its window is a script of its own
+                    wait_for_selector(web, test_id("sae-transcribe-language"), timeout=5.0)
                 camera.elements(web, f"popover-{kind}", POPOVER)
                 if kind in ("reduce-size", "remove-pauses"):
                     run_js(web, "document.querySelector('.sae-menu .sae-advanced').open = true")
@@ -188,6 +191,26 @@ def test_popovers(anki_mw, camera) -> None:
                 if kind == "denoise":
                     click(web, '.sae-menu [data-sae-choice="dpdfnet"]')
                     camera.elements(web, f"popover-{kind}-dpdfnet", POPOVER)
+
+
+def test_transcribed(anki_mw, camera) -> None:
+    """What was heard, for a field that has words; compared with them; and what stays when its window is closed."""
+    parts: list[dict[str, str]] = [
+        {"text": "Der "},
+        {"text": "Vertrag", "only": "field"},
+        {"text": " "},
+        {"text": "Fertrag", "only": "heard"},
+        {"text": " ist gestern unterschrieben worden."},
+    ]
+    heard = {"type": "transcribed", "text": "Der Fertrag ist gestern unterschrieben worden.", "to": 1}
+    with editor_page(anki_mw, camera, "word.wav") as editor:
+        for name, more in (("", {}), ("-checked", {"match": {"percent": 83, "parts": parts}})):
+            receive(editor, **heard, **more)
+            wait_for_selector(editor.web, test_id("sae-transcribed-0-text"), timeout=5.0)
+            camera.elements(editor.web, f"transcribed{name}", f"{TOOLBAR},.sae-menu")
+        run_js(editor.web, "document.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape', bubbles: true }))")
+        wait_for_js_condition(editor.web, "!document.querySelector('.sae-menu')", timeout=5.0)
+        camera.elements(editor.web, "transcribed-closed")
 
 
 def test_tooltips(anki_mw, camera) -> None:
@@ -454,6 +477,28 @@ def test_settings_general(anki_mw, camera, monkeypatch) -> None:
         wait_for_js_condition(dialog, "innerHeight === 640")
         run_js(dialog, "scrollTo(0, 0)")
         camera.page(dialog.web, "settings-error")
+
+
+def test_settings_speech(anki_mw, camera, monkeypatch) -> None:
+    own, models = ["en", "de", "ja"], {"de": "parakeet"}
+    with settings(anki_mw, camera, monkeypatch, transcribe_languages=own, transcribe_models=models) as dialog:
+        wait_for_selector(dialog, test_id("transcribe-model-ja-choice"), timeout=5.0)
+        speech = f".sae-field:has(> {test_id('transcribe-models')})"
+        run_js(dialog, f"document.querySelector({json.dumps(speech)}).scrollIntoView({{ block: 'center' }})")
+        camera.elements(dialog.web, "settings-speech", speech)
+        module = import_runtime_addon_module(".settings_dialog")  # from here on only the test tells of models
+        monkeypatch.setattr(module.SettingsController, "_speech_models", lambda *_all: None)
+        small = {"id": "tinyasr", "name": "TinyASR", "mb": 38, "errors": 9.5}
+        large = {"id": "parakeet", "name": "Parakeet v3", "mb": 670, "errors": 5.0}
+        error = "The download failed: no connection."
+        for event in (
+            {"language": "en", "offers": [{**small, "here": False}, {**large, "here": True}], "error": error},
+            {"language": "de", "offers": [{**small, "here": False}, {**large, "here": True}]},
+            {"language": "ja", "offers": [{**small, "here": False, "percent": 42}], "by_character": True},
+        ):
+            dialog.send({"type": "speech-models", **event})
+        wait_for_selector(dialog, test_id("transcribe-model-de-remove"), timeout=5.0)
+        camera.elements(dialog.web, "settings-speech-states", speech)
 
 
 def test_settings_hidden_warning(anki_mw, camera, monkeypatch) -> None:

@@ -117,7 +117,7 @@ export const POPOVER_STYLE =
   ".sae-pop-preset{display:grid;gap:6px;font-size:11px;font-weight:700}.sae-menu .sae-pop-preset>select{box-sizing:border-box;width:100%;height:auto;min-height:30px;padding:4px 8px;" +
   "font:inherit;font-weight:400;border:1px solid var(--border,ButtonBorder);border-radius:6px;background:var(--canvas-elevated,Field);color:var(--fg,FieldText)}" +
   ".sae-menu .sae-heard{box-sizing:border-box;width:280px;max-width:100%;min-height:72px;margin:0;padding:6px 8px;border:1px solid var(--border,ButtonBorder);border-radius:6px;resize:vertical;background:var(--canvas-elevated,Field);color:var(--fg,FieldText);font:inherit}" +
-  ".sae-match{max-width:280px;max-height:120px;overflow:auto;overflow-wrap:anywhere}.sae-match mark{padding:0 3px;border-radius:3px;color:inherit}.sae-match mark+mark{margin-left:3px}" +
+  ".sae-match{max-width:280px;max-height:120px;overflow:auto;overflow-wrap:anywhere}.sae-match p{margin:4px 0 0}.sae-match mark{padding:0 3px;border-radius:3px;color:inherit}.sae-match mark+mark{margin-left:3px}" +
   ".sae-field{background:rgba(220,60,60,.25);text-decoration:line-through}.sae-heard-word{background:rgba(50,160,80,.28)}" +
   ".sae-pop-desc{font-size:11px;line-height:1.4;color:var(--sae-subtle,GrayText)}" +
   ".sae-link{color:inherit;text-decoration:underline;text-underline-offset:2px;white-space:nowrap}.sae-pop-desc .sae-link{margin-left:6px}.sae-link:hover{color:LinkText}" +
@@ -133,6 +133,7 @@ export const POPOVER_STYLE =
   "background:transparent;color:inherit;font:inherit;font-size:11px;cursor:pointer}.sae-pop-button>svg{display:block}" +
   '.sae-menu .sae-pop-button:is([aria-checked="true"],[aria-pressed="true"]){border-color:var(--sae-accent-line);box-shadow:inset 0 0 0 1px var(--sae-accent-line);color:var(--sae-accent-text)}' +
   ".sae-menu .sae-pop-run{min-width:62px;min-height:26px;padding:4px 8px;font-size:12px;font-weight:700;background:var(--sae-accent-soft);border-color:var(--sae-accent-line);box-shadow:inset 0 0 0 1px var(--sae-accent-line);color:var(--sae-accent-text)}" +
+  ".sae-menu .sae-pop-button:disabled{opacity:.45;cursor:not-allowed;border-color:var(--sae-border);box-shadow:none}" +
   NAMED_STYLE +
   ".sae-menu .sae-pop-save{flex:0 0 auto;width:24px;padding:3px;justify-content:center}" +
   ".sae-menu .sae-pop-save.saved{background:var(--sae-accent-soft);border-color:var(--sae-accent-line);box-shadow:inset 0 0 0 1px var(--sae-accent-line)}" +
