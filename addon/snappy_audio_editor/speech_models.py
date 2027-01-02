@@ -166,14 +166,15 @@ class SpeechModels:
         self._apart = apart()
         self._dictionary = dictionary
         self._large = large()
+        every = [model.languages for model in (*self._models, *self._large)]
+        self._languages = sorted({language for languages in every for language in languages})
         self._plugin = plugin
         self.card_failed = ""  # why, since Anki's start: then the processor does it
         self._files: dict[str, DownloadedModel] = {}
 
     def languages(self) -> list[str]:
         """Each once, in the order of the alphabet."""
-        models = [model.languages for model in (*self._models, *self._large)]
-        return sorted({language for languages in models for language in languages})
+        return list(self._languages)
 
     def listener(self, language: str, config: Mapping[str, Any]) -> Listener:
         """The model the user chose for ``language``, or else TinyASR's, or the smallest that knows it."""

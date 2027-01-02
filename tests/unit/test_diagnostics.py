@@ -542,3 +542,21 @@ def test_the_short_form_of_the_users_name_and_the_profile_are_hidden_too() -> No
     assert said == (
         r"C:\Users\<user>\AppData\Local\Temp\x.wav ~\\AppData\\Anki2\\<profile>\\collection.media ~\Anki2\addons21\a.py"
     )
+
+
+def test_a_line_is_written_after_the_moment_it_is_said_in(
+    made: list[Diagnostics], tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """The writer would take the interpreter from Anki's main thread in the middle of a card switch (P1)."""
+    diagnostics = start(made, tmp_path, debug=True)
+    diagnostics.flush()
+    monkeypatch.setattr("snappy_audio_editor.diagnostics.REST_SECONDS", 0.5)
+    log = logging.getLogger(f"{NAME}.editor")
+    for number in range(20):
+        log.debug("line %s", number)
+    time.sleep(0.1)
+    assert not diagnostics.log_path.exists()
+    begun = time.monotonic()
+    lines = written(diagnostics).splitlines()
+    assert time.monotonic() - begun < 1.5  # it rests once, not before each line
+    assert [line.rpartition(" - ")[2] for line in lines] == [f"line {number}" for number in range(20)]

@@ -12,6 +12,7 @@ import os
 import shlex
 import sys
 import threading
+import time
 import traceback
 import uuid
 from collections import deque
@@ -25,6 +26,7 @@ from typing import Any
 EVENTS = 100
 DEBUG_EVENTS = 2000
 MAX_BYTES = 1024 * 1024
+REST_SECONDS = 0.02  # longer than what we do at a card switch
 FLUSH_SECONDS = 2.0  # a disk that hangs keeps nobody longer, above all not Anki when it closes
 FILE = "snappy_audio_editor"
 LINE = "%(asctime)s - %(name)s - %(levelname)s - %(message)s"
@@ -124,14 +126,19 @@ class Diagnostics:
 
     def _write(self) -> None:
         """The writer's thread. The disk can take 100 ms for a line, and whoever logs, often Anki's main thread, must
-        not wait for it (P7)."""
+        not wait for it (P7). Nor for this thread, which needs the same interpreter: after a pause it rests first, and
+        then writes all that has been said meanwhile (P1)."""
+        rested = False
         while (item := self._queue.get()) is not None:
             if isinstance(item, logging.LogRecord):
+                if not rested:
+                    time.sleep(REST_SECONDS)
                 for file in (self._log, *self._files):
                     file.handle(item)
             else:
                 work: Callable[[], object] = item
                 work()
+            rested = not self._queue.empty()
 
     def _write_events(self, wanted: bool) -> None:
         self._files = (self._events,) if wanted else ()
