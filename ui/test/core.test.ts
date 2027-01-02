@@ -2533,6 +2533,22 @@ describe("menus load on first use (P12, SPEC §5.3)", () => {
     expect(lazyScripts()).toHaveLength(1);
   });
 
+  it("a sound's new name that came before them reaches the input with the caret, whatever was clicked since", async () => {
+    const runtime = await loadRuntime(false);
+    const host = document.querySelector<HTMLElement>(".field")!;
+    host.className = "rich-text-editable";
+    host.tabIndex = 0;
+    const root = host.attachShadow({ mode: "open" });
+    root.innerHTML = "<anki-editable>x [sound:a.mp3]y</anki-editable>";
+    runtime.mount({ note: "n1", fields: [{ ord: 0, files: ["a.mp3"] }] });
+    host.focus();
+    runtime.receive({ type: "field", note: "n1", ord: 0, file: 0, filename: "a__aqe_1.mp3", html: "x [sound:a__aqe_1.mp3]", text: "" });
+    toggle(0, "play").click(); // a later wish
+    await import("../src/editor/lazy");
+    lazyScripts()[0].dispatchEvent(new Event("load"));
+    expect(root.textContent).toBe("x [sound:a__aqe_1.mp3]y");
+  });
+
   it("starts fetching the menus when the pointer reaches a toolbar, so the click finds them loaded", async () => {
     const runtime = await loadRuntime(false);
     runtime.mount({ note: "n1", fields: [{ ord: 0, files: ["a.mp3"] }] });

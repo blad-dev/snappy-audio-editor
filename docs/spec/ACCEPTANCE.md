@@ -2,7 +2,7 @@
 
 Written by `scripts/dev.py acceptance` from `tests/e2e/`. Do not edit: `scripts/dev.py check` fails when it differs.
 
-645 scenarios run in real Anki, many of them in several forms. The 443 with a ★ are promised to the owner: they
+647 scenarios run in real Anki, many of them in several forms. The 443 with a ★ are promised to the owner: they
 may not be removed, nor check less, without the owner's yes (`tests/e2e/promised.txt`).
 
 ## add waits for the edit
@@ -110,6 +110,7 @@ A card opened in the browser, in the review's Edit window or in Add plays its so
 A user leaves the field while its sound is edited, comes back with the keyboard and types on.
 
 - ★ `test_what_is_typed_after_an_edit_never_lands_in_the_sounds_name`: Anki puts the caret where it was when the field was left.
+- `test_the_caret_is_right_also_when_a_slow_computer_is_late`
 
 ## check media workflow
 
@@ -931,6 +932,7 @@ The toolbar in Anki's new editor (SPEC C39), which Anki opens with its experimen
 - ★ `test_no_edit_is_lost_when_the_page_has_an_older_reading_of_the_note`: In the middle of the save the change was never stored.
 - ★ `test_what_was_just_typed_stays`
 - ★ `test_what_is_typed_while_an_edit_is_on_its_way_stays`: Between our question what the fields have and our change to one of them.
+- `test_letters_stay_when_ankis_page_says_too_early_that_it_has_saved`: A slow computer is still at the save before the letters.
 - ★ `test_what_is_typed_on_and_on_beside_an_edit_stays`: Anki's page reads the note anew after each save, over what was typed since, and an edit's text was made before it: letters in the middle were gone, in the sound's own field all of them.
 - ★ `test_the_next_note_gets_its_own_toolbar`
 - ★ `test_a_note_told_with_a_field_of_the_one_before_gets_its_toolbar_once_that_is_corrected`: From three fields to two, Anki's page has the third one for a moment more.

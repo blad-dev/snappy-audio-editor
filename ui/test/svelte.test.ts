@@ -1,7 +1,7 @@
 // Our script in Anki's new editor (SPEC C39), with a stand-in for what Anki's page offers.
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
-import { CALM_MS, inOrder, inTurn, LEAVE_MS, LOOK_MS, NotePage, READING_MS, SETTLE_MS, type NoteInfo, rebased, start, tellsOfAdded } from "../src/editor/svelte";
+import { CALM_MS, inOrder, inTurn, LEAVE_MS, LOOK_MS, NotePage, READING_MS, SETTLE_MS, type NoteInfo, rebased, start, tellsOfAdded, USED_MS } from "../src/editor/svelte";
 
 type Said = { load: number; typed?: boolean; writes: number; id: string; fields: string[]; answers?: number };
 
@@ -826,7 +826,19 @@ describe("Anki's page gets a field's texts in the order in which it asked", () =
     await vi.advanceTimersByTimeAsync(100);
     expect(got).toEqual([]);
     answers.get("old")!(new Response("old"));
-    await vi.advanceTimersByTimeAsync(100);
+    await vi.advanceTimersByTimeAsync(0);
+    expect(got).toEqual(["old"]); // the page has it, and is about to put it into the note
+    void ask("http://127.0.0.1/_anki/updateNotes", {}).catch(() => undefined);
+    await vi.advanceTimersByTimeAsync(0);
+    expect(got).toEqual(["old", "new"]);
+  });
+
+  it("nor is the page waited for long that stores nothing then", async () => {
+    answers.get("old")!(new Response("old"));
+    answers.get("new")!(new Response("new"));
+    await vi.advanceTimersByTimeAsync(USED_MS - 1);
+    expect(got).toEqual(["old"]);
+    await vi.advanceTimersByTimeAsync(2);
     expect(got).toEqual(["old", "new"]);
   });
 

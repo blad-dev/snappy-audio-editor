@@ -26,6 +26,7 @@ const TURN_MS = 250;
 export const CALM_MS = 400; // so long without a key, and the user has stopped typing
 export const SETTLE_MS = 150; // in the Add window, whose note Anki's page cannot read anew
 export const READING_MS = 2000; // a reading of the note by Anki's page is over by then
+export const USED_MS = 200; // Anki's page has put a text into the note by then
 const OURS_MS = 5000; // Anki's page has heard of our save by then
 const TRIES = 5;
 // What the keys do to a text: the page can hold these back and do them later.
@@ -624,7 +625,7 @@ type Tell = (message: string, ...more: unknown[]) => unknown;
 type Ask = typeof fetch;
 const urlOf = (what: RequestInfo | URL): string => (what instanceof Request ? what.url : String(what));
 
-/** The saves that Anki's page has sent, or that wait for their turn. */
+/** What Anki's page has asked for, such as its saves, or what waits for its turn. */
 export class Queue {
   last: Promise<unknown> | null = null;
 
@@ -657,19 +658,22 @@ export function inTurn(ask: Ask, failed: (save: BodyInit) => void = () => undefi
 
 /** Anki's page has a field's text made ready for the note when the field is left, and again after the next letters, and puts
  * in what it gets: an older text that comes last takes those letters away. So each waits for the one before, but not for
- * ever. Our edits move the caret away and back, and type at once. */
-export function inOrder(ask: Ask): Ask {
-  let last: Promise<unknown> | null = null;
+ * ever: until the page has put that in, which it then stores. Our edits move the caret away and back, and type at once. */
+export function inOrder(ask: Ask, queue = new Queue()): Ask {
+  let used = (): void => undefined;
   return (...asked) => {
-    if (!urlOf(asked[0]).endsWith("/decodeIriPaths")) return ask(...asked);
+    const url = urlOf(asked[0]);
+    if (/\/(updateNotes|noteFieldsCheck)$/.test(url)) used();
+    if (!url.endsWith("/decodeIriPaths")) return ask(...asked);
     const answer = ask(...asked).then(async (got) => {
       await got.clone().arrayBuffer(); // all of it is here: the page has it at once
       return got;
     });
-    const mine = last ? Promise.race([last, sleep(LEAVE_MS)]).then(() => answer) : answer;
+    const mine = queue.last ? Promise.race([queue.last, sleep(LEAVE_MS)]).then(() => answer) : answer;
     answer.catch(() => undefined); // told below, once it is its turn
-    const over: Promise<unknown> = mine.then(() => sleep(0), () => undefined).then(() => last === over && (last = null));
-    last = over;
+    const put = (): Promise<unknown> => Promise.race([new Promise<void>((done) => (used = done)), sleep(USED_MS)]);
+    const over: Promise<unknown> = mine.then(put, () => undefined).then(() => queue.last === over && (queue.last = null));
+    queue.last = over;
     return mine;
   };
 }
@@ -689,6 +693,14 @@ export function tellsOfAdded(ask: Ask, added: (answer: Response) => Promise<void
 export function start(page: AnkiPage & { __snappyN?: NotePage; bridgeCommand?: Tell; fetch?: Ask }, send: (message: NewEditorCommand) => void): void {
   const notes = (page.__snappyN = new NotePage(page, send));
   const queue = new Queue();
+  const texts = new Queue(); // made ready for the note
+  // Anki's own timer and its saveNow can wait for the same save. Then the timer takes what was typed since, and saveNow goes
+  // on without it: those letters are not in the note yet.
+  const waits = (): boolean => !!(texts.last || queue.last);
+  const over = async (): Promise<void> => {
+    if (texts.last) await texts.over(); // it ends with the save
+    if (queue.last) await queue.over();
+  };
   const load = page.loadNote;
   if (load) {
     page.loadNote = async (...args) => {
@@ -708,7 +720,7 @@ export function start(page: AnkiPage & { __snappyN?: NotePage; bridgeCommand?: T
     const ask = page.fetch.bind(page);
     const counted: Ask = (...asked) => ask(...asked).finally(() => (notes.heard += 1));
     page.fetch = tellsOfAdded(
-      inTurn(inOrder(counted), async (save) => send({ cmd: "unstored", request: await coded(new Response(save)) }), queue),
+      inTurn(inOrder(counted, texts), async (save) => send({ cmd: "unstored", request: await coded(new Response(save)) }), queue),
       async (answer) => send({ cmd: "added", answer: await coded(answer) }),
     );
   }
@@ -716,16 +728,16 @@ export function start(page: AnkiPage & { __snappyN?: NotePage; bridgeCommand?: T
   page.saveNow = (...args) =>
     notes.others(async () => {
       await save.apply(page, args);
-      if (queue.last) await queue.over(); // no edit of ours before Anki has its "saved"
+      if (waits()) await over(); // no edit of ours before Anki has its "saved"
     });
   const tell = page.bridgeCommand;
-  // Anki's page waits for its fields only, and Python closes the window at "saved": a tag's save that still waits for its
-  // turn would be gone with the page.
+  // Anki's page waits for its fields only, and not always, and Python closes the window at "saved": a tag's save that still
+  // waits for its turn would be gone with the page.
   if (tell)
     page.bridgeCommand = (message, ...more) => {
       if (notes.silences(message)) return undefined;
-      if (message !== "saved" || !queue.last) return tell(message, ...more);
-      return void queue.over().then(() => tell(message, ...more));
+      if (message !== "saved" || !waits()) return tell(message, ...more);
+      return void over().then(() => tell(message, ...more));
     };
   notes.look();
   document.addEventListener("input", (event) => notes.typed(event), true);

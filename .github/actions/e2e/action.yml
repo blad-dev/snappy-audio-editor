@@ -103,7 +103,7 @@ runs:
     - name: Anki on a full disk
       if: ${{ !cancelled() && inputs.what == 'slow' && runner.os == 'Linux' && inputs.part == '1/3' }}
       shell: bash
-      run: python scripts/dev.py test-full-disk -rfEs --tb=short
+      run: bash .github/on_a_display.sh python scripts/dev.py test-full-disk -rfEs --tb=short
     - name: A long working day, other users each night
       if: ${{ inputs.what == 'long' }}
       shell: bash

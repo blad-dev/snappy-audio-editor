@@ -50,6 +50,7 @@ NEEDED = (
     "web/editor-rating.js",
     "web/editor-speech.js",
     "web/editor-handover.js",
+    "web/editor-left.js",
     "web/dialogs.js",
     "web/de/editor-core.js",
 )
