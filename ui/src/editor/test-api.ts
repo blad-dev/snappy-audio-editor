@@ -67,6 +67,7 @@ const NO_GRAPH: GraphState = {
   draft: null,
   startHandleVisible: false,
   endHandleVisible: false,
+  waiting: [],
   viewportStartMs: 0,
   viewportEndMs: 0,
   colors: { cursor: "", pitch: "", intensity: "" },

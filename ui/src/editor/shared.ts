@@ -330,6 +330,7 @@ export interface GraphState {
   draft: Range | null;
   startHandleVisible: boolean;
   endHandleVisible: boolean;
+  waiting: Array<"start" | "end">; // at the view's edge, for a border outside the view (C89)
   // F-GRA-04: the part of the clip in view.
   viewportStartMs: number;
   viewportEndMs: number;

@@ -184,6 +184,25 @@ def test_editor_graph_zoom_to_selection_fits_active_region(anki_mw) -> None:
         _close(editor, parent)
 
 
+def test_a_border_outside_the_zoomed_view_waits_at_its_edge_and_cuts_there(anki_mw, media) -> None:
+    editor, parent, track = open_real_graph_editor(anki_mw, real_clip(anki_mw))
+    d = track["durationMs"]
+    waiting = "window.__snappyTest.graph(0).waiting"
+    try:
+        before = editor.note.fields[0]
+        _set_view(editor, 0.25 * d, 0.75 * d)
+        wait_for_js_condition(editor.web, waiting, lambda edges: edges == ["start", "end"])
+
+        drag_handle(editor, "end", 1.0, 0.5)  # from the right edge to the middle, without zooming out
+        wait_for_graph(editor, lambda s: is_range(s["selection"], 0, 0.5 * d) and s["endHandleVisible"])
+        wait_for_js_condition(editor.web, waiting, lambda edges: edges == ["start"])
+        state = wait_for_graph(editor, lambda s: abs(s["viewportStartMs"] - 0.25 * d) <= 1)
+        assert abs(state["viewportEndMs"] - 0.75 * d) <= 1
+        assert editor.note.fields[0] == before  # nothing is cut by the drag itself
+    finally:
+        _close(editor, parent)
+
+
 def test_editor_graph_zoom_selection_handles_follow_true_visible_edges(anki_mw) -> None:
     editor, parent, track = open_real_graph_editor(anki_mw, real_clip(anki_mw))
     d = track["durationMs"]

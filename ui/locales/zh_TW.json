@@ -703,5 +703,7 @@
  "Japanese: add the readings of the kanji": "日語：為漢字加上讀音",
  "In square brackets where your cards use Anki's furigana filter, otherwise above the kanji. Needs another 8 MB.": "如果卡片使用 Anki 的 furigana 篩選器，讀音放在方括號中，否則顯示在漢字上方。另需 8 MB。",
  "Two lines for the words under the pitch curve, so that more of them have room": "音高曲線下方的詞語佔兩行，以便顯示更多詞",
- "What has come stays: the next download goes on from there.": "已下載的部分會保留，下次下載會從那裡繼續。"
+ "What has come stays: the next download goes on from there.": "已下載的部分會保留，下次下載會從那裡繼續。",
+ "The selection starts at {0}, outside this view. Drag to bring its start here.": "選取範圍從 {0} 開始，在目前檢視之外。拖曳可將起點移到這裡。",
+ "The selection ends at {0}, outside this view. Drag to bring its end here.": "選取範圍在 {0} 結束，在目前檢視之外。拖曳可將終點移到這裡。"
 }

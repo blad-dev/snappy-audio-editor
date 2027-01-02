@@ -38,6 +38,7 @@ import { t } from "../shared/t";
 import { WIDTH, HEIGHT, SIDE, TOP, BASE, FLAG_WIDTH, FLAG_HEIGHT, formatTime, axisLabels, pitchAxisLabels, axisTicks, pitchAt, GraphModel, columnPeaks, graphModel, Voice, pitchScale } from "./graph-model";
 import { GRAPH_TEXT, ZOOM_ICONS, zoomIcon } from "./graph-options";
 
+const WAITING_PX = 16; // wide is the handle of a border that waits outside the view
 const GRAB = 8; // px around the recording's line that take hold of it
 
 /** Where a pitch goes on the plot: Hz linear between the lowest and the highest shown. */
@@ -362,13 +363,22 @@ export class FieldGraph {
       [this.handles.start, range.startMs, start],
       [this.handles.end, range.endMs, end],
     ] as const;
-    for (const [node, ms, x] of edges) {
-      const visible = this.selection !== null && ms >= view.startMs && ms <= view.endMs;
-      place(node, x - 5, 10, visible);
-      if (visible) node.style.top = `${top + height * 0.1}px`;
-      if (visible) node.style.height = `${height * 0.8}px`;
-      node.classList.toggle("dragging", this.draft !== null && this.selection !== null);
-    }
+    const inView = (ms: number): boolean => ms >= view.startMs && ms <= view.endMs;
+    edges.forEach(([node, ms, x], index) => {
+      const real = this.selection !== null && inView(ms);
+      // One outside the view waits at the view's edge (C89), but not where the other one stands.
+      const [, other, otherX] = edges[1 - index];
+      const waits = this.selection !== null && !real && !outside && !(inView(other) && Math.abs(otherX - x) < WAITING_PX);
+      if (waits) place(node, index ? right - WAITING_PX : left, WAITING_PX, true);
+      else place(node, x - 5, 10, real);
+      if (real || waits) node.style.top = `${top + height * (waits ? 0.3 : 0.1)}px`;
+      if (real || waits) node.style.height = `${height * (waits ? 0.4 : 0.8)}px`;
+      node.classList.toggle("waiting", waits);
+      node.classList.toggle("dragging", real && this.draft !== null);
+      const time = formatTime(ms, track.duration_ms);
+      const title = waits ? (index ? GRAPH_TEXT.waitingEnd(time) : GRAPH_TEXT.waitingStart(time)) : "";
+      if (node.title !== title) node.title = title;
+    });
     if (this.draft) this.toolbar?.hide();
     else this.toolbar?.place(end, top + height, HEIGHT, !whole);
     this.placeMarkers(track, this.draft ? null : range);
@@ -969,15 +979,23 @@ export class FieldGraph {
     this.menu = this.menu === "dropped" ? null : event;
   }
 
-  /** Dragging a handle moves that edge; a start edge takes the cursor along. */
+  /** Dragging a handle moves that edge; a start edge takes the cursor along. One that waits outside the view comes under
+   * the pointer once the drag is real (4 px); a click leaves it where it is (C89). */
   private resizeGesture(first: PointerEvent, edge: "start" | "end"): void {
     const selection = this.selection;
     if (!this.track || !selection || this.gesture) return;
     first.preventDefault();
     first.stopPropagation();
     const duration = this.track.duration_ms;
-    const resume = this.host.suspend(this.field);
-    const rangeAt = (moved: PointerEvent): Range | null => resizeRange(selection, edge, this.msAt(moved.clientX), duration);
+    let dragged = !this.handles[edge].classList.contains("waiting");
+    let resume = dragged && this.host.suspend(this.field);
+    const rangeAt = (moved: PointerEvent): Range | null => {
+      if (!dragged && Math.abs(moved.clientX - first.clientX) >= DRAG_THRESHOLD_PX) {
+        dragged = true;
+        resume = this.host.suspend(this.field);
+      }
+      return dragged ? resizeRange(selection, edge, this.msAt(moved.clientX), duration) : null;
+    };
     this.drag(
       {
         move: (moved) => {
@@ -1238,6 +1256,8 @@ export class FieldGraph {
     const model = this.model;
     const scale = track && pitchScale(this.pitchBounds(), this.base);
     const box = this.plotBox();
+    const edges = ["start", "end"] as const;
+    const shown = (edge: "start" | "end"): boolean => !this.handles[edge].hidden && !this.handles[edge].classList.contains("waiting");
     return {
       hidden: this.node.hidden !== false || !this.node.isConnected,
       hasTrack: track !== null,
@@ -1263,8 +1283,9 @@ export class FieldGraph {
       selection: track ? this.selection : null,
       markersMs: this.markers ? [...this.markersMs()] : [],
       draft: this.draft,
-      startHandleVisible: !this.handles.start.hidden,
-      endHandleVisible: !this.handles.end.hidden,
+      startHandleVisible: shown("start"),
+      endHandleVisible: shown("end"),
+      waiting: edges.filter((edge) => !this.handles[edge].hidden && !shown(edge)),
       colors: {
         cursor: getComputedStyle(this.cursor).backgroundColor,
         pitch: this.color,

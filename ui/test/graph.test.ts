@@ -667,6 +667,74 @@ describe("the graph's zoom", () => {
     expect(hit.cursorMs).toBeCloseTo(2000, 0); // the middle of the plot is the middle of the view
   });
 
+  describe("a border of the selection outside the view waits at the view's edge (C89)", () => {
+    const handle = (edge: "start" | "end"): HTMLElement => id(`selection-resize-${edge}`);
+    const pointer = (target: EventTarget, type: string, clientX: number): void => {
+      target.dispatchEvent(new MouseEvent(type, { bubbles: true, cancelable: true, button: 0, clientX }));
+    };
+    const waiting = (): boolean[] => (["start", "end"] as const).map((edge) => !handle(edge).hidden && handle(edge).classList.contains("waiting"));
+    const selected = (): unknown => api().graph(0).selection;
+    beforeEach(() => {
+      vi.spyOn(window.HTMLElement.prototype, "clientWidth", "get").mockReturnValue(620); // jsdom lays nothing out
+    });
+
+    it("one on each side, told with its time, and never as the real one", async () => {
+      await drawn();
+      expect(waiting()).toEqual([false, false]);
+      api().setViewport(0, 1000, 3000);
+      expect(waiting()).toEqual([true, true]);
+      expect(api().graph(0)).toMatchObject({ startHandleVisible: false, endHandleVisible: false });
+      expect(handle("start").title).toContain("0.00s");
+      expect(handle("end").title).toContain("4.00s");
+      api().setViewport(0, 0, 2000);
+      expect(waiting()).toEqual([false, true]);
+      expect(api().graph(0)).toMatchObject({ startHandleVisible: true, endHandleVisible: false });
+      expect(handle("start").title).toBe("");
+    });
+
+    it("a click on it changes nothing, and a drag brings the border under the pointer", async () => {
+      await drawn();
+      api().setViewport(0, 1000, 3000);
+      pointer(handle("end"), "pointerdown", 600);
+      pointer(window, "pointermove", 598);
+      pointer(window, "pointerup", 598);
+      expect(selected()).toEqual({ startMs: 0, endMs: 4000 });
+      pointer(handle("end"), "pointerdown", 600);
+      pointer(window, "pointermove", 310);
+      expect(api().graph(0)).toMatchObject({ draft: { startMs: 0, endMs: 2000 }, endHandleVisible: true });
+      pointer(window, "pointerup", 310);
+      expect(selected()).toEqual({ startMs: 0, endMs: 2000 });
+      expect(waiting()).toEqual([true, false]);
+      pointer(handle("start"), "pointerdown", 15);
+      pointer(window, "pointermove", 310);
+      pointer(window, "pointerup", 310);
+      expect(selected()).toEqual({ startMs: 1950, endMs: 2000 }); // 50 ms stay
+    });
+
+    it("Escape puts it back", async () => {
+      await drawn();
+      api().setViewport(0, 1000, 3000);
+      pointer(handle("end"), "pointerdown", 600);
+      pointer(window, "pointermove", 310);
+      window.dispatchEvent(new KeyboardEvent("keydown", { key: "Escape" }));
+      expect(selected()).toEqual({ startMs: 0, endMs: 4000 });
+      expect(waiting()).toEqual([true, true]);
+    });
+
+    it("none for a selection that is not in view at all, and none on top of the other border", async () => {
+      await drawn();
+      api().setViewport(0, 0, 2000);
+      pointer(handle("end"), "pointerdown", 600);
+      pointer(window, "pointermove", 310);
+      pointer(window, "pointerup", 310); // 0 to 1000 is selected
+      api().setViewport(0, 2000, 4000);
+      expect(waiting()).toEqual([false, false]);
+      api().setViewport(0, 990, 2990); // the end stands where the start would wait
+      expect(waiting()).toEqual([false, false]);
+      expect(api().graph(0).endHandleVisible).toBe(true);
+    });
+  });
+
   it("disables Zoom to selection with its reason while nothing is selected", async () => {
     await drawn();
     const button = id("zoom-selection");

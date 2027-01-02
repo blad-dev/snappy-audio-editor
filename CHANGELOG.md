@@ -18,6 +18,10 @@ Everything is recognized on your computer; your recordings are sent nowhere. The
 - In Settings → General you choose your languages and a model for each: TinyASR (small and fast), or Parakeet or Cohere Transcribe, which make fewer mistakes but need 0.5 to 2.2 GB of disk and more memory. The list says how many words in 100 each gets wrong. A download can be canceled there; the next one goes on where it stopped.
 - The large models can work on the graphics card, if you switch that on. It needs another download. If the card cannot do it, the processor does.
 
+**New in the graph**
+
+- If you are zoomed in and a border of your selection lies outside the view, its handle waits at the edge: a dashed one with an arrow. Drag it to where you want to cut, without zooming out first. Its tooltip says where the border is now.
+
 **For finding bugs**
 
 - The log now also has the editor's steps in their order: which field was saved or left, which note was shown, and which edit came when. It contains names and folders of files and the numbers and text lengths of notes, but never a note's text. A bug report contains the latest part of it, without your user name. Nothing is sent by itself, only when you send a report. You can switch this off in Settings → Diagnostics & About → Enable debug logging.

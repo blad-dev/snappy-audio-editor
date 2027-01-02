@@ -703,5 +703,7 @@
  "Japanese: add the readings of the kanji": "Japanisch: die Lesungen der Kanji hinzufügen",
  "In square brackets where your cards use Anki's furigana filter, otherwise above the kanji. Needs another 8 MB.": "In eckigen Klammern, wo deine Karten Ankis furigana-Filter verwenden, sonst über den Kanji. Braucht weitere 8 MB.",
  "Two lines for the words under the pitch curve, so that more of them have room": "Zwei Zeilen für die Wörter unter der Tonhöhenkurve, damit mehr von ihnen Platz haben",
- "What has come stays: the next download goes on from there.": "Was schon da ist, bleibt: Der nächste Download macht dort weiter."
+ "What has come stays: the next download goes on from there.": "Was schon da ist, bleibt: Der nächste Download macht dort weiter.",
+ "The selection starts at {0}, outside this view. Drag to bring its start here.": "Die Auswahl beginnt bei {0}, außerhalb dieser Ansicht. Ziehen, um ihren Anfang hierher zu holen.",
+ "The selection ends at {0}, outside this view. Drag to bring its end here.": "Die Auswahl endet bei {0}, außerhalb dieser Ansicht. Ziehen, um ihr Ende hierher zu holen."
 }

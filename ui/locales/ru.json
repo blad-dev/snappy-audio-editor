@@ -703,5 +703,7 @@
  "Japanese: add the readings of the kanji": "Японский: добавлять чтения кандзи",
  "In square brackets where your cards use Anki's furigana filter, otherwise above the kanji. Needs another 8 MB.": "В квадратных скобках, если карточки используют фильтр furigana, иначе над кандзи. Нужно ещё 8 МБ.",
  "Two lines for the words under the pitch curve, so that more of them have room": "Две строки для слов под кривой высоты тона, чтобы их помещалось больше",
- "What has come stays: the next download goes on from there.": "Загруженное сохранится: следующая загрузка продолжится с этого места."
+ "What has come stays: the next download goes on from there.": "Загруженное сохранится: следующая загрузка продолжится с этого места.",
+ "The selection starts at {0}, outside this view. Drag to bring its start here.": "Выделение начинается на {0}, за пределами видимой части. Потяните, чтобы перенести его начало сюда.",
+ "The selection ends at {0}, outside this view. Drag to bring its end here.": "Выделение заканчивается на {0}, за пределами видимой части. Потяните, чтобы перенести его конец сюда."
 }
