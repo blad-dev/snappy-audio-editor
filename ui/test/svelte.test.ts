@@ -1,7 +1,7 @@
 // Our script in Anki's new editor (SPEC C39), with a stand-in for what Anki's page offers.
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
-import { CALM_MS, inTurn, LEAVE_MS, LOOK_MS, NotePage, READING_MS, SETTLE_MS, type NoteInfo, rebased, start, tellsOfAdded } from "../src/editor/svelte";
+import { CALM_MS, inOrder, inTurn, LEAVE_MS, LOOK_MS, NotePage, READING_MS, SETTLE_MS, type NoteInfo, rebased, start, tellsOfAdded } from "../src/editor/svelte";
 
 type Said = { load: number; typed?: boolean; writes: number; id: string; fields: string[]; answers?: number };
 
@@ -803,6 +803,56 @@ it.each([
   const event = new InputEvent("beforeinput", { inputType: "insertText", data: "9", cancelable: true });
   notes.input(event);
   expect(event.defaultPrevented).toBe(held);
+});
+
+// An Apple Mac, 2027-01-02: three letters were gone.
+describe("Anki's page gets a field's texts in the order in which it asked", () => {
+  const TEXT = "http://127.0.0.1/_anki/decodeIriPaths";
+  let answers: Map<string, (answer: Response | Error) => void>;
+  let got: string[];
+  let ask: typeof fetch;
+  const asks = (text: string) =>
+    void ask(TEXT, { method: "POST", body: text }).then(async (answer) => got.push(await answer.text()), (error: Error) => got.push(error.message));
+
+  beforeEach(() => {
+    [answers, got] = [new Map(), []];
+    ask = inOrder((what, more) => new Promise((then, fail) => answers.set(String(more?.body ?? what), (answer) => (answer instanceof Error ? fail(answer) : then(answer)))));
+    asks("old");
+    asks("new");
+  });
+
+  it("the older one that comes last does not take the new letters away", async () => {
+    answers.get("new")!(new Response("new"));
+    await vi.advanceTimersByTimeAsync(100);
+    expect(got).toEqual([]);
+    answers.get("old")!(new Response("old"));
+    await vi.advanceTimersByTimeAsync(100);
+    expect(got).toEqual(["old", "new"]);
+  });
+
+  it("one that fails holds up no other, and says so", async () => {
+    answers.get("new")!(new Error("gone"));
+    await vi.advanceTimersByTimeAsync(100);
+    answers.get("old")!(new Error("failed"));
+    await vi.advanceTimersByTimeAsync(100);
+    expect(got).toEqual(["failed", "gone"]);
+  });
+
+  it("nor one that never comes, for ever", async () => {
+    answers.get("new")!(new Response("new"));
+    await vi.advanceTimersByTimeAsync(LEAVE_MS - 1);
+    expect(got).toEqual([]);
+    await vi.advanceTimersByTimeAsync(2);
+    expect(got).toEqual(["new"]);
+  });
+
+  it("and nothing else waits", async () => {
+    asks("another");
+    void ask(new Request("http://127.0.0.1/_anki/getNote")).then(() => got.push("note"));
+    answers.get("[object Request]")!(new Response("note"));
+    await vi.advanceTimersByTimeAsync(0);
+    expect(got).toEqual(["note"]);
+  });
 });
 
 describe("Anki's saves go one after the other", () => {
