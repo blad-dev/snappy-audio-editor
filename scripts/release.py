@@ -30,6 +30,7 @@ WAITS = (5, 15, 30, 60)  # seconds before a download is tried again
 NEEDED = (
     "__init__.py",
     "runtime.py",
+    "startup.py",
     "manifest.json",
     "config.json",
     "engine.lock.json",

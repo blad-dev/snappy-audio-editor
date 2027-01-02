@@ -61,12 +61,10 @@ modules = [
 [python.layers.start]
 what = "Registers the hooks; everything else is imported when first used."
 modules = [
-  "__init__",
+  "__init__", "startup",
 ]
 
 [python.debt]
-# With the shared Python state (beta 5):
-runtime = ["dialog_host", "editor", "error_window", "first_start", "reviewer", "second_copy", "settings_dialog"]
 # With the editor (beta 6):
 editor = ["editor_edits", "editor_graph"]
 media_trash = ["needed_files"]
@@ -80,7 +78,7 @@ trigger_hooks = ["editor_session"]
   "editor_edits", "editor_fields", "editor_files", "editor_graph", "editor_session", "error_window",
   "export_dialog", "file_reveal", "first_start", "l10n", "media_check", "media_trash", "needed_files",
   "new_editor", "recording", "recording_question", "recordings_offer", "reviewer", "run_dialog", "runtime",
-  "second_copy", "settings_dialog", "share_notice", "shortcuts", "store_again", "trigger_hooks",
+  "second_copy", "settings_dialog", "share_notice", "shortcuts", "startup", "store_again", "trigger_hooks",
 ]
 "anki" = [
   "__init__", "editor_fields", "l10n", "media_trash", "new_editor", "store_again",
@@ -93,6 +91,7 @@ trigger_hooks = ["editor_session"]
 "zipfile" = ["engine_install", "export"]
 
 [python.changed]
+startup = "added: the menu, the loading while Anki is idle, and who hears of what; out of runtime, which knew seven modules above it"
 
 [ui]
 what = "TypeScript. editor-core.js is on the page before the toolbar shows, and everything else comes later (P12)."

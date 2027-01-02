@@ -55,7 +55,7 @@ def test_the_editor_and_the_settings_are_in_ankis_language(anki_mw, monkeypatch)
         editor.set_note(None)
         parent.close()
     host.discard()
-    runtime.open_settings()
+    import_runtime_addon_module(".startup").open_settings()
     dialog = host._kept
     try:
         title = "document.querySelector('h1')?.textContent"

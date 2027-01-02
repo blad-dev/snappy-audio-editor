@@ -8,7 +8,7 @@ Do not edit: `scripts/dev.py check` fails when this file, the rules and the code
 ```mermaid
 flowchart LR
   anki["Anki<br/>editor, review screen, browser"]
-  python["Python, addon/snappy_audio_editor<br/>64 modules"]
+  python["Python, addon/snappy_audio_editor<br/>65 modules"]
   page["The pages, ui/<br/>editor-core.js<br/>editor-lazy.js<br/>editor-help.js<br/>editor-rating.js<br/>editor-review.js<br/>editor-svelte.js"]
   engine["The engine, engine/<br/>a process of its own<br/>crates: media, neural, ops, praat, protocol"]
   media[("Anki's media folder")]
@@ -27,7 +27,7 @@ The package that Anki loads. All but the lowest layers run in Anki's process, mo
 
 ```mermaid
 flowchart TB
-  n_start["<b>start</b><br/>__init__"]
+  n_start["<b>start</b><br/>__init__, startup"]
   n_windows["<b>windows</b><br/>run_dialog, batch_dialog, export_dialog<br/>browser_menu, card_templates, media_check"]
   n_editor["<b>editor</b><br/>editor_session, media_trash, needed_files<br/>recordings_offer, recording_question, share_notice<br/>reviewer, editor_fields, editor_edits<br/>editor_files, editor_graph, editor<br/>new_editor, add_waits"]
   n_settings["<b>settings</b><br/>settings, settings_dialog, first_start<br/>second_copy"]
@@ -37,9 +37,9 @@ flowchart TB
   n_basics["<b>basics</b><br/>contracts, errors, l10n<br/>records, sound_refs, text_size<br/>stand_in, windows_job, models<br/>pause_artifacts"]
   n_sounds ==>|all layers| n_basics
   n_start -->|3| n_windows
-  n_start -->|5| n_editor
-  n_start -->|1| n_settings
-  n_start -->|3| n_runtime
+  n_start -->|7| n_editor
+  n_start -->|4| n_settings
+  n_start -->|6| n_runtime
   n_start -->|1| n_sounds
   n_windows -->|2| n_editor
   n_windows -->|2| n_settings
@@ -57,13 +57,11 @@ flowchart TB
   n_engine -->|1| n_sounds
   n_runtime -.->|debt| n_editor
   linkStyle 20 stroke:#d33,color:#d33
-  n_runtime -.->|debt| n_settings
-  linkStyle 21 stroke:#d33,color:#d33
 ```
 
 ### What is still to untangle
 
-23 modules use one another in a circle, because of the 13 uses in red.
+10 modules use one another in a circle, because of the 6 uses in red.
 
 ```mermaid
 flowchart LR
@@ -77,22 +75,8 @@ flowchart LR
   linkStyle 3 stroke:#d33
   n_reviewer[reviewer] -.-> n_editor[editor]
   linkStyle 4 stroke:#d33
-  n_runtime[runtime] -.-> n_dialog_host[dialog_host]
-  linkStyle 5 stroke:#d33
-  n_runtime[runtime] -.-> n_editor[editor]
-  linkStyle 6 stroke:#d33
-  n_runtime[runtime] -.-> n_error_window[error_window]
-  linkStyle 7 stroke:#d33
-  n_runtime[runtime] -.-> n_first_start[first_start]
-  linkStyle 8 stroke:#d33
-  n_runtime[runtime] -.-> n_reviewer[reviewer]
-  linkStyle 9 stroke:#d33
-  n_runtime[runtime] -.-> n_second_copy[second_copy]
-  linkStyle 10 stroke:#d33
-  n_runtime[runtime] -.-> n_settings_dialog[settings_dialog]
-  linkStyle 11 stroke:#d33
   n_trigger_hooks[trigger_hooks] -.-> n_editor_session[editor_session]
-  linkStyle 12 stroke:#d33
+  linkStyle 5 stroke:#d33
 ```
 
 ### Modules
@@ -101,7 +85,8 @@ flowchart LR
 
 | Module | What it is for | Uses |
 |---|---|---|
-| `__init__` | Snappy Audio Editor | add_waits, browser_menu, card_templates, editor, editor_fields, media_check, new_editor, review_targets, reviewer, runtime, settings_dialog, store_again, trigger_hooks |
+| `__init__` | Snappy Audio Editor | add_waits, browser_menu, card_templates, editor, editor_fields, media_check, new_editor, review_targets, reviewer, runtime, settings_dialog, startup, store_again, trigger_hooks |
+| `startup` | What happens once Anki's window is there | contracts, dialog_host, editor, error_window, errors, first_start, l10n, reviewer, runtime, second_copy, settings_dialog |
 
 **windows**: What is opened from the browser and from Anki's menus.
 
@@ -146,7 +131,7 @@ flowchart LR
 
 | Module | What it is for | Uses |
 |---|---|---|
-| `runtime` | Process-wide state in Anki | batch, contracts, diagnostics, dialog_host, dialogue_model, editor, engine_client, engine_install, engine_setup, error_window, errors, first_start, jobs, l10n, pause_artifacts, persistent_undo, reviewer, second_copy, settings_dialog |
+| `runtime` | What there is once in Anki | batch, diagnostics, dialogue_model, engine_client, engine_install, engine_setup, errors, jobs, l10n, pause_artifacts, persistent_undo |
 | `dialog_host` | The pre-warmed hidden window for Settings, Batch and Export (D12, SPEC §5.3, P10) | contracts, runtime, text_size |
 | `diagnostics` | Logs, recent events, crash data and failed jobs, for the support report (F-RUN-02, F-RUN-03) | – |
 | `error_reports` | Unexpected errors of ours since Anki started | contracts, support_report |
@@ -205,7 +190,7 @@ flowchart LR
 
 | What | Who |
 |---|---|
-| `aqt` | `__init__`, `add_waits`, `batch_dialog`, `browser_menu`, `card_templates`, `dialog_host`, `editor`, `editor_edits`, `editor_fields`, `editor_files`, `editor_graph`, `editor_session`, `error_window`, `export_dialog`, `file_reveal`, `first_start`, `l10n`, `media_check`, `media_trash`, `needed_files`, `new_editor`, `recording`, `recording_question`, `recordings_offer`, `reviewer`, `run_dialog`, `runtime`, `second_copy`, `settings_dialog`, `share_notice`, `shortcuts`, `store_again`, `trigger_hooks` |
+| `aqt` | `__init__`, `add_waits`, `batch_dialog`, `browser_menu`, `card_templates`, `dialog_host`, `editor`, `editor_edits`, `editor_fields`, `editor_files`, `editor_graph`, `editor_session`, `error_window`, `export_dialog`, `file_reveal`, `first_start`, `l10n`, `media_check`, `media_trash`, `needed_files`, `new_editor`, `recording`, `recording_question`, `recordings_offer`, `reviewer`, `run_dialog`, `runtime`, `second_copy`, `settings_dialog`, `share_notice`, `shortcuts`, `startup`, `store_again`, `trigger_hooks` |
 | `anki` | `__init__`, `editor_fields`, `l10n`, `media_trash`, `new_editor`, `store_again` |
 | `sqlite3` | `persistent_undo` |
 | `subprocess` | `engine_client`, `file_reveal`, `windows_job` |

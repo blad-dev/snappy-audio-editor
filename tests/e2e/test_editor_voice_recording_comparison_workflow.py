@@ -804,7 +804,7 @@ def test_quitting_that_is_cancelled_goes_on_with_the_engines_download(anki_mw, m
             missing.setattr(setup, "_fetch", fetch)
             missing.setattr(runtime, "engine_path", lambda: Path("/nowhere/snappy-engine"))
             missing.setattr(runtime, "_engine_setup", None)
-            runtime._start_engine()
+            runtime.start_engine()
             wait_for_condition(lambda: len(fetching) == 1, timeout=5.0)
             first = fetching[0]
             _quit_and_keep_anki_open(anki_mw, missing)

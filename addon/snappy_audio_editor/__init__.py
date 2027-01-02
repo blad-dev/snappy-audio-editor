@@ -205,9 +205,9 @@ def _on_undo(_changes: Any) -> None:
 
 
 def _on_main_window_did_init() -> None:
-    from . import runtime
+    from . import startup
 
-    runtime.on_main_window_did_init()
+    startup.on_main_window_did_init()
 
 
 def _on_profile_did_open() -> None:

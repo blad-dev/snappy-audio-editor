@@ -1,10 +1,11 @@
-"""Process-wide state in Anki: the engine client, the dialog host, paths and test-mode timing."""
+"""What there is once in Anki: the engine client, the settings, the paths, the logs, and test-mode timing.
+
+Nothing here knows the editor or a window. What they have to hear of goes to ``listeners``, which startup.py fills."""
 
 from __future__ import annotations
 
 import atexit
 import functools
-import importlib
 import json
 import logging
 import os
@@ -23,7 +24,7 @@ from aqt import mw
 
 from . import _GC_MS, TEST_MODE, record_work
 from .errors import AQE_RUNTIME_ASSET_MISSING
-from .l10n import ENGLISH, language, tr, tr_later
+from .l10n import ENGLISH, language, tr_later
 
 if TYPE_CHECKING:
     from .batch import Tools
@@ -37,47 +38,6 @@ VERSION = "1.0.0b5"
 ENGINE_VERSION = "0.4.0"  # and engine.lock.json's
 DIAGNOSTICS_DELAY_MS = 200
 ENGINE_START_DELAY_MS = 300
-EDITOR_IMPORT_DELAY_MS = 350
-EDITOR_IMPORT_STEP_MS = 10
-# editor.py, the Batch window and what they import, each after the modules it needs itself.
-EDITOR_MODULES = (
-    "records",
-    "sound_refs",
-    "operations",
-    "field_session",
-    "toolbar",
-    "models",
-    "pause_artifacts",
-    "jobs",
-    "presets",
-    "editor_mount",
-    "graph_prefetch",
-    "file_reveal",
-    "file_sharing",
-    "persistent_undo",
-    "store_again",
-    "recording",
-    "review_targets",
-    "stand_in",
-    "reviewer",
-    "new_editor",
-    "editor_session",
-    "add_waits",
-    "editor_fields",
-    "editor",
-    "editor_edits",
-    "editor_graph",
-    "editor_files",
-    "batch",
-    "run_dialog",
-    "batch_dialog",
-    "export",
-    "export_dialog",
-    "triggers",
-    "trigger_hooks",
-    "settings",
-    "settings_dialog",
-)
 ENGINE_STATUS = {
     "ready": tr_later("Ready"),
     "missing": tr_later("Not installed"),
@@ -85,9 +45,6 @@ ENGINE_STATUS = {
     "failed": tr_later("Stopped repeatedly"),
     "stopped": tr_later("Stopped"),
 }
-DIALOG_HOST_DELAY_MS = 3000
-ORIGINAL_DELAY_MS = 1000
-CLEAN_UP_DELAY_MS = 10_000
 ADDON_DIR = Path(__file__).resolve().parent
 USER_FILES = ADDON_DIR / "user_files"  # what Anki keeps when the add-on is updated; the rest is gone then
 PACKAGE = __name__.split(".")[0]
@@ -103,6 +60,20 @@ _diagnostics: Diagnostics | None = None
 _dialogue: DialogueModel | None = None
 _diagnostics_lock = threading.Lock()
 logger = logging.getLogger(__name__)
+
+
+class Listeners:
+    """Who hears of what happens here. Each does nothing until startup.py has put in the modules that want to know."""
+
+    def __init__(self) -> None:
+        self.settings_saved: Callable[[dict[str, Any], dict[str, Any]], None] = lambda before, now: None
+        self.engine_note: Callable[[str], None] = lambda note: None
+        self.engine_state: Callable[[], None] = lambda: None  # without it: asking for it starts the engine
+        self.error: Callable[[logging.LogRecord], None] = lambda record: None  # on the main thread
+        self.closing: Callable[[bool], None] = lambda anki_asks: None
+
+
+listeners = Listeners()
 
 
 class _Early(logging.Handler):
@@ -182,12 +153,8 @@ def engine_note() -> str:
 
 @main_thread_work("engine_note")
 def _on_engine_note(note: str) -> None:
-    editor = sys.modules.get(f"{__package__}.editor")
-    if editor is not None:
-        editor.on_engine_note(note)
-    settings = sys.modules.get(f"{__package__}.settings_dialog")
-    if settings is not None:
-        settings.on_engine_status(engine_status())
+    listeners.engine_note(note)
+    listeners.engine_state()
 
 
 def config() -> dict[str, Any]:
@@ -212,23 +179,12 @@ def with_new_buttons(saved: dict[str, Any]) -> dict[str, Any]:
 def save_config(new: dict[str, Any]) -> None:
     """Store the settings; what is open goes on with them."""
     assert mw is not None
-    before = _review_setting()
+    before = config()
     mw.addonManager.writeConfig(__name__, new)
     diagnostics().set_debug(bool(new.get("debug_logging")))
     if _client is not None:
         background_workers()
-    from . import dialog_host, editor, l10n, reviewer, settings_dialog  # not at Anki's start (P8)
-
-    if l10n.changed():
-        dialog_host.host().renew()
-    editor.on_settings_saved()
-    settings_dialog.on_settings_saved()
-    if _review_setting() != before:
-        reviewer.on_setting_changed()
-
-
-def _review_setting() -> bool:
-    return bool(config().get("enable_reviewer_editor"))
+    listeners.settings_saved(before, config())
 
 
 def web_url(name: str) -> str:
@@ -261,7 +217,7 @@ def diagnostics() -> Diagnostics:
 
 
 @main_thread_work("diagnostics_start")
-def _start_diagnostics() -> None:
+def start_diagnostics() -> None:
     """On a thread of its own: it reads and writes files, and a slow disk once took 49 ms (P7)."""
     threading.Thread(target=diagnostics, name="snappy-diagnostics", daemon=True).start()
 
@@ -270,10 +226,8 @@ def _tell_of_error(record: logging.LogRecord) -> None:
     """An error of ours, on any thread: the user may be told of it (SPEC C75)."""
 
     def tell() -> None:
-        from . import error_window
-
         try:
-            error_window.heard(record)
+            listeners.error(record)
         except Exception:  # an error about errors is not told of, or it would never end
             logger.warning("the user is not told of an error", exc_info=True)
 
@@ -450,91 +404,14 @@ def engine_status() -> str:
 
 def _on_engine_state(state: str) -> None:
     logger.info("the engine: %s", state)
-    settings = sys.modules.get(f"{__package__}.settings_dialog")
-    if settings is not None and _client is not None:
-        settings.on_engine_status(engine_status())
-
-
-def on_main_window_did_init() -> None:
-    assert mw is not None
-    _add_tools_menu()
-    mw.progress.single_shot(DIAGNOSTICS_DELAY_MS, _start_diagnostics, False)
-    mw.progress.single_shot(ENGINE_START_DELAY_MS, _import_engine, False)
-    mw.progress.single_shot(EDITOR_IMPORT_DELAY_MS, _import_editor, False)
-    mw.progress.single_shot(DIALOG_HOST_DELAY_MS, _prepare_dialog_host, False)
-    mw.progress.single_shot(ORIGINAL_DELAY_MS, _look_for_original, False)
-    mw.progress.single_shot(CLEAN_UP_DELAY_MS, clean_up_artifacts, False)
-
-
-@main_thread_work("engine_import")
-def _import_engine() -> None:
-    """What the engine client needs, as a step of its own (P7)."""
-    assert mw is not None
-    from . import contracts, errors  # noqa: F401
-
-    mw.progress.single_shot(0, _start_engine, False)
+    if _client is not None:
+        listeners.engine_state()
 
 
 @main_thread_work("engine_start")
-def _start_engine() -> None:
+def start_engine() -> None:
     if engine_path().is_file() or engine_setup().ensure():  # its modules are loaded only when they are needed
         client()
-
-
-@main_thread_work("editor_import")
-def _import_editor() -> None:
-    """The editor code while Anki is idle instead of at the first note: 4-7 ms in all, so a module at a time (P7)."""
-    assert mw is not None
-    name = next((name for name in EDITOR_MODULES if f"{__package__}.{name}" not in sys.modules), None)
-    if name is not None:
-        importlib.import_module(f".{name}", __package__)
-        mw.progress.single_shot(EDITOR_IMPORT_STEP_MS, _import_editor, False)
-
-
-@main_thread_work("look_for_original")
-def _look_for_original() -> None:
-    from .first_start import look_for_original
-    from .second_copy import look_for_second_copy
-
-    look_for_original()
-    look_for_second_copy()
-
-
-def _add_tools_menu() -> None:
-    from aqt.qt import QMenu
-
-    def reviewer() -> Any:
-        from . import reviewer
-
-        return reviewer
-
-    assert mw is not None
-    menu = QMenu("Snappy Audio Editor", mw)
-    toggle = menu.addAction("")  # its text comes with the menu: Anki's start waits for nothing it does not need (P8)
-    assert toggle is not None
-    menu.aboutToShow.connect(lambda: reviewer().refresh(toggle))
-    toggle.triggered.connect(lambda: reviewer().toggle())
-    menu.addSeparator()
-    action = menu.addAction(tr("Settings"))
-    assert action is not None
-    menu.aboutToShow.connect(lambda: action.setText(tr("Settings")))
-    action.triggered.connect(lambda: open_settings())
-    mw.form.menuTools.addMenu(menu)
-    mw.addonManager.setConfigAction(__name__, open_settings)
-
-
-def open_settings() -> bool:
-    from .settings_dialog import open_settings
-
-    open_settings()
-    return True  # to Anki's Config button (F-ENT-03): done, no JSON editor
-
-
-@main_thread_work("dialog_host.prepare")
-def _prepare_dialog_host() -> None:
-    from . import dialog_host
-
-    dialog_host.host().prepare()
 
 
 def release_files() -> None:
@@ -548,13 +425,13 @@ def release_files() -> None:
 def on_profile_did_open() -> None:
     """Another profile: a download that closing the last one ended goes on. The first profile's start does its own."""
     if _closed and mw is not None:
-        mw.progress.single_shot(ENGINE_START_DELAY_MS, _start_engine, False)
+        mw.progress.single_shot(ENGINE_START_DELAY_MS, start_engine, False)
 
 
 def _go_on_with_engine() -> None:
     """The user cancelled quitting: the download that it ended goes on."""
     if _engine_setup is None and mw is not None and mw.col is not None:
-        _start_engine()
+        start_engine()
 
 
 def shutdown(*, anki_asks: bool = False) -> None:
@@ -570,21 +447,7 @@ def shutdown(*, anki_asks: bool = False) -> None:
     if _dialogue is not None:
         _dialogue.close()
         _dialogue = None
-    editors = sys.modules.get(f"{__package__}.editor")
-    if editors is not None:
-        editors.stop_all()
-    dialogs = sys.modules.get(f"{__package__}.dialog_host")
-    if dialogs is not None:
-        dialogs.host().shutdown(anki_asks=anki_asks)
-    triggers = sys.modules.get(f"{__package__}.trigger_hooks")
-    if triggers is not None:
-        triggers.shutdown()
-    recording = sys.modules.get(f"{__package__}.recording")
-    if recording is not None:
-        recording.shutdown()
-    unstored = sys.modules.get(f"{__package__}.store_again")
-    if unstored is not None:
-        unstored.close()
+    listeners.closing(anki_asks)
     if _persistent_undo is not None:
         _persistent_undo.close(for_good=not anki_asks)
         if not anki_asks:  # else an Add window may stay open, whose edits only this one knows

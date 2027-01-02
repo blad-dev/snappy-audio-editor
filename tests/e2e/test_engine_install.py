@@ -87,7 +87,7 @@ def test_the_editor_waits_for_the_download_and_works_after_it(anki_mw, no_engine
     binary, _pack = no_engine
     clip = real_clip(anki_mw, name="waits.ogg").name
     note = basic_audio_note(anki_mw, clip)
-    runtime._start_engine()
+    runtime.start_engine()
     editor, parent = open_editor(anki_mw, note)
     try:
         wait_for_js_condition(editor.web, status_js(), lambda text: text == "Downloading audio engine… 0%")
@@ -109,7 +109,7 @@ def test_an_engine_that_is_there_while_the_editor_opens_unlocks_it(anki_mw, no_e
     """Anki runs a new page's first script late: the "0%" in it came after "the engine is there", and stayed."""
     runtime = import_runtime_addon_module(".runtime")
     note = basic_audio_note(anki_mw, real_clip(anki_mw, name="opens.ogg").name)
-    runtime._start_engine()
+    runtime.start_engine()
     QTest.qWait(50)  # its first word is on its way to the main thread
     assert runtime.engine_note() == "Downloading audio engine… 0%"
     editor, parent = open_editor(anki_mw, note)
@@ -129,7 +129,7 @@ def test_the_graph_comes_by_itself_once_the_engine_is_there(anki_mw, no_engine) 
     runtime = import_runtime_addon_module(".runtime")
     configure(anki_mw, show_graph_by_default=True)
     note = basic_audio_note(anki_mw, real_clip(anki_mw, name="draws_later.ogg").name)
-    runtime._start_engine()
+    runtime.start_engine()
     editor, parent = open_editor(anki_mw, note)
     try:
         wait_for_js_condition(editor.web, status_js(), lambda text: text == "Downloading audio engine… 0%")
@@ -150,7 +150,7 @@ def test_diagnostics_installs_the_users_file_and_repairs(anki_mw, no_engine) -> 
 
     runtime = import_runtime_addon_module(".runtime")
     binary, pack = no_engine
-    runtime._start_engine()  # its download hangs: the file takes its place
+    runtime.start_engine()  # its download hangs: the file takes its place
     dialog = open_settings_dialog(anki_mw)
     try:
         click_selector(dialog, TAB, timeout=5.0)
@@ -179,7 +179,7 @@ def test_the_next_profile_goes_on_with_the_download(anki_mw, monkeypatch) -> Non
     """Closing a profile ends the engine's download; opening one is all that happens until Anki starts again."""
     runtime = import_runtime_addon_module(".runtime")
     started: list[bool] = []
-    monkeypatch.setattr(runtime, "_start_engine", lambda: started.append(True))
+    monkeypatch.setattr(runtime, "start_engine", lambda: started.append(True))
     monkeypatch.setattr(runtime, "_closed", False)
     gui_hooks = importlib.import_module("aqt.gui_hooks")
     assert any(callback.__name__ == "_on_profile_did_open" for callback in gui_hooks.profile_did_open._hooks)
