@@ -554,11 +554,11 @@ def test_japanese_gets_readings_as_the_cards_show_them(anki_mw, monkeypatch, tmp
         written.setparams((1, 2, 16_000, 0, "NONE", ""))
         written.writeframes(array.array("h", (int(32_000 * max(-1, min(1, each))) for each in samples)).tobytes())
     note = _note(anki_mw, clip.name)
-    if brackets:
-        note_type = note.note_type()
-        note_type["tmpls"][0]["afmt"] += "{{furigana:Back}}"
-        anki_mw.col.models.update_dict(note_type)
-        note = anki_mw.col.get_note(note.id)
+    note_type = note.note_type()  # all tests share it, and they come in any order
+    back = note_type["tmpls"][0]["afmt"].replace("{{furigana:Back}}", "")
+    note_type["tmpls"][0]["afmt"] = back + "{{furigana:Back}}" * brackets
+    anki_mw.col.models.update_dict(note_type)
+    note = anki_mw.col.get_note(note.id)
     configure(anki_mw, transcribe_readings=True)
     editor, parent = open_editor(anki_mw, note)
     try:
