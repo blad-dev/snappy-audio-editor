@@ -137,3 +137,18 @@ def test_a_release_waits_for_an_older_windows_and_for_other_distributions() -> N
     systems = text("workflows/systems.yml")
     for how in ("fedora", "archlinux", "opensuse/tumbleweed", "gentoo/stage3", "debian:oldstable", "--cpu Nehalem"):
         assert how in systems, how
+
+
+def test_no_value_has_a_colon_that_yaml_takes_for_a_key() -> None:
+    """GitHub refused experimental.yml whole for that (2027-01-02), and nobody was told before its first run."""
+    plain = re.compile(r"^\s*(?:- )?[\w-]+: (?![\"'>|{\[&*#])(?P<value>.*)$")
+    wrong, block = [], None
+    for path in sorted(GITHUB.rglob("*.yml")):
+        for number, line in enumerate(path.read_text(encoding="utf-8").splitlines(), 1):
+            indent = len(line) - len(line.lstrip())
+            if block is not None and (not line.strip() or indent > block):
+                continue  # text, such as a script
+            block = indent if re.search(r": [>|][-+]?(?: #.*)?$", line) else None
+            if (found := plain.match(line)) and re.search(r":(?: |$)", found["value"].partition(" #")[0]):
+                wrong.append(f"{path.relative_to(GITHUB)}:{number}")
+    assert not wrong
