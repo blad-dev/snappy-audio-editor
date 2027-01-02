@@ -51,3 +51,37 @@ def test_the_living_objects_of_a_module_are_counted() -> None:
 
     kept = [Kept() for _ in range(3)]
     assert long_day.objects([__name__])[f"{__name__}.{Kept.__qualname__}"] == len(kept)
+
+
+def test_a_sound_output_that_stays_is_told_once_with_the_step_that_left_it() -> None:
+    there: set[int] = set()
+    left = long_day.Leftovers(lambda: set(there))
+    left.watch(lambda: "nothing yet")
+    there |= {1, 2}
+    left.watch(lambda: "a new clip")
+    there.add(3)
+    left.watch(lambda: "another note")
+    there.remove(2)  # its page was only closing
+    assert left.tell() == ["SOUND OUTPUT LEFT 1, a new clip", "SOUND OUTPUT LEFT 3, another note"]
+    there.add(2)  # the number of a new one
+    left.watch(lambda: "Play")
+    assert left.tell() == ["SOUND OUTPUT LEFT 2, Play"]
+    assert left.tell() == []
+
+
+@pytest.mark.skipif(sys.platform != "linux", reason="its numbers come from /proc")
+def test_only_memory_of_the_size_of_a_sound_output_that_no_page_has_counts() -> None:
+    before = long_day.orphans()
+    paths = [Path(f"/dev/shm/snappy-test-{os.getpid()}-{size}") for size in (4144, 4096)]
+    files = []
+    try:
+        for path in paths:
+            path.write_bytes(bytes(int(path.name.rpartition("-")[2])))
+            files.append(path.open("rb"))
+        assert long_day.orphans() - before == {paths[0].stat().st_ino}
+    finally:
+        for file in files:
+            file.close()
+        for path in paths:
+            path.unlink(missing_ok=True)
+    assert long_day.orphans() == before

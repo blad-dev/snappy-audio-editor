@@ -24,7 +24,7 @@ from PyQt6.QtCore import QEvent
 from PyQt6.QtTest import QTest
 from PyQt6.QtWidgets import QApplication
 
-from tests.e2e import long_day
+from tests.e2e import evidence, long_day
 from tests.e2e.conftest import ADDON_NUMERIC_ID, ROOT, import_runtime_addon_module
 from tests.e2e.cursor_helpers import SPEECH, ffmpeg_convert
 from tests.e2e.editor_helpers import (
@@ -90,6 +90,13 @@ def still_alive(config: pytest.Config) -> None:
     faulthandler.dump_traceback_later(longest, exit=True, file=config.stash[fault_handler_stderr_fd_key])
 
 
+def lately(done: list[str]) -> str:
+    """The user's last steps, and all that the pages' players did in the last seconds."""
+    now = time.monotonic()
+    heard = [f"{at - now:+.3f} {what}" for at, _who, what in evidence.STEPS if now - at < 15 and "audio " in what]
+    return f"after {' | '.join(done[-7:])}" + "".join(f"\n        {each}" for each in heard[-40:])
+
+
 def settle() -> None:
     """Closed windows are only marked: an event loop takes them away. Anki itself holds each page for 5 s more."""
     QTest.qWait(6000)
@@ -122,6 +129,7 @@ def test_a_long_day_leaves_nothing_behind(anki_mw, tmp_path, monkeypatch, caplog
         with REPORT.open("a", encoding="utf-8") as out:
             out.write(line + "\n")
 
+    left = long_day.Leftovers()
     while time.monotonic() - begun < MINUTES * 60 or len(looks) < FEWEST_LOOKS:
         for new in kinds:
             still_alive(request.config)
@@ -134,6 +142,7 @@ def test_a_long_day_leaves_nothing_behind(anki_mw, tmp_path, monkeypatch, caplog
                     for step in range(1, STEPS + 1):
                         user.step()
                         steps += 1
+                        left.watch(lambda done=user.done: lately(done))
                         if step % CHECK_AFTER == 0:
                             user.check()
                     errors = [
@@ -150,11 +159,16 @@ def test_a_long_day_leaves_nothing_behind(anki_mw, tmp_path, monkeypatch, caplog
             finally:
                 user.parent.close()
                 dismiss_offer()
+                QTest.qWait(300)
+                left.watch(lambda done=user.done: f"closed {lately(done)}")
             del user
             seed += 1
         runtime.save_config(dict(config))
         opened, edited = timed(anki_mw, f"timed_{seed}")
+        left.watch(lambda: lately(["timed edits"]))
         settle()
+        for each in left.tell():
+            report(each)
         long_day.pages_collect_garbage(lambda: QTest.qWait(100))
         QTest.qWait(500)
         engine = runtime.client().process.pid

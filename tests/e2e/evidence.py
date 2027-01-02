@@ -27,7 +27,8 @@ PATIENCE = 2.0  # seconds for all pages together
 WIDEST = 1000  # pixels of a picture
 PICTURES = 60  # in one run, for one where everything fails
 FOLDER = Path(__file__).resolve().parents[2] / "e2e-artifacts" / "pictures"
-LAST: deque[tuple[float, str, str]] = deque(maxlen=40)  # what Python and the pages said to each other
+LAST: deque[tuple[float, str, str]] = deque(maxlen=120)  # what Python and the pages said to each other
+STEPS: deque[tuple[float, str, str]] = deque(maxlen=600)  # what happened in the pages (event_log.js)
 _early: tuple[BaseException, str] | None = None  # the exception that was on its way, and what was seen then
 _looking = False
 _left: list[tuple[Any, str]] = []  # the windows that were there after the last scenario, and whose they are
@@ -104,6 +105,14 @@ def listen() -> None:
     QWidget.close, QWidget.hide = closed, hidden  # type: ignore[method-assign]
 
 
+def step(message: str) -> bool:
+    """Whether a page's word on its console is one of event_log.js. Its time is the page's: Python may hear it late."""
+    found = re.match(r"EVENT (\d+) (.*)", message, re.DOTALL)
+    if found:
+        STEPS.append((time.monotonic() - time.time() + int(found[1]) / 1000, "page", found[2]))
+    return found is not None
+
+
 def _of_the_test(error: BaseException, test: str) -> bool:
     """Whether it has left the scenario's own function, or is on its way out: not one that a helper or the add-on
     deals with."""
@@ -143,6 +152,7 @@ def remember(test: str) -> None:
 
     there = [each for each in QApplication.topLevelWidgets() if each.isVisible()]
     there += [window for _creator, window in aqt.dialogs._dialogs.values() if window is not None]
+    STEPS.clear()
     known = {id(window): (window, by) for window, by in _left}
     _left[:] = [known.get(id(window), (window, test)) for window in {id(each): each for each in there}.values()]
     _left[:] = [(window, by) for window, by in _left if window is not aqt.mw]
@@ -321,7 +331,8 @@ def _screen(test: str, folder: Path) -> list[str]:
 
 def _said(now: float) -> list[str]:
     """Times from the failure on; what is above 0 came while this looked."""
-    return [f"{at - now:+.3f} s {who}: {_short(what)}" for at, who, what in LAST if what.strip()]
+    steps = sorted([*LAST, *STEPS], key=lambda each: each[0])
+    return [f"{at - now:+.3f} s {who}: {_short(what)}" for at, who, what in steps if what.strip()]
 
 
 def collect(test: str, folder: Path) -> str:

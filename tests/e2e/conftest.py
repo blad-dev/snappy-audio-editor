@@ -343,17 +343,22 @@ def _target() -> str:
 
 
 def _log_page_events() -> None:
-    """Every page of Anki's prints what happens in it, from its first moment on (event_log.js)."""
+    """Every page of Anki's tells what happens in it, from its first moment on (event_log.js)."""
     from aqt.webview import AnkiWebPage
 
-    original = AnkiWebPage.__init__
+    evidence = importlib.import_module("tests.e2e.evidence")
+    original, prints = AnkiWebPage.__init__, AnkiWebPage.javaScriptConsoleMessage
     source = (Path(__file__).parent / "event_log.js").read_text(encoding="utf-8")
 
     def with_log(self, *args, **kwargs) -> None:
         original(self, *args, **kwargs)
         page_scripts.put(self, "event log", source)
 
-    AnkiWebPage.__init__ = with_log
+    def heard(self, level, message, line, source_id) -> None:
+        if not evidence.step(message):
+            prints(self, level, message, line, source_id)
+
+    AnkiWebPage.__init__, AnkiWebPage.javaScriptConsoleMessage = with_log, heard
 
 
 @pytest.fixture(scope="session")
@@ -368,7 +373,7 @@ def qapp(anki_base):
             return True
         return original_event(self, event)
 
-    if os.environ.get("SNAPPY_EVENT_LOG"):
+    if os.environ.get("SNAPPY_EVENT_LOG") != "0":  # a measurement may go without it
         _log_page_events()
     importlib.import_module("tests.e2e.evidence").listen()
     with patch.object(aqt.AnkiApp, "event", _event_without_file_open):

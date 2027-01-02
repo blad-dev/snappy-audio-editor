@@ -2,7 +2,7 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
 import { showSounds, showText } from "../src/editor/caret";
-import { moved } from "../src/editor/left";
+import { keepPlaces, moved } from "../src/editor/left";
 
 let container: HTMLElement;
 
@@ -254,5 +254,57 @@ describe("a text that Transcribe has written", () => {
     expect(value).toBe("typed<br>new");
     showText({ type: "written", note: "n", ord: 0, to: 1, html: "other" });
     expect(value).toBe("other");
+  });
+});
+
+describe("the caret of the HTML view when an edit comes while the user leaves the window", () => {
+  const edited = '[sound:a.wav]x y', longer = '[sound:a_1.wav]x y';
+  /** Where the caret is once the user is back. ``told``: the page heard that the window was left before the edit came.
+   * ``elsewhere``: the user had gone to another field before. */
+  function back(told: boolean, elsewhere = false): number {
+    container.innerHTML = '<div class="CodeMirror"><textarea></textarea></div>';
+    const code = container.querySelector<HTMLElement & { CodeMirror?: object }>(".CodeMirror")!;
+    let [text, at, saved] = [edited, edited.length - 1, 0];
+    code.CodeMirror = {
+      hasFocus: () => true,
+      getValue: () => text,
+      getLine: () => text,
+      posFromIndex: (index: number) => index,
+      listSelections: () => [{ anchor: { line: 0, ch: at }, head: { line: 0, ch: at } }],
+      setSelection: ({ ch }: { ch: number }) => (at = ch),
+      replaceRange: (by: string, from: number, to: number) => {
+        text = text.slice(0, from) + by + text.slice(to);
+        if (at >= to) at += by.length - (to - from);
+      },
+    };
+    const input = container.querySelector("textarea")!;
+    input.focus();
+    if (elsewhere) document.querySelector<HTMLElement>("body > input")!.focus();
+    vi.spyOn(document, "hasFocus").mockReturnValue(false); // at once, before any event
+    const leaves = (): void => {
+      saved = at; // Anki's page does
+      window.dispatchEvent(new Event("blur"));
+    };
+    if (told) leaves();
+    keepPlaces(container, "a.wav", "a_1.wav");
+    showSounds(container, longer);
+    if (elsewhere) text = longer; // Anki's page does
+    if (!told) leaves();
+    if (elsewhere) saved = edited.length - 1;
+    vi.mocked(document.hasFocus).mockReturnValue(true);
+    at = saved;
+    input.dispatchEvent(new FocusEvent("focusin", { bubbles: true }));
+    expect(text).toBe(longer);
+    return at;
+  }
+
+  afterEach(() => vi.restoreAllMocks());
+
+  it.each([true, false])("stays between the same letters, told before the edit: %s", (told) => {
+    expect(back(told)).toBe(longer.length - 1);
+  });
+
+  it("stays there in the field that the user had left for another one", () => {
+    expect(back(false, true)).toBe(longer.length - 1);
   });
 });

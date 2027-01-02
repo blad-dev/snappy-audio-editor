@@ -2,7 +2,7 @@
 
 Written by `scripts/dev.py acceptance` from `tests/e2e/`. Do not edit: `scripts/dev.py check` fails when it differs.
 
-647 scenarios run in real Anki, many of them in several forms. The 443 with a ★ are promised to the owner: they
+650 scenarios run in real Anki, many of them in several forms. The 443 with a ★ are promised to the owner: they
 may not be removed, nor check less, without the owner's yes (`tests/e2e/promised.txt`).
 
 ## add waits for the edit
@@ -779,6 +779,7 @@ What a failure tells of itself (evidence.py): on 2026-12-29 the page said "Downl
 
 - `test_a_failure_tells_what_the_page_shows_and_what_was_said_last`
 - `test_a_page_that_does_not_answer_is_told_and_waited_for_only_a_moment`
+- `test_a_failure_tells_every_step_of_the_page_in_order_and_no_text_of_the_note`: 2027-01-02: a text landed in the next note, and only a trial run on GitHub showed the wrong step.
 - `test_a_page_that_does_not_come_is_told_with_what_the_server_does`: 2026-12-31, once on GitHub: Anki's page stayed empty for 15 s, and the report said "no page is shown".
 - `test_what_goes_wrong_while_it_looks_hides_no_failure`
 - `test_a_scenario_that_cleans_up_after_itself_is_seen_before_it_does`
@@ -979,6 +980,8 @@ The toolbar in Anki's new editor (SPEC C39), which Anki opens with its experimen
 - ★ `test_a_tag_typed_right_after_a_field_stays_though_the_window_closes`: A busy computer stores the field's text late, in a note that has no tag yet.
 - ★ `test_letters_typed_while_a_change_from_elsewhere_is_read_stay_where_they_are_typed`: The user has only put the caret there, when a sync or another window changes the note, and types just then.
 - ★ `test_a_trigger_takes_no_letter_away_that_is_typed_meanwhile`: It changes the sound a moment after a save, when the user types again already.
+- `test_the_tags_of_one_note_never_land_in_the_next_one`: As the texts above: the tags are left while the page has the next note, but still shows those of the last one.
+- `test_the_text_of_one_note_never_lands_in_the_next_one`: Anki's page has the next note before it shows its texts.
 
 ## one sound at a time
 
