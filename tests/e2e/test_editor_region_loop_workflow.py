@@ -188,6 +188,7 @@ def test_a_border_outside_the_zoomed_view_waits_at_its_edge_and_cuts_there(anki_
     editor, parent, track = open_real_graph_editor(anki_mw, real_clip(anki_mw))
     d = track["durationMs"]
     try:
+        assert editor.note is not None
         before = editor.note.fields[0]
         _set_view(editor, 0.25 * d, 0.75 * d)
         wait_for_graph(editor, lambda s: s["waiting"] == ["start", "end"])
