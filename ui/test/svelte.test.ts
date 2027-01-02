@@ -850,6 +850,95 @@ describe("Anki's page gets a field's texts in the order in which it asked", () =
   });
 });
 
+// Slow Windows, 2027-01-02: what was typed in one note was stored in the next one too.
+describe("nothing is stored of a note that Anki's page has not shown yet", () => {
+  const url = (method: string) => `http://127.0.0.1/_anki/${method}`;
+  let page: { note: NoteInfo; shows: string[]; fetch: typeof fetch; loadNote: (args: { nid?: string }) => Promise<void>; getNoteInfo: () => NoteInfo; saveNow: () => Promise<void> };
+  let sent: [string, string[]][];
+  let shown: () => void;
+  const one = { id: "1", mid: "5", fields: ["one", "word"] };
+
+  /** As NoteEditor.svelte does it: the note first, then what it asks for, then its texts. */
+  const loads = async ({ nid }: { nid?: string }): Promise<void> => {
+    page.note = nid === "1" ? { ...one, fields: [...one.fields] } : { id: nid ?? "0", mid: "5", fields: ["next", "Back"] };
+    const { fields } = page.note;
+    void page.fetch(url("encodeIriPaths"));
+    void page.fetch(url("encodeIriPaths"));
+    await new Promise<void>((done) => (shown = done));
+    page.shows = [...fields];
+    void page.fetch(url("getMetaJson"));
+  };
+  const leave = (ord: number): Response | Promise<Response> => {
+    page.note.fields[ord] = page.shows[ord];
+    return page.fetch(url("updateNotes"), {});
+  };
+
+  beforeEach(() => {
+    sent = [];
+    page = {
+      note: { ...one, fields: [...one.fields] },
+      shows: [...one.fields],
+      fetch: (what) => {
+        if (String(what).endsWith("/updateNotes")) sent.push([page.note.id, [...page.note.fields]]);
+        return Promise.resolve(new Response("sent"));
+      },
+      loadNote: loads,
+      getNoteInfo: () => page.note,
+      saveNow: async () => undefined,
+    };
+    start(page as unknown as Parameters<typeof start>[0], () => undefined);
+  });
+
+  it("a field left then keeps the text it came with, and Anki's page gets its answer", async () => {
+    void page.loadNote({ nid: "2" });
+    const answer = await leave(1);
+    expect([answer.ok, await answer.text(), page.note.fields, sent]).toEqual([true, "", ["next", "Back"], []]);
+    shown();
+    await vi.advanceTimersByTimeAsync(0);
+    page.shows[1] = "typed";
+    await leave(1);
+    expect(sent).toEqual([["2", ["next", "typed"]]]);
+  });
+
+  it("nor of one that the user has left again before it was shown", async () => {
+    void page.loadNote({ nid: "2" });
+    page.loadNote({ nid: "3" }).catch(() => undefined);
+    page.note = { id: "2", mid: "5", fields: ["next", "Back"] }; // the third has not come yet
+    await leave(1);
+    expect([page.note.fields, sent]).toEqual([["next", "Back"], []]);
+  });
+
+  it.each([
+    ["once Anki has loaded it, also if it asks for other things than today", true],
+    ["nor for ever, should that never end", false],
+  ])("%s", async (_which, ends) => {
+    page.loadNote = ({ nid }) => {
+      page.note = { id: nid!, mid: "5", fields: ["next", "Back"] };
+      return ends ? Promise.resolve() : new Promise(() => undefined);
+    };
+    const { fetch } = page;
+    page.fetch = (what, more) => (sent.push([page.note.id, [...page.note.fields]]), fetch(what, more));
+    sent = [];
+    start(page as unknown as Parameters<typeof start>[0], () => undefined);
+    void page.loadNote({ nid: "2" });
+    void page.fetch(url("encodeIriPaths"));
+    await vi.advanceTimersByTimeAsync(ends ? 0 : LEAVE_MS + 1);
+    sent = [];
+    page.shows = ["next", "typed"];
+    await leave(1);
+    expect(sent).toContainEqual(["2", ["next", "typed"]]);
+  });
+
+  it("but of the shown one, also while it is read anew, and of one in the Add window", async () => {
+    void page.loadNote({ nid: "1" });
+    page.shows[1] = "words";
+    await leave(1);
+    void page.loadNote({});
+    await leave(0);
+    expect(sent).toEqual([["1", ["one", "words"]], ["0", ["one", "Back"]]]);
+  });
+});
+
 describe("Anki's saves go one after the other", () => {
   const SAVE = "http://127.0.0.1/_anki/updateNotes";
   let sent: string[];

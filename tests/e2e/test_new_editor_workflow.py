@@ -1705,3 +1705,37 @@ def test_a_trigger_takes_no_letter_away_that_is_typed_meanwhile(anki_mw, new_edi
     front, back = stored(anki_mw, note)
     assert (back, name in front) == (typed, False)
     wait_for_js_condition(new_editor.web, SOURCES, lambda now: len(now) == 1 and now[0] in front, timeout=5.0)
+
+
+@pytest.mark.parametrize("leaves", ["the field", "the window"])
+def test_the_text_of_one_note_never_lands_in_the_next_one(anki_mw, new_editor, leaves: str) -> None:
+    """Anki's page has the next note before it shows its texts. Who left the field in that moment had the text still
+    shown stored in the next note (slow Windows, 2027-01-02; Anki alone does it as well)."""
+    name, other = tone(anki_mw, "new_editor_one.wav"), tone(anki_mw, "new_editor_next.wav")
+    note, following = basic_audio_note(anki_mw, name), basic_audio_note(anki_mw, other)
+    configure(anki_mw)
+    new_editor.set_note(note)
+    wait_for_single_controls(new_editor, name, timeout=15.0)
+    type_into_field(new_editor, "word", 1)
+    wait_for_condition(lambda: stored(anki_mw, note)[1] == "word", timeout=5.0)
+    a_moment(1.0)
+    # Asked for just before the page shows the texts.
+    late = """{ const ask = window.fetch; window.fetch = async (what, ...more) => {
+        if (String(what.url ?? what).endsWith("/getProfileConfig")) await new Promise((done) => setTimeout(done, 1000));
+        return ask(what, ...more); }; }"""
+    run_js(new_editor.web, late)
+    new_editor.set_note(following)
+    there = f"getNoteInfo().id === '{following.id}'"
+    wait_for_js_condition(new_editor.web, there, bool, timeout=10.0)
+    if leaves == "the field":
+        run_js(new_editor.web, "document.activeElement.blur()")
+    else:
+        new_editor.call_after_note_saved(lambda: None)
+    texts = []
+    for _ in range(40):
+        QTest.qWait(100)
+        texts.append(stored(anki_mw, following)[1])
+    assert set(texts) == {"Back"}
+    type_into_field(new_editor, "after", 1)
+    wait_for_condition(lambda: stored(anki_mw, following) == [f"Prompt [sound:{other}]", "after"], timeout=5.0)
+    assert stored(anki_mw, note)[1] == "word"

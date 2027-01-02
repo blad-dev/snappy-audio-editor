@@ -132,6 +132,15 @@ export class NotePage {
     private readonly send: (message: NewEditorCommand) => void,
   ) {}
 
+  /** The note that Anki's page has now. */
+  noteId(): string | null {
+    try {
+      return this.anki.getNoteInfo().id;
+    } catch {
+      return null;
+    }
+  }
+
   /** Tell Python about another note, or about fields that changed. */
   look(answers?: number): void {
     let now: NoteInfo;
@@ -681,6 +690,36 @@ export function inOrder(ask: Ask, stored = new Queue()): Ask {
   };
 }
 
+/** Anki's page has the next note before it shows its texts, and on a slow computer much later: a field that is left in
+ * between puts the text it still shows, the last note's, into the next note, and stores it. So nothing is stored of a note
+ * that the page has never shown, and it keeps the texts it came with. ``comes``: Anki is going to show the note ``id``;
+ * ``shows``: it has. Not for ever: what is typed must be stored, should another version of Anki never say so. */
+export function onlyShown(ask: Ask, now: () => NoteInfo): { ask: Ask; comes(id: string): void; shows(id: string): void } {
+  const coming = new Map<string, string[] | null>(); // the notes not shown yet, with their texts
+  const shows = (id: string): void => void coming.delete(id);
+  const guarded: Ask = (...asked) => {
+    const url = urlOf(asked[0]);
+    if (!coming.size || !/\/(encodeIriPaths|getMetaJson|getConfigJson|updateNotes)$/.test(url)) return ask(...asked);
+    const { id, fields } = now();
+    const texts = id === null ? undefined : coming.get(id);
+    if (id === null || texts === undefined) return ask(...asked);
+    if (url.endsWith("/encodeIriPaths")) {
+      if (!texts) coming.set(id, [...fields]); // the first it asks for, in the very moment that it has the note
+    } else if (!url.endsWith("/updateNotes")) {
+      shows(id); // the first after the texts are there
+    } else if (texts) {
+      for (const [ord, text] of texts.entries()) fields[ord] = text;
+      return Promise.resolve(new Response(new Uint8Array()));
+    }
+    return ask(...asked);
+  };
+  const comes = (id: string): void => {
+    coming.set(id, null);
+    void sleep(LEAVE_MS).then(() => shows(id));
+  };
+  return { ask: guarded, comes, shows };
+}
+
 const coded = async (body: Response): Promise<string> =>
   btoa(Array.from(new Uint8Array(await body.arrayBuffer()), (byte) => String.fromCharCode(byte)).join(""));
 
@@ -704,12 +743,17 @@ export function start(page: AnkiPage & { __snappyN?: NotePage; bridgeCommand?: T
     if (texts.last) await texts.over(); // it ends with the save
     if (queue.last) await queue.over();
   };
+  let shown: ReturnType<typeof onlyShown> | null = null;
   const load = page.loadNote;
   if (load) {
     page.loadNote = async (...args) => {
+      const { nid } = (args[0] ?? {}) as { nid?: unknown };
+      const other = nid && String(nid) !== notes.noteId() ? String(nid) : null;
+      if (other) shown?.comes(other);
       const loading = (notes.loading = load(...args));
       try {
         await loading;
+        if (other) shown?.shows(other);
       } finally {
         if (notes.loading === loading) notes.loading = null;
       }
@@ -722,8 +766,12 @@ export function start(page: AnkiPage & { __snappyN?: NotePage; bridgeCommand?: T
   if (page.fetch) {
     const ask = page.fetch.bind(page);
     const counted: Ask = (...asked) => ask(...asked).finally(() => (notes.heard += 1));
+    shown = onlyShown(
+      inTurn(counted, async (save) => send({ cmd: "unstored", request: await coded(new Response(save)) }), queue),
+      () => page.getNoteInfo(),
+    );
     page.fetch = tellsOfAdded(
-      inOrder(inTurn(counted, async (save) => send({ cmd: "unstored", request: await coded(new Response(save)) }), queue), texts),
+      inOrder(shown.ask, texts),
       async (answer) => send({ cmd: "added", answer: await coded(answer) }),
     );
   }
