@@ -221,7 +221,7 @@ TypeScript. editor-core.js is on the page before the toolbar shows, and everythi
 ```mermaid
 flowchart TB
   n_dialogs["<b>dialogs</b><br/>assets, batch, drag<br/>export, form, host<br/>icons, matching, operations<br/>quick-fields, run, settings-diagnostics<br/>settings-general, settings-list, settings-presets<br/>settings-search, settings-shortcuts, settings-style<br/>settings-triggers, settings"]
-  n_editor["<b>editor</b><br/>align, beside, buttons<br/>cancel, caret, caret-keeper<br/>closeness, commands, core<br/>graph, graph-model, graph-options<br/>graph-settings, handover, help<br/>help-style, icons, icons-lent<br/>lazy, links, markers<br/>menu-specs, next-focus, options<br/>playback, popover, rating<br/>recording, region, region-buttons<br/>resources, review, seekable<br/>selection-toolbar, shared, size<br/>svelte, test-api, titles<br/>toolbar, tooltip, viewport"]
+  n_editor["<b>editor</b><br/>align, beside, buttons<br/>cancel, caret, caret-keeper<br/>closeness, commands, core<br/>graph, graph-model, graph-options<br/>graph-settings, handover, help<br/>help-style, icons, icons-lent<br/>lazy, left, left-script<br/>links, markers, menu-specs<br/>next-focus, options, playback<br/>popover, rating, recording<br/>region, region-buttons, resources<br/>review, seekable, selection-toolbar<br/>shared, size, svelte<br/>test-api, titles, toolbar<br/>tooltip, viewport"]
   n_shared["<b>shared</b><br/>contracts, keys, t"]
   n_dialogs -->|47| n_editor
   n_dialogs -->|19| n_shared
@@ -263,7 +263,7 @@ flowchart TB
 | `editor/beside` | Scripts that are fetched when they are first needed, from beside editor-lazy.js (P12) | – |
 | `editor/buttons` | The toolbar's buttons in toolbar order | shared/t |
 | `editor/cancel` | The selection cancelled, and brought back by the toolbar's own Undo (SPEC C67) | editor/icons, shared/t |
-| `editor/caret` | Anki leaves the input the caret is in as it is when the note changes, and its next key would save the text it shows | editor/next-focus |
+| `editor/caret` | Anki leaves the input the caret is in as it is when the note changes, and its next key would save the text it shows | editor/left |
 | `editor/caret-keeper` | The caret of Anki's new editor, which puts it at the field's end whenever it reads the note anew | editor/next-focus |
 | `editor/closeness` | How close the melody of a recording is to the clip's (SPEC C35) | – |
 | `editor/commands` | What the toolbar's commands with choices of their own ask of Python (Convert, Compress, Denoise, Pitch Hum, Shorten Pauses, Share, the presets, the region's cuts), and why a clip cannot be played | editor/shared, shared/t |
@@ -278,6 +278,8 @@ flowchart TB
 | `editor/icons` | Toolbar icons, as the original drew them (F-TB-03) | – |
 | `editor/icons-lent` | What build.mjs puts in the place of icons.ts where editor-core.js is there first | – |
 | `editor/lazy` | editor-lazy.js | editor/beside, editor/buttons, editor/cancel, editor/caret, editor/commands, editor/graph, editor/graph-options, editor/icons, editor/links, editor/menu-specs, editor/options, editor/popover, editor/recording, editor/region-buttons, editor/seekable, editor/shared, editor/size, editor/titles, editor/tooltip, shared/contracts, shared/keys, shared/t |
+| `editor/left` | The caret of an input that the user has left, whose sound gets another name meanwhile | editor/next-focus |
+| `editor/left-script` | editor-left.js | editor/left |
 | `editor/links` | Where the editor's links go (SPEC D13) | – |
 | `editor/markers` | The marker strip over the graph and the four buttons that move a selection's edge from marker to marker (F-GRA-07, F-CHO-01) | editor/region, editor/size, shared/t |
 | `editor/menu-specs` | What the split buttons' menus are made of | editor/graph-options, editor/help-style, editor/links, editor/markers, editor/options, editor/popover, editor/recording, editor/selection-toolbar, editor/shared, editor/titles, editor/tooltip, shared/t |
