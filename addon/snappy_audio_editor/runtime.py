@@ -225,6 +225,7 @@ def save_config(new: dict[str, Any]) -> None:
     before = _review_setting()
     mw.addonManager.writeConfig(__name__, new)
     diagnostics().set_debug(bool(new.get("debug_logging")))
+    diagnostics().texts = _log_texts(new)
     if _client is not None:
         background_workers()
     from . import dialog_host, editor, l10n, reviewer, settings_dialog  # not at Anki's start (P8)
@@ -248,6 +249,11 @@ def web_url(name: str) -> str:
     return f"/_addons/{mw.addonManager.addonFromModule(__name__)}/web/{folder}{name}"
 
 
+def _log_texts(config: dict[str, Any]) -> bool:
+    """A tester's wish. It does not go on in the version after the experimental one, which offers no switch for it."""
+    return ".dev" in VERSION and bool(config.get("log_note_texts"))
+
+
 def diagnostics() -> Diagnostics:
     """The logs and what else a support report needs (F-RUN-02)."""
     global _diagnostics
@@ -258,6 +264,7 @@ def diagnostics() -> Diagnostics:
             started = Diagnostics(ADDON_DIR, PACKAGE)
             started.on_error = _tell_of_error
             started.start(debug=bool(config().get("debug_logging")), before=_early.end)
+            started.texts = _log_texts(config())
             atexit.register(started.finish)
             _diagnostics = started
             logger.info(

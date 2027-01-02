@@ -5,6 +5,7 @@
   "editor_hides_with_field": true,
   "play_hidden_fields": true,
   "debug_logging": true,
+  "log_note_texts": false,
   "error_window": "few",
   "output_format": "source",
   "share_target": "litterbox",

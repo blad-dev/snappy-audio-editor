@@ -55,6 +55,7 @@ _SWITCHES = {
     "enable_reviewer_editor": False,
     **FOLDING,
     "debug_logging": True,
+    "log_note_texts": False,
     "show_ffmpeg_commands": False,
     REMIND: True,
     ALWAYS_ADD: False,

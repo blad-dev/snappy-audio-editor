@@ -65,6 +65,13 @@ export class DiagnosticsTab {
           check(t`Enable debug logging`, "debug-logging", config.debug_logging, "", (on) => (config.debug_logging = on)),
           this.action(t`Show Log File`, "show-log-file", () => this.start("show-log")),
         ),
+        h("p", { class: "sae-help", "data-testid": "debug-log-says" }, t`The log has what you do in the editor, names and folders of files, and the numbers and text lengths of notes, but never a note's text. A bug report contains the latest part of it, without your user name. Nothing is sent by itself, only when you send a report.`),
+        ...(about.version.includes(".dev")
+          ? [
+              check(t`Also log note texts (for testers)`, "log-note-texts", config.log_note_texts, "", (on) => (config.log_note_texts = on)),
+              h("p", { class: "sae-help" }, t`Only in experimental versions. It helps to find faults in the editor, but the log and your bug reports then contain the texts of your notes, and reports on GitHub are public. Switch it on only if everyone may read them.`),
+            ]
+          : []),
         choices(t`A window after an unexpected error`, "error-window", ERROR_WINDOWS, config.error_window, (value) => (config.error_window = value)),
         check(t`Show ffmpeg commands while processing`, "show-ffmpeg-commands", config.show_ffmpeg_commands, "", (on) => (config.show_ffmpeg_commands = on)),
       ),

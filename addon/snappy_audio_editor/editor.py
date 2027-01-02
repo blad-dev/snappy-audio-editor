@@ -13,7 +13,7 @@ from typing import TYPE_CHECKING, Any
 
 from aqt import mw
 
-from . import editor_speech, new_editor, recording, reviewer, runtime, shortcuts, store_again
+from . import editor_log, editor_speech, new_editor, recording, reviewer, runtime, shortcuts, store_again
 from .editor_mount import (
     AGAIN_JS,
     PLAY_KEYS,
@@ -199,6 +199,7 @@ def on_will_load_note(js: str, note: Any, editor: Any) -> str:
     if _goes_on(editor, note, found):
         _changed_elsewhere(editor)
         return f"{js}\n{AGAIN_JS}"
+    editor_log.shows(note, note.fields)
     hear = _plays_by_itself(editor, note, found) if opened and found else []
     _token, mount = open_note(editor, note, found, hear=hear)
     if not opened:
@@ -530,6 +531,7 @@ def on_js_message(handled: tuple[bool, Any], message: str, context: Any) -> tupl
         runtime.page_error("editor", command)
         return (True, None)
     if isinstance(command, dict) and command.get("cmd") == "note" and isinstance(context, new_editor.NewEditorNote):
+        editor_log.command(command)
         context.told(command)
         return (True, None)
     if isinstance(command, dict) and command.get("cmd") == "adding" and isinstance(context, new_editor.NewEditorNote):
@@ -550,7 +552,7 @@ def on_js_message(handled: tuple[bool, Any], message: str, context: Any) -> tupl
         user_plays(command.get("filename", ""))
         on_sound(context)
         return (True, None)
-    log.debug("command: %s", message)
+    editor_log.command(command)
     once_saved(context, lambda: _on_command(context, command))
     return (True, None)
 

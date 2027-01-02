@@ -1233,6 +1233,7 @@ export interface SettingsConfig {
   editor_hides_with_field: boolean;
   play_hidden_fields: boolean;
   debug_logging: boolean;
+  log_note_texts: boolean;
   error_window: ErrorWindow;
   show_ffmpeg_commands: boolean;
   visible_editor_buttons: Array<string>;

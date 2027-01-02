@@ -51,7 +51,7 @@ what = "The toolbar at a note, in each of Anki's windows."
 modules = [
   "editor_session", "media_trash", "needed_files", "recordings_offer", "recording_question", "share_notice",
   "reviewer", "editor_fields", "editor_edits", "editor_files", "editor_graph", "editor", "new_editor",
-  "editor_speech", "add_waits",
+  "editor_speech", "add_waits", "editor_log",
 ]
 
 [python.layers.windows]
@@ -95,6 +95,7 @@ trigger_hooks = ["editor_session"]
 "zipfile" = ["engine_install", "export"]
 
 [python.changed]
+editor_log = "added: the editor's steps in the debug log, without any text of a note (beta 6)"
 downloaded_model = "added: out of dialogue_model: recognition fetches its models in the same way"
 speech_models = "added: which model of recognition knows a language (beta 6)"
 readings = "added: how Anki writes the readings of Japanese kanji, apart from what was heard (beta 6)"

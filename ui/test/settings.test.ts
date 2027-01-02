@@ -627,6 +627,19 @@ describe("Diagnostics & About", () => {
     expect(saved()).toEqual({ debug_logging: !debug, show_ffmpeg_commands: !commands });
   });
 
+  it("says what the log has, and offers the notes' texts in an experimental version only", () => {
+    expect(text("debug-log-says")).toContain("never a note's text");
+    expect(find("log-note-texts")).toBeNull();
+    const about = { ...ABOUT, version: "1.0.0b6.dev1" };
+    receive({ view: "settings", config: structuredClone(CONFIG), about, shortcuts: KEYS, speech: SPEECH } as unknown as SettingsView);
+    find("settings-tab-diagnostics").click();
+    const box = find<HTMLInputElement>("log-note-texts");
+    expect(box.checked).toBe(false);
+    expect(box.closest("label")!.nextElementSibling!.textContent).toContain("reports on GitHub are public");
+    box.click();
+    expect(saved()).toEqual({ log_note_texts: true });
+  });
+
   it("shows the links and who made it only on this tab", () => {
     const links = [...document.querySelectorAll<HTMLAnchorElement>(".sae-resources a")].map((node) => node.textContent);
     expect(links).toEqual(["Website", "Report a bug", "Request an idea"]);

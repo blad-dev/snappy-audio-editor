@@ -37,6 +37,7 @@ class Diagnostics:
 
     def __init__(self, folder: Path, package: str) -> None:
         self.folder = folder
+        self.texts = False  # of notes may be logged, too (editor_log.py)
         self.log_path = folder / f"{FILE}.log"
         self.session = f"{datetime.now(UTC):%Y%m%dT%H%M%SZ}-{uuid.uuid4().hex[:8]}"
         self.recent: deque[Event] = deque(maxlen=EVENTS)

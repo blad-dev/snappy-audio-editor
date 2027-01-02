@@ -1328,6 +1328,7 @@ if TYPE_CHECKING:
         editor_hides_with_field: bool
         play_hidden_fields: bool
         debug_logging: bool
+        log_note_texts: bool
         error_window: ErrorWindow
         show_ffmpeg_commands: bool
         visible_editor_buttons: list[str]

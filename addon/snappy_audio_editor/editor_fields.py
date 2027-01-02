@@ -12,7 +12,7 @@ from typing import TYPE_CHECKING, Any
 from anki.utils import int_version
 from aqt import mw
 
-from . import reviewer, runtime, trigger_hooks
+from . import editor_log, reviewer, runtime, trigger_hooks
 from .errors import (
     AQE_MEDIA_CURRENT_FIELD_AUDIO_MISSING,
     AQE_MEDIA_REFERENCED_AUDIO_MISSING,
@@ -374,6 +374,7 @@ def write_field(editor: Any, ord_: int, new_html: str, then: str = "") -> None:
     assert mw is not None and mw.col is not None
     before = [ref.filename for ref in supported_sound_references(editor.note.fields[ord_])]
     editor.note.fields[ord_] = new_html
+    editor_log.writes(editor.note, editor.note.fields, [ord_])
     if isinstance(editor, StandIn):
         editor.write()
         if then:

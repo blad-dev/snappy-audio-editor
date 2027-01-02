@@ -14,7 +14,7 @@ from typing import Any
 
 from aqt import mw
 
-from . import runtime
+from . import editor_log, runtime
 from .stand_in import StandIn
 
 ATTRIBUTE = "_snappy_audio_editor"
@@ -108,6 +108,7 @@ class NewEditorNote(StandIn):
             if (other := (stored.mid, list(stored.tags))) == self._other:
                 fields = stored.fields
             self._other = other
+        editor_log.stored(self.note, fields)
         said = ",".join((json.dumps(str(self.note.id)), json.dumps(fields), json.dumps(names)))
         self.web.eval(f"window.__snappyN?.stored({said})")
 

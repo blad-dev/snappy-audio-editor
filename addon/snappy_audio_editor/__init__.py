@@ -63,6 +63,10 @@ def _on_editor_did_init(editor: Any) -> None:
 
 def _on_js_message(handled: tuple[bool, Any], message: str, context: Any) -> tuple[bool, Any]:
     if not message.startswith("snappy:"):
+        if message.startswith(("key:", "blur:", "focus:", "saved")):
+            from . import editor_log
+
+            editor_log.ankis(message)
         return handled
     from . import editor as editor_glue
 

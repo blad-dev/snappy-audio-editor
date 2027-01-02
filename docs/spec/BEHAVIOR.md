@@ -427,7 +427,7 @@ These apply to every operation.
   - Validation: no empty names, no duplicate names, at least one step or a graph.
 - **F-SET-04: Triggers tab.** List, Add, Duplicate, Delete, Name, Enabled, Event, Note type (from the collection), Source field, Action, Operation or Preset, Target field.
 - **F-SET-05: Diagnostics & About tab.**
-  - Settings: debug logging, Show Log File, show ffmpeg commands, windows after an error (C75).
+  - Settings: debug logging, with what the log has below it, and in an experimental version whether it has the notes' texts, too (off by default); Show Log File, show ffmpeg commands, windows after an error (C75).
   - Information:
     - add-on ID
     - collection availability
@@ -466,6 +466,7 @@ These apply to every operation.
 | `editor_hides_with_field` | `true` | true, false |
 | `play_hidden_fields` | `true` | true, false |
 | `debug_logging` | `true` | true, false |
+| `log_note_texts` | `false` | true, false |
 | `error_window` | `"few"` | few, every, never |
 | `output_format` | `"source"` | mp3, m4a, wav, flac, source |
 | `share_target` | `"litterbox"` | catbox, litterbox |
@@ -553,6 +554,9 @@ These apply to every operation.
 - **F-RUN-02: Logs and crash data.**
   - A rotating log: 1 MB × 3.
   - `*_events.jsonl` breadcrumbs, more of them when debug logging is on.
+  - Debug logging has the editor's steps in their order (keys saved, fields left, notes shown, our edits), with note
+    numbers, files' names and text lengths, never a note's text. Settings says what the log has and that only the user
+    sends it, with a report.
   - A session marker that detects a dirty exit; Anki's own `crash.log` is read for the report.
   - Uncaught errors with a line of ours in them.
   - Frontend logs and errors forwarded to Python.

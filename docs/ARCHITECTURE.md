@@ -8,7 +8,7 @@ Do not edit: `scripts/dev.py check` fails when this file, the rules and the code
 ```mermaid
 flowchart LR
   anki["Anki<br/>editor, review screen, browser"]
-  python["Python, addon/snappy_audio_editor<br/>69 modules"]
+  python["Python, addon/snappy_audio_editor<br/>70 modules"]
   page["The pages, ui/<br/>editor-core.js<br/>editor-lazy.js<br/>editor-help.js<br/>editor-rating.js<br/>editor-speech.js<br/>editor-words.js<br/>editor-review.js<br/>editor-svelte.js"]
   engine["The engine, engine/<br/>a process of its own<br/>crates: media, neural, ops, praat, protocol, readings"]
   media[("Anki's media folder")]
@@ -29,7 +29,7 @@ The package that Anki loads. All but the lowest layers run in Anki's process, mo
 flowchart TB
   n_start["<b>start</b><br/>__init__"]
   n_windows["<b>windows</b><br/>run_dialog, batch_dialog, export_dialog<br/>browser_menu, card_templates, media_check"]
-  n_editor["<b>editor</b><br/>editor_session, media_trash, needed_files<br/>recordings_offer, recording_question, share_notice<br/>reviewer, editor_fields, editor_edits<br/>editor_files, editor_graph, editor<br/>new_editor, editor_speech, add_waits"]
+  n_editor["<b>editor</b><br/>editor_session, media_trash, needed_files<br/>recordings_offer, recording_question, share_notice<br/>reviewer, editor_fields, editor_edits<br/>editor_files, editor_graph, editor<br/>new_editor, editor_speech, add_waits<br/>editor_log"]
   n_settings["<b>settings</b><br/>settings, settings_dialog, first_start<br/>second_copy"]
   n_runtime["<b>runtime</b><br/>runtime, dialog_host, diagnostics<br/>error_reports, support_report, error_window<br/>recording, store_again, shortcuts<br/>trigger_hooks"]
   n_engine["<b>engine</b><br/>engine_client, engine_install, engine_setup<br/>downloaded_model, dialogue_model, speech_models<br/>graph_prefetch"]
@@ -37,7 +37,7 @@ flowchart TB
   n_basics["<b>basics</b><br/>contracts, errors, l10n<br/>records, sound_refs, text_size<br/>stand_in, windows_job, models<br/>pause_artifacts"]
   n_sounds ==>|all layers| n_basics
   n_start -->|3| n_windows
-  n_start -->|5| n_editor
+  n_start -->|6| n_editor
   n_start -->|1| n_settings
   n_start -->|3| n_runtime
   n_start -->|1| n_sounds
@@ -47,7 +47,7 @@ flowchart TB
   n_windows -->|2| n_engine
   n_windows -->|7| n_sounds
   n_editor -->|1| n_settings
-  n_editor -->|22| n_runtime
+  n_editor -->|23| n_runtime
   n_editor -->|6| n_engine
   n_editor -->|28| n_sounds
   n_settings -->|11| n_runtime
@@ -64,7 +64,7 @@ flowchart TB
 
 ### What is still to untangle
 
-24 modules use one another in a circle, because of the 13 uses in red.
+25 modules use one another in a circle, because of the 13 uses in red.
 
 ```mermaid
 flowchart LR
@@ -102,7 +102,7 @@ flowchart LR
 
 | Module | What it is for | Uses |
 |---|---|---|
-| `__init__` | Snappy Audio Editor | add_waits, browser_menu, card_templates, editor, editor_fields, media_check, new_editor, review_targets, reviewer, runtime, settings_dialog, store_again, trigger_hooks |
+| `__init__` | Snappy Audio Editor | add_waits, browser_menu, card_templates, editor, editor_fields, editor_log, media_check, new_editor, review_targets, reviewer, runtime, settings_dialog, store_again, trigger_hooks |
 
 **windows**: What is opened from the browser and from Anki's menus.
 
@@ -126,14 +126,15 @@ flowchart LR
 | `recording_question` | Whether a long recording is still wanted (SPEC C40) | l10n, recording, recordings_offer |
 | `share_notice` | Before the first upload to a service | l10n, runtime |
 | `reviewer` | The audio editor on the answer side of the card in review (F-REV, F-ENT-04, F-ENT-06) | editor, editor_mount, editor_session, review_targets, runtime, stand_in, store_again |
-| `editor_fields` | The files in the note's fields | contracts, editor_session, errors, field_session, l10n, persistent_undo, reviewer, runtime, sound_refs, stand_in, trigger_hooks |
+| `editor_fields` | The files in the note's fields | contracts, editor_log, editor_session, errors, field_session, l10n, persistent_undo, reviewer, runtime, sound_refs, stand_in, trigger_hooks |
 | `editor_edits` | The commands that make a new file | contracts, dialogue_model, editor, editor_fields, editor_session, engine_install, errors, field_session, jobs, l10n, operations, pause_artifacts, persistent_undo, presets, runtime, sound_refs, toolbar, trigger_hooks |
 | `editor_files` | What the buttons do with a file as it is | contracts, editor_session, errors, field_session, file_reveal, file_sharing, l10n, operations, runtime, share_notice |
 | `editor_graph` | The graph, and the user's own recordings, which are drawn into it | contracts, editor_edits, editor_session, errors, field_session, l10n, new_editor, recording, recording_question, runtime, toolbar |
-| `editor` | Editor glue | contracts, editor_edits, editor_fields, editor_files, editor_graph, editor_mount, editor_session, editor_speech, errors, field_session, l10n, new_editor, operations, presets, recording, reviewer, runtime, settings_dialog, shortcuts, stand_in, store_again, text_size, toolbar |
-| `new_editor` | The toolbar in Anki's new editor (SPEC C39) | add_waits, editor, runtime, stand_in, trigger_hooks |
+| `editor` | Editor glue | contracts, editor_edits, editor_fields, editor_files, editor_graph, editor_log, editor_mount, editor_session, editor_speech, errors, field_session, l10n, new_editor, operations, presets, recording, reviewer, runtime, settings_dialog, shortcuts, stand_in, store_again, text_size, toolbar |
+| `new_editor` | The toolbar in Anki's new editor (SPEC C39) | add_waits, editor, editor_log, runtime, stand_in, trigger_hooks |
 | `editor_speech` | Transcribe | contracts, downloaded_model, editor_fields, editor_session, engine_install, errors, field_session, l10n, readings, runtime, speech_models, transcription |
 | `add_waits` | Add, pressed while a sound is still being made, waits for it (SPEC C65) | editor_session |
+| `editor_log` | The editor's steps in the log | runtime |
 
 **settings**: The Settings window, and the first start beside the original.
 
