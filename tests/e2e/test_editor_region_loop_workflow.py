@@ -184,7 +184,7 @@ def test_editor_graph_zoom_to_selection_fits_active_region(anki_mw) -> None:
         _close(editor, parent)
 
 
-def test_a_border_outside_the_zoomed_view_waits_at_its_edge_and_cuts_there(anki_mw, media) -> None:
+def test_a_border_outside_the_zoomed_view_waits_at_its_edge_and_is_dragged_from_there(anki_mw) -> None:
     editor, parent, track = open_real_graph_editor(anki_mw, real_clip(anki_mw))
     d = track["durationMs"]
     try:

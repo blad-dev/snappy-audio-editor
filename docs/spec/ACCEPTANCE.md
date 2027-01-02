@@ -588,7 +588,7 @@ Selecting a region of the graph with the pointer (F-GRA-05, F-GRA-06). Features:
 - ★ `test_timecode_flag_updates_while_dragging_left_selection_handle`
 - ★ `test_resize_handles_update_stopped_selection_and_preserve_graph_gestures`
 - ★ `test_editor_graph_zoom_to_selection_fits_active_region`
-- `test_a_border_outside_the_zoomed_view_waits_at_its_edge_and_cuts_there`
+- `test_a_border_outside_the_zoomed_view_waits_at_its_edge_and_is_dragged_from_there`
 - ★ `test_editor_graph_zoom_selection_handles_follow_true_visible_edges`
 
 ## editor region playback workflow
