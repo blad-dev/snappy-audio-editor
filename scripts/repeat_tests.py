@@ -232,9 +232,7 @@ def again(
     command += [*(options or []), *tests]
     ended = True
     try:
-        code = subprocess.run(
-            command, cwd=ROOT, env=env, timeout=minutes * 60, check=False
-        ).returncode
+        code = subprocess.run(command, cwd=ROOT, env=env, timeout=minutes * 60, check=False).returncode
     except subprocess.TimeoutExpired:
         code, ended = 0, False  # no fault of the tests: what ran counts
     lines, well = verdict(_results(), times)
