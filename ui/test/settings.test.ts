@@ -18,7 +18,7 @@ const card = (slug: string) => find(`button-settings-${slug}`);
 async function show(config: Partial<SettingsConfig> = {}): Promise<void> {
   receive({ view: "settings", config: { ...structuredClone(CONFIG), ...config }, about: ABOUT, shortcuts: KEYS, speech: SPEECH } as unknown as SettingsView);
   await allCards();
-  expect(sent).toEqual([{ cmd: "note-types" }]); // once everything shows
+  expect(sent).toEqual([{ cmd: "speech-models", language: "de", act: "look" }, { cmd: "note-types" }]); // once everything shows
   sent = [];
 }
 
@@ -184,6 +184,36 @@ describe("The Settings window (F-SET-01)", () => {
     expect(chips()).toEqual(["Japanese ×"]);
     find("settings-apply")!.click();
     expect((sent[sent.length - 1] as { config: SettingsConfig }).config.transcribe_languages).toEqual(["ja"]);
+  });
+
+  it("each language has its model: chosen by its mistakes, fetched and removed here", async () => {
+    await show({ transcribe_models: { ja: "cohere" } });
+    const offers = [
+      { id: "tinyasr", name: "TinyASR", mb: 36, errors: 7.7, here: true },
+      { id: "parakeet", name: "Parakeet", mb: 660, errors: 5, here: false },
+    ];
+    const tell = (change = {}, more = {}) => receive({ type: "speech-models", language: "de", offers: [offers[0]!, { ...offers[1]!, ...change }], ...more });
+    tell();
+    const choice = () => find<HTMLSelectElement>("transcribe-model-de-choice");
+    const row = () => find("transcribe-model-de").lastElementChild!.textContent;
+    expect(choice().value).toBe("tinyasr");
+    expect(Array.from(choice().options, (each) => each.text)).toEqual(["TinyASR, 36 MB: 7.7 wrong words in 100", "Parakeet, 660 MB: 5.0 wrong words in 100"]);
+    expect(row()).toBe("Remove from this computer");
+    choice().value = "parakeet";
+    choice().dispatchEvent(new Event("change", { bubbles: true }));
+    find("transcribe-model-de-fetch").click();
+    expect(sent[sent.length - 1]).toEqual({ cmd: "speech-models", language: "de", act: "fetch", id: "parakeet" });
+    tell({ percent: 12 });
+    expect(row()).toBe("Downloading… 12%");
+    tell({}, { error: "No space left.", by_character: true });
+    expect([row(), choice().options[1]!.text]).toEqual(["No space left.", "Parakeet, 660 MB: 5.0 wrong characters in 100"]);
+    tell({ here: true });
+    find("transcribe-model-de-remove").click();
+    expect(sent[sent.length - 1]).toEqual({ cmd: "speech-models", language: "de", act: "remove", id: "parakeet" });
+    expect(saved()).toEqual({ transcribe_models: { ja: "cohere", de: "parakeet" } });
+    choice().value = "tinyasr";
+    choice().dispatchEvent(new Event("change", { bubbles: true }));
+    expect(saved()).toEqual({ transcribe_models: { ja: "cohere" } });
   });
 
   it("the text size is a slider and a number, and the preview shows it", async () => {

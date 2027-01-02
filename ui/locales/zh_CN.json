@@ -678,5 +678,17 @@
  "Remove {0}": "移除{0}",
  "Add a language...": "添加语言...",
  "Your languages": "您的语言",
- "They come first in the lists. With two or more, “Automatic” finds out which of them is spoken.": "它们排在列表最前面。有两种或更多语言时，“自动”会识别所说的是哪一种。"
+ "They come first in the lists. With two or more, “Automatic” finds out which of them is spoken.": "它们排在列表最前面。有两种或更多语言时，“自动”会识别所说的是哪一种。",
+ "Model for {0}": "{0}的模型",
+ "{0} MB": "{0} MB",
+ "{0} GB": "{0} GB",
+ "{0}, {1}": "{0}，{1}",
+ "{0}, {1}: {2} wrong characters in 100": "{0}，{1}：每100个字错{2}个",
+ "{0}, {1}: {2} wrong words in 100": "{0}，{1}：每100个词错{2}个",
+ "Downloading… {0}%": "正在下载… {0}%",
+ "Remove from this computer": "从此电脑中删除",
+ "Download ({0})": "下载（{0}）",
+ "Free {0}. The next use downloads it again.": "释放{0}。下次使用时会重新下载。",
+ "Otherwise the first use downloads it.": "否则会在首次使用时下载。",
+ "TinyASR is small and fast. The large models make fewer mistakes, take longer and need 1.5 to 3.5 GB of free memory. The figures are for sentences read aloud (Google's FLEURS, as TinyASR's page gives them); with single words there can be more.": "TinyASR小巧快速。大型模型错误更少，但耗时更长，并需要1.5到3.5 GB可用内存。数据针对朗读的句子（Google的FLEURS，取自TinyASR的页面）；单个词的错误可能更多。"
 }

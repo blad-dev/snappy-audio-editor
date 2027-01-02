@@ -19,6 +19,7 @@ from .presets import read_presets
 from .recording import PATIENCE, REMIND
 from .shortcuts import KEY as SHORTCUTS
 from .shortcuts import chosen_shortcuts
+from .speech_models import CHOSEN
 from .text_size import KEY as SIZE
 from .text_size import size_percent
 from .toolbar import (
@@ -90,6 +91,7 @@ def settings_config(config: dict[str, Any]) -> SettingsConfig:
     shown[AFTER_NOTE] = after_note(config.get(AFTER_NOTE))
     shown[SHORTCUTS] = chosen_shortcuts(config.get(SHORTCUTS)) or {}
     shown[MINE] = _value(MINE, config.get(MINE)) or []
+    shown[CHOSEN] = _value(CHOSEN, config.get(CHOSEN)) or {}
     buttons = _value(BUTTONS, config.get(BUTTONS))
     shown[BUTTONS] = _value(BUTTONS, list(DEFAULT_VISIBLE_EDITOR_BUTTONS)) if buttons is None else buttons
     modes = config.get(MODES)
@@ -148,6 +150,9 @@ def _value(key: str, value: object) -> Any:
     if key == MINE:
         named = isinstance(value, list) and all(isinstance(code, str) for code in value)
         return list(dict.fromkeys(value)) if named else None  # type: ignore[call-overload]
+    if key == CHOSEN:
+        named = isinstance(value, dict) and all(isinstance(model, str) for model in value.values())
+        return dict(value) if named else None  # type: ignore[call-overload]
     if key == MODES:
         return value if isinstance(value, dict) and all(_is_mode(*item) for item in value.items()) else None
     if key not in _LIMITS and key not in ("chorusing_marker_interval_ms", "editor_history_size"):

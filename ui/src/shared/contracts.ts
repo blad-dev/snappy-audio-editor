@@ -29,13 +29,13 @@ export type PitchHumMode = "direct" | "pitch_tier";
 
 export const PITCH_HUM_MODE_VALUES = ["direct", "pitch_tier"] as const;
 
-export type NeuralModel = "standard" | "rnnoise" | "dpdfnet" | "voice_only" | "dialogue" | "silero_vad" | "tinyasr";
+export type NeuralModel = "standard" | "rnnoise" | "dpdfnet" | "voice_only" | "dialogue" | "silero_vad" | "tinyasr" | "parakeet" | "cohere";
 
-export const NEURAL_MODEL_VALUES = ["standard", "rnnoise", "dpdfnet", "voice_only", "dialogue", "silero_vad", "tinyasr"] as const;
+export const NEURAL_MODEL_VALUES = ["standard", "rnnoise", "dpdfnet", "voice_only", "dialogue", "silero_vad", "tinyasr", "parakeet", "cohere"] as const;
 
-export type SpeechModel = "tinyasr";
+export type SpeechModel = "tinyasr" | "parakeet" | "cohere";
 
-export const SPEECH_MODEL_VALUES = ["tinyasr"] as const;
+export const SPEECH_MODEL_VALUES = ["tinyasr", "parakeet", "cohere"] as const;
 
 export type DpdfnetAttnLimitDb = 6 | 12 | 18;
 
@@ -1103,6 +1103,8 @@ export const RECORDINGS_AFTER_NOTE_VALUES = ["ask", "trash", "keep"] as const;
 
 export type Shortcuts = Record<string, unknown>;
 
+export type ChosenModels = Record<string, unknown>;
+
 /** Every setting the Settings window edits (F-SET-02..05), by its key in the config. */
 export interface SettingsConfig {
   speed_step: number;
@@ -1163,6 +1165,7 @@ export interface SettingsConfig {
   language: "" | "en" | "de" | "ja" | "ru" | "vi" | "zh_CN" | "zh_TW";
   interface_size_percent: number;
   transcribe_languages: Array<string>;
+  transcribe_models: ChosenModels;
   transcribe_always_adds: boolean;
   recordings_after_note: RecordingsAfterNote;
   recording_reminder: boolean;
@@ -1265,6 +1268,14 @@ export interface SettingsActionCommand {
   cmd: "note-types" | "settings-reset" | "settings-import" | "check-media" | "health-check" | "repair-engine" | "install-engine" | "support-report" | "show-log" | "show-errors";
 }
 
+/** Settings, Transcribe: look which models know the language, or fetch or remove one of them. */
+export interface SpeechModelsCommand {
+  cmd: "speech-models";
+  language: string;
+  act: "look" | "fetch" | "remove";
+  id?: string;
+}
+
 /** An error of our page's own that nothing caught, for the log (F-RUN-02). */
 export interface PageErrorCommand {
   cmd: "page-error";
@@ -1272,7 +1283,7 @@ export interface PageErrorCommand {
   stack: string;
 }
 
-export type DialogCommand = PageErrorCommand | BatchStartCommand | ExportStartCommand | ChooseDestinationCommand | DialogActionCommand | SettingsSaveCommand | SettingsChangedCommand | SettingsActionCommand;
+export type DialogCommand = PageErrorCommand | BatchStartCommand | ExportStartCommand | ChooseDestinationCommand | DialogActionCommand | SettingsSaveCommand | SettingsChangedCommand | SettingsActionCommand | SpeechModelsCommand;
 
 /** How far a run is, and the log lines since the last such event (F-BAT-06). */
 export interface RunProgressEvent {
@@ -1337,6 +1348,25 @@ export interface DiagnosticsEvent {
   report?: Record<string, unknown>;
 }
 
+/** A model that knows a language. here: its files are on this computer. percent: how much of them has come, while they are fetched. */
+export interface SpeechModelOffer {
+  id: string;
+  name: string;
+  mb: number;
+  errors?: number;
+  here: boolean;
+  percent?: number;
+}
+
+/** How the models for a language stand. by_character: words of it have no spaces, so errors are counted by characters. */
+export interface SpeechModelsEvent {
+  type: "speech-models";
+  language: string;
+  offers: Array<SpeechModelOffer>;
+  by_character?: boolean;
+  error?: string;
+}
+
 /** The run has not begun: it would replace what the field holds in some of the notes (SPEC C53). on: the warning can be turned off here. */
 export interface BatchWarningEvent {
   type: "batch-warning";
@@ -1354,7 +1384,7 @@ export interface ShowSettingEvent {
   value: boolean;
 }
 
-export type DialogEvent = BatchWarningEvent | ShowSettingEvent | RunProgressEvent | RunEndEvent | DestinationEvent | NoteTypesEvent | SettingsErrorEvent | SettingsAppliedEvent | OriginalFoundEvent | EngineStatusEvent | DiagnosticsEvent;
+export type DialogEvent = BatchWarningEvent | ShowSettingEvent | RunProgressEvent | RunEndEvent | DestinationEvent | NoteTypesEvent | SettingsErrorEvent | SettingsAppliedEvent | OriginalFoundEvent | EngineStatusEvent | DiagnosticsEvent | SpeechModelsEvent;
 
 export interface MountData {
   note: string;

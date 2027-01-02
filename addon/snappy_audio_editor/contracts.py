@@ -15,8 +15,8 @@ DENOISE_ALGORITHM_VALUES = ("standard", "rnnoise", "dpdfnet", "voice_only", "dia
 DECLICK_ALGORITHM_VALUES = ("speech", "decrackle", "declicker")
 DEREVERB_METHOD_VALUES = ("deep_filter", "wpe", "both")
 PITCH_HUM_MODE_VALUES = ("direct", "pitch_tier")
-NEURAL_MODEL_VALUES = ("standard", "rnnoise", "dpdfnet", "voice_only", "dialogue", "silero_vad", "tinyasr")
-SPEECH_MODEL_VALUES = ("tinyasr",)
+NEURAL_MODEL_VALUES = ("standard", "rnnoise", "dpdfnet", "voice_only", "dialogue", "silero_vad", "tinyasr", "parakeet", "cohere")
+SPEECH_MODEL_VALUES = ("tinyasr", "parakeet", "cohere")
 DPDFNET_ATTN_LIMIT_DB_VALUES = (6, 12, 18)
 SIZE_REDUCTION_MODE_VALUES = ("gentle", "normal", "aggressive")
 SIZE_REDUCTION_LEVELS = {
@@ -106,10 +106,10 @@ if TYPE_CHECKING:
     PitchHumMode: TypeAlias = 'Literal["direct", "pitch_tier"]'
 
 
-    NeuralModel: TypeAlias = 'Literal["standard", "rnnoise", "dpdfnet", "voice_only", "dialogue", "silero_vad", "tinyasr"]'
+    NeuralModel: TypeAlias = 'Literal["standard", "rnnoise", "dpdfnet", "voice_only", "dialogue", "silero_vad", "tinyasr", "parakeet", "cohere"]'
 
 
-    SpeechModel: TypeAlias = 'Literal["tinyasr"]'
+    SpeechModel: TypeAlias = 'Literal["tinyasr", "parakeet", "cohere"]'
 
 
     DpdfnetAttnLimitDb: TypeAlias = 'Literal[6, 12, 18]'
@@ -1192,6 +1192,9 @@ if TYPE_CHECKING:
     Shortcuts: TypeAlias = 'dict[str, Any]'
 
 
+    ChosenModels: TypeAlias = 'dict[str, Any]'
+
+
     class SettingsConfig(TypedDict):
         """Every setting the Settings window edits (F-SET-02..05), by its key in the config."""
 
@@ -1253,6 +1256,7 @@ if TYPE_CHECKING:
         language: Literal["", "en", "de", "ja", "ru", "vi", "zh_CN", "zh_TW"]
         interface_size_percent: int
         transcribe_languages: list[str]
+        transcribe_models: ChosenModels
         transcribe_always_adds: bool
         recordings_after_note: RecordingsAfterNote
         recording_reminder: bool
@@ -1363,6 +1367,15 @@ if TYPE_CHECKING:
         cmd: Literal["note-types", "settings-reset", "settings-import", "check-media", "health-check", "repair-engine", "install-engine", "support-report", "show-log", "show-errors"]
 
 
+    class SpeechModelsCommand(TypedDict):
+        """Settings, Transcribe: look which models know the language, or fetch or remove one of them."""
+
+        cmd: Literal["speech-models"]
+        language: str
+        act: Literal["look", "fetch", "remove"]
+        id: NotRequired[str]
+
+
     class PageErrorCommand(TypedDict):
         """An error of our page's own that nothing caught, for the log (F-RUN-02)."""
 
@@ -1371,7 +1384,7 @@ if TYPE_CHECKING:
         stack: str
 
 
-    DialogCommand: TypeAlias = 'PageErrorCommand | BatchStartCommand | ExportStartCommand | ChooseDestinationCommand | DialogActionCommand | SettingsSaveCommand | SettingsChangedCommand | SettingsActionCommand'
+    DialogCommand: TypeAlias = 'PageErrorCommand | BatchStartCommand | ExportStartCommand | ChooseDestinationCommand | DialogActionCommand | SettingsSaveCommand | SettingsChangedCommand | SettingsActionCommand | SpeechModelsCommand'
 
 
     class RunProgressEvent(TypedDict):
@@ -1445,6 +1458,27 @@ if TYPE_CHECKING:
         report: NotRequired[dict[str, Any]]
 
 
+    class SpeechModelOffer(TypedDict):
+        """A model that knows a language. here: its files are on this computer. percent: how much of them has come, while they are fetched."""
+
+        id: str
+        name: str
+        mb: int
+        errors: NotRequired[float]
+        here: bool
+        percent: NotRequired[int]
+
+
+    class SpeechModelsEvent(TypedDict):
+        """How the models for a language stand. by_character: words of it have no spaces, so errors are counted by characters."""
+
+        type: Literal["speech-models"]
+        language: str
+        offers: list[SpeechModelOffer]
+        by_character: NotRequired[bool]
+        error: NotRequired[str]
+
+
     class BatchWarningEvent(TypedDict):
         """The run has not begun: it would replace what the field holds in some of the notes (SPEC C53). on: the warning can be turned off here."""
 
@@ -1464,7 +1498,7 @@ if TYPE_CHECKING:
         value: bool
 
 
-    DialogEvent: TypeAlias = 'BatchWarningEvent | ShowSettingEvent | RunProgressEvent | RunEndEvent | DestinationEvent | NoteTypesEvent | SettingsErrorEvent | SettingsAppliedEvent | OriginalFoundEvent | EngineStatusEvent | DiagnosticsEvent'
+    DialogEvent: TypeAlias = 'BatchWarningEvent | ShowSettingEvent | RunProgressEvent | RunEndEvent | DestinationEvent | NoteTypesEvent | SettingsErrorEvent | SettingsAppliedEvent | OriginalFoundEvent | EngineStatusEvent | DiagnosticsEvent | SpeechModelsEvent'
 
 
     class MountData(TypedDict):

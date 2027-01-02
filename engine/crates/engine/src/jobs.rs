@@ -764,7 +764,7 @@ fn make(id: u64, lane: Lane, p: &RenderParams, cancel: &AtomicI32, shared: &Shar
 }
 
 /// What was freed goes back to the system.
-fn give_back_memory() {
+pub(crate) fn give_back_memory() {
     #[cfg(all(target_os = "linux", target_env = "gnu"))]
     // SAFETY: no conditions.
     unsafe {

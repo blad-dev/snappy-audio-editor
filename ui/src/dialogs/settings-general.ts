@@ -1,10 +1,9 @@
 // Settings, General: a card for each toolbar button, with whether it shows and its own settings (F-SET-02). The look
 // and the texts are the original's (settings_ui/src/settings).
-import { type SettingsConfig, type SpeechSettings, TOOLBAR_COMMAND_VALUES, type ToolbarCommand } from "../shared/contracts";
+import { type DialogCommand, type SettingsConfig, type SpeechSettings, TOOLBAR_COMMAND_VALUES, type ToolbarCommand } from "../shared/contracts";
 import { BUTTONS } from "../editor/buttons";
 import { DROPOUTS, GRAPH_CHOICES, GRAPH_TEXT, clampDropouts } from "../editor/graph-options";
 import { icon } from "../editor/icons";
-import { byName } from "../editor/languages";
 import { FORMATS, HUM_MODES, SHARE_TARGETS } from "../editor/options";
 import { button, h } from "../editor/popover";
 import { REGION_BUTTONS } from "../editor/region-buttons";
@@ -14,6 +13,7 @@ import { type RowButton, createTemplate } from "../editor/toolbar";
 import { asset } from "./assets";
 import { check, choices, decorated, labelled, number, type NumberOptions, select } from "./form";
 import { AUDIO_LINES, MIC } from "./icons";
+import { SpeechFields } from "./settings-speech";
 import { clickFields, compressFields, denoiseFields, echoFields, pauseFields } from "./quick-fields";
 import { t } from "../shared/t";
 
@@ -118,12 +118,15 @@ export class General {
   private readonly toolbar = h("div", { class: "sae-preview", "data-testid": "toolbar-preview", inert: "" });
   private inputs = new Map<string, HTMLInputElement[]>(); // a setting's fields: two cards may share one
 
+  languages: SpeechFields | undefined; // made with its card (P10)
+
   /** ``size`` is the window's own, in percent; ``shown`` runs once all of it is there. */
   constructor(
     private config: SettingsConfig,
     private size: number,
     private speech: SpeechSettings,
     shown: () => void,
+    private send: (command: DialogCommand) => void,
   ) {
     this.toolbar.style.minHeight = ROOM;
     const cards = h("div", { "data-testid": "toolbar-visibility-buttons" }, ...CARDS.slice(0, FIRST).map((card) => this.card(card)));
@@ -349,7 +352,8 @@ export class General {
       case "transcribe": {
         const field = this.toggle("transcribe_always_adds", t`Always add the text at the end of the field, without showing it first`);
         field.append(h("span", { class: "sae-note" }, t`A field without words gets the text at once in any case. Experimental: check what was recognized.`));
-        return [this.languages(), field];
+        this.languages ??= new SpeechFields(config, this.speech, this.send);
+        return [this.languages.node, field];
       }
       case "share":
         return [
@@ -429,32 +433,6 @@ export class General {
 
   private history(): HTMLElement {
     return this.number("editor_history_size", t`Undo/redo history entries`, { range: [1, 100], step: 1 });
-  }
-
-  // Without a choice yet: those Transcribe has been used with.
-  private languages(): HTMLElement {
-    const { languages, locale, mine } = this.speech;
-    const shown = h("div", { class: "sae-chips", "data-testid": "transcribe-languages" });
-    const add = h("select", { "aria-label": t`Add a language`, "data-testid": "transcribe-languages-add" });
-    const draw = (own: readonly string[]): void => {
-      const chips = byName(own, locale).map(([code, name]) => {
-        const chip = button({ class: "sae-chip", title: t`Remove ${name}`, "data-testid": `transcribe-language-${code}` }, name, " ×");
-        chip.addEventListener("click", () => change(own.filter((other) => other !== code)));
-        return chip;
-      });
-      const others = byName(languages.filter((code) => !own.includes(code)), locale);
-      add.replaceChildren(new Option(t`Add a language...`, ""), ...others.map(([code, name]) => new Option(name, code)));
-      shown.replaceChildren(...chips, add);
-    };
-    const change = (own: string[]): void => {
-      this.config.transcribe_languages = own;
-      draw(own);
-      add.focus();
-    };
-    add.addEventListener("change", () => add.value && change([...(this.config.transcribe_languages.length ? this.config.transcribe_languages : mine), add.value]));
-    draw(this.config.transcribe_languages.length ? this.config.transcribe_languages : mine);
-    const note = t`They come first in the lists. With two or more, “Automatic” finds out which of them is spoken.`;
-    return h("div", { class: "sae-field", role: "group", "aria-label": t`Your languages` }, h("span", {}, t`Your languages`), shown, h("span", { class: "sae-note" }, note));
   }
 
   private toggle(key: SwitchKey, name: string): HTMLElement {

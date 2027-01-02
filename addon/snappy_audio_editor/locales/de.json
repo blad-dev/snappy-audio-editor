@@ -217,5 +217,7 @@
  "The field was changed since, so it stays as it is.": "Das Feld wurde inzwischen geändert und bleibt deshalb, wie es ist.",
  "Removed the text again.": "Text wieder entfernt.",
  "The field has no text to check.": "Das Feld hat keinen Text zum Prüfen.",
- "The text matches the recording.": "Der Text stimmt mit der Aufnahme überein."
+ "The text matches the recording.": "Der Text stimmt mit der Aufnahme überein.",
+ "The model could not be removed: {0}": "Das Modell konnte nicht entfernt werden: {0}",
+ "Downloading the model for recognition ({0} MB)… {1}%": "Das Modell für die Erkennung wird heruntergeladen ({0} MB)… {1} %"
 }

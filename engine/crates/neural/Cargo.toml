@@ -13,7 +13,9 @@ deep_filter = { git = "https://github.com/Rikorose/DeepFilterNet", tag = "v0.5.6
 flate2 = "1"
 ndarray = "0.15"
 realfft = "3.3"
+serde_json.workspace = true
 tinyasr = { path = "../../vendor/tinyasr" } # VENDORED.md there
+unicode-normalization = "0.1"
 
 [build-dependencies]
 cc = "1"

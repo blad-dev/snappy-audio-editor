@@ -2,8 +2,10 @@
 
 from __future__ import annotations
 
+import functools
 import logging
 import os
+import threading
 import time
 from collections.abc import Callable
 from pathlib import Path
@@ -24,8 +26,17 @@ from .text_size import size_percent
 if TYPE_CHECKING:
     from concurrent.futures import Future
 
-    from .contracts import DiagnosticsEvent, DialogView, NoteTypeFields, SettingsAbout, SettingsConfig
+    from .contracts import (
+        DiagnosticsEvent,
+        DialogView,
+        NoteTypeFields,
+        SettingsAbout,
+        SettingsConfig,
+        SpeechModelOffer,
+        SpeechModelsEvent,
+    )
     from .dialog_host import HostDialog
+    from .downloaded_model import DownloadedModel
 
 WINDOW = "SnappyAudioEditorSettings"  # for Anki, whatever the language
 TITLE = tr_later("Snappy Audio Editor - Settings")
@@ -169,6 +180,8 @@ class SettingsController:
 
             if not show_errors(dialog):
                 dialog.send({"type": "diagnostics", "job": name, "text": tr("No error since Anki was started.")})
+        elif name == "speech-models":
+            self._speech_models(dialog, command["language"], command["act"], command.get("id", ""))
         elif name == "settings-changed":
             self.unsaved = command["unsaved"]
             self.follow(dialog)
@@ -180,6 +193,57 @@ class SettingsController:
             # They open a window with an event loop of its own: not inside the page's call.
             act = {"settings-reset": self._reset, "check-media": check_media}.get(name, self._choose_engine)
             QTimer.singleShot(0, dialog.reject if name == "close" else lambda: act(dialog))
+
+    def _speech_models(self, dialog: HostDialog, language: str, act: str, chosen: str) -> None:
+        """What there is for a language; one that is being fetched is told of until it is here."""
+        from .engine_install import InstallError, StoppedError
+
+        offers = {offer.id: offer.model for offer in runtime.speech_models().offers(language)}
+        failure = ""
+        if act == "remove" and chosen in offers:
+            try:
+                offers[chosen].remove()
+            except OSError as error:  # Windows, while the engine has it open
+                failure = tr("The model could not be removed: {0}", error.strerror or error)
+        self._tell_of_models(dialog, language, failure)
+
+        def follow(model: DownloadedModel) -> None:
+            tell = functools.partial(self._tell_of_models, dialog, language)
+            try:
+                model.ensure(lambda _percent: runtime.run_on_main(tell), lambda: dialog.controller is not self)
+            except StoppedError:
+                return
+            except InstallError as error:
+                text = str(error)
+                runtime.run_on_main(lambda: tell(text))
+            else:
+                runtime.run_on_main(tell)
+
+        for id_, model in offers.items():
+            if (act == "fetch" and id_ == chosen) or (act == "look" and model.coming() is not None):
+                threading.Thread(target=follow, args=(model,), name="snappy-recognition-model", daemon=True).start()
+
+    def _tell_of_models(self, dialog: HostDialog, language: str, error: str = "") -> None:
+        from .speech_models import counted_by_character
+
+        if dialog.controller is not self:
+            return
+        told: list[SpeechModelOffer] = []
+        for offer in runtime.speech_models().offers(language):
+            percent, mb = offer.model.coming(), round(offer.model.size / 1e6)
+            here = percent is None and offer.model.here()
+            one: SpeechModelOffer = {"id": offer.id, "name": offer.name, "mb": mb, "here": here}
+            if offer.errors is not None:
+                one["errors"] = offer.errors
+            if percent is not None:
+                one["percent"] = percent
+            told.append(one)
+        event: SpeechModelsEvent = {"type": "speech-models", "language": language, "offers": told}
+        if counted_by_character(language):
+            event["by_character"] = True
+        if error:
+            event["error"] = error
+        dialog.send(event)
 
     def _choose_engine(self, dialog: HostDialog) -> None:
         from aqt.qt import QFileDialog

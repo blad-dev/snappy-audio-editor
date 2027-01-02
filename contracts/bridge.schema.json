@@ -1032,10 +1032,15 @@
       "description": "Key combinations by ToolbarCommand or KeyCommand.",
       "additionalProperties": { "type": "string" }
     },
+    "ChosenModels": {
+      "type": "object",
+      "description": "Which model writes a language down, by the language's code; TinyASR where there is none.",
+      "additionalProperties": { "type": "string" }
+    },
     "SettingsConfig": {
       "type": "object",
       "description": "Every setting the Settings window edits (F-SET-02..05), by its key in the config.",
-      "required": ["speed_step", "volume_step_db", "output_format", "share_target", "size_reduction_mode", "size_reduction_bitrate_kbps", "size_reduction_sample_rate_hz", "size_reduction_channels", "denoise_algorithm", "dpdfnet_attn_limit_db", "pause_aggressiveness", "pause_detection_algorithm", "pause_silencedetect_threshold_db", "pause_silencedetect_min_silence_seconds", "pause_silencedetect_min_speech_seconds", "pause_silencedetect_preprocess_denoise", "pause_silero_threshold", "pause_silero_min_silence_seconds", "pause_silero_min_speech_seconds", "pause_silero_preprocess_denoise", "dereverb_algorithm", "dereverb_keeps_loudness", "declick_algorithm", "declick_sensitivity", "declick_strength", "declick_max_click_ms", "pitch_hum_mode", "chorusing_auto_advance_by_default", "chorusing_auto_advance_repeats", "play_restarts_at", "playback_speed_percent", "voice_recording_countdown_seconds", "compare_after_recording", "graph_voice_range", "graph_recording_condition", "graph_smoothness", "graph_voice_lock", "graph_connect_short_dropouts_ms", "deep_filter_post_filter", "denoise_keeps_loudness", "min_speed", "max_speed", "min_volume_db", "max_volume_db", "repeat_playback_by_default", "repeat_pause_seconds", "show_graph_by_default", "play_on_open", "play_on_open_in_review", "play_on_open_in_add", "selection_marker_shift_buttons_enabled", "chorusing_marker_interval_ms", "check_media_keeps_originals", "check_media_keeps_versions", "editor_history_size", "language", "interface_size_percent", "transcribe_languages", "transcribe_always_adds", "recordings_after_note", "recording_reminder", "recording_reminder_minutes", "recording_stop_minutes", "recording_reminder_again_minutes", "batch_files_at_once", "batch_warn_before_replacing", "enable_reviewer_editor", "editor_folded", "editor_hides_with_field", "play_hidden_fields", "error_window", "debug_logging", "show_ffmpeg_commands", "visible_editor_buttons", "editor_button_modes", "keyboard_shortcuts", "audio_processing_presets", "audio_trigger_rules"],
+      "required": ["speed_step", "volume_step_db", "output_format", "share_target", "size_reduction_mode", "size_reduction_bitrate_kbps", "size_reduction_sample_rate_hz", "size_reduction_channels", "denoise_algorithm", "dpdfnet_attn_limit_db", "pause_aggressiveness", "pause_detection_algorithm", "pause_silencedetect_threshold_db", "pause_silencedetect_min_silence_seconds", "pause_silencedetect_min_speech_seconds", "pause_silencedetect_preprocess_denoise", "pause_silero_threshold", "pause_silero_min_silence_seconds", "pause_silero_min_speech_seconds", "pause_silero_preprocess_denoise", "dereverb_algorithm", "dereverb_keeps_loudness", "declick_algorithm", "declick_sensitivity", "declick_strength", "declick_max_click_ms", "pitch_hum_mode", "chorusing_auto_advance_by_default", "chorusing_auto_advance_repeats", "play_restarts_at", "playback_speed_percent", "voice_recording_countdown_seconds", "compare_after_recording", "graph_voice_range", "graph_recording_condition", "graph_smoothness", "graph_voice_lock", "graph_connect_short_dropouts_ms", "deep_filter_post_filter", "denoise_keeps_loudness", "min_speed", "max_speed", "min_volume_db", "max_volume_db", "repeat_playback_by_default", "repeat_pause_seconds", "show_graph_by_default", "play_on_open", "play_on_open_in_review", "play_on_open_in_add", "selection_marker_shift_buttons_enabled", "chorusing_marker_interval_ms", "check_media_keeps_originals", "check_media_keeps_versions", "editor_history_size", "language", "interface_size_percent", "transcribe_languages", "transcribe_models", "transcribe_always_adds", "recordings_after_note", "recording_reminder", "recording_reminder_minutes", "recording_stop_minutes", "recording_reminder_again_minutes", "batch_files_at_once", "batch_warn_before_replacing", "enable_reviewer_editor", "editor_folded", "editor_hides_with_field", "play_hidden_fields", "error_window", "debug_logging", "show_ffmpeg_commands", "visible_editor_buttons", "editor_button_modes", "keyboard_shortcuts", "audio_processing_presets", "audio_trigger_rules"],
       "additionalProperties": false,
       "properties": {
         "speed_step": { "type": "number", "minimum": 1.01, "maximum": 5 },
@@ -1096,6 +1101,7 @@
         "language": { "type": "string", "enum": ["", "en", "de", "ja", "ru", "vi", "zh_CN", "zh_TW"], "description": "The add-on's language, read when Anki starts; empty: Anki's (SPEC C15)." },
         "interface_size_percent": { "type": "integer", "minimum": 80, "maximum": 200, "description": "The size of the toolbar, its menus and the windows (SPEC C21)." },
         "transcribe_languages": { "type": "array", "items": { "type": "string" }, "description": "The languages of the user's recordings. Empty: those Transcribe has been used with." },
+        "transcribe_models": { "$ref": "#/$defs/ChosenModels" },
         "transcribe_always_adds": { "type": "boolean", "description": "Transcribe adds its text to a field that has one without asking." },
         "recordings_after_note": { "$ref": "#/$defs/RecordingsAfterNote", "description": "What becomes of the user's recordings on a note they have left (SPEC C30)." },
         "recording_reminder": { "type": "boolean", "description": "Whether a long recording is asked about (SPEC C40)." },
@@ -1226,6 +1232,18 @@
         "cmd": { "enum": ["note-types", "settings-reset", "settings-import", "check-media", "health-check", "repair-engine", "install-engine", "support-report", "show-log", "show-errors"] }
       }
     },
+    "SpeechModelsCommand": {
+      "type": "object",
+      "description": "Settings, Transcribe: look which models know the language, or fetch or remove one of them.",
+      "required": ["cmd", "language", "act"],
+      "additionalProperties": false,
+      "properties": {
+        "cmd": { "const": "speech-models" },
+        "language": { "type": "string" },
+        "act": { "enum": ["look", "fetch", "remove"] },
+        "id": { "type": "string" }
+      }
+    },
     "PageErrorCommand": {
       "type": "object",
       "description": "An error of our page's own that nothing caught, for the log (F-RUN-02).",
@@ -1246,7 +1264,8 @@
         { "$ref": "#/$defs/DialogActionCommand" },
         { "$ref": "#/$defs/SettingsSaveCommand" },
         { "$ref": "#/$defs/SettingsChangedCommand" },
-        { "$ref": "#/$defs/SettingsActionCommand" }
+        { "$ref": "#/$defs/SettingsActionCommand" },
+        { "$ref": "#/$defs/SpeechModelsCommand" }
       ]
     },
     "RunProgressEvent": {
@@ -1344,6 +1363,33 @@
         "report": { "type": "object" }
       }
     },
+    "SpeechModelOffer": {
+      "type": "object",
+      "description": "A model that knows a language. here: its files are on this computer. percent: how much of them has come, while they are fetched.",
+      "required": ["id", "name", "mb", "here"],
+      "additionalProperties": false,
+      "properties": {
+        "id": { "type": "string" },
+        "name": { "type": "string" },
+        "mb": { "type": "integer" },
+        "errors": { "type": "number", "description": "Wrong words of 100, or characters." },
+        "here": { "type": "boolean" },
+        "percent": { "type": "integer", "minimum": 0, "maximum": 100 }
+      }
+    },
+    "SpeechModelsEvent": {
+      "type": "object",
+      "description": "How the models for a language stand. by_character: words of it have no spaces, so errors are counted by characters.",
+      "required": ["type", "language", "offers"],
+      "additionalProperties": false,
+      "properties": {
+        "type": { "const": "speech-models" },
+        "language": { "type": "string" },
+        "offers": { "type": "array", "items": { "$ref": "#/$defs/SpeechModelOffer" } },
+        "by_character": { "type": "boolean" },
+        "error": { "type": "string" }
+      }
+    },
     "BatchWarningEvent": {
       "type": "object",
       "description": "The run has not begun: it would replace what the field holds in some of the notes (SPEC C53). on: the warning can be turned off here.",
@@ -1381,7 +1427,8 @@
         { "$ref": "#/$defs/SettingsAppliedEvent" },
         { "$ref": "#/$defs/OriginalFoundEvent" },
         { "$ref": "#/$defs/EngineStatusEvent" },
-        { "$ref": "#/$defs/DiagnosticsEvent" }
+        { "$ref": "#/$defs/DiagnosticsEvent" },
+        { "$ref": "#/$defs/SpeechModelsEvent" }
       ]
     },
     "MountData": {

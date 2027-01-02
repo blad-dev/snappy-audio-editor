@@ -16,12 +16,17 @@ logger = logging.getLogger(__name__)
 
 
 class DownloadedModel:
-    """``name``: of its threads, and for the log."""
+    """``name``: of its threads, and for the log. ``path``: its file, or their folder if ``packs`` are several."""
 
-    def __init__(self, name: str, folder: Path, pack: Pack, *, pauses: Sequence[float] = PAUSES) -> None:
+    def __init__(
+        self, name: str, folder: Path, packs: Pack | Sequence[Pack], *, pauses: Sequence[float] = PAUSES
+    ) -> None:
         self._name = name
-        self.path = folder / pack.url.rpartition("/")[2]
-        self._pack, self._pauses = pack, pauses
+        one = isinstance(packs, Pack)
+        self._files = {folder / pack.url.rpartition("/")[2]: pack for pack in ([packs] if one else packs)}
+        self.path = next(iter(self._files)) if one else folder
+        self.size = sum(pack.size for pack in self._files.values())
+        self._pauses = pauses
         self._whole = False  # seen to be what it should be, in this session
         self._percent = 0
         self._failed_at = float("-inf")
@@ -30,11 +35,15 @@ class DownloadedModel:
         self._closing = threading.Event()
 
     def ready(self) -> bool:
-        return self._whole and self.path.is_file()
+        return self._whole and self.here()
+
+    def here(self) -> bool:
+        """Whether its files are there, as they look."""
+        return all(path.is_file() for path in self._files)
 
     def check(self) -> bool:
         """Whether the model is there, without fetching it; on a worker thread, as it reads all of it once."""
-        self._whole = self.ready() or is_whole(self.path, self._pack)
+        self._whole = self.ready() or (self.here() and all(is_whole(path, pack) for path, pack in self._files.items()))
         return self._whole
 
     def ensure(
@@ -69,14 +78,32 @@ class DownloadedModel:
     def close(self) -> None:
         self._closing.set()
 
+    def coming(self) -> int | None:
+        """How many percent have come, while it is fetched."""
+        with self._lock:
+            return self._percent if self._work is not None and not self._work.done() else None
+
+    def remove(self) -> None:
+        """Its files, and what a download left of them; not while it is fetched. OSError says why not."""
+        if self.coming() is not None:
+            return
+        self._whole = False
+        for path in self._files:
+            path.unlink(missing_ok=True)
+            path.with_name(f"{path.name}.part").unlink(missing_ok=True)
+
     def _fetch(self, work: Future[None]) -> None:
+        before = 0
+
         def percent(done: int) -> None:
-            self._percent = done
+            self._percent = (before + done * pack.size // 100) * 100 // self.size
 
         try:
-            if not is_whole(self.path, self._pack):
-                install_file(self._pack, self.path, percent, pauses=self._pauses, stopped=self._closing.is_set)
-                logger.info("The model %s is in %s", self._name, self.path)
+            for path, pack in self._files.items():
+                if not is_whole(path, pack):
+                    install_file(pack, path, percent, pauses=self._pauses, stopped=self._closing.is_set)
+                    logger.info("The model %s is in %s", self._name, path)
+                before += pack.size
             self._whole = True
             work.set_result(None)
         except Exception as error:

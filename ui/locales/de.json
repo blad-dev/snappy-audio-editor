@@ -678,5 +678,17 @@
  "Remove {0}": "{0} entfernen",
  "Add a language...": "Sprache hinzufügen...",
  "Your languages": "Deine Sprachen",
- "They come first in the lists. With two or more, “Automatic” finds out which of them is spoken.": "Sie stehen in den Listen vorn. Ab zwei Sprachen erkennt „Automatisch“, welche davon gesprochen wird."
+ "They come first in the lists. With two or more, “Automatic” finds out which of them is spoken.": "Sie stehen in den Listen vorn. Ab zwei Sprachen erkennt „Automatisch“, welche davon gesprochen wird.",
+ "Model for {0}": "Modell für {0}",
+ "{0} MB": "{0} MB",
+ "{0} GB": "{0} GB",
+ "{0}, {1}": "{0}, {1}",
+ "{0}, {1}: {2} wrong characters in 100": "{0}, {1}: {2} falsche Zeichen von 100",
+ "{0}, {1}: {2} wrong words in 100": "{0}, {1}: {2} falsche Wörter von 100",
+ "Downloading… {0}%": "Wird heruntergeladen… {0} %",
+ "Remove from this computer": "Von diesem Computer entfernen",
+ "Download ({0})": "Herunterladen ({0})",
+ "Free {0}. The next use downloads it again.": "Gibt {0} frei. Bei der nächsten Verwendung wird es wieder heruntergeladen.",
+ "Otherwise the first use downloads it.": "Sonst wird es bei der ersten Verwendung heruntergeladen.",
+ "TinyASR is small and fast. The large models make fewer mistakes, take longer and need 1.5 to 3.5 GB of free memory. The figures are for sentences read aloud (Google's FLEURS, as TinyASR's page gives them); with single words there can be more.": "TinyASR ist klein und schnell. Die großen Modelle machen weniger Fehler, brauchen länger und benötigen 1,5 bis 3,5 GB freien Arbeitsspeicher. Die Zahlen gelten für vorgelesene Sätze (FLEURS von Google, nach der Seite von TinyASR); bei einzelnen Wörtern können es mehr sein."
 }

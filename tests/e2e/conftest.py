@@ -177,6 +177,7 @@ E2E_VISIBLE_EDITOR_BUTTONS = (
     "aqe:chorusing-next",
     "aqe:show-file",
     "aqe:share",
+    "aqe:transcribe",
     "aqe:preset",
     "aqe:convert",
     "aqe:reduce-size",

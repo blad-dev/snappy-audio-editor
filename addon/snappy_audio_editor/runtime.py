@@ -461,7 +461,8 @@ def _hear(path: Path, language: str, config: dict[str, Any], canceled: Callable[
         if found is None:
             return ""
         language = found
-    return spoken(ask("transcribe", models.model(language), {"model": "tinyasr", "language": language})["words"])
+    kind, model, own = models.listener(language, config)
+    return spoken(ask("transcribe", model, {"model": kind, "language": own})["words"])
 
 
 @main_thread_work("clean_up_artifacts")

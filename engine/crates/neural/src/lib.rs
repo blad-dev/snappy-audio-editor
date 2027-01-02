@@ -1,20 +1,25 @@
 //! The neural models, each with exactly the processing the original's tool had around it: see NOTES.md.
 
+mod cohere;
 mod deep_filter;
 mod dialogue;
 mod dpdfnet;
 mod litert;
 mod onnx;
+mod parakeet;
 mod rnnoise;
 mod silero;
+mod speech;
 mod spleeter;
 mod tiny_asr;
 #[cfg(not(windows))]
 mod to_chars;
 
+pub use cohere::Cohere;
 pub use deep_filter::DeepFilter;
 pub use dialogue::Dialogue;
 pub use dpdfnet::DpdfNet;
+pub use parakeet::Parakeet;
 pub use rnnoise::{rnnoise, RNNOISE_SAMPLE_RATE};
 pub use silero::{Hearing, Silero, SileroSettings};
 pub use spleeter::Spleeter;

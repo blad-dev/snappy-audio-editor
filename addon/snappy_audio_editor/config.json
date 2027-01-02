@@ -71,6 +71,7 @@
   "transcribe_always_adds": false,
   "transcribe_choices": {},
   "transcribe_languages": [],
+  "transcribe_models": {},
   "recording_reminder": true,
   "recording_reminder_minutes": 5,
   "recording_stop_minutes": 5,

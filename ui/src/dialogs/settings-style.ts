@@ -54,6 +54,7 @@ export const SETTINGS_STYLE =
   `.sae-row-copy{display:grid;gap:3px;min-width:0}.sae-row-name{align-items:center;display:flex;font-size:.86rem;gap:8px}.sae-row-about{${SUBTLE};font-size:.78rem;line-height:1.35}.sae-panel-row .sae-card-controls{align-items:center;justify-content:end}` +
   // the fields
   ".sae-settings .sae-field{align-content:start;display:grid;font-weight:700;gap:6px}.sae-settings .sae-toggle{align-items:center;display:inline-flex;gap:6px;justify-self:start;min-height:27px}.sae-card-controls .sae-toggle{cursor:pointer}" +
+  ".sae-models{display:grid;gap:8px}.sae-model{align-items:center;display:grid;gap:4px 10px;grid-template-columns:minmax(70px,18%) minmax(0,1fr) minmax(150px,max-content)}.sae-model>.sae-error{grid-column:1/-1}" +
   ".sae-chips{display:flex;flex-wrap:wrap;gap:6px;align-items:center}.sae-chips>select{width:auto;max-width:100%}.sae-chip{border-radius:999px;padding:3px 10px;cursor:pointer}" +
   `.sae-iconed{align-items:center;display:inline-flex;gap:8px;min-width:0}.sae-iconed .sae-drawn{${SUBTLE}}.sae-note{${SUBTLE};font-size:11px;font-weight:500;line-height:1.35}` +
   ".sae-cells{display:grid;gap:12px;grid-template-columns:repeat(auto-fit,minmax(220px,1fr))}" +

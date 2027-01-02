@@ -8,6 +8,20 @@ of [Bandit v2](https://zenodo.org/records/12701995) by Karn N. Watcharasupat, Ch
 unchanged. Both are under [CC BY-SA 4.0](https://creativecommons.org/licenses/by-sa/4.0/). Rostrum Studios exported the multilingual
 model and kept the part for speech.
 
+Transcribe downloads these models, each at its first use or with the button in Settings, and uses them unchanged:
+
+- [TinyASR](https://github.com/dkaraush/tinyasr), one file for each group of languages, under the Apache License 2.0.
+- [Parakeet TDT 0.6B v3](https://huggingface.co/nvidia/parakeet-tdt-0.6b-v3) by NVIDIA, in the
+  [ONNX version by Ilya Stupakov](https://huggingface.co/istupakov/parakeet-tdt-0.6b-v3-onnx). Both are under
+  [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/).
+- [Cohere Transcribe 2.0](https://huggingface.co/CohereLabs/cohere-transcribe-2.0) and
+  [its Nano version](https://huggingface.co/CohereLabs/cohere-transcribe-2.0-nano) by Cohere Labs, in the ONNX versions by
+  Ilya Stupakov ([large](https://huggingface.co/istupakov/cohere-transcribe-2.0-onnx),
+  [Nano](https://huggingface.co/istupakov/cohere-transcribe-2.0-nano-onnx)), under the Apache License 2.0.
+
+The error rates in Settings are from TinyASR's
+[benchmark page](https://dkaraush.github.io/tinyasr/benchmark.html) of 2027-01-01, measured with Google's FLEURS.
+
 The editor toolbar's icons (ui/src/editor/icons.ts, bundled into web/editor-core.js) come from these projects.
 
 ## Lucide 1.3.0

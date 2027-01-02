@@ -27,6 +27,7 @@ CODE = (".c", ".cc", ".cpp", ".go", ".h", ".html", ".py", ".rs", ".sh")
 EXPECTED = (
     *("ffmpeg", "lame", "libogg", "libvorbis", "opus", "rnnoise", "praat", "litert/litert", "litert/tensorflow"),
     "rust/tinyasr",
+    "onnx-asr",
 )
 NOT_SHIPPED = ("__pycache__", "user_files", "aqe_artifacts", "meta.json", "editor-test.js")
 WAITS = (5, 15, 30, 60)  # seconds before a download is tried again
@@ -36,6 +37,8 @@ NEEDED = (
     "manifest.json",
     "config.json",
     "engine.lock.json",
+    "speech_models.json",
+    "large_speech_models.json",
     "release_info.json",
     "LICENSE",
     "COPYING",
@@ -140,6 +143,7 @@ def licenses(target: str) -> Files:
     }
     declick = ROOT / "engine" / "crates" / "ops" / "src" / "declick" / "LICENSE.txt"
     found["declick.txt"] = declick.read_bytes()  # the filters' code is written after these three projects
+    found["onnx-asr.txt"] = (ROOT / "engine" / "vendor" / "onnx-asr" / "LICENSE").read_bytes()
     for name in git("ls-files", str(THIRD_PARTY)).splitlines():
         found[f"source/{Path(name).relative_to('engine/third_party').as_posix()}"] = (ROOT / name).read_bytes()
     build = build_folder(target)

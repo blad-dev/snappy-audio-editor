@@ -357,8 +357,8 @@
       "properties": {
         "path": { "type": "string" },
         "model": { "$ref": "common.schema.json#/$defs/SpeechModel" },
-        "model_file": { "type": "string" },
-        "language": { "type": "string", "description": "As the model names it: de, ja, ja-Hira." },
+        "model_file": { "type": "string", "description": "TinyASR's file; of the others, the folder with their files." },
+        "language": { "type": "string", "description": "As the model names it: de, ja, ja-Hira. Parakeet hears it by itself." },
         "start_ms": { "type": "integer", "minimum": 0, "description": "Without it from the beginning." },
         "end_ms": { "type": "integer", "minimum": 0, "description": "Without it to the end." }
       }

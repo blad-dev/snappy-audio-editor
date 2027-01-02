@@ -217,5 +217,7 @@
  "The field was changed since, so it stays as it is.": "Поле с тех пор изменилось, поэтому остаётся как есть.",
  "Removed the text again.": "Текст снова убран.",
  "The field has no text to check.": "В поле нет текста для проверки.",
- "The text matches the recording.": "Текст совпадает с записью."
+ "The text matches the recording.": "Текст совпадает с записью.",
+ "The model could not be removed: {0}": "Не удалось удалить модель: {0}",
+ "Downloading the model for recognition ({0} MB)… {1}%": "Загрузка модели для распознавания ({0} МБ)… {1}%"
 }

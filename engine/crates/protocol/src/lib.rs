@@ -286,6 +286,8 @@ pub enum NeuralModel {
     Dialogue,
     SileroVad,
     Tinyasr,
+    Parakeet,
+    Cohere,
 }
 
 #[derive(Debug, Clone, PartialEq, Deserialize, Serialize)]
@@ -428,6 +430,7 @@ pub struct SvgParams {
 pub struct TranscribeParams {
     pub path: String,
     pub model: SpeechModel,
+    /// TinyASR's file; of the others, the folder with their files.
     pub model_file: String,
     pub language: String,
     #[serde(default, skip_serializing_if = "Option::is_none")]
@@ -440,6 +443,8 @@ pub struct TranscribeParams {
 #[serde(rename_all = "lowercase")]
 pub enum SpeechModel {
     Tinyasr,
+    Parakeet,
+    Cohere,
 }
 
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]

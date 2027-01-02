@@ -51,7 +51,7 @@ flowchart TB
   n_editor -->|6| n_engine
   n_editor -->|27| n_sounds
   n_settings -->|11| n_runtime
-  n_settings -->|2| n_engine
+  n_settings -->|5| n_engine
   n_settings -->|11| n_sounds
   n_runtime -->|6| n_engine
   n_runtime -->|7| n_sounds
@@ -139,8 +139,8 @@ flowchart LR
 
 | Module | What it is for | Uses |
 |---|---|---|
-| `settings` | The Settings window's config | batch, contracts, editor_mount, engine_client, error_reports, field_session, l10n, presets, recording, shortcuts, text_size, toolbar, transcription, triggers |
-| `settings_dialog` | The Settings window | contracts, dialog_host, engine_install, error_window, errors, file_reveal, first_start, l10n, original_import, runtime, settings, shortcuts, support_report, text_size |
+| `settings` | The Settings window's config | batch, contracts, editor_mount, engine_client, error_reports, field_session, l10n, presets, recording, shortcuts, speech_models, text_size, toolbar, transcription, triggers |
+| `settings_dialog` | The Settings window | contracts, dialog_host, downloaded_model, engine_install, error_window, errors, file_reveal, first_start, l10n, original_import, runtime, settings, shortcuts, speech_models, support_report, text_size |
 | `first_start` | The first start next to the original add-on (D14) | l10n, original_import, runtime, trigger_hooks |
 | `second_copy` | This add-on installed twice (SPEC C50) | first_start, l10n, original_import, runtime |
 
@@ -168,7 +168,7 @@ flowchart LR
 | `engine_setup` | When the engine is fetched, repaired or taken from a file, and what the user reads meanwhile (F-RUN-01, SPEC §7) | engine_install, l10n |
 | `downloaded_model` | A model that few need | engine_install |
 | `dialogue_model` | Dialogue's model (SPEC C79) | downloaded_model, engine_install, l10n |
-| `speech_models` | The models that write speech down | downloaded_model, engine_install, l10n |
+| `speech_models` | The models that write speech down, fetched at their first use | contracts, downloaded_model, engine_install, l10n |
 | `graph_prefetch` | Analyze a shown clip before Graph is clicked, so that click finds the result in the engine's cache (P5) | contracts, engine_client |
 
 **sounds**: What an edit, a preset, a rule and the history are, as data. Nothing here waits for the engine or draws.
@@ -225,11 +225,11 @@ TypeScript. editor-core.js is on the page before the toolbar shows, and everythi
 
 ```mermaid
 flowchart TB
-  n_dialogs["<b>dialogs</b><br/>assets, batch, drag<br/>export, form, host<br/>icons, matching, operations<br/>quick-fields, run, settings-diagnostics<br/>settings-general, settings-list, settings-presets<br/>settings-search, settings-shortcuts, settings-style<br/>settings-triggers, settings"]
+  n_dialogs["<b>dialogs</b><br/>assets, batch, drag<br/>export, form, host<br/>icons, matching, operations<br/>quick-fields, run, settings-diagnostics<br/>settings-general, settings-list, settings-presets<br/>settings-search, settings-shortcuts, settings-speech<br/>settings-style, settings-triggers, settings"]
   n_editor["<b>editor</b><br/>align, beside, buttons<br/>cancel, caret, caret-keeper<br/>closeness, commands, core<br/>graph, graph-model, graph-options<br/>graph-settings, handover, help<br/>help-style, icons, icons-lent<br/>lazy, links, markers<br/>menu-specs, next-focus, options<br/>playback, popover, rating<br/>recording, region, region-buttons<br/>resources, review, seekable<br/>selection-toolbar, shared, size<br/>svelte, test-api, languages<br/>speech-windows, titles, toolbar<br/>tooltip, transcribe, viewport"]
   n_shared["<b>shared</b><br/>contracts, keys, t"]
-  n_dialogs -->|49| n_editor
-  n_dialogs -->|19| n_shared
+  n_dialogs -->|50| n_editor
+  n_dialogs -->|20| n_shared
   n_editor -->|27| n_shared
 ```
 
@@ -251,11 +251,12 @@ flowchart TB
 | `dialogs/quick-fields` | The fields of Denoise, Compress Audio and Shorten Pauses, which Batch, the Settings window and its presets share | dialogs/form, editor/options, editor/popover, editor/shared, shared/contracts, shared/t |
 | `dialogs/run` | What Batch and Export share | dialogs/form, editor/icons, editor/links, editor/popover, editor/resources, shared/t |
 | `dialogs/settings-diagnostics` | Settings, Diagnostics & About (F-SET-05) | dialogs/form, editor/icons, editor/popover, editor/resources, shared/t |
-| `dialogs/settings-general` | Settings, General | dialogs/assets, dialogs/form, dialogs/icons, dialogs/quick-fields, editor/buttons, editor/graph-options, editor/icons, editor/languages, editor/options, editor/popover, editor/region-buttons, editor/shared, editor/titles, editor/toolbar, shared/contracts, shared/t |
+| `dialogs/settings-general` | Settings, General | dialogs/assets, dialogs/form, dialogs/icons, dialogs/quick-fields, dialogs/settings-speech, editor/buttons, editor/graph-options, editor/icons, editor/options, editor/popover, editor/region-buttons, editor/shared, editor/titles, editor/toolbar, shared/contracts, shared/t |
 | `dialogs/settings-list` | What the Presets and the Triggers tab are | dialogs/form, editor/popover, shared/t |
 | `dialogs/settings-presets` | Settings, Presets tab | dialogs/drag, dialogs/form, dialogs/operations, dialogs/quick-fields, dialogs/settings-list, editor/graph-options, editor/icons, editor/options, editor/popover, editor/shared, shared/t |
 | `dialogs/settings-search` | The search in the Settings window (SPEC C76) | dialogs/matching, editor/popover, shared/t |
 | `dialogs/settings-shortcuts` | Settings, Shortcuts (SPEC C20) | editor/buttons, editor/icons, editor/popover, editor/region-buttons, shared/contracts, shared/keys, shared/t |
+| `dialogs/settings-speech` | Settings, the card of Transcribe | editor/languages, editor/popover, shared/t |
 | `dialogs/settings-style` | The Settings window's look | dialogs/run, editor/toolbar |
 | `dialogs/settings-triggers` | Settings, Triggers tab | dialogs/form, dialogs/operations, dialogs/settings-list, dialogs/settings-presets, editor/popover, editor/shared, shared/t |
 | `dialogs/settings` | The Settings window (F-SET-01) | dialogs/form, dialogs/settings-diagnostics, dialogs/settings-general, dialogs/settings-presets, dialogs/settings-search, dialogs/settings-shortcuts, dialogs/settings-triggers, editor/popover, shared/t |

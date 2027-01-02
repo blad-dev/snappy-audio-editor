@@ -678,5 +678,17 @@
  "Remove {0}": "Удалить: {0}",
  "Add a language...": "Добавить язык...",
  "Your languages": "Ваши языки",
- "They come first in the lists. With two or more, “Automatic” finds out which of them is spoken.": "В списках они стоят первыми. Если их два или больше, «Автоматически» определяет, на каком из них говорят."
+ "They come first in the lists. With two or more, “Automatic” finds out which of them is spoken.": "В списках они стоят первыми. Если их два или больше, «Автоматически» определяет, на каком из них говорят.",
+ "Model for {0}": "Модель для языка: {0}",
+ "{0} MB": "{0} МБ",
+ "{0} GB": "{0} ГБ",
+ "{0}, {1}": "{0}, {1}",
+ "{0}, {1}: {2} wrong characters in 100": "{0}, {1}: {2} неверных знаков из 100",
+ "{0}, {1}: {2} wrong words in 100": "{0}, {1}: {2} неверных слов из 100",
+ "Downloading… {0}%": "Загрузка… {0}%",
+ "Remove from this computer": "Удалить с этого компьютера",
+ "Download ({0})": "Скачать ({0})",
+ "Free {0}. The next use downloads it again.": "Освободить {0}. При следующем использовании модель загрузится снова.",
+ "Otherwise the first use downloads it.": "Иначе модель загрузится при первом использовании.",
+ "TinyASR is small and fast. The large models make fewer mistakes, take longer and need 1.5 to 3.5 GB of free memory. The figures are for sentences read aloud (Google's FLEURS, as TinyASR's page gives them); with single words there can be more.": "TinyASR — маленькая и быстрая модель. Большие модели ошибаются реже, но работают дольше и требуют от 1,5 до 3,5 ГБ свободной памяти. Цифры относятся к прочитанным вслух предложениям (FLEURS от Google, по данным страницы TinyASR); с отдельными словами ошибок может быть больше."
 }

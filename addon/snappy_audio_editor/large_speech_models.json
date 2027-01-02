@@ -1,0 +1,446 @@
+{
+ "models": [
+  {
+   "id": "parakeet",
+   "name": "Parakeet v3 (NVIDIA)",
+   "engine": "parakeet",
+   "licence": "CC BY 4.0",
+   "from": "https://huggingface.co/istupakov/parakeet-tdt-0.6b-v3-onnx/resolve/14bad591109f9512ad41f964d38c55b3c5d4a67e/",
+   "languages": {
+    "en": "en",
+    "es": "es",
+    "fr": "fr",
+    "de": "de",
+    "bg": "bg",
+    "hr": "hr",
+    "cs": "cs",
+    "da": "da",
+    "nl": "nl",
+    "et": "et",
+    "fi": "fi",
+    "el": "el",
+    "hu": "hu",
+    "it": "it",
+    "lv": "lv",
+    "lt": "lt",
+    "mt": "mt",
+    "pl": "pl",
+    "pt": "pt",
+    "ro": "ro",
+    "sk": "sk",
+    "sl": "sl",
+    "sv": "sv",
+    "ru": "ru",
+    "uk": "uk"
+   },
+   "files": [
+    {
+     "file": "vocab.txt",
+     "size": 93939,
+     "sha256": "d58544679ea4bc6ac563d1f545eb7d474bd6cfa467f0a6e2c1dc1c7d37e3c35d",
+     "starts": "3c756e6b"
+    },
+    {
+     "file": "decoder_joint-model.int8.onnx",
+     "size": 23543873,
+     "sha256": "4a4a463225c6fb65618ce2d26b4a38e825a372a170b7dcbc1cd23a3e6d6dc5b0",
+     "starts": "0809120d"
+    },
+    {
+     "file": "encoder-model.int8.onnx",
+     "size": 636386400,
+     "sha256": "9aae7296cc0207f48dab8f983a8a359ec21cf7bdc224d0e70af1a817681cc441",
+     "starts": "080a120d"
+    }
+   ]
+  },
+  {
+   "id": "cohere-nano",
+   "name": "Cohere Transcribe 2.0 Nano",
+   "engine": "cohere",
+   "licence": "Apache 2.0",
+   "from": "https://huggingface.co/istupakov/cohere-transcribe-2.0-nano-onnx/resolve/973ca64d832712b3f731cf6c3aa6e36235400fe4/",
+   "languages": {
+    "ar": "ar",
+    "de": "de",
+    "el": "el",
+    "en": "en",
+    "es": "es",
+    "fr": "fr",
+    "it": "it",
+    "ja": "ja",
+    "ko": "ko",
+    "nl": "nl",
+    "pl": "pl",
+    "pt": "pt",
+    "vi": "vi",
+    "zh-Hans": "zh"
+   },
+   "files": [
+    {
+     "file": "vocab.txt",
+     "size": 207432,
+     "sha256": "21ab6cd6f8e45f78021764f2e904e66434ff3a82508463a7f0a218eada320899",
+     "starts": "3c756e6b"
+    },
+    {
+     "file": "config.json",
+     "size": 503,
+     "sha256": "eb91ef4310ed2d7d7e3ec712c4c36c8cd5ac4abe832db1d67e0c8b2f3529402e",
+     "starts": "7b0a2020"
+    },
+    {
+     "file": "alignment.json",
+     "size": 527544,
+     "sha256": "af2ca2afb9121c20ec68ab6c82aab44f810937f1923c6a45be3977443e9c12b2",
+     "starts": "7b22766f"
+    },
+    {
+     "file": "decoder-model.int8.onnx",
+     "size": 93081543,
+     "sha256": "294c0e8cbedd6e4a1dca5b35fb9a01e76ece91e398ca434f2ac2cbeef1a88598",
+     "starts": "080a120d"
+    },
+    {
+     "file": "encoder-model.int8.onnx",
+     "size": 395566171,
+     "sha256": "6dbf416a67c1fd426b4b14af46351da7ab04d6068db56160cd56c5e515dd9534",
+     "starts": "080a120d"
+    }
+   ]
+  },
+  {
+   "id": "cohere",
+   "name": "Cohere Transcribe 2.0",
+   "engine": "cohere",
+   "licence": "Apache 2.0",
+   "from": "https://huggingface.co/istupakov/cohere-transcribe-2.0-onnx/resolve/28d8b61704957708101306f367928b2f0ecd1833/",
+   "languages": {
+    "ar": "ar",
+    "de": "de",
+    "el": "el",
+    "en": "en",
+    "es": "es",
+    "fr": "fr",
+    "it": "it",
+    "ja": "ja",
+    "ko": "ko",
+    "nl": "nl",
+    "pl": "pl",
+    "pt": "pt",
+    "vi": "vi",
+    "zh-Hans": "zh"
+   },
+   "files": [
+    {
+     "file": "vocab.txt",
+     "size": 207432,
+     "sha256": "21ab6cd6f8e45f78021764f2e904e66434ff3a82508463a7f0a218eada320899",
+     "starts": "3c756e6b"
+    },
+    {
+     "file": "config.json",
+     "size": 503,
+     "sha256": "3378c72e789c697fc057a0d9934c724bc4819681bbc56cbcc35d1db2e6f453cd",
+     "starts": "7b0a2020"
+    },
+    {
+     "file": "alignment.json",
+     "size": 527544,
+     "sha256": "af2ca2afb9121c20ec68ab6c82aab44f810937f1923c6a45be3977443e9c12b2",
+     "starts": "7b22766f"
+    },
+    {
+     "file": "decoder-model.int8.onnx",
+     "size": 152577009,
+     "sha256": "e72d026bd1f3d868619a2de92279b66d8807d60fe6011584eb8a5bccc538bd60",
+     "starts": "080a120d"
+    },
+    {
+     "file": "encoder-model.int8.onnx",
+     "size": 17737651,
+     "sha256": "768520059e03bbd4c75950c778440355a5e37eaf6a9f16dab47e4c832ca5535f",
+     "starts": "080a120d"
+    },
+    {
+     "file": "encoder-model.int8.onnx.data",
+     "size": 2025293597,
+     "sha256": "15af5677c1447a66ce5a8a19b036a26141fa0a4dd76ca47bc4e590740e9e990a",
+     "starts": "0000a83d"
+    }
+   ]
+  }
+ ],
+ "scores_of": "2027-01-01",
+ "scores": {
+  "en": {
+   "tinyasr": 7.8,
+   "cohere": 3.3,
+   "cohere-nano": 4.4,
+   "parakeet": 4.8
+  },
+  "ru": {
+   "tinyasr": 5.1,
+   "parakeet": 4.8
+  },
+  "uk": {
+   "tinyasr": 6.5,
+   "parakeet": 6.6
+  },
+  "zh-Hans": {
+   "tinyasr": 10.0,
+   "cohere": 7.2,
+   "cohere-nano": 9.3
+  },
+  "hi": {
+   "tinyasr": 10.4
+  },
+  "ur": {
+   "tinyasr": 13.1
+  },
+  "mr": {
+   "tinyasr": 18.2
+  },
+  "es": {
+   "tinyasr": 5.7,
+   "cohere": 2.4,
+   "cohere-nano": 3.0,
+   "parakeet": 3.8
+  },
+  "pt": {
+   "tinyasr": 6.5,
+   "cohere": 2.4,
+   "cohere-nano": 3.3,
+   "parakeet": 4.5
+  },
+  "it": {
+   "tinyasr": 4.9,
+   "cohere": 1.3,
+   "cohere-nano": 2.0,
+   "parakeet": 3.2
+  },
+  "ar": {
+   "tinyasr": 5.0,
+   "cohere": 3.4,
+   "cohere-nano": 4.5
+  },
+  "fr": {
+   "tinyasr": 8.8,
+   "cohere": 3.1,
+   "cohere-nano": 4.7,
+   "parakeet": 5.4
+  },
+  "de": {
+   "tinyasr": 7.7,
+   "cohere": 2.7,
+   "cohere-nano": 4.0,
+   "parakeet": 5.6
+  },
+  "bn": {
+   "tinyasr": 14.4
+  },
+  "id": {
+   "tinyasr": 5.9
+  },
+  "ms": {
+   "tinyasr": 8.5
+  },
+  "ja": {
+   "tinyasr": 7.7,
+   "cohere": 2.3,
+   "cohere-nano": 4.3
+  },
+  "te": {
+   "tinyasr": 21.2
+  },
+  "ta": {
+   "tinyasr": 25.0
+  },
+  "kn": {
+   "tinyasr": 19.0
+  },
+  "ml": {
+   "tinyasr": 18.7
+  },
+  "tr": {
+   "tinyasr": 7.5
+  },
+  "az": {
+   "tinyasr": 10.6
+  },
+  "vi": {
+   "tinyasr": 6.8,
+   "cohere": 3.6,
+   "cohere-nano": 7.2
+  },
+  "yue": {
+   "tinyasr": 11.1
+  },
+  "ko": {
+   "tinyasr": 5.5,
+   "cohere": 4.0,
+   "cohere-nano": 4.7
+  },
+  "fa": {
+   "tinyasr": 5.5
+  },
+  "pa": {
+   "tinyasr": 16.6
+  },
+  "gu": {
+   "tinyasr": 17.6
+  },
+  "or": {
+   "tinyasr": 19.7
+  },
+  "as": {
+   "tinyasr": 19.5
+  },
+  "th": {
+   "tinyasr": 8.7
+  },
+  "lo": {
+   "tinyasr": 15.0
+  },
+  "am": {
+   "tinyasr": 17.8
+  },
+  "my": {
+   "tinyasr": 6.8
+  },
+  "pl": {
+   "tinyasr": 7.0,
+   "cohere": 2.6,
+   "cohere-nano": 5.5,
+   "parakeet": 7.8
+  },
+  "cs": {
+   "tinyasr": 7.5,
+   "parakeet": 11.7
+  },
+  "sk": {
+   "tinyasr": 5.6,
+   "parakeet": 10.3
+  },
+  "uz-Latn": {
+   "tinyasr": 10.1
+  },
+  "ro": {
+   "tinyasr": 10.9,
+   "parakeet": 12.3
+  },
+  "nl": {
+   "tinyasr": 11.3,
+   "cohere": 3.5,
+   "cohere-nano": 5.1,
+   "parakeet": 7.6
+  },
+  "af": {
+   "tinyasr": 18.8
+  },
+  "sv": {
+   "tinyasr": 14.5,
+   "parakeet": 15.1
+  },
+  "da": {
+   "tinyasr": 16.8,
+   "parakeet": 17.9
+  },
+  "nb": {
+   "tinyasr": 9.5
+  },
+  "is": {
+   "tinyasr": 10.8
+  },
+  "km": {
+   "tinyasr": 8.6
+  },
+  "kk": {
+   "tinyasr": 7.9
+  },
+  "ky": {
+   "tinyasr": 10.4
+  },
+  "ku-Kurmanji": {
+   "tinyasr": 34.8
+  },
+  "ku-Sorani": {
+   "tinyasr": 27.8
+  },
+  "el": {
+   "tinyasr": 10.6,
+   "cohere": 4.1,
+   "cohere-nano": 7.1,
+   "parakeet": 34.8
+  },
+  "hu": {
+   "tinyasr": 13.6,
+   "parakeet": 16.2
+  },
+  "fi": {
+   "tinyasr": 9.1,
+   "parakeet": 13.8
+  },
+  "et": {
+   "tinyasr": 9.7,
+   "parakeet": 17.3
+  },
+  "sr": {
+   "tinyasr": 6.4
+  },
+  "bg": {
+   "tinyasr": 9.2,
+   "parakeet": 12.9
+  },
+  "hr": {
+   "tinyasr": 8.7,
+   "parakeet": 12.6
+  },
+  "sl": {
+   "tinyasr": 10.3,
+   "parakeet": 23.3
+  },
+  "bs": {
+   "tinyasr": 8.2
+  },
+  "mk": {
+   "tinyasr": 6.0
+  },
+  "tg": {
+   "tinyasr": 11.8
+  },
+  "he": {
+   "tinyasr": 20.3
+  },
+  "hy": {
+   "tinyasr": 13.5
+  },
+  "ka": {
+   "tinyasr": 13.2
+  },
+  "mn": {
+   "tinyasr": 11.9
+  },
+  "be": {
+   "tinyasr": 10.6
+  },
+  "lt": {
+   "tinyasr": 12.1,
+   "parakeet": 22.2
+  },
+  "lv": {
+   "tinyasr": 6.8,
+   "parakeet": 24.3
+  }
+ },
+ "by_character": [
+  "zh-Hans",
+  "ja",
+  "yue",
+  "ko",
+  "th",
+  "lo",
+  "my",
+  "km"
+ ]
+}

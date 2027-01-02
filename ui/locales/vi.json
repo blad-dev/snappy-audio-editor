@@ -678,5 +678,17 @@
  "Remove {0}": "Xóa {0}",
  "Add a language...": "Thêm ngôn ngữ...",
  "Your languages": "Ngôn ngữ của bạn",
- "They come first in the lists. With two or more, “Automatic” finds out which of them is spoken.": "Chúng đứng đầu các danh sách. Khi có từ hai ngôn ngữ trở lên, “Tự động” sẽ nhận biết ngôn ngữ nào được nói."
+ "They come first in the lists. With two or more, “Automatic” finds out which of them is spoken.": "Chúng đứng đầu các danh sách. Khi có từ hai ngôn ngữ trở lên, “Tự động” sẽ nhận biết ngôn ngữ nào được nói.",
+ "Model for {0}": "Mô hình cho {0}",
+ "{0} MB": "{0} MB",
+ "{0} GB": "{0} GB",
+ "{0}, {1}": "{0}, {1}",
+ "{0}, {1}: {2} wrong characters in 100": "{0}, {1}: {2} ký tự sai trên 100",
+ "{0}, {1}: {2} wrong words in 100": "{0}, {1}: {2} từ sai trên 100",
+ "Downloading… {0}%": "Đang tải xuống… {0}%",
+ "Remove from this computer": "Xóa khỏi máy tính này",
+ "Download ({0})": "Tải xuống ({0})",
+ "Free {0}. The next use downloads it again.": "Giải phóng {0}. Lần dùng tiếp theo sẽ tải lại.",
+ "Otherwise the first use downloads it.": "Nếu không, lần dùng đầu tiên sẽ tải xuống.",
+ "TinyASR is small and fast. The large models make fewer mistakes, take longer and need 1.5 to 3.5 GB of free memory. The figures are for sentences read aloud (Google's FLEURS, as TinyASR's page gives them); with single words there can be more.": "TinyASR nhỏ và nhanh. Các mô hình lớn ít lỗi hơn nhưng lâu hơn và cần 1,5 đến 3,5 GB bộ nhớ trống. Các con số dành cho câu đọc thành tiếng (FLEURS của Google, theo trang của TinyASR); với từ đơn lẻ có thể nhiều lỗi hơn."
 }

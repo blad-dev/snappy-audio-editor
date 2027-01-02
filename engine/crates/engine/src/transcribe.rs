@@ -23,12 +23,16 @@ pub(crate) fn transcribe(
     tell: &dyn Fn(f64),
 ) -> Result<TranscribeResult, Failure> {
     let path = there(&p.path)?;
-    let model = match p.model {
-        SpeechModel::Tinyasr => models.tiny_asr(&p.model_file)?,
-    };
     let start_ms = p.start_ms.unwrap_or(0);
     let samples = samples(path, id, (start_ms, p.end_ms), cancel)?;
-    let words = model.transcribe(&samples, &p.language, cancel, &mut |done| tell(done))?;
+    if p.model != SpeechModel::Tinyasr && !models.anybody_speaks(&samples, cancel)? {
+        return Ok(TranscribeResult { words: Vec::new() });
+    }
+    let model = models.speech(p.model, &p.model_file)?;
+    let words = model.transcribe(&samples, &p.language, cancel, &mut |done| tell(done));
+    drop(model);
+    models.speech_used();
+    let words = words?;
     Ok(TranscribeResult {
         words: words.into_iter().map(|word| spoken(word, start_ms)).collect(),
     })

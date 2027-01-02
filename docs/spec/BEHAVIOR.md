@@ -529,6 +529,7 @@ These apply to every operation.
 | `transcribe_always_adds` | `false` | true, false |
 | `transcribe_choices` | `{}` |  |
 | `transcribe_languages` | `[]` | array |
+| `transcribe_models` | `{}` | object |
 | `recording_reminder` | `true` | true, false |
 | `recording_reminder_minutes` | `5` | 1 to 120 |
 | `recording_stop_minutes` | `5` | 1 to 120 |

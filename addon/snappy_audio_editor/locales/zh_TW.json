@@ -217,5 +217,7 @@
  "The field was changed since, so it stays as it is.": "該欄位之後已被更改，因此保持原樣。",
  "Removed the text again.": "已移除文字。",
  "The field has no text to check.": "該欄位沒有可檢查的文字。",
- "The text matches the recording.": "文字與錄音一致。"
+ "The text matches the recording.": "文字與錄音一致。",
+ "The model could not be removed: {0}": "無法移除模型：{0}",
+ "Downloading the model for recognition ({0} MB)… {1}%": "正在下載辨識模型（{0} MB）… {1}%"
 }

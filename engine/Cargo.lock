@@ -1433,7 +1433,9 @@ dependencies = [
  "flate2",
  "ndarray",
  "realfft",
+ "serde_json",
  "tinyasr",
+ "unicode-normalization",
 ]
 
 [[package]]

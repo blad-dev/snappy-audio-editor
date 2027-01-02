@@ -17,7 +17,9 @@ fn model(name: &str) -> Option<TinyAsr> {
 /// A recording of 48 kHz as the model wants it.
 fn speech() -> Vec<f32> {
     let all = samples("deep_filter_in.wav");
-    all.chunks_exact(3)
+    all.as_chunks::<3>()
+        .0
+        .iter()
         .map(|three| three.iter().map(|s| f32::from(*s)).sum::<f32>() / 3.0 / 32768.0)
         .collect()
 }
@@ -90,11 +92,8 @@ fn japanese_is_timed_character_by_character() {
     let Some(clip) = std::env::var_os("SNAPPY_TINYASR_JAPANESE") else {
         return;
     };
-    let clip: Vec<f32> = std::fs::read(clip)
-        .unwrap()
-        .chunks_exact(4)
-        .map(|b| f32::from_le_bytes([b[0], b[1], b[2], b[3]]))
-        .collect();
+    let clip = std::fs::read(clip).unwrap();
+    let clip: Vec<f32> = clip.as_chunks::<4>().0.iter().map(|b| f32::from_le_bytes(*b)).collect();
     let words = hear(&model, &clip, "ja");
     assert!(words.len() > 50, "{words:?}");
     assert!(words.iter().all(|word| word.text.chars().count() <= 3), "{words:?}");

@@ -17,7 +17,16 @@ from tests.e2e.helpers import run_js, wait_for_condition, wait_for_js_condition
 from tests.e2e.playback_helpers import configure, trusted_click
 
 MODELS = os.environ.get("SNAPPY_TINYASR_MODELS")
+LARGE = os.environ.get("SNAPPY_LARGE_SPEECH_MODELS")  # a folder with parakeet, cohere-nano and cohere
 TEXT = '[data-testid="sae-transcribed-0-text"]'
+
+
+def _note(anki_mw: Any, clip: str) -> Any:
+    """A note with the recording in its first field and nothing in the other."""
+    note = basic_audio_note(anki_mw, clip)
+    note.fields[1] = ""
+    anki_mw.col.update_note(note)
+    return note
 
 
 def _models(folder: Path, monkeypatch: pytest.MonkeyPatch) -> Any:
@@ -77,7 +86,7 @@ def _stored(anki_mw: Any, note: Any, ord_: int, wanted: str) -> None:
 
 def test_an_empty_field_gets_the_text_at_once_and_it_can_be_taken_back(anki_mw, says) -> None:
     says += ["Ein", "<Vertrag>."]
-    note = basic_audio_note(anki_mw, real_clip(anki_mw).name)
+    note = _note(anki_mw, real_clip(anki_mw).name)
     sound = note.fields[0]
     configure(anki_mw)
     editor, parent = open_editor(anki_mw, note)
@@ -103,7 +112,7 @@ def test_an_empty_field_gets_the_text_at_once_and_it_can_be_taken_back(anki_mw, 
 )
 def test_a_field_with_words_gets_the_corrected_text_only_when_the_user_says_so(anki_mw, says, how, wanted) -> None:
     says += ["Ein", "Fertrag."]
-    note = basic_audio_note(anki_mw, real_clip(anki_mw).name)
+    note = _note(anki_mw, real_clip(anki_mw).name)
     note.fields[1] = before = "<b>old</b> [sound:x.mp3]"
     anki_mw.col.update_note(note)
     configure(anki_mw)
@@ -127,7 +136,7 @@ def test_a_field_with_words_gets_the_corrected_text_only_when_the_user_says_so(a
 
 def test_a_cards_text_is_checked_and_what_was_heard_can_be_taken_over(anki_mw, says) -> None:
     says += ["Ein", "Fertrag", "<b>."]
-    note = basic_audio_note(anki_mw, real_clip(anki_mw).name)
+    note = _note(anki_mw, real_clip(anki_mw).name)
     note.fields[1] = before = "Ein <b>Vertrag</b>. [sound:x.mp3]"
     anki_mw.col.update_note(note)
     configure(anki_mw, transcribe_always_adds=True)  # a check adds nothing all the same
@@ -158,7 +167,7 @@ def test_a_cards_text_is_checked_and_what_was_heard_can_be_taken_over(anki_mw, s
 
 
 def test_silence_changes_nothing(anki_mw, says) -> None:
-    note = basic_audio_note(anki_mw, real_clip(anki_mw).name)
+    note = _note(anki_mw, real_clip(anki_mw).name)
     before = list(note.fields)
     configure(anki_mw)
     editor, parent = open_editor(anki_mw, note)
@@ -176,7 +185,7 @@ def test_silence_changes_nothing(anki_mw, says) -> None:
 def test_a_real_recording_is_written_down(anki_mw, monkeypatch, language) -> None:
     assert MODELS is not None
     _models(Path(MODELS), monkeypatch)
-    note = basic_audio_note(anki_mw, real_clip(anki_mw).name)
+    note = _note(anki_mw, real_clip(anki_mw).name)
     configure(anki_mw, transcribe_languages=["en", "de", "ja"])
     editor, parent = open_editor(anki_mw, note)
     try:
@@ -188,13 +197,31 @@ def test_a_real_recording_is_written_down(anki_mw, monkeypatch, language) -> Non
         parent.close()
 
 
+@pytest.mark.skipif(LARGE is None, reason="SNAPPY_LARGE_SPEECH_MODELS says where the models lie")
+@pytest.mark.parametrize("model", ["parakeet", "cohere-nano"])
+def test_a_large_model_writes_a_recording_down_when_the_user_chose_it(anki_mw, monkeypatch, tmp_path, model) -> None:
+    assert LARGE is not None
+    (tmp_path / model).symlink_to(Path(LARGE) / model)
+    _models(tmp_path, monkeypatch)
+    note = _note(anki_mw, real_clip(anki_mw).name)
+    configure(anki_mw, transcribe_models={"de": model})
+    editor, parent = open_editor(anki_mw, note)
+    try:
+        _begin(editor, 1)
+        _status(editor, "Wrote the text into Back.", timeout=60.0)
+        assert "Vertrag" in note.fields[1]
+    finally:
+        editor.set_note(None)
+        parent.close()
+
+
 @pytest.mark.skipif(MODELS is None, reason="SNAPPY_TINYASR_MODELS says where the models lie")
 def test_batch_writes_down_the_recordings_of_many_notes(anki_mw, monkeypatch) -> None:
     assert MODELS is not None
     _models(Path(MODELS), monkeypatch)
     configure(anki_mw, transcribe_languages=["en", "de"])
     clip = real_clip(anki_mw).name
-    empty, full = basic_audio_note(anki_mw, clip), basic_audio_note(anki_mw, clip)
+    empty, full = _note(anki_mw, clip), _note(anki_mw, clip)
     full.fields[1] = "mine"
     anki_mw.col.update_note(full)
     with browser_dialog(anki_mw, empty, full) as dialog:

@@ -7,20 +7,22 @@ use std::sync::atomic::{AtomicBool, AtomicI32, Ordering};
 use std::sync::mpsc::{self, Receiver};
 use std::sync::{Arc, Mutex};
 use std::thread::JoinHandle;
-use std::time::Instant;
+use std::time::{Duration, Instant};
 
 use snappy_media::Reader;
 use snappy_neural::{
-    rnnoise, DeepFilter, Dialogue, DpdfNet, NeuralError, Silero, SileroSettings, Spleeter, TinyAsr, TinyLid,
-    RNNOISE_SAMPLE_RATE,
+    rnnoise, Cohere, DeepFilter, Dialogue, DpdfNet, NeuralError, Parakeet, Silero, SileroSettings, Spleeter, TinyAsr,
+    TinyLid, Word, RNNOISE_SAMPLE_RATE,
 };
 use snappy_ops::{resolve_output_policy, OutputPolicy, SourceMeta};
 use snappy_protocol::{
-    DenoiseAlgorithm, ErrorCode, Lane, NeuralModel, OutputFormat, PauseAggressiveness, RenderParams, WarmParams,
+    DenoiseAlgorithm, ErrorCode, Lane, NeuralModel, OutputFormat, PauseAggressiveness, RenderParams, SpeechModel,
+    WarmParams,
 };
 
-use crate::jobs::{encode, give_back_own_file, Failure};
+use crate::jobs::{encode, give_back_memory, give_back_own_file, Failure};
 use crate::levels::{Levels, PIECES_A_SECOND};
+use crate::memory;
 
 /// The loaded models (RNNoise has nothing to load). Each loads on first use, or ahead of it with `warm`, and stays
 /// until `release`.
@@ -34,7 +36,7 @@ pub(crate) struct Models {
     /// The same.
     dialogue: Mutex<Option<Arc<Dialogue>>>,
     /// The same. One at a time, with the file it came from: another language may need another.
-    tiny_asr: Mutex<Option<(String, Arc<TinyAsr>)>>,
+    speech: Arc<Mutex<LoadedSpeech>>,
     tiny_lid: Mutex<Option<Arc<TinyLid>>>,
 }
 
@@ -42,6 +44,70 @@ pub(crate) struct Models {
 const DIALOGUE_THREADS: usize = 4;
 /// 30 s of speech: 1.4 s with one, 0.6 with four (TinyASR, 2027-01-02).
 const SPEECH_THREADS: usize = 4;
+
+/// A word alone is short, and a soft one is unsure: what is no speech by this is none.
+const ANY_SPEECH: SileroSettings = SileroSettings {
+    threshold: 0.25,
+    min_silence_seconds: 0.1,
+    min_speech_seconds: 0.05,
+};
+/// What a large model takes beyond its files: 1.7 GB for Parakeet's 0.66, 1.4 for the 0.49 of Cohere's nano, 3.1 for the
+/// 2.2 of the other (30 s of speech, 2027-01-02).
+const MEMORY_BESIDE_FILES: u64 = 1100 << 20;
+
+/// A model that writes speech down and takes gigabytes is given back so long after its last use.
+const KEEP_SPEECH: Duration = Duration::from_secs(120);
+
+#[derive(Default)]
+struct LoadedSpeech {
+    model: Option<(SpeechModel, String, Speech)>,
+    uses: u64,
+}
+
+/// A model that writes speech down.
+#[derive(Clone)]
+pub(crate) enum Speech {
+    Tiny(Arc<TinyAsr>),
+    Parakeet(Arc<Parakeet>),
+    Cohere(Arc<Cohere>),
+}
+
+impl Speech {
+    /// The words of `samples` (16 kHz, one channel); `tell` hears how much is done, from 0 to 1.
+    pub(crate) fn transcribe(
+        &self,
+        samples: &[f32],
+        language: &str,
+        cancel: &AtomicI32,
+        tell: &mut dyn FnMut(f64),
+    ) -> Result<Vec<Word>, NeuralError> {
+        match self {
+            Self::Tiny(model) => model.transcribe(samples, language, cancel, tell),
+            Self::Parakeet(model) => model.transcribe(samples, cancel, tell),
+            Self::Cohere(model) => model.transcribe(samples, language, cancel, tell),
+        }
+    }
+}
+
+fn size_of_files(folder: &Path) -> std::io::Result<u64> {
+    std::fs::read_dir(folder)?
+        .map(|file| Ok(std::fs::metadata(file?.path())?.len()))
+        .sum()
+}
+
+/// Says so if the computer cannot spare what a model with files of this size takes.
+fn enough_memory(files: u64) -> Result<(), Failure> {
+    let needed = files + MEMORY_BESIDE_FILES;
+    match memory::available() {
+        Some(free) if free < needed => {
+            let gb = |bytes: u64| bytes as f64 / 1e9;
+            let (needed, free) = (gb(needed), gb(free));
+            let text = format!("This model needs {needed:.1} GB of free memory, and {free:.1} GB are free.");
+            Err(Failure::audio(text))
+        }
+        _ => Ok(()),
+    }
+}
 
 /// A job takes a model out while it runs, so jobs at the same time have one each: a click never waits for a long
 /// background job. One of each kind stays.
@@ -153,17 +219,63 @@ impl Models {
         Ok(loaded.insert(model).clone())
     }
 
-    pub(crate) fn tiny_asr(&self, file: &str) -> Result<Arc<TinyAsr>, Failure> {
-        let mut loaded = self.tiny_asr.lock().unwrap();
-        if let Some((_, model)) = loaded.as_ref().filter(|(from, _)| from == file) {
+    /// The model that writes speech down: `file` is TinyASR's file, or the folder with the files of a larger one.
+    pub(crate) fn speech(&self, kind: SpeechModel, file: &str) -> Result<Speech, Failure> {
+        let mut loaded = self.speech.lock().unwrap();
+        if let Some((_, _, model)) = loaded
+            .model
+            .as_ref()
+            .filter(|(is, from, _)| *is == kind && from == file)
+        {
             return Ok(model.clone());
         }
-        *loaded = None; // its memory goes before the next one comes
-        let bytes = std::fs::read(file).map_err(|_| Failure::audio("The model could not be read."))?;
+        if loaded.model.take().is_some_and(|(is, ..)| is != SpeechModel::Tinyasr) {
+            give_back_memory(); // before the next one comes
+        }
+        let unreadable = |_| Failure::audio("The model could not be read.");
+        let path = Path::new(file);
         let threads = std::thread::available_parallelism().map_or(1, |n| n.get().min(SPEECH_THREADS));
-        let model = Arc::new(TinyAsr::load(&bytes, threads)?);
-        *loaded = Some((file.to_owned(), model.clone()));
+        let model = match kind {
+            SpeechModel::Tinyasr => {
+                let bytes = std::fs::read(path).map_err(unreadable)?;
+                Speech::Tiny(Arc::new(TinyAsr::load(&bytes, threads)?))
+            }
+            SpeechModel::Parakeet => {
+                enough_memory(size_of_files(path).map_err(unreadable)?)?;
+                Speech::Parakeet(Arc::new(Parakeet::load(path, threads)?))
+            }
+            SpeechModel::Cohere => {
+                enough_memory(size_of_files(path).map_err(unreadable)?)?;
+                Speech::Cohere(Arc::new(Cohere::load(path, threads)?))
+            }
+        };
+        loaded.model = Some((kind, file.to_owned(), model.clone()));
         Ok(model)
+    }
+
+    /// A job with that model has ended: unless another one begins soon, its memory goes.
+    pub(crate) fn speech_used(&self) {
+        let mut loaded = self.speech.lock().unwrap();
+        loaded.uses += 1;
+        let (uses, pool) = (loaded.uses, self.speech.clone());
+        std::thread::spawn(move || {
+            std::thread::sleep(KEEP_SPEECH);
+            let mut loaded = pool.lock().unwrap();
+            if loaded.uses == uses && loaded.model.take().is_some() {
+                drop(loaded);
+                give_back_memory();
+            }
+        });
+    }
+
+    /// Whether anybody speaks, for the models that find words in any noise.
+    pub(crate) fn anybody_speaks(&self, samples: &[f32], cancel: &AtomicI32) -> Result<bool, Failure> {
+        let loading = self.take_silero(ANY_SPEECH);
+        let (mut silero, releases) = loading.join().expect("loading Silero")?;
+        let samples: Vec<i16> = samples.iter().map(|s| (s * 32768.0) as i16).collect();
+        let speech = silero.speech(&samples, cancel);
+        self.put_back_silero(silero, releases);
+        Ok(!speech?.is_empty())
     }
 
     pub(crate) fn tiny_lid(&self, file: &str) -> Result<Arc<TinyLid>, Failure> {
@@ -196,9 +308,17 @@ impl Models {
             NeuralModel::Dialogue => {
                 self.dialogue(p.model_file.as_deref())?;
             }
-            NeuralModel::Tinyasr => {
+            NeuralModel::Tinyasr | NeuralModel::Parakeet | NeuralModel::Cohere => {
+                let kind = match p.model {
+                    NeuralModel::Parakeet => SpeechModel::Parakeet,
+                    NeuralModel::Cohere => SpeechModel::Cohere,
+                    _ => SpeechModel::Tinyasr,
+                };
                 let file = p.model_file.as_deref();
-                self.tiny_asr(file.ok_or_else(|| Failure::audio("The model could not be read."))?)?;
+                self.speech(
+                    kind,
+                    file.ok_or_else(|| Failure::audio("The model could not be read."))?,
+                )?;
             }
             NeuralModel::SileroVad => {
                 let mut pool = self.silero.lock().unwrap();
@@ -228,7 +348,7 @@ impl Models {
         pool.releases += 1;
         *self.spleeter.lock().unwrap() = None;
         *self.dialogue.lock().unwrap() = None;
-        *self.tiny_asr.lock().unwrap() = None;
+        self.speech.lock().unwrap().model = None;
         *self.tiny_lid.lock().unwrap() = None;
     }
 
@@ -238,14 +358,16 @@ impl Models {
         let silero = self.silero.lock().unwrap().idle.is_some();
         let spleeter = self.spleeter.lock().unwrap().is_some();
         let dialogue = self.dialogue.lock().unwrap().is_some();
-        let tiny_asr = self.tiny_asr.lock().unwrap().is_some();
+        let speech = self.speech.lock().unwrap().model.as_ref().map(|(kind, ..)| *kind);
         let loaded = [
             (standard, NeuralModel::Standard),
             (dpdfnet, NeuralModel::Dpdfnet),
             (spleeter, NeuralModel::VoiceOnly),
             (dialogue, NeuralModel::Dialogue),
             (silero, NeuralModel::SileroVad),
-            (tiny_asr, NeuralModel::Tinyasr),
+            (speech == Some(SpeechModel::Tinyasr), NeuralModel::Tinyasr),
+            (speech == Some(SpeechModel::Parakeet), NeuralModel::Parakeet),
+            (speech == Some(SpeechModel::Cohere), NeuralModel::Cohere),
         ];
         loaded.iter().filter(|(is, _)| *is).map(|(_, model)| *model).collect()
     }

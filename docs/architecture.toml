@@ -128,6 +128,7 @@ modules = [
   "dialogs/icons", "dialogs/matching", "dialogs/operations", "dialogs/quick-fields", "dialogs/run",
   "dialogs/settings-diagnostics", "dialogs/settings-general", "dialogs/settings-list",
   "dialogs/settings-presets", "dialogs/settings-search", "dialogs/settings-shortcuts",
+  "dialogs/settings-speech",
   "dialogs/settings-style", "dialogs/settings-triggers", "dialogs/settings",
 ]
 
@@ -136,6 +137,7 @@ modules = [
 "dialogs/host" = ["editor/core", "editor/graph", "editor/lazy", "editor/playback", "editor/recording"]
 
 [ui.changed]
+"dialogs/settings-speech" = "added: the user's languages and the model for each; settings-general is long enough (beta 6)"
 "editor/languages" = "added: the names of the languages, for the button and for Batch (beta 6)"
 "editor/transcribe" = "added: what Transcribe does and keeps; lazy.ts is long enough (beta 6)"
 "editor/speech-windows" = "added: its two windows, a script of their own that is fetched at the first use, P12 (beta 6)"

@@ -134,7 +134,7 @@ def transcribe(
         def fetch() -> None:
             try:
                 model.ensure(
-                    lambda percent: runtime.run_on_main(lambda: tell(downloading(percent))),
+                    lambda percent: runtime.run_on_main(lambda: tell(downloading(percent, model.size))),
                     lambda: not fs.is_current(generation),
                 )
             except InstallError as error:
@@ -151,7 +151,8 @@ def transcribe(
             threading.Thread(target=fetch, name="snappy-recognition-model", daemon=True).start()
 
     def listen(language: str) -> None:
-        ask("transcribe", models.model(language), {"model": "tinyasr", "language": language}, heard)
+        kind, model, own = models.listener(language, current_config())
+        ask("transcribe", model, {"model": kind, "language": own}, heard)
 
     def found_out(answer: Any) -> None:
         if answer["language"] is None:
@@ -196,7 +197,10 @@ def _bring(editor: Any, session: EditorSession, ord_: int, to: int, text: str, c
         if check and found.percent == 100:
             send_status(editor, session.token, ord_, "info", tr("The text matches the recording."))
             return
-        parts: list[TextPart] = [{"text": text, "only": only} if only else {"text": text} for text, only in found.parts]
+        parts: list[TextPart] = [{"text": text} for text, _ in found.parts]
+        for part, (_, only) in zip(parts, found.parts, strict=True):
+            if only:
+                part["only"] = only
         event["match"] = {"percent": found.percent, "parts": parts}
     send(editor, event)
 

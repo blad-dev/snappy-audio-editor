@@ -41,12 +41,12 @@
     },
     "NeuralModel": {
       "type": "string",
-      "enum": ["standard", "rnnoise", "dpdfnet", "voice_only", "dialogue", "silero_vad", "tinyasr"],
+      "enum": ["standard", "rnnoise", "dpdfnet", "voice_only", "dialogue", "silero_vad", "tinyasr", "parakeet", "cohere"],
       "description": "The models the engine loads: Denoise's, what finds speech for Shorten Pauses, and what writes speech down."
     },
     "SpeechModel": {
       "type": "string",
-      "enum": ["tinyasr"],
+      "enum": ["tinyasr", "parakeet", "cohere"],
       "description": "The models that write speech down. None is in the engine: each is downloaded at its first use."
     },
     "DpdfnetAttnLimitDb": {

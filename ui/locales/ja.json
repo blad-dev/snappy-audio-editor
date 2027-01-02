@@ -678,5 +678,17 @@
  "Remove {0}": "{0}を削除",
  "Add a language...": "言語を追加...",
  "Your languages": "使用する言語",
- "They come first in the lists. With two or more, “Automatic” finds out which of them is spoken.": "一覧の先頭に表示されます。2つ以上ある場合、「自動」はどの言語が話されているかを判別します。"
+ "They come first in the lists. With two or more, “Automatic” finds out which of them is spoken.": "一覧の先頭に表示されます。2つ以上ある場合、「自動」はどの言語が話されているかを判別します。",
+ "Model for {0}": "{0}のモデル",
+ "{0} MB": "{0} MB",
+ "{0} GB": "{0} GB",
+ "{0}, {1}": "{0}、{1}",
+ "{0}, {1}: {2} wrong characters in 100": "{0}、{1}：100文字中{2}文字の誤り",
+ "{0}, {1}: {2} wrong words in 100": "{0}、{1}：100語中{2}語の誤り",
+ "Downloading… {0}%": "ダウンロード中… {0}%",
+ "Remove from this computer": "このパソコンから削除",
+ "Download ({0})": "ダウンロード（{0}）",
+ "Free {0}. The next use downloads it again.": "{0}を空けます。次に使うときに再びダウンロードします。",
+ "Otherwise the first use downloads it.": "そうしなければ、初めて使うときにダウンロードします。",
+ "TinyASR is small and fast. The large models make fewer mistakes, take longer and need 1.5 to 3.5 GB of free memory. The figures are for sentences read aloud (Google's FLEURS, as TinyASR's page gives them); with single words there can be more.": "TinyASRは小さくて高速です。大きなモデルは誤りが少ない代わりに時間がかかり、1.5～3.5 GBの空きメモリが必要です。数値は読み上げた文についてのものです（GoogleのFLEURS、TinyASRのページによる）。単語だけの場合は誤りが増えることがあります。"
 }

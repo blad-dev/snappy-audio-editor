@@ -7,7 +7,7 @@ import re
 import unicodedata
 from collections.abc import Iterable, Mapping
 from difflib import SequenceMatcher
-from typing import TYPE_CHECKING, Any, NamedTuple
+from typing import TYPE_CHECKING, Any, Literal, NamedTuple
 
 if TYPE_CHECKING:
     from .contracts import SpeechSettings
@@ -112,7 +112,7 @@ class Part(NamedTuple):
     """A piece of a comparison; ``only``: "field" or "heard" if the other has something else there, "" if both agree."""
 
     text: str
-    only: str
+    only: Literal["", "field", "heard"]
 
 
 class Comparison(NamedTuple):

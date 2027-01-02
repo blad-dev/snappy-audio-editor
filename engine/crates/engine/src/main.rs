@@ -17,6 +17,7 @@ mod hum;
 mod jobs;
 mod levels;
 mod loudness;
+mod memory;
 mod pauses;
 mod transcribe;
 
