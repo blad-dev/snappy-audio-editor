@@ -1721,7 +1721,7 @@ def test_the_text_of_one_note_never_lands_in_the_next_one(anki_mw, new_editor, l
     a_moment(1.0)
     # Asked for just before the page shows the texts.
     late = """{ const ask = window.fetch; window.fetch = async (what, ...more) => {
-        if (String(what.url ?? what).endsWith("/getProfileConfig")) await new Promise((done) => setTimeout(done, 1000));
+        if (String(what.url ?? what).endsWith("/getProfileConfigJson")) await new Promise((done) => setTimeout(done, 1000));
         return ask(what, ...more); }; }"""
     run_js(new_editor.web, late)
     new_editor.set_note(following)
