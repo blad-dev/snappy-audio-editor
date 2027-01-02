@@ -1,5 +1,5 @@
 // The input with the caret shows an edit's new file, which Anki leaves out there (its next key would save the old one).
-import { afterEach, beforeEach, describe, expect, it } from "vitest";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
 import { showSounds } from "../src/editor/caret";
 import { moved } from "../src/editor/left";
@@ -162,6 +162,21 @@ describe("the HTML view", () => {
     editor.CodeMirror.hasFocus = () => false; // the caret is in the rich text beside it
     showSounds(container, "[sound:x.mp3] [sound:y.mp3] [sound:z.mp3]");
     expect(changes).toHaveLength(2);
+  });
+});
+
+describe("what comes with an edit's new text", () => {
+  it("shows the new name in the input with the caret at once, without our other scripts", async () => {
+    container.dataset.index = "0";
+    const host = container.querySelector<HTMLElement>(".rich-text-editable")!;
+    host.attachShadow({ mode: "open" }).innerHTML = "<anki-editable>x [sound:a.mp3]y</anki-editable>";
+    host.focus();
+    for (const [was, is] of [["a.mp3", "a__1.mp3"], ["a__1.mp3", "a__2.mp3"]]) {
+      Object.assign(window, { __snappyEdited: [0, was, is, `x [sound:${is}]y`] });
+      vi.resetModules(); // it comes anew with each edit
+      await import("../src/editor/left-script");
+      expect(host.shadowRoot!.textContent).toBe(`x [sound:${is}]y`);
+    }
   });
 });
 

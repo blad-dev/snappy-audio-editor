@@ -35,7 +35,7 @@ def test_a_late_save_of_the_last_edit_does_not_undo_the_next_one(anki_mw, monkey
         send, late, saved = editor.web.evalWithCallback, [], note.fields[0]
 
         def before_the_page_knows(js: str, done) -> None:
-            if js.startswith("setFields(") and not late:
+            if "setFields(" in js and not late:
                 shown = note.fields[0]
                 editor.onBridgeCmd(f"{event}:0:{note.id}:{saved}")
                 late.append((note.fields[0], shown))

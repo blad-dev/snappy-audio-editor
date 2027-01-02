@@ -103,7 +103,10 @@ LATE_SCRIPT = """(() => { const add = document.head.appendChild.bind(document.he
         ? ((window.__come = () => { document.head.appendChild = add; add(node); }), node) : add(node); })()"""
 
 
-@pytest.mark.parametrize("late", ["our script", "our message", "nothing, and the field is not left"])
+@pytest.mark.parametrize(
+    "late",
+    ["our script", "our script, and the edit is done first", "our message", "nothing, and the field is not left"],
+)
 @pytest.mark.parametrize("view", ["rich", "html"])
 @pytest.mark.parametrize("kind", CLASSIC_AND_NEW)
 def test_the_caret_is_right_also_when_a_slow_computer_is_late(anki_mw, request, monkeypatch, kind, view, late) -> None:
@@ -130,7 +133,7 @@ def test_the_caret_is_right_also_when_a_slow_computer_is_late(anki_mw, request, 
             run_js(editor.web, "focusField(0)")
         wait_for_js_condition(editor.web, FOCUSED, bool, timeout=5.0)
         QTest.qWait(450)
-        if late == "our script":
+        if late.startswith("our script"):
             run_js(editor.web, LATE_SCRIPT)
         elif late == "our message":
             evaluate = editor.web.evalWithCallback
@@ -143,6 +146,9 @@ def test_the_caret_is_right_also_when_a_slow_computer_is_late(anki_mw, request, 
 
             monkeypatch.setattr(editor.web, "evalWithCallback", later)
         click_selector(editor.web, button_selector("volume-up"))
+        if late.endswith("done first"):
+            wait_for_condition(lambda: "__aqe_" in (field() if kind == "new" else editor.note.fields[0]), timeout=10.0)
+            QTest.qWait(100)
         if late.startswith("our"):
             other.show()
             other.activateWindow()
@@ -157,7 +163,7 @@ def test_the_caret_is_right_also_when_a_slow_computer_is_late(anki_mw, request, 
         QTest.qWait(150)
         QTest.keyClicks(QApplication.focusWidget(), "q")
         QTest.qWait(50)
-        if late == "our script":
+        if late.startswith("our script"):
             run_js(editor.web, "window.__come?.()")
         elif late == "our message":
             monkeypatch.setattr(editor.web, "evalWithCallback", evaluate)

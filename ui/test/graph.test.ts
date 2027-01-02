@@ -357,7 +357,7 @@ describe("the Graph button", () => {
     graphButton().click();
     runtime.receive(track("a.wav"));
     api().setCursor(0, 500);
-    runtime.receive({ type: "field", note: "n1", ord: 0, file: 0, filename: "a__aqe_1.wav", html: "", text: "Increased speed to x1.5." });
+    runtime.receive({ type: "field", note: "n1", ord: 0, file: 0, filename: "a__aqe_1.wav", text: "Increased speed to x1.5." });
     expect(analyzeCommands().length).toBe(2);
     expect(api().graph(0)).toMatchObject({ allButtonsDisabled: false });
     const playback = (window as unknown as { __snappyTest: { playback(ord: number): { state: string } } }).__snappyTest.playback;
@@ -370,7 +370,7 @@ describe("the Graph button", () => {
 
   it("does not analyze after an edit when no graph was asked for", async () => {
     const runtime = await mounted();
-    runtime.receive({ type: "field", note: "n1", ord: 0, file: 0, filename: "a__aqe_1.wav", html: "", text: "" });
+    runtime.receive({ type: "field", note: "n1", ord: 0, file: 0, filename: "a__aqe_1.wav", text: "" });
     expect(analyzeCommands()).toEqual([]);
   });
 
@@ -694,7 +694,7 @@ describe("the graph's zoom", () => {
       const runtime = await drawn();
       const marks = runtime as unknown as { fields: Map<number, FieldControls>; mark(field: FieldControls): Mark };
       const edited = (filename: string, selection: { startMs: number; endMs: number }) => {
-        runtime.receive({ type: "field", note: "n1", ord: 0, file: 0, filename, html: "", text: "" });
+        runtime.receive({ type: "field", note: "n1", ord: 0, file: 0, filename, text: "" });
         marks.mark(marks.fields.get(0)!).selection = selection; // the graph of the file before is still there
         runtime.receive(track(filename, { duration_ms: 3000 }));
         return state().selection;

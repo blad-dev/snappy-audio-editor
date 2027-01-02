@@ -838,7 +838,6 @@ if TYPE_CHECKING:
         ord: int
         file: int
         filename: str
-        html: str
         text: NotRequired[str]
 
 

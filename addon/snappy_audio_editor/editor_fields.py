@@ -412,10 +412,9 @@ def show_file(editor: Any, fs: FieldSession, token: str, new_html: str, text: st
         "ord": fs.ord,
         "file": fs.index,
         "filename": name,
-        "html": new_html,
         "text": text,
     }
-    edited = json.dumps([fs.ord, was, name])
+    edited = json.dumps([fs.ord, was, name, new_html])
     shown = events_script([field, history_event(token, fs)])
     script = f"window.__snappyEdited={edited};\n{_caret_script()}{shown}"
     write_field(editor, fs.ord, new_html, script)
