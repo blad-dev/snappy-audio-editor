@@ -662,5 +662,11 @@
  "Gulf": "海灣",
  "Levantine": "黎凡特",
  "Always add the text at the end of the field, without showing it first": "一律將文字加到欄位末尾，不先顯示",
- "A field without words gets the text at once in any case. Experimental: check what was recognized.": "沒有文字的欄位一律會立即得到文字。實驗性功能：請檢查辨識結果。"
+ "A field without words gets the text at once in any case. Experimental: check what was recognized.": "沒有文字的欄位一律會立即得到文字。實驗性功能：請檢查辨識結果。",
+ "Compares what is said with the text of the field and shows the differences. Changes nothing by itself.": "將說話內容與欄位文字進行比較並顯示差異。不會自動變更任何內容。",
+ "Check text": "檢查文字",
+ "Field": "欄位",
+ "In the field": "欄位中",
+ "Heard": "聽到",
+ "{0} % of the words match": "{0}% 的詞一致"
 }

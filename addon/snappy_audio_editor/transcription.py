@@ -4,7 +4,9 @@ from __future__ import annotations
 
 import html
 import re
+import unicodedata
 from collections.abc import Iterable, Mapping
+from difflib import SequenceMatcher
 from typing import Any, NamedTuple
 
 CHOICES = "transcribe_choices"
@@ -20,6 +22,21 @@ _MEDIA = re.compile(
 )
 _TAG = re.compile(rf"</?[a-z]{_QUOTED}>|<!--.*?-->", re.IGNORECASE | re.DOTALL)
 _LINE_ENDS = re.compile(r"(?:<br\s*/?>|</(?:div|p|ul|ol|li|table|blockquote|h[1-6]|pre)\s*>)\s*$", re.IGNORECASE)
+
+# Comparing a card's text with what was heard: readings, hints and the signs of a cloze are not said.
+_READING = re.compile(r"<(rt|rp)\b[^>]*>.*?</\1\s*>", re.IGNORECASE | re.DOTALL)
+_BLOCK = re.compile(r"<br\b|</?(?:div|p|ul|ol|li|td|tr|blockquote|h[1-6]|pre)\b", re.IGNORECASE)
+_CLOZE = re.compile(r"\{\{c[\d,]+::(.*?)(?:::[^{}]*)?\}\}", re.DOTALL)
+_TTS = re.compile(r"\[/?anki:[^\]]*\]")
+_HAN = "\u3005-\u3007\u3400-\u4dbf\u4e00-\u9fff\uf900-\ufaff"
+_FURIGANA = re.compile(rf" ?([{_HAN}]+[\u3040-\u30ff]*)\[[^\]]*\]")
+# Written without spaces: there, each character counts as a word. Kana, Han, Thai, Lao, Burmese, Khmer.
+_UNIT = re.compile(
+    rf"[\u3040-\u30ff{_HAN}\u0e00-\u0eff\u1000-\u109f\u1780-\u17ff]"
+    rf"|[^\s\u3040-\u30ff{_HAN}\u0e00-\u0eff\u1000-\u109f\u1780-\u17ff]+"
+)
+# Signs that help a learner and that no model writes: stress, and the vowels of Arabic and Hebrew.
+_AIDS = re.compile("[\u0300-\u036f\u0591-\u05c7\u064b-\u0652\u0670]")
 
 
 class Choice(NamedTuple):
@@ -67,3 +84,54 @@ def with_choice(config: Mapping[str, Any], note_type: int, choice: Choice) -> di
     choices = config.get(CHOICES)
     kept = choices if isinstance(choices, dict) else {}
     return {**config, CHOICES: {**kept, str(note_type): choice._asdict()}}
+
+
+class Part(NamedTuple):
+    """A piece of a comparison; ``only``: "field" or "heard" if the other has something else there, "" if both agree."""
+
+    text: str
+    only: str
+
+
+class Comparison(NamedTuple):
+    percent: int
+    parts: list[Part]
+
+
+def _card_text(field_html: str) -> str:
+    """The words of a field as somebody would say them."""
+    text = _BLOCK.sub(r" \g<0>", _MEDIA.sub(" ", _READING.sub("", field_html)))
+    text = html.unescape(_TAG.sub("", text)).replace("\xa0", " ")
+    text = _FURIGANA.sub(r"\1", _TTS.sub(" ", _CLOZE.sub(r"\1", text)))
+    return " ".join(text.split())
+
+
+def _units(text: str) -> tuple[list[int], list[str]]:
+    """Where each word begins, and the words without what nobody hears: capitals, punctuation, signs for learners."""
+    starts, keys = [], []
+    for found in _UNIT.finditer(text):
+        plain = _AIDS.sub("", unicodedata.normalize("NFKC", found.group())).casefold().replace("ё", "е")
+        if key := "".join(sign for sign in plain if unicodedata.category(sign)[0] in "LMN"):
+            starts.append(found.start())
+            keys.append(key)
+    return [*starts, len(text)], keys
+
+
+def compare(field_html: str, heard: str) -> Comparison | None:
+    """How much of a field's words was heard, and where the two differ; None if the field has no words."""
+    card = _card_text(field_html)
+    (card_at, card_keys), (heard_at, heard_keys) = _units(card), _units(heard)
+    if not card_keys:
+        return None
+    card_at[0] = heard_at[0] = 0  # a sign before the first word belongs to it
+    same, total, parts = 0, 0, []
+    for what, a, b, c, d in SequenceMatcher(None, card_keys, heard_keys, autojunk=False).get_opcodes():
+        # "weiter gehen" and "weitergehen" sound the same
+        if what == "equal" or "".join(card_keys[a:b]) == "".join(heard_keys[c:d]):
+            same, total = same + b - a, total + b - a
+            parts.append(Part(card[card_at[a] : card_at[b]], ""))
+            continue
+        total += max(b - a, d - c)
+        parts += [Part(card[card_at[a] : card_at[b]], "field")] if b > a else []
+        parts += [Part(heard[heard_at[c] : heard_at[d]], "heard")] if d > c else []
+    return Comparison(100 * same // total, parts)

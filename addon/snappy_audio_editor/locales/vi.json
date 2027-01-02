@@ -215,5 +215,7 @@
  "Copied the text.": "Đã sao chép văn bản.",
  "Wrote the text into {0}.": "Đã ghi văn bản vào {0}.",
  "The field was changed since, so it stays as it is.": "Trường đã được sửa sau đó nên được giữ nguyên.",
- "Removed the text again.": "Đã bỏ văn bản."
+ "Removed the text again.": "Đã bỏ văn bản.",
+ "The field has no text to check.": "Trường không có văn bản để kiểm tra.",
+ "The text matches the recording.": "Văn bản khớp với bản ghi âm."
 }

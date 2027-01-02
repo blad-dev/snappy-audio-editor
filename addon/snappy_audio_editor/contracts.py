@@ -711,6 +711,7 @@ if TYPE_CHECKING:
         name: NotRequired[MeantFile]
         language: str
         to: int
+        check: NotRequired[bool]
 
 
     class WriteTextCommand(TypedDict):
@@ -735,6 +736,18 @@ if TYPE_CHECKING:
         ord: int
 
 
+    class TextMatch(TypedDict):
+        """How much of the field's words was heard, and where the two differ."""
+
+        percent: int
+        parts: list[TextPart]
+
+
+    class TextPart(TypedDict):
+        text: str
+        only: NotRequired[Literal["field", "heard"]]
+
+
     class TranscribedEvent(TypedDict):
         """What was heard, for a field that has words already, or for the clipboard: the user sees it first."""
 
@@ -743,6 +756,7 @@ if TYPE_CHECKING:
         ord: int
         text: str
         to: int
+        match: NotRequired[TextMatch]
 
 
     class SpeechSettings(TypedDict):

@@ -215,5 +215,7 @@
  "Copied the text.": "Text kopiert.",
  "Wrote the text into {0}.": "Text in {0} geschrieben.",
  "The field was changed since, so it stays as it is.": "Das Feld wurde inzwischen geändert und bleibt deshalb, wie es ist.",
- "Removed the text again.": "Text wieder entfernt."
+ "Removed the text again.": "Text wieder entfernt.",
+ "The field has no text to check.": "Das Feld hat keinen Text zum Prüfen.",
+ "The text matches the recording.": "Der Text stimmt mit der Aufnahme überein."
 }

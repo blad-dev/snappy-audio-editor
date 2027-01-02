@@ -585,7 +585,7 @@ class SplitMenus implements Menus {
     } else if (kind === "region") {
       this.fillRegion(menu);
     } else if (kind === TRANSCRIBE) {
-      menu.node.replaceChildren(...this.speech.ask(field, () => (this.close(true), this.speech.run(field))));
+      menu.node.replaceChildren(...this.speech.ask(field, (check) => (this.close(true), this.speech.run(field, check))));
     } else if (kind === TRANSCRIBED) {
       menu.node.replaceChildren(...this.speech.check(field, () => this.close(false)));
     } else {

@@ -662,5 +662,11 @@
  "Gulf": "湾岸",
  "Levantine": "レバント",
  "Always add the text at the end of the field, without showing it first": "確認画面を出さずに、常にテキストをフィールドの末尾に追加する",
- "A field without words gets the text at once in any case. Experimental: check what was recognized.": "文章のないフィールドには、いずれの場合もすぐにテキストが入ります。試験的な機能です。認識結果を確認してください。"
+ "A field without words gets the text at once in any case. Experimental: check what was recognized.": "文章のないフィールドには、いずれの場合もすぐにテキストが入ります。試験的な機能です。認識結果を確認してください。",
+ "Compares what is said with the text of the field and shows the differences. Changes nothing by itself.": "話された内容をフィールドのテキストと比べ、違いを表示します。自動では何も変更しません。",
+ "Check text": "テキストを確認",
+ "Field": "フィールド",
+ "In the field": "フィールド内",
+ "Heard": "聞き取り",
+ "{0} % of the words match": "単語の{0}%が一致"
 }

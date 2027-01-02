@@ -33,10 +33,20 @@ from .field_session import FieldSession
 from .l10n import language as ui_language
 from .l10n import tr
 from .speech_models import downloading
-from .transcription import ALWAYS_ADD, CLIPBOARD, Choice, has_text, remembered, spoken, with_choice, with_text
+from .transcription import (
+    ALWAYS_ADD,
+    CLIPBOARD,
+    Choice,
+    compare,
+    has_text,
+    remembered,
+    spoken,
+    with_choice,
+    with_text,
+)
 
 if TYPE_CHECKING:
-    from .contracts import SpeechSettings
+    from .contracts import SpeechSettings, TranscribedEvent
 
 TO_CLIPBOARD = -1
 
@@ -59,7 +69,10 @@ def _is_target(editor: Any, to: object) -> bool:
     return to == TO_CLIPBOARD or (is_index(to) and to < len(editor.note.fields))  # type: ignore[operator]
 
 
-def transcribe(editor: Any, session: EditorSession, fs: FieldSession, language: object, to: object) -> None:
+def transcribe(
+    editor: Any, session: EditorSession, fs: FieldSession, language: object, to: object, check: bool = False
+) -> None:
+    """``check``: the user wants to know whether the field's words are what is said; nothing is written unasked."""
     assert mw is not None and mw.col is not None
     if not isinstance(language, str) or language not in runtime.speech_languages() or not _is_target(editor, to):
         return
@@ -69,6 +82,9 @@ def transcribe(editor: Any, session: EditorSession, fs: FieldSession, language: 
         send_error(editor, session.token, fs.ord, REFERENCED_AUDIO_MISSING(), AQE_MEDIA_REFERENCED_AUDIO_MISSING)
         return
     _keep_choice(editor, language, to)
+    if check and (to == TO_CLIPBOARD or not has_text(editor.note.fields[to])):
+        send_status(editor, session.token, fs.ord, "info", tr("The field has no text to check."))
+        return
     token, generation = session.token, fs.begin_edit(fs.state)  # as an edit: Stop ends it, and Add waits for it
     editor_ref = weakref.ref(editor)
     model = runtime.speech_models().model(language)
@@ -111,7 +127,7 @@ def transcribe(editor: Any, session: EditorSession, fs: FieldSession, language: 
         if not text:
             send_status(editor, token, fs.ord, "info", tr("No speech was recognized."))
             return
-        _bring(editor, session, fs.ord, to, text)
+        _bring(editor, session, fs.ord, to, text, check)
 
     def fetch() -> None:
         try:
@@ -142,13 +158,22 @@ def _keep_choice(editor: Any, language: str, to: int) -> None:
         mw.addonManager.writeConfig(__name__, with_choice(config, editor.note.mid, choice))
 
 
-def _bring(editor: Any, session: EditorSession, ord_: int, to: int, text: str) -> None:
+def _bring(editor: Any, session: EditorSession, ord_: int, to: int, text: str, check: bool) -> None:
     """Nothing can be lost in a field without words: it gets the text at once. Otherwise the user sees it first."""
-    at_once = to != TO_CLIPBOARD and (not has_text(editor.note.fields[to]) or current_config().get(ALWAYS_ADD) is True)
-    if at_once:
+    field = "" if to == TO_CLIPBOARD else editor.note.fields[to]
+    if to != TO_CLIPBOARD and not check and (not has_text(field) or current_config().get(ALWAYS_ADD) is True):
         write_text(editor, session, ord_, to, text, "add")
-    else:
-        send(editor, {"type": "transcribed", "note": session.token, "ord": ord_, "text": text, "to": to})
+        return
+    event: TranscribedEvent = {"type": "transcribed", "note": session.token, "ord": ord_, "text": text, "to": to}
+    if (found := compare(field, text)) is not None:
+        if check and found.percent == 100:
+            send_status(editor, session.token, ord_, "info", tr("The text matches the recording."))
+            return
+        event["match"] = {
+            "percent": found.percent,
+            "parts": [{"text": text, "only": only} if only else {"text": text} for text, only in found.parts],
+        }
+    send(editor, event)
 
 
 def write_text(editor: Any, session: EditorSession, ord_: int, to: object, text: object, how: object) -> None:

@@ -662,5 +662,11 @@
  "Gulf": "海湾",
  "Levantine": "黎凡特",
  "Always add the text at the end of the field, without showing it first": "始终将文本添加到字段末尾，不先显示",
- "A field without words gets the text at once in any case. Experimental: check what was recognized.": "没有文字的字段总会立即得到文本。实验性功能：请检查识别结果。"
+ "A field without words gets the text at once in any case. Experimental: check what was recognized.": "没有文字的字段总会立即得到文本。实验性功能：请检查识别结果。",
+ "Compares what is said with the text of the field and shows the differences. Changes nothing by itself.": "将说话内容与字段文本进行比较并显示差异。不会自动更改任何内容。",
+ "Check text": "检查文本",
+ "Field": "字段",
+ "In the field": "字段中",
+ "Heard": "听到",
+ "{0} % of the words match": "{0}% 的词一致"
 }

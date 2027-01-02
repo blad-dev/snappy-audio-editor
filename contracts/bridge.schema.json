@@ -386,7 +386,8 @@
         "file": { "type": "integer", "minimum": 0, "description": "The file in the field: its position among the field's supported audio files (SPEC C8)." },
         "name": { "$ref": "#/$defs/MeantFile" },
         "language": { "type": "string", "description": "As the models call it, e.g. de or ar-Gulf." },
-        "to": { "type": "integer", "minimum": -1, "description": "The field that gets the text; -1: the clipboard." }
+        "to": { "type": "integer", "minimum": -1, "description": "The field that gets the text; -1: the clipboard." },
+        "check": { "type": "boolean", "description": "Compare the text with the field's words, and write nothing unasked." }
       }
     },
     "WriteTextCommand": {
@@ -415,6 +416,25 @@
         "ord": { "type": "integer", "minimum": 0 }
       }
     },
+    "TextMatch": {
+      "type": "object",
+      "description": "How much of the field's words was heard, and where the two differ.",
+      "required": ["percent", "parts"],
+      "additionalProperties": false,
+      "properties": {
+        "percent": { "type": "integer", "minimum": 0, "maximum": 100 },
+        "parts": { "type": "array", "items": { "$ref": "#/$defs/TextPart" } }
+      }
+    },
+    "TextPart": {
+      "type": "object",
+      "required": ["text"],
+      "additionalProperties": false,
+      "properties": {
+        "text": { "type": "string" },
+        "only": { "type": "string", "enum": ["field", "heard"], "description": "Who has it, where the two differ." }
+      }
+    },
     "TranscribedEvent": {
       "type": "object",
       "description": "What was heard, for a field that has words already, or for the clipboard: the user sees it first.",
@@ -425,7 +445,8 @@
         "note": { "type": "string" },
         "ord": { "type": "integer", "minimum": 0 },
         "text": { "type": "string" },
-        "to": { "type": "integer", "minimum": -1, "description": "The field that gets the text; -1: the clipboard." }
+        "to": { "type": "integer", "minimum": -1, "description": "The field that gets the text; -1: the clipboard." },
+        "match": { "$ref": "#/$defs/TextMatch" }
       }
     },
     "SpeechSettings": {

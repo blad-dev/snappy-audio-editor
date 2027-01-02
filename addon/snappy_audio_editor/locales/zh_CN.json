@@ -215,5 +215,7 @@
  "Copied the text.": "已复制文本。",
  "Wrote the text into {0}.": "已将文本写入 {0}。",
  "The field was changed since, so it stays as it is.": "该字段之后已被更改，因此保持原样。",
- "Removed the text again.": "已移除文本。"
+ "Removed the text again.": "已移除文本。",
+ "The field has no text to check.": "该字段没有可检查的文本。",
+ "The text matches the recording.": "文本与录音一致。"
 }

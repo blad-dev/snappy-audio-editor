@@ -85,6 +85,24 @@ describe("Transcribe", () => {
     expect(document.querySelector(".sae-menu")).toBeNull();
   });
 
+  it("checks the field's text: what differs is marked, and nothing is written unasked", async () => {
+    const runtime = await mounted({ language: "de", to: -1 });
+    document.querySelector<HTMLButtonElement>('[data-sae-menu="transcribe"]')!.click();
+    const check = $<HTMLButtonElement>("sae-transcribe-0-check")!;
+    expect(check.disabled).toBe(true); // the clipboard has no text of the card
+    pick("sae-transcribe-to-0", "1");
+    check.click();
+    expect(commands()).toEqual([{ cmd: "transcribe", note: "n1", ord: 0, file: 0, language: "de", to: 1, check: true }]);
+    const parts = [{ text: "Ein " }, { text: "Vertrag ", only: "field" }, { text: "Fertrag ", only: "heard" }, { text: "<b>." }];
+    runtime.receive({ type: "transcribed", note: "n1", ord: 0, text: "Ein Fertrag <b>.", to: 1, match: { percent: 66, parts } });
+    const match = $("sae-transcribed-0-match")!;
+    expect(match.textContent).toBe("66 % of the words matchEin VertragFertrag<b>.");
+    expect(Array.from(match.querySelectorAll("mark"), (mark) => [mark.title, mark.textContent])).toEqual([["In the field", "Vertrag"], ["Heard", "Fertrag"]]);
+    expect(commands()).toHaveLength(1);
+    pick("sae-transcribe-to-0", "0"); // another field: the comparison is not about it
+    expect(match.hidden).toBe(true);
+  });
+
   it("only copies to the clipboard", async () => {
     const runtime = await mounted({ language: "de", to: -1 });
     press();

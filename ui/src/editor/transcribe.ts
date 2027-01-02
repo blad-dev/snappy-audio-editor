@@ -1,6 +1,6 @@
 // Transcribe: the language and the field it asks for, and the window in which the user sees the text before it goes
 // into a field that has words already.
-import type { HowToWrite, SpeechSettings, TranscribedEvent } from "../shared/contracts";
+import type { HowToWrite, SpeechSettings, TextMatch, TranscribedEvent } from "../shared/contracts";
 import { t } from "../shared/t";
 import { pageConfig } from "./menu-specs";
 import { button, h } from "./popover";
@@ -32,6 +32,18 @@ export function languageName(code: string, locale: string): string {
 interface Draft {
   text: string;
   to: number;
+  match?: TextMatch;
+  // The field that ``match`` is about.
+  compared: number;
+}
+
+/** How much agrees, and the field's text, in it the words that differ: the field's own, then what was heard instead. */
+function compared({ percent, parts }: TextMatch): HTMLElement[] {
+  const words = parts.map(({ text, only }) => {
+    if (!only) return text;
+    return h("mark", { class: only === "field" ? "sae-field" : "sae-heard-word", title: only === "field" ? t`In the field` : t`Heard` }, text.trim());
+  });
+  return [h("strong", {}, t`${percent} % of the words match`), h("p", { dir: "auto" }, ...words)];
 }
 
 export class Transcribe {
@@ -46,42 +58,46 @@ export class Transcribe {
     return this.speech.language !== undefined && this.speech.to !== undefined;
   }
 
-  run(field: FieldControls): void {
+  /** ``check``: only compare the text with the words of the field. */
+  run(field: FieldControls, check = false): void {
     const { language, to } = this.speech;
     const { host } = this;
     if (host.busy || field.filename === null || language === undefined || to === undefined) return;
     this.drafts.delete(field);
     host.lock(field);
     host.setStatus(field, "processing", t`Transcribing...`);
-    host.send({ cmd: "transcribe", note: host.note, ord: field.ord, file: field.file, language, to });
+    host.send({ cmd: "transcribe", note: host.note, ord: field.ord, file: field.file, language, to, ...(check && { check }) });
   }
 
   /** The small window of the button's arrow; ``go`` closes it and begins. */
-  ask(field: FieldControls, go: () => void): HTMLElement[] {
+  ask(field: FieldControls, go: (check: boolean) => void): HTMLElement[] {
     const { languages, locale } = this.speech;
     const names = languages.map((code) => [code, languageName(code, locale)] as const).sort((a, b) => a[1].localeCompare(b[1], locale.replace("_", "-")));
     const language = this.select("language", names, this.speech.language, t`Choose...`);
     const to = this.targets(field, this.speech.to);
     const start = button({ class: "sae-pop-button sae-pop-run", "data-testid": `sae-transcribe-${field.ord}-run` }, t`Transcribe`);
+    const check = button({ class: "sae-pop-button", title: t`Compares what is said with the text of the field and shows the differences. Changes nothing by itself.`, "data-testid": `sae-transcribe-${field.ord}-check` }, t`Check text`);
     const sync = (): void => {
       this.speech.language = language.value || undefined;
       this.speech.to = to.value === "" ? undefined : Number(to.value);
       start.disabled = !this.chosen;
+      check.disabled = !this.chosen || this.speech.to === CLIPBOARD;
     };
     language.addEventListener("change", sync);
     to.addEventListener("change", sync);
-    start.addEventListener("click", go);
+    start.addEventListener("click", () => go(false));
+    check.addEventListener("click", () => go(true));
     sync();
     return [
       h("p", { class: "sae-pop-desc" }, t`Writes down what is said. Experimental: check the text.`),
       h("label", { class: "sae-pop-preset" }, t`Language`, language),
-      h("label", { class: "sae-pop-preset" }, t`Write into`, to),
-      h("div", { class: "sae-pop-runs" }, start),
+      h("label", { class: "sae-pop-preset" }, t`Field`, to),
+      h("div", { class: "sae-pop-runs" }, check, start),
     ];
   }
 
-  heard(field: FieldControls, { text, to }: TranscribedEvent): void {
-    this.drafts.set(field, { text, to });
+  heard(field: FieldControls, { text, to, match }: TranscribedEvent): void {
+    this.drafts.set(field, { text, to, match, compared: to });
   }
 
   has(field: FieldControls): boolean {
@@ -95,6 +111,7 @@ export class Transcribe {
     const text = h("textarea", { class: "sae-heard", rows: "4", dir: "auto", "aria-label": t`Recognized text`, "data-testid": `sae-transcribed-${field.ord}-text` });
     text.value = draft.text;
     const to = this.targets(field, draft.to);
+    const match = draft.match && h("div", { class: "sae-match", "data-testid": `sae-transcribed-${field.ord}-match` }, ...compared(draft.match));
     const write = (how: HowToWrite, label: string, title: string, main = false): HTMLButtonElement => {
       const node = button({ class: `sae-pop-button${main ? " sae-pop-run" : ""}`, title, "data-testid": `sae-transcribed-${field.ord}-${how}` }, label);
       node.addEventListener("click", () => {
@@ -115,12 +132,13 @@ export class Transcribe {
       add.textContent = copies ? t`Copy` : t`Add`;
       add.title = copies ? "" : t`Put the text at the end of the field`;
       replace.hidden = copies;
+      if (match) match.hidden = draft.to !== draft.compared;
       add.disabled = replace.disabled = !draft.text.trim();
     };
     text.addEventListener("input", sync);
     to.addEventListener("change", sync);
     sync();
-    return [text, h("label", { class: "sae-pop-preset" }, t`Write into`, to), h("div", { class: "sae-pop-runs" }, replace, add)];
+    return [...(match ? [match] : []), text, h("label", { class: "sae-pop-preset" }, t`Write into`, to), h("div", { class: "sae-pop-runs" }, replace, add)];
   }
 
   private targets(field: FieldControls, chosen: number | undefined): HTMLSelectElement {

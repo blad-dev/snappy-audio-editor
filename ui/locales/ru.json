@@ -662,5 +662,11 @@
  "Gulf": "Персидский залив",
  "Levantine": "Левант",
  "Always add the text at the end of the field, without showing it first": "Всегда добавлять текст в конец поля, не показывая его заранее",
- "A field without words gets the text at once in any case. Experimental: check what was recognized.": "В поле без слов текст в любом случае попадает сразу. Экспериментальная функция: проверяйте распознанное."
+ "A field without words gets the text at once in any case. Experimental: check what was recognized.": "В поле без слов текст в любом случае попадает сразу. Экспериментальная функция: проверяйте распознанное.",
+ "Compares what is said with the text of the field and shows the differences. Changes nothing by itself.": "Сравнивает сказанное с текстом поля и показывает различия. Сама ничего не меняет.",
+ "Check text": "Проверить текст",
+ "Field": "Поле",
+ "In the field": "В поле",
+ "Heard": "Услышано",
+ "{0} % of the words match": "Совпадает {0} % слов"
 }

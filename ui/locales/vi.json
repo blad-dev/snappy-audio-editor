@@ -662,5 +662,11 @@
  "Gulf": "Vùng Vịnh",
  "Levantine": "Levant",
  "Always add the text at the end of the field, without showing it first": "Luôn thêm văn bản vào cuối trường mà không hiện trước",
- "A field without words gets the text at once in any case. Experimental: check what was recognized.": "Trường chưa có chữ luôn nhận văn bản ngay. Tính năng thử nghiệm: hãy kiểm tra kết quả nhận dạng."
+ "A field without words gets the text at once in any case. Experimental: check what was recognized.": "Trường chưa có chữ luôn nhận văn bản ngay. Tính năng thử nghiệm: hãy kiểm tra kết quả nhận dạng.",
+ "Compares what is said with the text of the field and shows the differences. Changes nothing by itself.": "So sánh lời nói với văn bản của trường và hiển thị các chỗ khác nhau. Không tự thay đổi gì.",
+ "Check text": "Kiểm tra văn bản",
+ "Field": "Trường",
+ "In the field": "Trong trường",
+ "Heard": "Nghe được",
+ "{0} % of the words match": "{0} % số từ trùng khớp"
 }

@@ -55,12 +55,12 @@ def _set(editor: Any, test_id: str, value: str) -> None:
     )
 
 
-def _begin(editor: Any, to: int) -> None:
+def _begin(editor: Any, to: int, how: str = "run") -> None:
     trusted_click(editor, button_selector("transcribe"))
     wait_for_js_condition(editor.web, "!!document.querySelector('[data-testid=\"sae-transcribe-language\"]')", bool)
     _set(editor, "sae-transcribe-language", "de")
     _set(editor, "sae-transcribe-to-0", str(to))
-    trusted_click(editor, '[data-testid="sae-transcribe-0-run"]')
+    trusted_click(editor, f'[data-testid="sae-transcribe-0-{how}"]')
 
 
 def _status(editor: Any, wanted: str, timeout: float = 30.0) -> None:
@@ -119,6 +119,38 @@ def test_a_field_with_words_gets_the_corrected_text_only_when_the_user_says_so(a
         _stored(anki_mw, note, 1, wanted)
         trusted_click(editor, '[data-testid="sae-take-text-back-0"]')
         _stored(anki_mw, note, 1, before)
+    finally:
+        editor.set_note(None)
+        parent.close()
+
+
+def test_a_cards_text_is_checked_and_what_was_heard_can_be_taken_over(anki_mw, says) -> None:
+    says += ["Ein", "Fertrag", "<b>."]
+    note = basic_audio_note(anki_mw, real_clip(anki_mw).name)
+    note.fields[1] = before = "Ein <b>Vertrag</b>. [sound:x.mp3]"
+    anki_mw.col.update_note(note)
+    configure(anki_mw, transcribe_always_adds=True)  # a check adds nothing all the same
+    editor, parent = open_editor(anki_mw, note)
+    try:
+        _begin(editor, 1, "check")
+        match = '[data-testid="sae-transcribed-0-match"]'
+        wait_for_js_condition(
+            editor.web,
+            f"Array.from(document.querySelectorAll({match + ' mark'!r}), (each) => each.textContent)",
+            lambda marked: marked == ["Vertrag.", "Fertrag <b>."],
+        )
+        assert note.fields[1] == before
+        trusted_click(editor, '[data-testid="sae-transcribed-0-replace"]')
+        _status(editor, "Wrote the text into Back.")
+        _stored(anki_mw, note, 1, "Ein Fertrag &lt;b&gt;.<br>[sound:x.mp3]")
+        says[:] = ["Ein", "Fertrag", "b"]
+        trusted_click(editor, '[data-sae-menu="transcribe"]')
+        trusted_click(editor, '[data-testid="sae-transcribe-0-check"]')
+        _status(editor, "The text matches the recording.")
+        note.fields[1] = ""
+        trusted_click(editor, '[data-sae-menu="transcribe"]')
+        trusted_click(editor, '[data-testid="sae-transcribe-0-check"]')
+        _status(editor, "The field has no text to check.")
     finally:
         editor.set_note(None)
         parent.close()

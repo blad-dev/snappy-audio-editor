@@ -7,6 +7,7 @@ import pytest
 from addon.snappy_audio_editor.transcription import (
     CLIPBOARD,
     Choice,
+    compare,
     has_text,
     remembered,
     spoken,
@@ -98,3 +99,48 @@ def test_each_note_type_keeps_its_choice() -> None:
 def test_a_choice_spoiled_by_hand_counts_as_none(wrong: object) -> None:
     assert remembered({"transcribe_choices": wrong}, 7) is None
     assert remembered(with_choice({"transcribe_choices": wrong}, 7, Choice("de", "Back")), 7) == Choice("de", "Back")
+
+
+def _marked(field: str, heard: str) -> tuple[int, str]:
+    found = compare(field, heard)
+    assert found is not None
+    signs = {"": "", "field": "-", "heard": "+"}
+    return found.percent, "|".join(signs[part.only] + part.text.strip() for part in found.parts)
+
+
+@pytest.mark.parametrize(
+    ("field", "heard", "percent", "marked"),
+    [
+        ("Ein Vertrag ist da.", "Ein Vertrag ist da.", 100, "Ein Vertrag ist da."),
+        ("<b>Ein</b> VERTRAG&nbsp;ist da", "ein Vertrag, ist da!", 100, "Ein VERTRAG ist da"),
+        ("Ein Vertrag ist da.", "Ein Fertrag ist da.", 75, "Ein|-Vertrag|+Fertrag|ist da."),
+        ("Ein Vertrag", "Ein neuer Vertrag", 66, "Ein|+neuer|Vertrag"),
+        ("Ein neuer Vertrag", "Ein Vertrag", 66, "Ein|-neuer|Vertrag"),
+        ("weiter gehen", "Weitergehen.", 100, "weiter gehen"),
+        ("E-Mail – sofort", "Email sofort", 100, "E-Mail – sofort"),
+        ("eins<br>zwei<div>drei</div>vier", "eins zwei drei vier", 100, "eins zwei drei vier"),
+        ("Die {{c1::Stadt::place}} {{c2::schläft}}", "Die Stadt schläft", 100, "Die Stadt schläft"),
+        ("Straße", "STRASSE", 100, "Straße"),
+        ("за\u0301мок и ёлка", "Замок и елка.", 100, "за\u0301мок и ёлка"),
+        ("كِتَاب", "كتاب", 100, "كِتَاب"),
+        ("हिन्दी", "हिन्दु", 0, "-हिन्दी|+हिन्दु"),
+        (" 食[た]べる", "食べる。", 100, "食べる"),
+        ("<ruby>漢字<rp>(</rp><rt>かんじ</rt><rp>)</rp></ruby>です", "漢字です", 100, "漢字です"),
+        ("私は行く", "私が行く", 75, "私|-は|+が|行く"),
+        ("[anki:tts lang=de_DE]Hallo[/anki:tts] [sound:a.mp3]", "Hallo", 100, "Hallo"),
+        ("Hallo", "", 0, "-Hallo"),
+        ("Hallo", "...", 0, "-Hallo"),
+    ],
+)
+def test_a_cards_text_is_compared_with_what_was_heard(field: str, heard: str, percent: int, marked: str) -> None:
+    assert _marked(field, heard) == (percent, marked)
+
+
+@pytest.mark.parametrize("field", ["", "<br>", "[sound:a.mp3]", '<img src="a.png"> –'])
+def test_a_field_without_words_has_nothing_to_compare(field: str) -> None:
+    assert compare(field, "Hallo") is None
+
+
+def test_only_a_text_heard_whole_has_a_hundred_percent() -> None:
+    found = compare("x " * 300 + "y", "x " * 300)
+    assert found is not None and found.percent == 99

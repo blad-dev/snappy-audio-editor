@@ -660,7 +660,9 @@ def _run_command(editor: Any, session: EditorSession, ord_: int, command: dict[s
         to, take = command.get("to"), command.get("take")
         once_saved(editor, lambda: session_of(editor) is session and copy_file(editor, session, fs, to, take))
     elif command["cmd"] == "transcribe":
-        editor_speech.transcribe(editor, session, fs, command.get("language"), command.get("to"))
+        editor_speech.transcribe(
+            editor, session, fs, command.get("language"), command.get("to"), command.get("check") is True
+        )
     elif command["cmd"] == "region":
         editor_edits.delete_region(editor, session, fs, command)
     elif command["cmd"] == "declick":

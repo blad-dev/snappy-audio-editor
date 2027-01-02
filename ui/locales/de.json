@@ -662,5 +662,11 @@
  "Gulf": "Golf",
  "Levantine": "Levante",
  "Always add the text at the end of the field, without showing it first": "Text immer am Ende des Feldes hinzufügen, ohne ihn vorher zu zeigen",
- "A field without words gets the text at once in any case. Experimental: check what was recognized.": "Ein Feld ohne Wörter erhält den Text immer sofort. Experimentell: Prüfe, was erkannt wurde."
+ "A field without words gets the text at once in any case. Experimental: check what was recognized.": "Ein Feld ohne Wörter erhält den Text immer sofort. Experimentell: Prüfe, was erkannt wurde.",
+ "Compares what is said with the text of the field and shows the differences. Changes nothing by itself.": "Vergleicht das Gesprochene mit dem Text des Feldes und zeigt die Unterschiede. Ändert von selbst nichts.",
+ "Check text": "Text prüfen",
+ "Field": "Feld",
+ "In the field": "Im Feld",
+ "Heard": "Gehört",
+ "{0} % of the words match": "{0} % der Wörter stimmen überein"
 }

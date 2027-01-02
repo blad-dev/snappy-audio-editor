@@ -642,6 +642,7 @@ export interface TranscribeCommand {
   name?: MeantFile;
   language: string;
   to: number;
+  check?: boolean;
 }
 
 /** Put a recognized text, as the user has corrected it, into a field or the clipboard. */
@@ -665,6 +666,17 @@ export interface TakeTextBackCommand {
   ord: number;
 }
 
+/** How much of the field's words was heard, and where the two differ. */
+export interface TextMatch {
+  percent: number;
+  parts: Array<TextPart>;
+}
+
+export interface TextPart {
+  text: string;
+  only?: "field" | "heard";
+}
+
 /** What was heard, for a field that has words already, or for the clipboard: the user sees it first. */
 export interface TranscribedEvent {
   type: "transcribed";
@@ -672,6 +684,7 @@ export interface TranscribedEvent {
   ord: number;
   text: string;
   to: number;
+  match?: TextMatch;
 }
 
 /** For Transcribe: the languages there are, and what this note type had last. */
