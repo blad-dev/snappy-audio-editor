@@ -2,7 +2,7 @@
 
 Written by `scripts/dev.py acceptance` from `tests/e2e/`. Do not edit: `scripts/dev.py check` fails when it differs.
 
-624 scenarios run in real Anki, many of them in several forms. The 443 with a ★ are promised to the owner: they
+628 scenarios run in real Anki, many of them in several forms. The 443 with a ★ are promised to the owner: they
 may not be removed, nor check less, without the owner's yes (`tests/e2e/promised.txt`).
 
 ## add waits for the edit
@@ -110,6 +110,7 @@ A card opened in the browser, in the review's Edit window or in Add plays its so
 A user leaves the field while its sound is edited, comes back with the keyboard and types on.
 
 - ★ `test_what_is_typed_after_an_edit_never_lands_in_the_sounds_name`: Anki puts the caret where it was when the field was left.
+- `test_the_caret_is_right_also_when_a_slow_computer_is_late`
 
 ## check media workflow
 
@@ -931,6 +932,7 @@ The toolbar in Anki's new editor (SPEC C39), which Anki opens with its experimen
 - ★ `test_no_edit_is_lost_when_the_page_has_an_older_reading_of_the_note`: In the middle of the save the change was never stored.
 - ★ `test_what_was_just_typed_stays`
 - ★ `test_what_is_typed_while_an_edit_is_on_its_way_stays`: Between our question what the fields have and our change to one of them.
+- `test_letters_stay_when_ankis_page_says_too_early_that_it_has_saved`: A slow computer is still at the save before the letters.
 - ★ `test_what_is_typed_on_and_on_beside_an_edit_stays`: Anki's page reads the note anew after each save, over what was typed since, and an edit's text was made before it: letters in the middle were gone, in the sound's own field all of them.
 - ★ `test_the_next_note_gets_its_own_toolbar`
 - ★ `test_a_note_told_with_a_field_of_the_one_before_gets_its_toolbar_once_that_is_corrected`: From three fields to two, Anki's page has the third one for a moment more.
@@ -958,6 +960,7 @@ The toolbar in Anki's new editor (SPEC C39), which Anki opens with its experimen
 - ★ `test_a_click_on_our_buttons_ends_the_tag_as_any_other_click_does`: They leave the focus where it is, and the edit would wait for as long.
 - ★ `test_a_tag_ended_while_the_page_reads_the_note_is_not_overwritten`: Anki stores the tag, but what the page has read is from before it: our save must not put that over the tag.
 - ★ `test_a_save_that_arrives_late_does_not_take_a_tag_away`: From a field into the tags: Anki's page saves the field, then the tag, and does not wait for the first save.
+- `test_an_older_text_that_arrives_late_does_not_take_letters_away`: Out of a field, and back into it to type on: each time Anki's page has the field's text made ready for the note, and puts in what it gets.
 - ★ `test_the_page_reads_a_note_whose_type_has_changed_though_its_fields_are_the_same`: As without this add-on: only what is stored already is not read again.
 - ★ `test_keys_in_a_tag_while_an_edit_is_stored_do_what_they_always_do`
 - ★ `test_the_window_of_the_current_card_closes_with_the_edit_stored`: The page is hidden then, and Anki's page saves by itself: its word of that closed the window too early.
@@ -1146,6 +1149,7 @@ Triggers in real Anki: a saved edit and an added note (F-TRG).
 
 - ★ `test_editor_edit_trigger_converts_once_across_later_text_edits`
 - ★ `test_the_rule_runs_for_the_note_that_was_edited_not_for_the_next_one`: Anki saves in the background, and shows the next note before it is done.
+- `test_a_rule_made_later_leaves_a_note_alone_that_was_only_left`: Leaving the field told of the note once more, after it was stored, and it waited for the next save of any other note: GitHub's Linux, 2027-01-02, where the rule converted the sound of a note from before the rule.
 - ★ `test_a_rule_leaves_the_toolbars_results_alone_and_undo_goes_back`: After Volume + the rule made the clip faster once more, and Undo was empty (owner, 2026-12-25).
 - ★ `test_a_rule_writes_after_what_is_being_typed`: Anki's windows read the note anew after it, and what Anki had not saved yet was lost.
 - ★ `test_a_trigger_asks_for_the_collection_on_the_main_thread`: Anki calls it a bug elsewhere.
