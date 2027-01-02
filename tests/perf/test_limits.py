@@ -694,7 +694,15 @@ def test_p10_settings_dialog_open(anki_mw) -> None:
         # GitHub's Macs show one empty frame now and then, once in a hundred cold windows: there the page may follow.
         full = "document.querySelector('.sae-card')?.getBoundingClientRect().bottom > innerHeight"
         assert wait_for_js(dialog, full) or (not memory.LINUX and wait_for_js_condition(dialog, full)), "no full page"
-        wait_for_js_condition(dialog, "document.querySelectorAll('.sae-card').length", lambda v: v == 28, timeout=5)
+        # The other cards come two frames later. How many there are is each release's own: this runs with old ones, too.
+        seen = [0.0, time.monotonic()]
+
+        def all_there(count: float) -> bool:
+            if count != seen[0]:
+                seen[:] = [count, time.monotonic()]
+            return count > 20 and time.monotonic() - seen[1] > 0.1
+
+        wait_for_js_condition(dialog, "document.querySelectorAll('.sae-card').length", all_there, timeout=5)
         return dialog, frame - clicked
 
     def page_builds() -> int:
