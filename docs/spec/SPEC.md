@@ -220,6 +220,7 @@ What the code does not say itself:
   - `editor-rating.js`: how close a recording is to the clip (C35), fetched when the first recording begins.
   - `editor-review.js`: only in the reviewer, before the others. It gives our styles more weight than any card's own CSS and opens the template filter's button.
   - `editor-handover.js`: only when another language was chosen (C15). It carries what the user has set in the toolbars over to the scripts of that language.
+  - `editor-left.js`: with each edit's new text, in the same message. It puts the caret of a field that the user has left back to the same place beside the sound's new name.
   - `editor-test.js`: `window.__snappyTest` for the test suites; sent to the page only in test mode.
   - `dialogs.js`: the Settings, Batch and Export views.
 

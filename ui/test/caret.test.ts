@@ -1,7 +1,8 @@
 // The input with the caret shows an edit's new file, which Anki leaves out there (its next key would save the old one).
 import { afterEach, beforeEach, describe, expect, it } from "vitest";
 
-import { moved, showSounds } from "../src/editor/caret";
+import { showSounds } from "../src/editor/caret";
+import { moved } from "../src/editor/left";
 
 let container: HTMLElement;
 

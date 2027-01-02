@@ -1,19 +1,7 @@
 // Anki leaves the input the caret is in as it is when the note changes, and its next key would save the text it
 // shows: the old file would be back. So the file names are changed in there as well, around the caret.
 
-import { atNextFocus } from "./next-focus";
-
-interface CodeMirror {
-  hasFocus(): boolean;
-  getValue(): string;
-  posFromIndex(index: number): unknown;
-  replaceRange(text: string, from: unknown, to: unknown): void;
-  getLine(line: number): string;
-  listSelections(): { anchor: Place; head: Place }[];
-  setSelection(anchor: Place, head: Place): void;
-}
-type Place = { line: number; ch: number };
-type CodeBox = HTMLElement & { CodeMirror?: CodeMirror };
+import { inputs } from "./left";
 
 // As Python reads them: a name may have a ] itself, before its extension.
 const SOUND = /\[sound:(?:(?:(?!\[sound:|\.[a-z][a-z0-9]{1,4}\])[^])*?\.(?:aac|flac|m4a|mp3|oga|ogg|opus|wav|webm)[\s.]*|[^\]]*)\]/gi;
@@ -56,63 +44,10 @@ function takenOut<T>(found: [string, T][], wanted: readonly string[], now: strin
 
 const sounds = <T>(text: string, at: (index: number) => T): [string, T][] => Array.from(text.matchAll(SOUND), (match) => [match[0], at(match.index)]);
 
-type Names = [old: string, now: string];
-const renamed = new WeakMap<Element, Names[]>(); // since the field was left, for its next focus
-
-/** Where ``at`` is in ``text``, which had the ``old`` names when it was counted. */
-export function moved(text: string, at: number, names: Names[]): number {
-  const found = names.map(([old, now]) => ({ old, now, index: text.indexOf(now) })).filter(({ index }) => index >= 0);
-  for (const { old, now, index } of found.sort((one, other) => one.index - other.index)) {
-    if (at <= index) break;
-    at = at >= index + old.length ? at + now.length - old.length : index + now.length;
-  }
-  return Math.min(at, text.length);
-}
-
-/** ``input`` gets its caret back at an old place later: with a longer name since then, in its middle, and what is typed there breaks the sound. */
-function keepPlace(input: HTMLElement, [old, now]: Names, back: (to: (text: string, at: number) => number) => void): void {
-  const names = renamed.get(input) ?? [];
-  const same = names.find((each) => each[1] === old);
-  if (same) same[1] = now;
-  else names.push([old, now]);
-  if (renamed.has(input)) return;
-  renamed.set(input, names);
-  atNextFocus(input, () => back((text, at) => moved(text, at, names)), () => renamed.delete(input));
-}
-
-function keepPlaces(rich: HTMLElement | null | undefined, html: CodeBox | null, was: string, is: string): void {
-  if (rich) {
-    keepPlace(rich, [`[sound:${was}]`, `[sound:${is}]`], (to) => {
-      const selection = (rich.getRootNode() as ShadowRoot & { getSelection?: () => Selection | null }).getSelection?.();
-      const { anchorNode: from, focusNode: until, anchorOffset = 0, focusOffset = 0 } = selection ?? {};
-      if (from instanceof Text && until instanceof Text) selection!.setBaseAndExtent(from, to(from.data, anchorOffset), until, to(until.data, focusOffset));
-    });
-  }
-  const source = html?.CodeMirror;
-  if (source) {
-    const name = (file: string): string => `[sound:${file.replaceAll("&", "&amp;")}]`;
-    keepPlace(html, [name(was), name(is)], (to) => {
-      const place = ({ line, ch }: Place): Place => ({ line, ch: to(source.getLine(line), ch) });
-      const [{ anchor, head }] = source.listSelections();
-      source.setSelection(place(anchor), place(head));
-    });
-  }
-}
-
-/**
- * Shows the sounds of the field's new ``html`` in the input of ``container`` that has the caret. ``was``: the file that
- * an edit has made ``is`` of.
- */
-export function showSounds(container: Element | null, html: string, was?: string | null, is?: string | null): void {
+/** Shows the sounds of the field's new ``html`` in the input of ``container`` that has the caret. */
+export function showSounds(container: Element | null, html: string): void {
   if (!container) return;
-  const rich = container.querySelector(".rich-text-editable")?.shadowRoot?.querySelector<HTMLElement>("anki-editable");
-  const code = container.querySelector<CodeBox>(".CodeMirror");
-  const active = container.contains(document.activeElement);
-  // So does Anki's new editor once our change is made there (svelte.ts), but for a note that is not added yet. It would
-  // take ours for typing, save it on its own and read the note anew after that, over what was typed since.
-  const page = window as { __snappyN?: unknown; getNoteInfo?: () => { id: string } };
-  const itself = !!page.__snappyN && page.getNoteInfo?.().id !== "0";
-  if (was && is && !(active && (itself || document.hasFocus()))) keepPlaces(rich, code, was, is);
+  const { rich, code, active, itself } = inputs(container);
   if (!active || itself) return; // Anki shows the new text itself
   const source = code?.CodeMirror;
   if (source?.hasFocus()) {
@@ -150,5 +85,8 @@ export function showSounds(container: Element | null, html: string, was?: string
   }
   const gone = takenOut(found, wanted, now, text);
   if (gone) gone[1][0].deleteData(gone[1][1], gone[0].length);
-  for (const [old, [node, index], name] of outdated(found, wanted)) node.replaceData(index, old.length, name);
+  for (const [old, [node, index], name] of outdated(found, wanted)) {
+    node.insertData(index, name); // not replaceData: it would put a caret right behind the sound before it
+    node.deleteData(index + name.length, old.length);
+  }
 }

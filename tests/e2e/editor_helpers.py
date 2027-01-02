@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import contextlib
 import re
 import sys
 from pathlib import Path
@@ -145,9 +146,14 @@ def activate(editor) -> None:
 
 
 def focused() -> QWidget:
-    """What gets the keys. Without it Qt would end the whole run, and say nothing."""
+    """What gets the keys. Without it Qt would end the whole run, and say nothing.
+
+    Another window of a busy Windows can take the focus for a moment, and a user waits for it, too.
+    """
     from PyQt6.QtWidgets import QApplication
 
+    with contextlib.suppress(TimeoutError):
+        wait_for_condition(lambda: QApplication.focusWidget() is not None, timeout=5.0)
     widget = QApplication.focusWidget()
     assert widget is not None, "no window has the focus: call activate(editor) first"
     return widget

@@ -102,7 +102,8 @@ WATCH = """
   };
   const names = ["play", "play", "play", "twice", "select", "select", "cursor", "hold", "repeat", "stall",
     "stallThenPlay", "atTheEnd", "atTheEnd", "atTheEnd"];
-  while (!fault && now() < %(ms)s) {
+  // At 25 %% of the speed on a slow Mac one step can take 7 s: then longer, for as many steps as anywhere.
+  while (!fault && (now() < %(ms)s || (steps.length < 6 && now() < 3 * %(ms)s))) {
     const name = names[Math.floor(random() * names.length)], ord = random() < 0.8 ? 0 : 1;
     const step = [now(), name, ord];
     steps.push(step);
@@ -141,7 +142,7 @@ def test_button_sound_line_and_selection_agree_whatever_is_pressed(anki_mw, seed
             wait_for_playback(editor, lambda state: state["state"] == "playing", ord_)
         drag = ", ".join(_pointer(kind) for kind in ("down", "move", "up"))
         run_js(editor.web, WATCH % {"rate": speed / 100, "seed": seed, "drag": drag, "ms": SECONDS * 1000})
-        watched = wait_for_js_condition(editor.web, "window.__watched ?? null", timeout=SECONDS + 20)
+        watched = wait_for_js_condition(editor.web, "window.__watched ?? null", timeout=3 * SECONDS + 20)
         told = "\n".join([*map(json.dumps, watched["steps"]), "", *map(json.dumps, watched["looks"])])
         assert watched["fault"] is None, f"seed {seed}, {speed} %: {watched['fault']}\n{told}"
         print(f"{watched['count']} steps, {watched['played']} looks at a sound", watched["steps"])

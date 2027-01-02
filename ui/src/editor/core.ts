@@ -138,6 +138,7 @@ class Runtime extends Playback implements MenuHost {
   // ``pending`` what the user asked of them meanwhile.
   private lazy: HTMLScriptElement | null = null;
   private pending: { field: FieldControls; run: (menus: Menus) => void } | null = null;
+  private readonly texts = new Map<FieldControls, string>(); // new ones that wait for the same
   // The field whose command Python is working on: one operation at a time locks every field (F-OPS-22).
   busy: FieldControls | null = null;
   private focused: HTMLElement | null = null; // what the lock took the focus from
@@ -578,6 +579,8 @@ class Runtime extends Playback implements MenuHost {
         const menus = this.loadMenus();
         const wanted = this.pending;
         this.pending = null;
+        if (menus) for (const [each, html] of this.texts) if (this.shows(each)) this.showSounds(each, html);
+        this.texts.clear();
         if (menus) {
           for (const field of this.fields.values()) {
             if (!field.track) continue;
@@ -1100,17 +1103,19 @@ class Runtime extends Playback implements MenuHost {
   }
 
   // Anki leaves the input that has the caret as it is.
-  private showSounds(field: FieldControls, html?: string, old?: string | null): void {
-    if (html !== undefined) this.withMenus(field, (menus) => menus.showSounds(field.root.previousElementSibling, html, old, field.filename));
+  private showSounds(field: FieldControls, html?: string): void {
+    if (html === undefined) return;
+    const menus = this.loadMenus();
+    if (menus) menus.showSounds(field.root.previousElementSibling, html);
+    else this.texts.set(field, html); // no later wish and no closed menu drops it
   }
 
   private applyField(field: FieldControls, event: FieldEvent): void {
-    const old = field.files[event.file];
     if (event.file < field.files.length) {
       field.files[event.file] = event.filename;
       this.select(field, event.file);
     }
-    this.showSounds(field, event.html, old);
+    this.showSounds(field, event.html);
     this.setStatus(field, event.too_loud ? "error" : "info", event.too_loud ?? event.text ?? "");
     this.unlock(field);
     if (event.too_loud) this.stopPlayback(field); // nobody is startled: it waits for Play (C85)
