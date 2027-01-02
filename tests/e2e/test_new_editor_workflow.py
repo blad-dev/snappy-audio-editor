@@ -6,6 +6,7 @@ import json
 import random
 import re
 import sys
+import threading
 import time
 from collections.abc import Iterator
 from contextlib import suppress
@@ -298,6 +299,58 @@ def test_what_is_typed_while_an_edit_is_on_its_way_stays(anki_mw, new_editor) ->
     a_moment()
     assert stored(anki_mw, note) == [f"Prompt [sound:{louder}]", "typed"]
     assert edit(anki_mw, new_editor, note, "undo") == name
+    assert stored(anki_mw, note)[1] == "typed"
+
+
+def test_letters_stay_when_ankis_page_says_too_early_that_it_has_saved(anki_mw, new_editor, monkeypatch) -> None:
+    """A slow computer is still at the save before the letters. Once it is done, Anki's own timer takes them, and its
+    saveNow, which has waited for the same, goes on without them: our edit then put the older text over them."""
+    import aqt.mediasrv
+    from flask import request
+
+    name = tone(anki_mw, "new_editor_early.wav")
+    note = basic_audio_note(anki_mw, name)
+    configure(anki_mw)
+    new_editor.set_note(note)
+    wait_for_single_controls(new_editor, name, timeout=15.0)
+    a_moment(1.0)
+    ready = aqt.mediasrv.post_handlers["decodeIriPaths"]
+    waited = threading.Event()
+
+    def busy() -> bytes:
+        if b"before" in request.data:
+            waited.wait(10)
+        elif b"typed" in request.data:
+            time.sleep(0.5)
+        return ready()
+
+    monkeypatch.setitem(aqt.mediasrv.post_handlers, "decodeIriPaths", busy)
+    script = """(() => {
+        const wait = (ms) => new Promise((done) => setTimeout(done, ms));
+        const type = (text) => {
+            setFields(["Front", "Back"], getNoteInfo().fields.map((old, at) => (at === 1 ? text : old)));
+            document.querySelector(".field-container").dispatchEvent(new Event("input", { bubbles: true }));
+        };
+        const write = __snappyN.write.bind(__snappyN);
+        __snappyN.write = async (...change) => {
+            __snappyN.write = write;
+            type("before");
+            await wait(700); // Anki's timer has begun to save that, and waits for the answer
+            type("typed");
+            await wait(650); // its next timer waits for the same
+            write(...change);
+            await wait(500); // and so does our save
+            window.__waited = true;
+        };
+    })()"""
+    run_js(new_editor.web, script)
+    run_js(new_editor.web, "document.querySelector('[data-sae-command=volume-up]').click()")
+    try:
+        wait_for_js_condition(new_editor.web, "window.__waited ?? false", bool, timeout=15.0)
+    finally:
+        waited.set()
+    wait_for_condition(lambda: stored(anki_mw, note)[0] != f"Prompt [sound:{name}]", timeout=10.0)
+    a_moment(1.0)
     assert stored(anki_mw, note)[1] == "typed"
 
 
