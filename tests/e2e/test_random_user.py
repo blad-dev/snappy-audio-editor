@@ -237,11 +237,14 @@ class User:
         dialog = open_settings_dialog(self.mw)
         steps, speed = str(self.random.randint(1, 9)), self.random.choice([None, 1.2, 1.4])
         try:
-            wait_for_js_condition(dialog, "!!document.querySelector('[data-testid=volume-step-db]')", bool, timeout=5.0)
-            run_js(
+            # A setting saved by the step before may just now build the page anew, and the card comes two frames later.
+            wait_for_js_condition(
                 dialog,
-                f"(n => {{ n.value = '{steps}'; n.dispatchEvent(new Event('input', {{ bubbles: true }})); }})"
+                f"(n => {{ if (!n) return false; n.value = '{steps}';"
+                " n.dispatchEvent(new Event('input', { bubbles: true })); return true; })"
                 "(document.querySelector('[data-testid=volume-step-db]'))",
+                bool,
+                timeout=5.0,
             )
             self.wait(60)
             if speed is not None:

@@ -186,13 +186,18 @@ def _anki_env(desktop: bool) -> dict[str, str]:
     return env
 
 
+def _gc_flag(env: dict[str, str]) -> str:
+    """The long day has the pages free what nobody uses before it looks at their memory (tests/e2e/long_day.py)."""
+    return "--js-flags=--expose-gc" if "SNAPPY_LONG_DAY_MINUTES" in env else ""
+
+
 def _offscreen_env(desktop: bool) -> dict[str, str]:
     env = _anki_env(desktop)
     if env.get("QT_QPA_PLATFORM") == "offscreen":
         # Offscreen Qt keeps losing Chromium's GL contexts, and real <audio> playback then crashes the in-process
         # GPU thread now and then (SIGSEGV in Chrome_InProcGpuThread, about 1 run in 3). Users have a real platform.
         env["QTWEBENGINE_CHROMIUM_FLAGS"] = " ".join(
-            filter(None, [env.get("QTWEBENGINE_CHROMIUM_FLAGS"), "--disable-gpu"])
+            filter(None, [env.get("QTWEBENGINE_CHROMIUM_FLAGS"), "--disable-gpu", _gc_flag(env)])
         )
     return _unheard(env)
 

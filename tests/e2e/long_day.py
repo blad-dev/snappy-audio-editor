@@ -9,7 +9,7 @@ import os
 import statistics
 import threading
 from collections import Counter
-from collections.abc import Iterable
+from collections.abc import Callable, Iterable
 from contextlib import suppress
 from pathlib import Path
 
@@ -75,6 +75,22 @@ def objects(modules: Iterable[str]) -> Counter[str]:
     return Counter(
         f"{kind.__module__}.{kind.__qualname__}" for kind in kinds if str(kind.__module__).startswith(wanted)
     )
+
+
+def pages_collect_garbage(wait: Callable[[], None]) -> None:
+    """Chromium frees what a page has dropped when it likes, here after hundreds of MB: that is no growth."""
+    from PyQt6 import sip
+    from PyQt6.QtWebEngineCore import QWebEnginePage
+
+    pages = [each for each in gc.get_objects() if isinstance(each, QWebEnginePage) and not sip.isdeleted(each)]
+    told: list[object] = []
+    for page in pages:
+        page.runJavaScript("typeof gc === 'function' && (gc(), gc(), true)", told.append)
+    for _ in range(100):
+        if len(told) == len(pages):
+            break
+        wait()
+    assert told and all(each is True for each in told), f"of {len(pages)} pages: {told}; is --expose-gc set?"
 
 
 def look(engine: int, addon: str) -> tuple[dict[str, float], Counter[str]]:

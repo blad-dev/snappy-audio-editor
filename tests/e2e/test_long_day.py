@@ -155,6 +155,8 @@ def test_a_long_day_leaves_nothing_behind(anki_mw, tmp_path, monkeypatch, caplog
         runtime.save_config(dict(config))
         opened, edited = timed(anki_mw, f"timed_{seed}")
         settle()
+        long_day.pages_collect_garbage(lambda: QTest.qWait(100))
+        QTest.qWait(500)
         engine = runtime.client().process.pid
         engines.add(engine)
         numbers, made_of = long_day.look(engine, ADDON_NUMERIC_ID)
