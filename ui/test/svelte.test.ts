@@ -1,7 +1,7 @@
 // Our script in Anki's new editor (SPEC C39), with a stand-in for what Anki's page offers.
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
-import { CALM_MS, inOrder, inTurn, LEAVE_MS, LOOK_MS, NotePage, READING_MS, SETTLE_MS, type NoteInfo, rebased, start, tellsOfAdded, USED_MS } from "../src/editor/svelte";
+import { CALM_MS, inOrder, inTurn, LEAVE_MS, LOOK_MS, NotePage, Queue, READING_MS, SETTLE_MS, type NoteInfo, rebased, start, tellsOfAdded, USED_MS, textMessage } from "../src/editor/svelte";
 
 type Said = { load: number; typed?: boolean; writes: number; id: string; fields: string[]; answers?: number };
 
@@ -827,19 +827,26 @@ describe("Anki's page gets a field's texts in the order in which it asked", () =
     expect(got).toEqual([]);
     answers.get("old")!(new Response("old"));
     await vi.advanceTimersByTimeAsync(0);
-    expect(got).toEqual(["old"]); // the page has it, and is about to put it into the note
-    void ask("http://127.0.0.1/_anki/updateNotes", {}).catch(() => undefined);
-    await vi.advanceTimersByTimeAsync(0);
+    await vi.advanceTimersByTimeAsync(1);
     expect(got).toEqual(["old", "new"]);
   });
 
-  it("nor is the page waited for long that stores nothing then", async () => {
-    answers.get("old")!(new Response("old"));
-    answers.get("new")!(new Response("new"));
-    await vi.advanceTimersByTimeAsync(USED_MS - 1);
-    expect(got).toEqual(["old"]);
+  it("all is over once the page has asked for the save, or stores nothing", async () => {
+    const stored = new Queue();
+    ask = inOrder((what, more) => Promise.resolve(new Response(String(more?.body ?? what))), stored);
+    asks("one");
+    asks("two");
     await vi.advanceTimersByTimeAsync(2);
-    expect(got).toEqual(["old", "new"]);
+    expect(got).toEqual(["one", "two"]);
+    expect(stored.last).not.toBeNull();
+    void ask("http://127.0.0.1/_anki/updateNotes", {});
+    await vi.advanceTimersByTimeAsync(0);
+    expect(stored.last).toBeNull();
+    asks("three");
+    await vi.advanceTimersByTimeAsync(USED_MS - 1);
+    expect(stored.last).not.toBeNull();
+    await vi.advanceTimersByTimeAsync(2);
+    expect(stored.last).toBeNull();
   });
 
   it("one that fails holds up no other, and says so", async () => {
@@ -864,6 +871,333 @@ describe("Anki's page gets a field's texts in the order in which it asked", () =
     answers.get("[object Request]")!(new Response("note"));
     await vi.advanceTimersByTimeAsync(0);
     expect(got).toEqual(["note"]);
+  });
+});
+
+// Slow Windows, 2027-01-02: what was typed in one note was stored in the next one too.
+describe("nothing is stored of a note that Anki's page has not shown yet", () => {
+  type Args = { nid?: string };
+  type Page = { fetch: typeof fetch; bridgeCommand: (message: string) => void; loadNote: (args: Args) => Promise<void>; getNoteInfo: () => NoteInfo; saveNow: () => Promise<void>; reloadNote: () => Promise<void> };
+  const KEPT: Record<string, string[]> = { "1": ["one", "word"], "2": ["next", "Back"], "3": ["third", "Rückseite, ".repeat(30)] };
+  const TAG: Record<string, string> = { "1": "mine", "2": "yours", "3": "theirs" };
+  let page: Page;
+  let note: NoteInfo | null;
+  let kind: string | null;
+  let empty: boolean;
+  let tags: string[]; // of the note that the page has, and of the one shown
+  let tagged: string[][]; // with each save
+  let shows: string[];
+  let sent: [string, string[]][];
+  let late: string[]; // the requests that are answered only by answer()
+  let waiting: { method: string; go: () => void }[];
+  let off: AbortController | null;
+  let asks: (method: string) => boolean;
+  let reads: Promise<void>; // the page reads an answer in several steps
+
+  const ask = async (method: string, signal?: AbortSignal): Promise<string> => {
+    if (!asks(method)) return "";
+    const got = await page.fetch(`/_anki/${method}`, { method: "POST", signal });
+    return got.text();
+  };
+  /** Protobuf's message with one text, as Anki's page reads it: field 1, how many bytes, the bytes. */
+  const textIn = (message: Uint8Array): string => {
+    if (!message.length) return "";
+    let [at, size, shift] = [1, 0, 0];
+    for (let more = true; more; at += 1, shift += 7) [size, more] = [size | ((message[at] & 127) << shift), message[at] > 127];
+    expect([message[0], message.length]).toEqual([10, at + size]);
+    return new TextDecoder().decode(message.subarray(at));
+  };
+  /** NoteEditor.svelte's loadNoteInner, with all it asks for. */
+  const loads = async ({ nid }: Args, signal: AbortSignal): Promise<void> => {
+    await ask("getNotetype", signal);
+    try {
+      await ask("getNote", signal);
+      note = { id: nid!, mid: "5", fields: [...KEPT[nid!]] };
+      tags[0] = TAG[nid!];
+    } catch {
+      return; // "Note deleted", or called off
+    }
+    const texts = note.fields;
+    await Promise.all(texts.map(() => ask("encodeIriPaths", signal)));
+    const came = [...KEPT[nid!]];
+    const [its] = tags;
+    await ask("getProfileConfigJson");
+    await ask("getProfileConfigJson");
+    [shows, kind] = [came, "5"];
+    await ask("getMetaJson");
+    tags[1] = its;
+    for (let left = 3; left > 0; left -= 1) await ask("getConfigJson");
+  };
+  /** The focus leaves a field. */
+  const leave = async (ord: number): Promise<void> => {
+    const { fields } = note!;
+    page.bridgeCommand(`blur:${ord}`);
+    const message = textMessage(shows[ord]);
+    const got = await page.fetch("/_anki/decodeIriPaths", { method: "POST", body: message });
+    const text = textIn(new Uint8Array(await got.arrayBuffer()));
+    await reads;
+    fields[ord] = text;
+    await ask("updateNotes");
+  };
+  /** The focus leaves the tags. */
+  const leaveTags = async (): Promise<void> => {
+    tags[0] = tags[1];
+    await ask("updateNotes");
+  };
+  const load = (nid?: string): void => void page.loadNote({ nid }).catch(() => undefined);
+  const passed = (): Promise<unknown> => vi.advanceTimersByTimeAsync(0);
+  const answer = async (method: string, count = 99): Promise<void> => {
+    for (const one of waiting.filter((each) => each.method === method).slice(0, count)) {
+      waiting.splice(waiting.indexOf(one), 1);
+      one.go();
+    }
+    await passed();
+  };
+
+  beforeEach(async () => {
+    [note, off, shows, sent, late, waiting] = [null, null, ["", ""], [], [], []];
+    asks = () => true;
+    reads = Promise.resolve();
+    kind = null;
+    empty = false;
+    [tags, tagged] = [["", ""], []];
+    page = {
+      fetch: (what, more) => {
+        const method = String(what).split("/").pop()!;
+        if (method === "updateNotes") {
+          sent.push([note!.id, [...note!.fields]]);
+          tagged.push([tags[0]]);
+        }
+        // As Anki's server says it of an empty field, each second one here.
+        const got = method === "encodeIriPaths" && (empty = !empty) ? new Response(null, { status: 204 }) : new Response(more?.body ?? "sent");
+        // The answer to a request that was called off cannot be read any more.
+        const read = <T>(body: () => Promise<T>) => () => (more?.signal?.aborted ? Promise.reject(more.signal.reason as Error) : body());
+        Object.assign(got, { text: read(got.text.bind(got)), arrayBuffer: read(got.arrayBuffer.bind(got)) });
+        if (!late.includes(method)) return Promise.resolve(got);
+        return new Promise((done, fail) => {
+          waiting.push({ method, go: () => done(got) });
+          more?.signal?.addEventListener("abort", () => fail(more.signal!.reason as Error));
+        });
+      },
+      bridgeCommand: () => undefined,
+      loadNote: (args) => {
+        off?.abort();
+        off = new AbortController();
+        return loads(args, off.signal);
+      },
+      getNoteInfo: () => {
+        if (!kind) throw new TypeError("Cannot read properties of null (reading 'id')"); // until the first note is shown
+        return { ...note!, mid: kind };
+      },
+      saveNow: async () => undefined,
+      reloadNote: () => page.loadNote({ nid: note!.id }),
+    };
+    start(page as unknown as Parameters<typeof start>[0], () => undefined);
+    load("1");
+    await passed();
+    expect(shows).toEqual(KEPT["1"]);
+  });
+
+  it("a field left then keeps the text it came with, and what is typed afterwards is stored", async () => {
+    late = ["getProfileConfigJson"];
+    load("2");
+    await passed();
+    await leave(1);
+    expect([note, shows, sent]).toEqual([{ id: "2", mid: "5", fields: KEPT["2"] }, KEPT["1"], []]);
+    await answer("getProfileConfigJson");
+    await answer("getProfileConfigJson");
+    shows = ["next", "typed"];
+    await leave(1);
+    expect(sent).toEqual([["2", ["next", "typed"]]]);
+  });
+
+  it("also while the last note's loading still asks for other things", async () => {
+    late = ["getConfigJson", "getProfileConfigJson"];
+    load("1");
+    await passed();
+    await answer("getProfileConfigJson");
+    await answer("getProfileConfigJson");
+    load("2");
+    await passed();
+    await answer("getConfigJson");
+    await answer("getConfigJson");
+    await leave(1);
+    expect([note!.fields, sent]).toEqual([KEPT["2"], []]);
+  });
+
+  it("also if its loading was called off and begun anew, which Anki takes for a note that is gone", async () => {
+    late = ["getNote", "getProfileConfigJson"];
+    load("2");
+    await passed();
+    load("2");
+    await passed();
+    await answer("getNote");
+    await leave(1);
+    expect([note!.fields, shows, sent]).toEqual([KEPT["2"], KEPT["1"], []]);
+  });
+
+  it("nor does a loading that was called off too late show its texts after the next one's", async () => {
+    late = ["getProfileConfigJson"];
+    load("2");
+    await passed();
+    load("3"); // the second has all its texts already
+    await passed();
+    await leave(0);
+    await answer("getProfileConfigJson");
+    await answer("getProfileConfigJson");
+    await leave(1); // the second's are there now, the third's are to come
+    expect([note!.id, note!.fields, shows, sent]).toEqual(["3", KEPT["3"], KEPT["2"], []]);
+    await answer("getProfileConfigJson");
+    await answer("getProfileConfigJson");
+    expect(shows).toEqual(KEPT["3"]);
+    await leave(1);
+    expect(sent).toEqual([["3", KEPT["3"]]]);
+  });
+
+  it("also of the one that the user goes back to", async () => {
+    late = ["getProfileConfigJson"];
+    load("2");
+    await passed();
+    load("1");
+    await passed();
+    await answer("getProfileConfigJson");
+    await answer("getProfileConfigJson");
+    await leave(1);
+    expect([note!.id, note!.fields, shows, sent]).toEqual(["1", KEPT["1"], KEPT["2"], []]);
+  });
+
+  it("also if the text that was left is ready only once the note is shown", async () => {
+    late = ["getProfileConfigJson", "decodeIriPaths"];
+    load("2");
+    await passed();
+    void leave(1);
+    await passed();
+    await answer("getProfileConfigJson");
+    await answer("getProfileConfigJson");
+    expect(shows).toEqual(KEPT["2"]);
+    await answer("decodeIriPaths");
+    expect([note!.fields, sent]).toEqual([KEPT["2"], []]);
+    late = [];
+    shows = ["next", "typed"];
+    await leave(1);
+    expect(sent).toEqual([["2", ["next", "typed"]]]);
+  });
+
+  it("also if the page has the text before the note is shown, and puts it in afterwards", async () => {
+    late = ["getProfileConfigJson"];
+    load("3");
+    await passed();
+    let read = (): void => undefined;
+    reads = new Promise((done) => (read = done));
+    void leave(1);
+    await passed();
+    await answer("getProfileConfigJson");
+    await answer("getProfileConfigJson");
+    expect(shows).toEqual(KEPT["3"]);
+    read();
+    await passed();
+    expect([note!.fields, sent]).toEqual([KEPT["3"], [["3", KEPT["3"]]]]);
+  });
+
+  it("nor do the last note's tags, and the page reads the note anew", async () => {
+    late = ["getProfileConfigJson"];
+    load("2");
+    await passed();
+    await leaveTags();
+    expect([tags, sent]).toEqual([["mine", "mine"], []]);
+    const again = vi.spyOn(page, "reloadNote");
+    await answer("getProfileConfigJson");
+    await answer("getProfileConfigJson");
+    await leave(1); // shown, but the page still has the wrong tags
+    expect([shows, sent]).toEqual([KEPT["2"], []]);
+    await answer("getProfileConfigJson");
+    await answer("getProfileConfigJson");
+    expect(tags).toEqual(["yours", "yours"]);
+    await vi.advanceTimersByTimeAsync(LEAVE_MS);
+    expect(again).toHaveBeenCalledTimes(1);
+    shows = ["next", "typed"];
+    await leave(1);
+    expect([sent, tagged]).toEqual([[["2", ["next", "typed"]]], [["yours"]]]);
+  });
+
+  it("and what is typed is stored even if the page cannot read it anew", async () => {
+    late = ["getProfileConfigJson"];
+    load("2");
+    await passed();
+    await leaveTags();
+    page.reloadNote = () => new Promise(() => undefined);
+    await answer("getProfileConfigJson");
+    await answer("getProfileConfigJson");
+    await vi.advanceTimersByTimeAsync(LEAVE_MS + 1);
+    shows = ["next", "typed"];
+    await leave(1);
+    expect(sent).toEqual([["2", ["next", "typed"]]]);
+  });
+
+  it("nor does a note wait for a loading that was called off before it had all its texts", async () => {
+    late = ["encodeIriPaths"];
+    load("2");
+    await passed();
+    await answer("encodeIriPaths", 1);
+    load("3");
+    await passed();
+    await answer("encodeIriPaths");
+    expect([note!.id, shows]).toEqual(["3", KEPT["3"]]);
+  });
+
+  it("but not for ever, should another version of Anki never ask for what this one does", async () => {
+    asks = (method) => method !== "getMetaJson";
+    late = ["getConfigJson"]; // its loading does not end either
+    load("2");
+    await passed();
+    await leave(1);
+    expect(sent).toEqual([]);
+    await vi.advanceTimersByTimeAsync(LEAVE_MS + 1);
+    shows = ["next", "typed"];
+    await leave(1);
+    expect(sent).toEqual([["2", ["next", "typed"]]]);
+  });
+
+  it("nor longer than Anki says that it loads the note", async () => {
+    asks = (method) => method !== "getMetaJson";
+    load("2");
+    await passed();
+    shows = ["next", "typed"];
+    await leave(1);
+    expect(sent).toEqual([["2", ["next", "typed"]]]);
+  });
+
+  it("but as long as Anki still has to answer", async () => {
+    late = ["getProfileConfigJson"];
+    load("2");
+    await vi.advanceTimersByTimeAsync(3 * LEAVE_MS);
+    await leave(1);
+    expect([note!.fields, shows, sent]).toEqual([KEPT["2"], KEPT["1"], []]);
+  });
+
+  it("but of the shown one, also while it is read anew", async () => {
+    late = ["getProfileConfigJson"];
+    load("1");
+    await passed();
+    shows = ["one", "words"];
+    await leave(1);
+    expect(sent).toEqual([["1", ["one", "words"]]]);
+  });
+
+  it("and a page without a note gets all its answers", async () => {
+    kind = null;
+    const { signal } = new AbortController();
+    for (const method of ["getProfileConfigJson", "getMetaJson", "getConfigJson", "decodeIriPaths", "updateNotes"]) expect(await ask(method)).toBe("sent");
+    expect(await ask("encodeIriPaths", signal)).toBe("");
+  });
+
+  it("nor is anything held back of the first one once it is there", async () => {
+    late = ["getProfileConfigJson"];
+    load("1");
+    await passed();
+    shows = ["one", "typed"];
+    await leave(1);
+    expect(sent).toEqual([["1", ["one", "typed"]]]);
   });
 });
 
@@ -940,6 +1274,22 @@ describe("Anki's saves go one after the other", () => {
     await ask(new Request("http://127.0.0.1/_anki/addNote"));
     await ask("http://127.0.0.1/_anki/getNote");
     expect(added).toHaveBeenCalledTimes(1);
+  });
+
+  it("a field's text does not wait for a save that is held up: the next note could be shown by then", async () => {
+    const save = new Promise<Response>(() => undefined);
+    const fetch = ((what: string, more?: RequestInit) => (what === SAVE ? save : Promise.resolve(new Response(String(more?.body))))) as typeof globalThis.fetch;
+    const page = { saveNow: async () => undefined, loadNote: async () => undefined, getNoteInfo: () => ({ id: null, mid: null, fields: [] }), fetch };
+    start(page as unknown as Parameters<typeof start>[0], () => undefined);
+    const got: string[] = [];
+    const leave = (text: string) =>
+      void page.fetch("http://127.0.0.1/_anki/decodeIriPaths", { method: "POST", body: text }).then(async (answer) => {
+        got.push(await answer.text());
+        void page.fetch(SAVE, { method: "POST", body: text });
+      });
+    for (const text of ["left", "left again", "and again"]) leave(text);
+    await vi.advanceTimersByTimeAsync(5);
+    expect(got).toEqual(["left", "left again", "and again"]);
   });
 
   it("and nothing else waits", () => {

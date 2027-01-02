@@ -73,6 +73,38 @@ def test_a_page_that_does_not_answer_is_told_and_waited_for_only_a_moment(anki_m
 
 
 @pytest.mark.skipif(not hasattr(aqt.editor, "NewEditor"), reason="this Anki has no new editor")
+def test_a_failure_tells_every_step_of_the_page_in_order_and_no_text_of_the_note(anki_mw, tmp_path) -> None:
+    """2027-01-02: a text landed in the next note, and only a trial run on GitHub showed the wrong step."""
+    note = basic_audio_note(anki_mw, "evidence_steps.mp3")
+    parent = EditorTestParent()
+    editor = aqt.editor.NewEditor(anki_mw, editor_place(parent), parent, editor_mode=aqt.editor.EditorMode.BROWSER)
+    parent.editor = editor
+    parent.show()
+    try:
+        editor.set_note(note)
+        wait_for_js_condition(editor.web, f"getNoteInfo().id === '{note.id}' && !!window.__snappyN", timeout=15.0)
+        run_js(editor.web, "fetch('/_anki/getMetaJson', {method: 'POST', signal: AbortSignal.abort()}).catch(() => 0)")
+        run_js(editor.web, "{ const end = Date.now() + 400; while (Date.now() < end); } console.info('EVENT x')")
+        run_js(editor.web, "document.dispatchEvent(new KeyboardEvent('keydown', {key: 'F13'}))")
+        wait_for_condition(lambda: any("F13" in what for _at, _who, what in evidence.STEPS), timeout=5.0)
+        steps = [what for _at, _who, what in evidence.STEPS]
+        told = evidence.collect("test_x", tmp_path)
+    finally:
+        parent.close()
+    size = "+".join(str(len(text)) for text in note.fields)
+    assert any(step.startswith(f"loadNote {note.id}, ") for step in steps), steps
+    for how in ("asks", "sent"):
+        assert any(step.startswith(f"{how} getMetaJson #") and f"note {note.id}, {size} char" in step for step in steps)
+    assert any(step.startswith("answer after ") and "sent getNote #" in step for step in steps), steps
+    assert any(step.startswith("called off after ") for step in steps), steps
+    assert "evidence_steps" not in "".join(steps)
+    lines = [line for line in told.splitlines() if " s page: " in line or " s page -> Python: " in line]
+    times = [float(line.partition(" s ")[0]) for line in lines]
+    assert times == sorted(times) and len(times) > 20
+    assert " s page: loadNote " in told and " s page -> Python: " in told
+
+
+@pytest.mark.skipif(not hasattr(aqt.editor, "NewEditor"), reason="this Anki has no new editor")
 def test_a_page_that_does_not_come_is_told_with_what_the_server_does(anki_mw, tmp_path, monkeypatch) -> None:
     """2026-12-31, once on GitHub: Anki's page stayed empty for 15 s, and the report said "no page is shown"."""
     over = threading.Event()

@@ -1,0 +1,67 @@
+name: away
+run-name: more nights
+
+# The owner, 2027-01-02: while nobody works on the add-on, GitHub goes on looking for faults, and only collects them.
+# Besides nightly.yml, which tests main: the next beta's branch too, and on both many more random users, half of them on a
+# slow computer, and again and again what a slow computer got wrong only now and then (a text in the next note, 6 of 40).
+# The run's page sums up all nights since (scripts/nights.py). GitHub runs the schedule on the default branch only.
+
+on:
+  schedule:
+    - cron: "41 5 * * *" # the nightly runs are over by then
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+env:
+  PYTHONUTF8: "1"
+  GH_TOKEN: ${{ github.token }}
+  NEXT: recognition
+
+jobs:
+  start:
+    name: the next beta, more random users, and what fails only sometimes
+    if: github.event_name != 'schedule' || vars.NIGHTS_AWAY == 'on' # a variable of the repository: no push to end it
+    runs-on: ubuntu-24.04
+    permissions:
+      actions: write
+      contents: read
+    steps:
+      - run: |
+          start() { gh workflow run "$2.yml" -R "$GITHUB_REPOSITORY" --ref "$1" "${@:3}"; }
+          for branch in "$NEXT" "$GITHUB_REF_NAME"; do
+            for system in linux windows; do start "$branch" one -f what=random -f system="$system"; done
+          done
+          start "$NEXT" linux -f what=tests
+          start "$NEXT" windows -f what=tests
+          start "$NEXT" mac-apple -f what=tests
+          for system in linux windows mac-intel; do start "$NEXT" one -f what=slow -f system="$system"; done
+          start "$NEXT" one -f what=little -f system=linux
+          start "$NEXT" one -f what=long -f system=linux -f minutes=180
+          slow=$(($(date +%s) / 86400)) # another computer each night
+          for test in test_an_edit_that_waits_for_a_pause_is_stored_when_the_user_goes_on \
+            test_keys_pressed_while_an_edit_is_stored_stay_when_the_user_goes_on; do
+            for how in "next note" close; do
+              [[ $test != *keys* ]] || how="380-$how"
+              for system in linux windows; do
+                start "$NEXT" one -f what=one -f system="$system" -f test="$test[$how]" -f times=40 -f slow="$slow"
+              done
+            done
+          done
+
+  sum:
+    name: all nights so far
+    runs-on: ubuntu-24.04
+    timeout-minutes: 30
+    permissions:
+      actions: read
+      contents: read
+    steps:
+      - uses: actions/checkout@v7
+      - run: mkdir -p dist && python3 scripts/nights.py "$GITHUB_REPOSITORY" --days 14 | tee dist/nights.md >> "$GITHUB_STEP_SUMMARY"
+        shell: bash # with pipefail
+      - uses: actions/upload-artifact@v7
+        with:
+          name: nights
+          path: dist/nights.md

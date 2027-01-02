@@ -68,6 +68,48 @@ def open_files(pid: int | str) -> Counter[str]:
     return kinds
 
 
+SOUND_OUTPUT = (2096, 4144, 8240)  # bytes of shared memory, by the sound's rate (Chromium 140)
+
+
+def orphans() -> set[int]:
+    """Sound outputs that Anki still holds, and no page any more."""
+    held = set()
+    for link in Path("/proc/self/fd").iterdir():
+        with suppress(OSError):
+            if os.readlink(link).startswith("/dev/shm/") and (one := link.stat()).st_size in SOUND_OUTPUT:
+                held.add(one.st_ino)
+    for pid, name in below(os.getpid()).items() if held else ():
+        if "QtWebEngine" in name:
+            with suppress(OSError):
+                held -= {int(line.split()[4]) for line in Path(f"/proc/{pid}/maps").read_text().splitlines()}
+    return held
+
+
+class Leftovers:
+    """Which step left a sound output behind (2027-01-01: about one every four minutes, Q-sound). An output is without a
+    page for a moment whenever one closes, so only those are told that are still there at the next look."""
+
+    def __init__(self, now: Callable[[], set[int]] = orphans) -> None:
+        self._now = now
+        self._after: dict[int, str] = {}
+        self._told: set[int] = set()
+
+    def watch(self, after: Callable[[], str]) -> None:
+        """After every step: ``after`` says what has been done. It is asked only when there is a new one."""
+        now = self._now()
+        self._after = {one: what for one, what in self._after.items() if one in now}
+        for one in now - self._after.keys():
+            self._after[one] = after()
+
+    def tell(self) -> list[str]:
+        """Those not told yet, once the closed windows are gone."""
+        now = self._now()
+        self._after = {one: what for one, what in self._after.items() if one in now}
+        new = self._after.keys() - self._told
+        self._told = set(self._after)
+        return [f"SOUND OUTPUT LEFT {one}, {self._after[one]}" for one in sorted(new)]
+
+
 def objects(modules: Iterable[str]) -> Counter[str]:
     """The living objects of classes from these modules, by class."""
     wanted = tuple(modules)

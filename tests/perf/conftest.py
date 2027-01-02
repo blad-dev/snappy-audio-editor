@@ -22,6 +22,7 @@ from tests.e2e.conftest import (  # * leaves names with _ out; without these a m
 )
 from tests.perf import report
 
+os.environ["SNAPPY_EVENT_LOG"] = "0"  # every step that is told takes time
 SLACK = float(os.environ.get("SNAPPY_PERF_SLACK", "1"))
 # P9 needs exact JS heap numbers and a forced collection before each sample. Anki sets no
 # Chromium flags of its own with its default (OpenGL) driver, so this adds and removes nothing.
