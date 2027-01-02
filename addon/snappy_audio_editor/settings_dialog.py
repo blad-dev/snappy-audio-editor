@@ -96,7 +96,13 @@ class SettingsController:
         self._original: Path | None = None  # its folder, once it was found
 
     def view(self) -> DialogView:
-        return {"view": "settings", "config": self.shown, "about": about(), "shortcuts": default_shortcuts()}
+        return {
+            "view": "settings",
+            "config": self.shown,
+            "about": about(),
+            "shortcuts": default_shortcuts(),
+            "speech": runtime.offered_languages(self.shown),
+        }
 
     def point_at(self, dialog: HostDialog, key: Literal["batch_warn_before_replacing"]) -> None:
         """Changes that are not saved yet stay; of this setting the window shows what is saved."""

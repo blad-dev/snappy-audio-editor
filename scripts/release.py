@@ -45,6 +45,7 @@ NEEDED = (
     "web/editor-lazy.js",
     "web/editor-help.js",
     "web/editor-rating.js",
+    "web/editor-speech.js",
     "web/editor-handover.js",
     "web/dialogs.js",
     "web/de/editor-core.js",

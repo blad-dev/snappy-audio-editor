@@ -27,8 +27,10 @@ from .l10n import ENGLISH, language, tr, tr_later
 
 if TYPE_CHECKING:
     from .batch import Tools
+    from .contracts import Method, SpeechSettings
     from .diagnostics import Diagnostics
     from .dialogue_model import DialogueModel
+    from .downloaded_model import DownloadedModel
     from .engine_client import EngineClient
     from .engine_setup import EngineSetup
     from .persistent_undo import PersistentUndo
@@ -389,8 +391,13 @@ def speech_models() -> SpeechModels:
     return _speech
 
 
-def speech_languages() -> list[str]:
-    return speech_models().languages()
+def offered_languages(config: dict[str, Any]) -> SpeechSettings:
+    """What a window of Transcribe chooses a language from."""
+    from .l10n import language
+    from .transcription import my_languages
+
+    known = speech_models().languages()
+    return {"languages": known, "locale": language(), "mine": my_languages(config, known)}
 
 
 def engine_call(
@@ -430,7 +437,31 @@ def batch_tools(config: dict[str, Any], canceled: Callable[[], bool] = lambda: F
         artifact_dir=lambda name: new_run(artifacts, name),
         call=functools.partial(engine_call, gives_up=canceled),
         add_media=lambda path: add_file(media, path),
+        hear=lambda path, language: _hear(path, language, config, canceled),
     )
+
+
+def _hear(path: Path, language: str, config: dict[str, Any], canceled: Callable[[], bool]) -> str:
+    """What is said in a file, for a thread; a model that is missing is fetched."""
+    from .batch import EngineError
+    from .transcription import AUTO, my_languages, spoken
+
+    models = speech_models()
+
+    def ask(method: Method, model: DownloadedModel, params: dict[str, Any]) -> Any:
+        model.ensure(canceled=canceled, again=False)
+        reply = engine_call(method, {"path": str(path), "model_file": str(model.path), **params}, gives_up=canceled)
+        if "ok" not in reply:
+            raise EngineError(reply.get("error") or {})
+        return reply["ok"]
+
+    if language == AUTO:
+        among = {"among": my_languages(config, models.languages())}
+        found = ask("spoken_language", models.telling_languages_apart(), among)["language"]
+        if found is None:
+            return ""
+        language = found
+    return spoken(ask("transcribe", models.model(language), {"model": "tinyasr", "language": language})["words"])
 
 
 @main_thread_work("clean_up_artifacts")

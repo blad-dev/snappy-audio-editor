@@ -30,13 +30,14 @@ from .errors import (
     AQE_RUNTIME_ASSET_MISSING,
 )
 from .field_session import FieldSession
-from .l10n import language as ui_language
 from .l10n import tr
 from .speech_models import downloading
 from .transcription import (
     ALWAYS_ADD,
+    AUTO,
     CLIPBOARD,
     Choice,
+    can_choose,
     compare,
     has_text,
     remembered,
@@ -46,16 +47,19 @@ from .transcription import (
 )
 
 if TYPE_CHECKING:
-    from .contracts import SpeechSettings, TranscribedEvent
+    from collections.abc import Callable
+
+    from .contracts import Method, SpeechSettings, TranscribedEvent
+    from .downloaded_model import DownloadedModel
 
 TO_CLIPBOARD = -1
 
 
 def speech_settings(note: Any, config: dict[str, Any]) -> SpeechSettings:
     """What the page needs for Transcribe; a field that is gone or was renamed since is not offered again."""
-    settings: SpeechSettings = {"languages": runtime.speech_languages(), "locale": ui_language()}
+    settings = runtime.offered_languages(config)
     choice = remembered(config, note.mid)
-    if choice is not None and choice.language in settings["languages"]:
+    if choice is not None and can_choose(settings, choice.language):
         settings["language"] = choice.language
         names = list(note.keys())
         if choice.to == CLIPBOARD:
@@ -74,9 +78,10 @@ def transcribe(
 ) -> None:
     """``check``: the user wants to know whether the field's words are what is said; nothing is written unasked."""
     assert mw is not None and mw.col is not None
-    if not isinstance(language, str) or language not in runtime.speech_languages() or not _is_target(editor, to):
+    offered = runtime.offered_languages(current_config())
+    if not can_choose(offered, language) or not _is_target(editor, to):
         return
-    assert isinstance(to, int)
+    assert isinstance(to, int) and isinstance(language, str)
     source = Path(mw.col.media.dir()) / fs.current_filename
     if not source.is_file():
         send_error(editor, session.token, fs.ord, REFERENCED_AUDIO_MISSING(), AQE_MEDIA_REFERENCED_AUDIO_MISSING)
@@ -87,7 +92,7 @@ def transcribe(
         return
     token, generation = session.token, fs.begin_edit(fs.state)  # as an edit: Stop ends it, and Add waits for it
     editor_ref = weakref.ref(editor)
-    model = runtime.speech_models().model(language)
+    models = runtime.speech_models()
 
     def here() -> tuple[Any, EditorSession] | None:
         """The editor, if it still shows the file, unchanged, and nobody has pressed Stop."""
@@ -106,47 +111,69 @@ def transcribe(
         if (found := here()) is not None:
             send_status(found[0], token, fs.ord, "processing", text)
 
-    def listen() -> None:
-        if (found := here()) is None:
-            return
-        tell(tr("Transcribing..."))
-        params = {"path": str(source), "model": "tinyasr", "model_file": str(model.path), "language": language}
-        found[1].requests[fs.key] = runtime.client().request("transcribe", params, key=fs.key, callback=heard)
+    def ask(method: Method, model: DownloadedModel, params: dict[str, Any], then: Callable[[Any], None]) -> None:
+        """Ask the engine, with a model that is fetched first if it is not there yet."""
 
-    def heard(reply: dict[str, Any]) -> None:
-        if (found := here()) is None:
-            return
-        editor, session = found
-        session.requests.pop(fs.key, None)
-        if "ok" not in reply:
+        def request() -> None:
+            if (found := here()) is None:
+                return
+            tell(tr("Transcribing..."))
+            full = {"path": str(source), "model_file": str(model.path), **params}
+            found[1].requests[fs.key] = runtime.client().request(method, full, key=fs.key, callback=answered)
+
+        def answered(reply: dict[str, Any]) -> None:
+            if (found := here()) is None:
+                return
+            found[1].requests.pop(fs.key, None)
+            if "ok" in reply:
+                then(reply["ok"])
+                return
             error = reply.get("error", {})
             failed(str(error.get("message", COMMAND_FAILED())), str(error.get("code", AQE_AUDIO_PROCESSING_FAILED)))
-            return
-        fs.abandon(generation)
-        text = spoken(reply["ok"]["words"])
-        if not text:
-            send_status(editor, token, fs.ord, "info", tr("No speech was recognized."))
-            return
-        _bring(editor, session, fs.ord, to, text, check)
 
-    def fetch() -> None:
-        try:
-            model.ensure(
-                lambda percent: runtime.run_on_main(lambda: tell(downloading(percent))),
-                lambda: not fs.is_current(generation),
-            )
-        except InstallError as error:
-            text = str(error)
-            runtime.run_on_main(lambda: failed(text, AQE_RUNTIME_ASSET_MISSING))
-        except StoppedError:
-            pass  # Stop, or another note: both have said so
+        def fetch() -> None:
+            try:
+                model.ensure(
+                    lambda percent: runtime.run_on_main(lambda: tell(downloading(percent))),
+                    lambda: not fs.is_current(generation),
+                )
+            except InstallError as error:
+                text = str(error)
+                runtime.run_on_main(lambda: failed(text, AQE_RUNTIME_ASSET_MISSING))
+            except StoppedError:
+                pass  # Stop, or another note: both have said so
+            else:
+                runtime.run_on_main(request)
+
+        if model.ready():
+            request()
         else:
-            runtime.run_on_main(listen)
+            threading.Thread(target=fetch, name="snappy-recognition-model", daemon=True).start()
 
-    if model.ready():
-        listen()
+    def listen(language: str) -> None:
+        ask("transcribe", models.model(language), {"model": "tinyasr", "language": language}, heard)
+
+    def found_out(answer: Any) -> None:
+        if answer["language"] is None:
+            heard({"words": []})
+        else:
+            listen(answer["language"])
+
+    def heard(answer: Any) -> None:
+        found = here()
+        assert found is not None  # asked just now, on this thread
+        editor, session = found
+        fs.abandon(generation)
+        text = spoken(answer["words"])
+        if text:
+            _bring(editor, session, fs.ord, to, text, check)
+        else:
+            send_status(editor, token, fs.ord, "info", tr("No speech was recognized."))
+
+    if language == AUTO:
+        ask("spoken_language", models.telling_languages_apart(), {"among": offered["mine"]}, found_out)
     else:
-        threading.Thread(target=fetch, name="snappy-recognition-model", daemon=True).start()
+        listen(language)
 
 
 def _keep_choice(editor: Any, language: str, to: int) -> None:

@@ -7,9 +7,11 @@ import pytest
 from addon.snappy_audio_editor.transcription import (
     CLIPBOARD,
     Choice,
+    can_choose,
     compare,
     has_text,
     languages_chosen,
+    my_languages,
     remembered,
     spoken,
     with_choice,
@@ -151,3 +153,28 @@ def test_the_languages_of_all_note_types() -> None:
     config: dict[str, object] = {"transcribe_choices": {"7": {"language": "de", "to": "Back"}, "8": 3}}
     assert languages_chosen(config) == {"de"}
     assert languages_chosen({}) == languages_chosen({"transcribe_choices": 3}) == set()
+
+
+@pytest.mark.parametrize(
+    ("config", "mine"),
+    [
+        ({"transcribe_languages": ["ja", "de", "ja", 3, "xx"]}, ["ja", "de"]),
+        (
+            {"transcribe_choices": {"7": {"language": "de", "to": "Back"}, "8": {"language": "auto", "to": "Back"}}},
+            ["de"],
+        ),
+        ({"transcribe_languages": ["ja"], "transcribe_choices": {"7": {"language": "de", "to": "Back"}}}, ["ja"]),
+        ({"transcribe_languages": "de"}, []),
+        ({}, []),
+    ],
+)
+def test_the_users_own_languages_are_the_chosen_or_the_used(config: dict[str, object], mine: list[str]) -> None:
+    assert my_languages(config, ["de", "en", "ja"]) == mine
+
+
+def test_finding_out_the_language_needs_two_to_choose_from() -> None:
+    for mine, can in ([], False), (["de"], False), (["de", "ja"], True):
+        offered = {"languages": ["de", "en", "ja"], "locale": "en", "mine": mine}
+        assert can_choose(offered, "auto") is can  # type: ignore[arg-type]
+        assert can_choose(offered, "en") is True  # type: ignore[arg-type]
+        assert can_choose(offered, "xx") is can_choose(offered, None) is False  # type: ignore[arg-type]

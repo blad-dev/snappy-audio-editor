@@ -672,5 +672,11 @@
  "Where to write what is said. Experimental: check the texts.": "Nơi ghi lời nói. Thử nghiệm: hãy kiểm tra văn bản.",
  "Choose the language that is spoken.": "Chọn ngôn ngữ được nói.",
  "Otherwise notes whose target field has text already are skipped. No text is ever replaced.": "Nếu không, các ghi chú có trường đích đã có văn bản sẽ bị bỏ qua. Văn bản không bao giờ bị thay thế.",
- "Add the text at the end of fields that have text": "Thêm văn bản vào cuối cả những trường đã có văn bản"
+ "Add the text at the end of fields that have text": "Thêm văn bản vào cuối cả những trường đã có văn bản",
+ "Automatic (one of your languages)": "Tự động (một trong các ngôn ngữ của bạn)",
+ "Add a language": "Thêm ngôn ngữ",
+ "Remove {0}": "Xóa {0}",
+ "Add a language...": "Thêm ngôn ngữ...",
+ "Your languages": "Ngôn ngữ của bạn",
+ "They come first in the lists. With two or more, “Automatic” finds out which of them is spoken.": "Chúng đứng đầu các danh sách. Khi có từ hai ngôn ngữ trở lên, “Tự động” sẽ nhận biết ngôn ngữ nào được nói."
 }

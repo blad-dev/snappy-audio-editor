@@ -672,5 +672,11 @@
  "Where to write what is said. Experimental: check the texts.": "話された内容の書き込み先。実験的機能です。テキストを確認してください。",
  "Choose the language that is spoken.": "話されている言語を選択してください。",
  "Otherwise notes whose target field has text already are skipped. No text is ever replaced.": "オフの場合、対象フィールドにすでにテキストがあるノートはスキップされます。テキストが置き換えられることはありません。",
- "Add the text at the end of fields that have text": "テキストがあるフィールドの末尾にも追加する"
+ "Add the text at the end of fields that have text": "テキストがあるフィールドの末尾にも追加する",
+ "Automatic (one of your languages)": "自動（使用言語から選択）",
+ "Add a language": "言語を追加",
+ "Remove {0}": "{0}を削除",
+ "Add a language...": "言語を追加...",
+ "Your languages": "使用する言語",
+ "They come first in the lists. With two or more, “Automatic” finds out which of them is spoken.": "一覧の先頭に表示されます。2つ以上ある場合、「自動」はどの言語が話されているかを判別します。"
 }

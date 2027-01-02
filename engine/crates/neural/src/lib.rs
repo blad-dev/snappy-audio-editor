@@ -18,7 +18,7 @@ pub use dpdfnet::DpdfNet;
 pub use rnnoise::{rnnoise, RNNOISE_SAMPLE_RATE};
 pub use silero::{Hearing, Silero, SileroSettings};
 pub use spleeter::Spleeter;
-pub use tiny_asr::{TinyAsr, Word};
+pub use tiny_asr::{TinyAsr, TinyLid, Word};
 
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub enum NeuralError {

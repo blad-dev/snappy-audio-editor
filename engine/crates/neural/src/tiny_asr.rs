@@ -79,6 +79,35 @@ impl TinyAsr {
     }
 }
 
+/// Hears which language is spoken: TinyASR's models only know what they are told.
+pub struct TinyLid {
+    model: tinyasr::lid::Model,
+}
+
+impl TinyLid {
+    /// It hears no more than that much speech; music and silence around it do not count.
+    pub const SECONDS: u64 = 60;
+
+    pub fn load(model: &[u8]) -> Result<Self, NeuralError> {
+        let unreadable = |_| NeuralError::Failed("The model could not be read.".to_owned());
+        let refused = |message: &str| NeuralError::Failed(message.to_owned());
+        let mut model = tinyasr::lid::Model::from_bytes(&unpack(model).map_err(unreadable)?).map_err(refused)?;
+        model.set_vad(&unpack(VAD).map_err(unreadable)?).map_err(refused)?;
+        Ok(Self { model })
+    }
+
+    /// The likeliest of `among`, and how likely it is among them; None if nobody speaks.
+    pub fn language(&self, samples: &[f32], among: &[&str]) -> Option<(String, f32)> {
+        self.model.detect(samples, among)
+    }
+
+    /// Whether it can hear `language` at all.
+    pub fn knows(&self, language: &str) -> bool {
+        let base = |code: &str| code.split('-').next().unwrap_or_default().to_owned();
+        self.model.languages().iter().any(|known| base(known) == base(language))
+    }
+}
+
 fn unpack(packed: &[u8]) -> std::io::Result<Vec<u8>> {
     let mut whole = Vec::new();
     GzDecoder::new(packed).take(MOST_BYTES).read_to_end(&mut whole)?;

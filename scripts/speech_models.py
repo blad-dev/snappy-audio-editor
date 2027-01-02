@@ -34,9 +34,11 @@ def languages(head: bytes) -> list[str]:
 
 def main(sums: str, commit: str) -> None:
     home = HOME.format(commit)
-    models = []
+    models, apart = [], {}
     for line in Path(sums).read_text(encoding="utf-8").splitlines():
         name, size, sha = line.split()
+        if name == "tinylid.bin.gz":
+            apart = {"file": name, "size": int(size), "sha256": sha}
         if not name.endswith(".tzf.gz"):
             continue
         asked = urllib.request.Request(home + name, headers={"Range": f"bytes=0-{HEAD}"})
@@ -48,7 +50,10 @@ def main(sums: str, commit: str) -> None:
         models.append({"file": name, "languages": codes, "size": int(size), "sha256": sha})
         print(name, *codes)
     lines = ",\n".join("    " + json.dumps(model) for model in sorted(models, key=lambda each: each["file"]))
-    TABLE.write_text(f'{{\n  "from": "{home}",\n  "models": [\n{lines}\n  ]\n}}\n', encoding="utf-8")
+    TABLE.write_text(
+        f'{{\n  "from": "{home}",\n  "languages": {json.dumps(apart)},\n  "models": [\n{lines}\n  ]\n}}\n',
+        encoding="utf-8",
+    )
 
 
 if __name__ == "__main__":

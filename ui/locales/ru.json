@@ -672,5 +672,11 @@
  "Where to write what is said. Experimental: check the texts.": "Куда записать сказанное. Экспериментально: проверяйте тексты.",
  "Choose the language that is spoken.": "Выберите язык речи.",
  "Otherwise notes whose target field has text already are skipped. No text is ever replaced.": "Иначе записи, в целевом поле которых уже есть текст, пропускаются. Текст никогда не заменяется.",
- "Add the text at the end of fields that have text": "Добавлять текст и в конец полей, где уже есть текст"
+ "Add the text at the end of fields that have text": "Добавлять текст и в конец полей, где уже есть текст",
+ "Automatic (one of your languages)": "Автоматически (один из ваших языков)",
+ "Add a language": "Добавить язык",
+ "Remove {0}": "Удалить: {0}",
+ "Add a language...": "Добавить язык...",
+ "Your languages": "Ваши языки",
+ "They come first in the lists. With two or more, “Automatic” finds out which of them is spoken.": "В списках они стоят первыми. Если их два или больше, «Автоматически» определяет, на каком из них говорят."
 }

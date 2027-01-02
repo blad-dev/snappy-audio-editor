@@ -130,9 +130,9 @@ export type Lane = "interactive" | "background";
 
 export const LANE_VALUES = ["interactive", "background"] as const;
 
-export type Method = "probe" | "render" | "analyze" | "svg" | "export" | "transcribe" | "warm" | "stats" | "health";
+export type Method = "probe" | "render" | "analyze" | "svg" | "export" | "transcribe" | "spoken_language" | "warm" | "stats" | "health";
 
-export const METHOD_VALUES = ["probe", "render", "analyze", "svg", "export", "transcribe", "warm", "stats", "health"] as const;
+export const METHOD_VALUES = ["probe", "render", "analyze", "svg", "export", "transcribe", "spoken_language", "warm", "stats", "health"] as const;
 
 export interface Request {
   id: number;
@@ -339,6 +339,18 @@ export interface TranscribeParams {
   language: string;
   start_ms?: number;
   end_ms?: number;
+}
+
+/** Which of these languages is spoken in a clip. */
+export interface SpokenLanguageParams {
+  path: string;
+  model_file: string;
+  among: Array<string>;
+}
+
+export interface SpokenLanguageResult {
+  language: string | null;
+  sure: number;
 }
 
 export interface TranscribeResult {
@@ -691,6 +703,7 @@ export interface TranscribedEvent {
 export interface SpeechSettings {
   languages: Array<string>;
   locale: string;
+  mine: Array<string>;
   language?: string;
   to?: number;
 }
@@ -1149,6 +1162,7 @@ export interface SettingsConfig {
   editor_history_size: number;
   language: "" | "en" | "de" | "ja" | "ru" | "vi" | "zh_CN" | "zh_TW";
   interface_size_percent: number;
+  transcribe_languages: Array<string>;
   transcribe_always_adds: boolean;
   recordings_after_note: RecordingsAfterNote;
   recording_reminder: boolean;
@@ -1190,6 +1204,7 @@ export interface SettingsView {
   view: "settings";
   config: SettingsConfig;
   about: SettingsAbout;
+  speech: SpeechSettings;
   shortcuts: Shortcuts;
 }
 

@@ -584,10 +584,8 @@ class SplitMenus implements Menus {
       this.fillFields(menu);
     } else if (kind === "region") {
       this.fillRegion(menu);
-    } else if (kind === TRANSCRIBE) {
-      menu.node.replaceChildren(...this.speech.ask(field, (check) => (this.close(true), this.speech.run(field, check))));
-    } else if (kind === TRANSCRIBED) {
-      menu.node.replaceChildren(...this.speech.check(field, () => this.close(false)));
+    } else if (kind === TRANSCRIBE || kind === TRANSCRIBED) {
+      this.speech.show(menu.node, kind, field, (refocus) => this.close(refocus), () => this.menu === menu && this.place());
     } else {
       const steps = field.history[kind].map((label, index) =>
         button({ class: "sae-menu-item", role: "menuitem", "data-sae-history": kind, "data-sae-steps": String(index + 1) }, label),

@@ -118,7 +118,7 @@ modules = [
   "editor/next-focus", "editor/options", "editor/playback", "editor/popover", "editor/rating",
   "editor/recording", "editor/region", "editor/region-buttons", "editor/resources", "editor/review",
   "editor/seekable", "editor/selection-toolbar", "editor/shared", "editor/size", "editor/svelte",
-  "editor/test-api", "editor/languages", "editor/titles", "editor/toolbar", "editor/tooltip", "editor/transcribe", "editor/viewport",
+  "editor/test-api", "editor/languages", "editor/speech-windows", "editor/titles", "editor/toolbar", "editor/tooltip", "editor/transcribe", "editor/viewport",
 ]
 
 [ui.layers.dialogs]
@@ -137,7 +137,8 @@ modules = [
 
 [ui.changed]
 "editor/languages" = "added: the names of the languages, for the button and for Batch (beta 6)"
-"editor/transcribe" = "added: the two windows of Transcribe; lazy.ts is long enough (beta 6)"
+"editor/transcribe" = "added: what Transcribe does and keeps; lazy.ts is long enough (beta 6)"
+"editor/speech-windows" = "added: its two windows, a script of their own that is fetched at the first use, P12 (beta 6)"
 
 [engine]
 what = "Rust. Each crate hides one library or one task; only the program itself knows them all."

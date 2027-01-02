@@ -9,7 +9,7 @@ Do not edit: `scripts/dev.py check` fails when this file, the rules and the code
 flowchart LR
   anki["Anki<br/>editor, review screen, browser"]
   python["Python, addon/snappy_audio_editor<br/>68 modules"]
-  page["The pages, ui/<br/>editor-core.js<br/>editor-lazy.js<br/>editor-help.js<br/>editor-rating.js<br/>editor-review.js<br/>editor-svelte.js"]
+  page["The pages, ui/<br/>editor-core.js<br/>editor-lazy.js<br/>editor-help.js<br/>editor-rating.js<br/>editor-speech.js<br/>editor-review.js<br/>editor-svelte.js"]
   engine["The engine, engine/<br/>a process of its own<br/>crates: media, neural, ops, praat, protocol"]
   media[("Anki's media folder")]
   anki -->|"hooks"| python
@@ -48,13 +48,13 @@ flowchart TB
   n_windows -->|7| n_sounds
   n_editor -->|1| n_settings
   n_editor -->|22| n_runtime
-  n_editor -->|5| n_engine
+  n_editor -->|6| n_engine
   n_editor -->|27| n_sounds
   n_settings -->|11| n_runtime
   n_settings -->|2| n_engine
   n_settings -->|11| n_sounds
-  n_runtime -->|5| n_engine
-  n_runtime -->|6| n_sounds
+  n_runtime -->|6| n_engine
+  n_runtime -->|7| n_sounds
   n_engine -->|1| n_sounds
   n_runtime -.->|debt| n_editor
   linkStyle 21 stroke:#d33,color:#d33
@@ -132,7 +132,7 @@ flowchart LR
 | `editor_graph` | The graph, and the user's own recordings, which are drawn into it | contracts, editor_edits, editor_session, errors, field_session, l10n, new_editor, recording, recording_question, runtime, toolbar |
 | `editor` | Editor glue | contracts, editor_edits, editor_fields, editor_files, editor_graph, editor_mount, editor_session, editor_speech, errors, field_session, l10n, new_editor, operations, presets, recording, reviewer, runtime, settings_dialog, shortcuts, stand_in, store_again, text_size, toolbar |
 | `new_editor` | The toolbar in Anki's new editor (SPEC C39) | add_waits, editor, runtime, stand_in, trigger_hooks |
-| `editor_speech` | Transcribe | contracts, editor_fields, editor_session, engine_install, errors, field_session, l10n, runtime, speech_models, transcription |
+| `editor_speech` | Transcribe | contracts, downloaded_model, editor_fields, editor_session, engine_install, errors, field_session, l10n, runtime, speech_models, transcription |
 | `add_waits` | Add, pressed while a sound is still being made, waits for it (SPEC C65) | editor_session |
 
 **settings**: The Settings window, and the first start beside the original.
@@ -148,7 +148,7 @@ flowchart LR
 
 | Module | What it is for | Uses |
 |---|---|---|
-| `runtime` | Process-wide state in Anki | batch, contracts, diagnostics, dialog_host, dialogue_model, editor, engine_client, engine_install, engine_setup, error_window, errors, first_start, jobs, l10n, pause_artifacts, persistent_undo, reviewer, second_copy, settings_dialog, speech_models |
+| `runtime` | Process-wide state in Anki | batch, contracts, diagnostics, dialog_host, dialogue_model, downloaded_model, editor, engine_client, engine_install, engine_setup, error_window, errors, first_start, jobs, l10n, pause_artifacts, persistent_undo, reviewer, second_copy, settings_dialog, speech_models, transcription |
 | `dialog_host` | The pre-warmed hidden window for Settings, Batch and Export (D12, SPEC §5.3, P10) | contracts, runtime, text_size |
 | `diagnostics` | Logs, recent events, crash data and failed jobs, for the support report (F-RUN-02, F-RUN-03) | – |
 | `error_reports` | Unexpected errors of ours since Anki started | contracts, support_report |
@@ -189,7 +189,7 @@ flowchart LR
 | `file_sharing` | Share uploads to Catbox and Litterbox (F-TB-09) | errors |
 | `file_reveal` | Folder | l10n |
 | `original_import` | What a user of the original add-on brings along (D14) | jobs, persistent_undo, presets, triggers |
-| `transcription` | What was heard, on its way into a field | – |
+| `transcription` | What was heard, on its way into a field | contracts |
 
 **basics**: What needs nothing else of ours, and what Anki itself would offer. No rule about sounds.
 
@@ -226,11 +226,11 @@ TypeScript. editor-core.js is on the page before the toolbar shows, and everythi
 ```mermaid
 flowchart TB
   n_dialogs["<b>dialogs</b><br/>assets, batch, drag<br/>export, form, host<br/>icons, matching, operations<br/>quick-fields, run, settings-diagnostics<br/>settings-general, settings-list, settings-presets<br/>settings-search, settings-shortcuts, settings-style<br/>settings-triggers, settings"]
-  n_editor["<b>editor</b><br/>align, beside, buttons<br/>cancel, caret, caret-keeper<br/>closeness, commands, core<br/>graph, graph-model, graph-options<br/>graph-settings, handover, help<br/>help-style, icons, icons-lent<br/>lazy, links, markers<br/>menu-specs, next-focus, options<br/>playback, popover, rating<br/>recording, region, region-buttons<br/>resources, review, seekable<br/>selection-toolbar, shared, size<br/>svelte, test-api, languages<br/>titles, toolbar, tooltip<br/>transcribe, viewport"]
+  n_editor["<b>editor</b><br/>align, beside, buttons<br/>cancel, caret, caret-keeper<br/>closeness, commands, core<br/>graph, graph-model, graph-options<br/>graph-settings, handover, help<br/>help-style, icons, icons-lent<br/>lazy, links, markers<br/>menu-specs, next-focus, options<br/>playback, popover, rating<br/>recording, region, region-buttons<br/>resources, review, seekable<br/>selection-toolbar, shared, size<br/>svelte, test-api, languages<br/>speech-windows, titles, toolbar<br/>tooltip, transcribe, viewport"]
   n_shared["<b>shared</b><br/>contracts, keys, t"]
-  n_dialogs -->|48| n_editor
+  n_dialogs -->|49| n_editor
   n_dialogs -->|19| n_shared
-  n_editor -->|26| n_shared
+  n_editor -->|27| n_shared
 ```
 
 ### Modules
@@ -251,7 +251,7 @@ flowchart TB
 | `dialogs/quick-fields` | The fields of Denoise, Compress Audio and Shorten Pauses, which Batch, the Settings window and its presets share | dialogs/form, editor/options, editor/popover, editor/shared, shared/contracts, shared/t |
 | `dialogs/run` | What Batch and Export share | dialogs/form, editor/icons, editor/links, editor/popover, editor/resources, shared/t |
 | `dialogs/settings-diagnostics` | Settings, Diagnostics & About (F-SET-05) | dialogs/form, editor/icons, editor/popover, editor/resources, shared/t |
-| `dialogs/settings-general` | Settings, General | dialogs/assets, dialogs/form, dialogs/icons, dialogs/quick-fields, editor/buttons, editor/graph-options, editor/icons, editor/options, editor/popover, editor/region-buttons, editor/shared, editor/titles, editor/toolbar, shared/contracts, shared/t |
+| `dialogs/settings-general` | Settings, General | dialogs/assets, dialogs/form, dialogs/icons, dialogs/quick-fields, editor/buttons, editor/graph-options, editor/icons, editor/languages, editor/options, editor/popover, editor/region-buttons, editor/shared, editor/titles, editor/toolbar, shared/contracts, shared/t |
 | `dialogs/settings-list` | What the Presets and the Triggers tab are | dialogs/form, editor/popover, shared/t |
 | `dialogs/settings-presets` | Settings, Presets tab | dialogs/drag, dialogs/form, dialogs/operations, dialogs/quick-fields, dialogs/settings-list, editor/graph-options, editor/icons, editor/options, editor/popover, editor/shared, shared/t |
 | `dialogs/settings-search` | The search in the Settings window (SPEC C76) | dialogs/matching, editor/popover, shared/t |
@@ -303,10 +303,11 @@ flowchart TB
 | `editor/svelte` | The part of our page script for Anki's new editor (SPEC C39), where the page has the note, and Python knows only its id | editor/caret-keeper |
 | `editor/test-api` | editor-test.js | editor/shared |
 | `editor/languages` | The languages that can be recognized, as the user calls them | shared/t |
+| `editor/speech-windows` | editor-speech.js | editor/languages, editor/popover, shared/t |
 | `editor/titles` | What each toolbar button does, as its tooltip says it | editor/shared, shared/t |
 | `editor/toolbar` | The toolbar's buttons and look (F-TB) | editor/buttons, editor/icons, editor/shared, shared/t |
 | `editor/tooltip` | The editor's tooltips (F-STA-02) | editor/shared, editor/size |
-| `editor/transcribe` | Transcribe | editor/languages, editor/menu-specs, editor/popover, shared/t |
+| `editor/transcribe` | Transcribe | editor/beside, editor/menu-specs, shared/t |
 | `editor/viewport` | The graph's time viewport (F-GRA-04) | editor/region |
 
 **shared**: For both: the contracts, the texts, the keys.

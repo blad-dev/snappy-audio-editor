@@ -44,13 +44,19 @@ class World:
         self.media.mkdir()
         self.out.mkdir()
         self.calls: list[tuple[str, dict[str, Any]]] = []
-        self.says = ["Ein", "Vertrag."]
+        self.says, self.asked = "Ein Vertrag.", []
         self.failures: dict[str, dict[str, Any]] = {}  # by the source file's name
-        self.tools = Tools({**CONFIG, **config}, self.media, self.out, lambda n: folder / n, self.call, self.add_media)
+        self.tools = Tools(
+            {**CONFIG, **config}, self.media, self.out, lambda n: folder / n, self.call, self.add_media, self.hear
+        )
 
     def clip(self, name: str) -> str:
         (self.media / name).write_bytes(b"clip")
         return f"[sound:{name}]"
+
+    def hear(self, source: Path, language: str) -> str:
+        self.asked.append((source.name, language))
+        return self.says
 
     def call(self, method: str, params: dict[str, Any]) -> dict[str, Any]:
         self.calls.append((method, params))
@@ -58,8 +64,6 @@ class World:
         assert source.is_file()
         if source.name in self.failures:
             return {"error": self.failures[source.name]}
-        if method == "transcribe":
-            return {"ok": {"words": [{"text": word} for word in self.says]}}
         wanted = "svg" if method == "svg" else params["format"]
         extension = source.suffix[1:] if wanted == "source" else wanted
         output = Path(params["output_dir"]) / f"{params['output_stem']}.{extension}"
@@ -119,20 +123,19 @@ def test_graph_appends_an_image_to_the_target_field(world: World) -> None:
     assert same.fields["Front"][1].startswith("[sound:a b.ogg]<br><img ")
 
 
-HEARD = Request("transcribe", "Front", "Back", {"language": "de", "model": "tinyasr", "model_file": "/m.tzf.gz"})
+HEARD = Request("transcribe", "Front", "Back", {"language": "de"})
 
 
 def test_transcribe_writes_what_is_said_into_the_target_field(world: World) -> None:
     result = world.process(HEARD, Front=world.clip("a.mp3"), Back="")
     assert (result.status, result.fields) == ("written", {"Back": ("", "Ein Vertrag.")})
-    path = str(world.media / "a.mp3")
-    assert world.calls == [("transcribe", {"path": path, **HEARD.parameters})]
+    assert world.asked == [("a.mp3", "de")]
 
 
 def test_transcribe_skips_a_field_with_text_and_replaces_none(world: World) -> None:
     fields = {"Front": world.clip("a.mp3"), "Back": "<b>mine</b>"}
     result = world.process(HEARD, **fields)
-    assert (result.status, result.message, world.calls) == ("skipped", "target field 'Back' has text already", [])
+    assert (result.status, result.message, world.asked) == ("skipped", "target field 'Back' has text already", [])
     result = world.process(HEARD._replace(parameters={**HEARD.parameters, "add": True}), **fields)
     assert result.fields == {"Back": ("<b>mine</b>", "<b>mine</b><br>Ein Vertrag.")}
 
@@ -144,7 +147,7 @@ def test_transcribe_beside_the_sound_keeps_it(world: World) -> None:
 
 
 def test_transcribe_writes_nothing_where_nobody_speaks(world: World) -> None:
-    world.says = []
+    world.says = ""
     result = world.process(HEARD, Front=world.clip("a.mp3"), Back="")
     assert (result.status, result.message, result.fields) == ("skipped", "no speech was recognized", {})
 

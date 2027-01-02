@@ -5,6 +5,7 @@ import DEFAULTS from "../../addon/snappy_audio_editor/config.json";
 import type { DialogEvent, DialogView, NoteTypesEvent, PresetConfig, SettingsConfig, SettingsView, TriggerConfig } from "../src/shared/contracts";
 
 const { _config_version, ...CONFIG } = DEFAULTS as Record<string, any>; // eslint-disable-line @typescript-eslint/no-explicit-any, @typescript-eslint/no-unused-vars
+const SPEECH = { languages: ["de", "en", "ja"], locale: "en", mine: ["de"] };
 const ABOUT = { version: "2.0.0", addon_id: "snappy", collection: true, folder: "/a", log_file: "/a/log", commit: "", commit_message: "", platform: "linux", engine_folder: "/a/bin" };
 const GRAPH = { graph_voice_range: "general", graph_recording_condition: "auto", graph_smoothness: "very_smooth", graph_connect_short_dropouts_ms: 240, graph_voice_lock: "balanced" };
 const NOTE_TYPES: NoteTypesEvent["note_types"] = [
@@ -25,7 +26,7 @@ const names = (kind: string) => texts(`[data-testid^="${kind}-list-"] > span`);
 const options = (id: string) => [...find<HTMLSelectElement>(id).options].map((option) => option.text);
 
 function show(tab: string, config: Partial<SettingsConfig> = {}, noteTypes = true): void {
-  receive({ view: "settings", config: { ...JSON.parse(JSON.stringify(CONFIG)), ...JSON.parse(JSON.stringify(config)) }, about: ABOUT, shortcuts: KEYS } as unknown as SettingsView);
+  receive({ view: "settings", config: { ...JSON.parse(JSON.stringify(CONFIG)), ...JSON.parse(JSON.stringify(config)) }, about: ABOUT, shortcuts: KEYS, speech: SPEECH } as unknown as SettingsView);
   if (noteTypes) receive({ type: "note-types", note_types: NOTE_TYPES });
   click(`settings-tab-${tab}`);
 }

@@ -5,6 +5,7 @@ import DEFAULTS from "../../addon/snappy_audio_editor/config.json";
 import type { DialogEvent, DialogView, SettingsConfig, SettingsView } from "../src/shared/contracts";
 
 const { _config_version, ...CONFIG } = DEFAULTS as Record<string, any>; // eslint-disable-line @typescript-eslint/no-explicit-any, @typescript-eslint/no-unused-vars
+const SPEECH = { languages: ["de", "en", "ja"], locale: "en", mine: ["de"] };
 const ABOUT = { version: "2.0.0", addon_id: "snappy", collection: true, folder: "/a", log_file: "/a/log", commit: "", commit_message: "", engine_status: "Starting", platform: "linux", engine_folder: "/a/bin" };
 const KEYS = { play: "Ctrl+Shift+Space", graph: "Ctrl+Shift+G", undo: "Ctrl+Shift+Z", redo: "Ctrl+Shift+Y" };
 let sent: Array<Record<string, unknown>>;
@@ -15,7 +16,7 @@ const box = (id: string) => find<HTMLInputElement>(id);
 const card = (slug: string) => find(`button-settings-${slug}`);
 
 async function show(config: Partial<SettingsConfig> = {}): Promise<void> {
-  receive({ view: "settings", config: { ...structuredClone(CONFIG), ...config }, about: ABOUT, shortcuts: KEYS } as unknown as SettingsView);
+  receive({ view: "settings", config: { ...structuredClone(CONFIG), ...config }, about: ABOUT, shortcuts: KEYS, speech: SPEECH } as unknown as SettingsView);
   await allCards();
   expect(sent).toEqual([{ cmd: "note-types" }]); // once everything shows
   sent = [];
@@ -119,7 +120,7 @@ describe("The Settings window (F-SET-01)", () => {
     it("stays when the window is sent new values, and ends with Escape", async () => {
       await show();
       search("ffmpeg");
-      receive({ view: "settings", config: { ...CONFIG, speed_step: 1.3 }, about: ABOUT, shortcuts: {} } as never);
+      receive({ view: "settings", config: { ...CONFIG, speed_step: 1.3 }, about: ABOUT, shortcuts: {}, speech: SPEECH } as never);
       expect(box("settings-search").value).toBe("ffmpeg");
       await vi.waitFor(() => expect(["show-ffmpeg-commands", "speed-step"].filter(seen)).toEqual(["show-ffmpeg-commands"]));
       box("settings-search").dispatchEvent(new KeyboardEvent("keydown", { key: "Escape", bubbles: true, cancelable: true }));
@@ -137,14 +138,14 @@ describe("The Settings window (F-SET-01)", () => {
   it("stays on its tab when it is sent new values", async () => {
     await show();
     find("settings-tab-shortcuts").click();
-    receive({ view: "settings", config: { ...CONFIG, speed_step: 1.3 }, about: ABOUT, shortcuts: {} } as never);
+    receive({ view: "settings", config: { ...CONFIG, speed_step: 1.3 }, about: ABOUT, shortcuts: {}, speech: SPEECH } as never);
     expect(document.querySelector('[role="tab"][aria-selected="true"]')!.textContent).toBe("Shortcuts");
   });
 
   it("keeps a change of the user's when it is sent new values just then", async () => {
     await show();
     type(box("volume-step-db"), "7");
-    receive({ view: "settings", config: { ...CONFIG, speed_step: 1.3 }, about: ABOUT, shortcuts: {} } as never);
+    receive({ view: "settings", config: { ...CONFIG, speed_step: 1.3 }, about: ABOUT, shortcuts: {}, speech: SPEECH } as never);
     await allCards();
     expect(box("volume-step-db").value).toBe("7");
     expect((find("settings-apply") as HTMLButtonElement).disabled).toBe(false);
@@ -167,6 +168,22 @@ describe("The Settings window (F-SET-01)", () => {
     receive({ type: "settings-applied" });
     expect(apply.disabled).toBe(true);
     expect(sent[sent.length - 1]).toEqual({ cmd: "settings-changed", unsaved: false });
+  });
+
+  it("Transcribe has the user's languages: those used so far, until some are chosen", async () => {
+    await show();
+    await allCards();
+    const chips = () => [...document.querySelectorAll('[data-testid="transcribe-languages"] .sae-chip')].map((chip) => chip.textContent);
+    expect(chips()).toEqual(["German ×"]);
+    const add = find("transcribe-languages-add") as HTMLSelectElement;
+    expect(Array.from(add.options, (each) => each.text)).toEqual(["Add a language...", "English", "Japanese"]);
+    add.value = "ja";
+    add.dispatchEvent(new Event("change", { bubbles: true }));
+    expect(chips()).toEqual(["German ×", "Japanese ×"]);
+    find("transcribe-language-de")!.click();
+    expect(chips()).toEqual(["Japanese ×"]);
+    find("settings-apply")!.click();
+    expect((sent[sent.length - 1] as { config: SettingsConfig }).config.transcribe_languages).toEqual(["ja"]);
   });
 
   it("the text size is a slider and a number, and the preview shows it", async () => {
@@ -473,7 +490,7 @@ describe("General: each button's own settings (F-SET-02)", () => {
     });
 
     it("when the window has only just opened", async () => {
-      receive({ view: "settings", config: structuredClone(CONFIG), about: ABOUT, shortcuts: KEYS } as unknown as SettingsView);
+      receive({ view: "settings", config: structuredClone(CONFIG), about: ABOUT, shortcuts: KEYS, speech: SPEECH } as unknown as SettingsView);
       receive(POINT);
       await vi.waitFor(() => expect(line().classList).toContain("sae-pointed"));
     });

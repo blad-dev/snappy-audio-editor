@@ -672,5 +672,11 @@
  "Where to write what is said. Experimental: check the texts.": "Wohin das Gesprochene geschrieben wird. Experimentell: Prüfe die Texte.",
  "Choose the language that is spoken.": "Wähle die gesprochene Sprache.",
  "Otherwise notes whose target field has text already are skipped. No text is ever replaced.": "Sonst werden Notizen übersprungen, deren Zielfeld schon Text hat. Text wird nie ersetzt.",
- "Add the text at the end of fields that have text": "Den Text auch an Felder anhängen, die schon Text haben"
+ "Add the text at the end of fields that have text": "Den Text auch an Felder anhängen, die schon Text haben",
+ "Automatic (one of your languages)": "Automatisch (eine deiner Sprachen)",
+ "Add a language": "Sprache hinzufügen",
+ "Remove {0}": "{0} entfernen",
+ "Add a language...": "Sprache hinzufügen...",
+ "Your languages": "Deine Sprachen",
+ "They come first in the lists. With two or more, “Automatic” finds out which of them is spoken.": "Sie stehen in den Listen vorn. Ab zwei Sprachen erkennt „Automatisch“, welche davon gesprochen wird."
 }

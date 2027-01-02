@@ -5,7 +5,7 @@ from __future__ import annotations
 import json
 from collections.abc import Callable, Sequence
 from pathlib import Path
-from typing import NamedTuple
+from typing import Any, NamedTuple
 
 from .downloaded_model import DownloadedModel
 from .engine_install import PAUSES, Pack, Texts
@@ -27,13 +27,16 @@ class TinyModel(NamedTuple):
 def tiny_models(table: Path = TABLE) -> list[TinyModel]:
     """``scripts/speech_models.py`` writes the table, from a fixed state of TinyASR's repository."""
     told = json.loads(table.read_text(encoding="utf-8"))
-    return [
-        TinyModel(
-            tuple(each["languages"]),
-            Pack(told["from"] + each["file"], each["size"], each["sha256"], b"\x1f\x8b", unpacked=0, texts=TEXTS),
-        )
-        for each in told["models"]
-    ]
+    return [TinyModel(tuple(each["languages"]), _pack(told["from"], each)) for each in told["models"]]
+
+
+def tinylid(table: Path = TABLE) -> Pack:
+    told = json.loads(table.read_text(encoding="utf-8"))
+    return _pack(told["from"], told["languages"])
+
+
+def _pack(home: str, file: dict[str, Any]) -> Pack:
+    return Pack(home + file["file"], file["size"], file["sha256"], b"\x1f\x8b", unpacked=0, texts=TEXTS)
 
 
 class SpeechModels:
@@ -41,11 +44,13 @@ class SpeechModels:
         self,
         folder: Path,
         models: Callable[[], list[TinyModel]] = tiny_models,
+        apart: Callable[[], Pack] = tinylid,
         *,
         pauses: Sequence[float] = PAUSES,
     ) -> None:
         self._folder, self._pauses = folder, pauses
         self._models = models()
+        self._apart = apart()
         self._files: dict[str, DownloadedModel] = {}
 
     def languages(self) -> list[str]:
@@ -63,6 +68,10 @@ class SpeechModels:
             raise KeyError(language)
         files = [self._file(model.pack) for model in fitting]
         return next((file for file in files if file.path.is_file()), files[0])
+
+    def telling_languages_apart(self) -> DownloadedModel:
+        """A small one (4 MB) that hears which language is spoken, for all of them."""
+        return self._file(self._apart)
 
     def close(self) -> None:
         for file in self._files.values():

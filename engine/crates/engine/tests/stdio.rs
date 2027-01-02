@@ -212,6 +212,7 @@ fn engine_announces_protocol_one_and_its_methods() {
             "svg",
             "export",
             "transcribe",
+            "spoken_language",
             "warm",
             "stats",
             "health"
@@ -1094,6 +1095,30 @@ fn transcribe_says_what_is_missing() {
             "{error}"
         );
     }
+}
+
+#[test]
+fn the_spoken_language_is_one_of_those_asked_for() {
+    let source = repo_path("tests/e2e/fixtures/audio/forvo_Vertrag.ogg");
+    let (mut engine, _, _) = Engine::start();
+    let nowhere = json!({"path": source, "model_file": "/nowhere/lid.gz", "among": ["de", "en"]});
+    let error = engine.call(1, "spoken_language", nowhere)["error"].clone();
+    assert_eq!(error["message"], "The model could not be read.", "{error}");
+    let Some(model) = speech_model("tinylid.bin.gz") else {
+        return;
+    };
+    let mut ask = |id, path: &Path, among: Value| {
+        let wanted = json!({"path": path, "model_file": model, "among": among});
+        engine.call(id, "spoken_language", wanted)["ok"].clone()
+    };
+    let heard = ask(2, &source, json!(["en", "de", "ja-Hira", "ru"]));
+    assert_eq!(heard["language"], "de", "{heard}");
+    assert!(heard["sure"].as_f64().unwrap() > 0.25, "{heard}");
+    let silence = temp_dir("silence").join("silence.wav");
+    write_mono_wav(&silence, 24_000, &[0i16; 48_000]);
+    let wanted = json!({"language": null, "sure": 0.0});
+    assert_eq!(ask(3, &silence, json!(["en", "de"])), wanted);
+    assert_eq!(ask(4, &source, json!([])), wanted);
 }
 
 #[test]

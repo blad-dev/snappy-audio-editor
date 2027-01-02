@@ -7,7 +7,7 @@ use std::path::PathBuf;
 use std::sync::atomic::{AtomicI32, Ordering};
 
 use common::samples;
-use snappy_neural::{NeuralError, TinyAsr, Word};
+use snappy_neural::{NeuralError, TinyAsr, TinyLid, Word};
 
 fn model(name: &str) -> Option<TinyAsr> {
     let folder = PathBuf::from(std::env::var_os("SNAPPY_TINYASR_MODELS")?);
@@ -98,4 +98,23 @@ fn japanese_is_timed_character_by_character() {
     let words = hear(&model, &clip, "ja");
     assert!(words.len() > 50, "{words:?}");
     assert!(words.iter().all(|word| word.text.chars().count() <= 3), "{words:?}");
+}
+
+#[test]
+fn every_language_that_can_be_recognized_can_be_found_out() {
+    let Some(folder) = std::env::var_os("SNAPPY_TINYASR_MODELS") else {
+        return;
+    };
+    let model = TinyLid::load(&std::fs::read(PathBuf::from(folder).join("tinylid.bin.gz")).unwrap()).unwrap();
+    let table = include_str!("../../../../addon/snappy_audio_editor/speech_models.json");
+    let lists = table
+        .split("\"languages\": [")
+        .skip(1)
+        .map(|rest| rest.split(']').next().unwrap());
+    let codes: Vec<&str> = lists
+        .flat_map(|list| list.split(", ").map(|code| code.trim_matches('"')))
+        .collect();
+    assert!(codes.len() > 80, "{codes:?}");
+    let unknown: Vec<&&str> = codes.iter().filter(|code| !model.knows(code)).collect();
+    assert!(unknown.is_empty(), "{unknown:?}");
 }

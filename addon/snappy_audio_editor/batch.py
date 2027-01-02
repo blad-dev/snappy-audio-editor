@@ -29,7 +29,7 @@ from .operations import already_in_format, format_label, make_visualization_stem
 from .presets import Preset, preset_by_id, run_steps
 from .sound_refs import SoundReference, replace_sound_reference, safe_media_basename, select_first_sound_reference
 from .toolbar import graph_settings
-from .transcription import has_text, spoken, with_text
+from .transcription import has_text, with_text
 
 if TYPE_CHECKING:
     from collections.abc import Callable, Iterable, Iterator, Mapping, Sequence
@@ -68,6 +68,7 @@ class Tools(NamedTuple):
     artifact_dir: Callable[[str], Path]
     call: Callable[[str, dict[str, Any]], dict[str, Any]]  # an engine method; waits for its reply
     add_media: Callable[[Path], str]  # copies a file into the collection's media, and says its name there
+    hear: Callable[[Path, str], str] | None = None  # what is said in a file, in a language or "auto"
 
 
 class Result(NamedTuple):
@@ -203,12 +204,8 @@ def _graph(
 def _transcribe(
     fields: Mapping[str, str], _: SoundReference, source: Path, request: Request, tools: Tools, __: PutImage
 ) -> Outcome:
-    assert request.target_field is not None
-    given = {key: request.parameters[key] for key in ("language", "model", "model_file")}
-    reply = tools.call("transcribe", {"path": str(source), **given})
-    if "ok" not in reply:
-        raise EngineError(reply.get("error") or {})
-    text = spoken(reply["ok"]["words"])
+    assert request.target_field is not None and tools.hear is not None
+    text = tools.hear(source, request.parameters["language"])
     if not text:
         return "skipped", "no speech was recognized", {}
     old = fields[request.target_field]

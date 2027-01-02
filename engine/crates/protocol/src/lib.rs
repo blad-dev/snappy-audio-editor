@@ -34,6 +34,7 @@ pub enum Method {
     Svg,
     Export,
     Transcribe,
+    SpokenLanguage,
     Warm,
     Stats,
     Health,
@@ -444,6 +445,22 @@ pub enum SpeechModel {
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
 pub struct TranscribeResult {
     pub words: Vec<SpokenWord>,
+}
+
+/// Which of `among` is spoken in a clip.
+#[derive(Debug, Clone, PartialEq, Deserialize, Serialize)]
+#[serde(deny_unknown_fields)]
+pub struct SpokenLanguageParams {
+    pub path: String,
+    pub model_file: String,
+    pub among: Vec<String>,
+}
+
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
+pub struct SpokenLanguageResult {
+    /// None: nobody speaks.
+    pub language: Option<String>,
+    pub sure: f64,
 }
 
 /// Its times count from the beginning of the clip, also for a part of it.

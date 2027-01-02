@@ -37,7 +37,7 @@ const VIEW: BatchView = {
   ],
   presets: PRESETS,
   quick: QUICK,
-  speech: { languages: ["de", "en"], locale: "en" },
+  speech: { languages: ["de", "en"], locale: "en", mine: [] },
 };
 let sent: Array<Record<string, unknown>>;
 let show: (message: DialogView | DialogEvent) => void;

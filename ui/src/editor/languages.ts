@@ -22,7 +22,16 @@ export function languageName(code: string, locale: string): string {
   return special ? `${name} (${special})` : name;
 }
 
+export const AUTO = "auto";
+
 /** The languages by their names, in the order of the user's alphabet. */
-export function languageOptions({ languages, locale }: SpeechSettings): Array<readonly [string, string]> {
-  return languages.map((code) => [code, languageName(code, locale)] as const).sort((a, b) => a[1].localeCompare(b[1], locale.replace("_", "-")));
+export function byName(codes: readonly string[], locale: string): Array<readonly [string, string]> {
+  return codes.map((code) => [code, languageName(code, locale)] as const).sort((a, b) => a[1].localeCompare(b[1], locale.replace("_", "-")));
+}
+
+/** To choose one: the user's own first, and before them, if there are several, that the add-on finds out which it is. */
+export function languageOptions({ languages, mine, locale }: SpeechSettings): Array<readonly [string, string]> {
+  const own = byName(mine, locale);
+  const others = languages.filter((code) => !mine.includes(code));
+  return [...(own.length > 1 ? [[AUTO, t`Automatic (one of your languages)`] as const] : []), ...own, ...byName(others, locale)];
 }

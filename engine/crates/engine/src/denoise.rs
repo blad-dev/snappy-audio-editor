@@ -11,7 +11,8 @@ use std::time::Instant;
 
 use snappy_media::Reader;
 use snappy_neural::{
-    rnnoise, DeepFilter, Dialogue, DpdfNet, NeuralError, Silero, SileroSettings, Spleeter, TinyAsr, RNNOISE_SAMPLE_RATE,
+    rnnoise, DeepFilter, Dialogue, DpdfNet, NeuralError, Silero, SileroSettings, Spleeter, TinyAsr, TinyLid,
+    RNNOISE_SAMPLE_RATE,
 };
 use snappy_ops::{resolve_output_policy, OutputPolicy, SourceMeta};
 use snappy_protocol::{
@@ -34,6 +35,7 @@ pub(crate) struct Models {
     dialogue: Mutex<Option<Arc<Dialogue>>>,
     /// The same. One at a time, with the file it came from: another language may need another.
     tiny_asr: Mutex<Option<(String, Arc<TinyAsr>)>>,
+    tiny_lid: Mutex<Option<Arc<TinyLid>>>,
 }
 
 /// More make Dialogue hardly faster: 2.3 s for a second of sound with one, 1.2 with four, 1.2 with eight.
@@ -164,6 +166,15 @@ impl Models {
         Ok(model)
     }
 
+    pub(crate) fn tiny_lid(&self, file: &str) -> Result<Arc<TinyLid>, Failure> {
+        let mut loaded = self.tiny_lid.lock().unwrap();
+        if let Some(model) = loaded.as_ref() {
+            return Ok(model.clone());
+        }
+        let bytes = std::fs::read(file).map_err(|_| Failure::audio("The model could not be read."))?;
+        Ok(loaded.insert(Arc::new(TinyLid::load(&bytes)?)).clone())
+    }
+
     pub(crate) fn warm(&self, p: &WarmParams) -> Result<(), Failure> {
         match p.model {
             NeuralModel::Standard => {
@@ -218,6 +229,7 @@ impl Models {
         *self.spleeter.lock().unwrap() = None;
         *self.dialogue.lock().unwrap() = None;
         *self.tiny_asr.lock().unwrap() = None;
+        *self.tiny_lid.lock().unwrap() = None;
     }
 
     pub(crate) fn loaded(&self) -> Vec<NeuralModel> {

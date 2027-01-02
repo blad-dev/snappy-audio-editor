@@ -672,5 +672,11 @@
  "Where to write what is said. Experimental: check the texts.": "将说话内容写入何处。实验性功能：请检查文本。",
  "Choose the language that is spoken.": "请选择所说的语言。",
  "Otherwise notes whose target field has text already are skipped. No text is ever replaced.": "否则会跳过目标字段已有文本的笔记。绝不会替换任何文本。",
- "Add the text at the end of fields that have text": "也将文本添加到已有文本的字段末尾"
+ "Add the text at the end of fields that have text": "也将文本添加到已有文本的字段末尾",
+ "Automatic (one of your languages)": "自动（您的语言之一）",
+ "Add a language": "添加语言",
+ "Remove {0}": "移除{0}",
+ "Add a language...": "添加语言...",
+ "Your languages": "您的语言",
+ "They come first in the lists. With two or more, “Automatic” finds out which of them is spoken.": "它们排在列表最前面。有两种或更多语言时，“自动”会识别所说的是哪一种。"
 }

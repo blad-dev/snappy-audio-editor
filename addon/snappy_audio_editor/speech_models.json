@@ -1,5 +1,6 @@
 {
   "from": "https://raw.githubusercontent.com/dkaraush/tinyasr/82df8aaa266baacd80f54f80459028dd24e55b31/models/",
+  "languages": {"file": "tinylid.bin.gz", "size": 3878012, "sha256": "3c5a84e8ef21c8245f07a9fe1f3ea2c0bf1366b2a2db7ecc26668d491ecf8e79"},
   "models": [
     {"file": "am.tzf.gz", "languages": ["am"], "size": 36730123, "sha256": "51a75b6df8bdc1b1d220015c5a9849499dfe63b8e1c59b7e9d4fa5777f6bb827"},
     {"file": "ar.tzf.gz", "languages": ["ar", "ar-Levantine", "ar-Gulf"], "size": 31288207, "sha256": "5fe1ead077de58c3ad899b9ca8f25bf64797872ca8f8a380d41a8ed927e8cbb4"},

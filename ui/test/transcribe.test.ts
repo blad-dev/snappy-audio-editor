@@ -24,7 +24,7 @@ const press = () => document.querySelector<HTMLButtonElement>('[data-sae-command
 const status = () => document.querySelector<HTMLElement>("[role=status]")!;
 
 async function mounted(speech: object, names = ["Front", "Back"]) {
-  (window as { __snappyC?: object }).__snappyC = { names, speech: { languages: ["de", "en", "ar-Gulf"], locale: "en", ...speech } };
+  (window as { __snappyC?: object }).__snappyC = { names, speech: { languages: ["de", "en", "ar-Gulf"], locale: "en", mine: [], ...speech } };
   document.body.innerHTML = `<div class="fields">${names.map((_, at) => `<div class="field-container" data-index="${at}"><div class="field"></div></div>`).join("")}</div>`;
   const page = window as unknown as Record<string, unknown>;
   page.pycmd = (message: string) => sent.push(unnamed(message));
@@ -33,6 +33,7 @@ async function mounted(speech: object, names = ["Front", "Back"]) {
   delete page.__snappy;
   delete page.__snappyLazy;
   await import("../src/editor/lazy");
+  await import("../src/editor/speech-windows");
   await import("../src/editor/test-api");
   await import("../src/editor/core");
   const runtime = withDefaults(page.__snappy as { mount(data: object): void; receive(event: object): void });
@@ -62,6 +63,16 @@ describe("Transcribe", () => {
     expect(commands()).toEqual([{ cmd: "transcribe", note: "n1", ord: 0, file: 0, language: "de", to: 1 }]);
     expect(document.querySelector(".sae-menu")).toBeNull();
     expect(status().textContent).toContain("Transcribing...");
+  });
+
+  it("offers the user's own languages first, and to find out which of them it is", async () => {
+    await mounted({ mine: ["en", "de"], to: 1 });
+    press();
+    const language = $<HTMLSelectElement>("sae-transcribe-language")!;
+    expect(Array.from(language.options, (each) => each.text)).toEqual(["Choose...", "Automatic (one of your languages)", "English", "German", "Arabic (Gulf)"]);
+    pick("sae-transcribe-language", "auto");
+    $("sae-transcribe-0-run")!.click();
+    expect(commands()).toMatchObject([{ cmd: "transcribe", language: "auto", to: 1 }]);
   });
 
   it("begins at once when the note type has both already", async () => {

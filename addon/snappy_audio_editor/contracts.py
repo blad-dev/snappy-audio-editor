@@ -62,7 +62,7 @@ GRAPH_CONNECT_SHORT_DROPOUTS_MS_RANGE = (0, 500)
 ANALYSIS_DECODER_VALUES = ("praat", "ffmpeg")
 ENGINE_PROTOCOL = 1
 LANE_VALUES = ("interactive", "background")
-METHOD_VALUES = ("probe", "render", "analyze", "svg", "export", "transcribe", "warm", "stats", "health")
+METHOD_VALUES = ("probe", "render", "analyze", "svg", "export", "transcribe", "spoken_language", "warm", "stats", "health")
 ERROR_CODE_VALUES = ("AQE-AUDIO-001", "AQE-MEDIA-001", "AQE-GRAPH-001", "AQE-ENGINE-CANCELLED", "AQE-ENGINE-PROTOCOL")
 OUTPUT_FORMAT_VALUES = ("source", "mp3", "m4a", "wav", "flac")
 EDIT_OP_VALUES = ("slower", "faster", "volume-down", "volume-up")
@@ -164,7 +164,7 @@ if TYPE_CHECKING:
     Lane: TypeAlias = 'Literal["interactive", "background"]'
 
 
-    Method: TypeAlias = 'Literal["probe", "render", "analyze", "svg", "export", "transcribe", "warm", "stats", "health"]'
+    Method: TypeAlias = 'Literal["probe", "render", "analyze", "svg", "export", "transcribe", "spoken_language", "warm", "stats", "health"]'
 
 
     class Request(TypedDict):
@@ -384,6 +384,19 @@ if TYPE_CHECKING:
         language: str
         start_ms: NotRequired[int]
         end_ms: NotRequired[int]
+
+
+    class SpokenLanguageParams(TypedDict):
+        """Which of these languages is spoken in a clip."""
+
+        path: str
+        model_file: str
+        among: list[str]
+
+
+    class SpokenLanguageResult(TypedDict):
+        language: str | None
+        sure: float
 
 
     class TranscribeResult(TypedDict):
@@ -764,6 +777,7 @@ if TYPE_CHECKING:
 
         languages: list[str]
         locale: str
+        mine: list[str]
         language: NotRequired[str]
         to: NotRequired[int]
 
@@ -1238,6 +1252,7 @@ if TYPE_CHECKING:
         editor_history_size: int
         language: Literal["", "en", "de", "ja", "ru", "vi", "zh_CN", "zh_TW"]
         interface_size_percent: int
+        transcribe_languages: list[str]
         transcribe_always_adds: bool
         recordings_after_note: RecordingsAfterNote
         recording_reminder: bool
@@ -1281,6 +1296,7 @@ if TYPE_CHECKING:
         view: Literal["settings"]
         config: SettingsConfig
         about: SettingsAbout
+        speech: SpeechSettings
         shortcuts: Shortcuts
 
 

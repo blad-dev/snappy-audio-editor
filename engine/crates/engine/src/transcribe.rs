@@ -4,9 +4,12 @@ use std::io::Read;
 use std::path::{Path, PathBuf};
 use std::sync::atomic::AtomicI32;
 
-use snappy_neural::{TinyAsr, Word};
+use snappy_neural::{TinyAsr, TinyLid, Word};
 use snappy_ops::{resolve_output_policy, SourceMeta};
-use snappy_protocol::{ErrorCode, OutputFormat, SpeechModel, SpokenWord, TranscribeParams, TranscribeResult};
+use snappy_protocol::{
+    ErrorCode, OutputFormat, SpeechModel, SpokenLanguageParams, SpokenLanguageResult, SpokenWord, TranscribeParams,
+    TranscribeResult,
+};
 
 use crate::denoise::Models;
 use crate::export::wav_data;
@@ -19,11 +22,7 @@ pub(crate) fn transcribe(
     cancel: &AtomicI32,
     tell: &dyn Fn(f64),
 ) -> Result<TranscribeResult, Failure> {
-    let path = Path::new(&p.path);
-    if !path.is_file() {
-        let message = format!("Audio file not found: {}", path.display());
-        return Err(Failure::new(ErrorCode::MediaMissing, message));
-    }
+    let path = there(&p.path)?;
     let model = match p.model {
         SpeechModel::Tinyasr => models.tiny_asr(&p.model_file)?,
     };
@@ -33,6 +32,32 @@ pub(crate) fn transcribe(
     Ok(TranscribeResult {
         words: words.into_iter().map(|word| spoken(word, start_ms)).collect(),
     })
+}
+
+pub(crate) fn spoken_language(
+    p: &SpokenLanguageParams,
+    id: u64,
+    models: &Models,
+    cancel: &AtomicI32,
+) -> Result<SpokenLanguageResult, Failure> {
+    let path = there(&p.path)?;
+    let model = models.tiny_lid(&p.model_file)?;
+    let among: Vec<&str> = p.among.iter().map(String::as_str).collect();
+    let heard = match among.is_empty() {
+        true => None, // the library would choose from all it knows
+        false => model.language(&samples(path, id, (0, Some(TinyLid::SECONDS * 1000)), cancel)?, &among),
+    };
+    let (language, sure) = heard.map_or((None, 0.0), |(language, sure)| (Some(language), f64::from(sure)));
+    Ok(SpokenLanguageResult { language, sure })
+}
+
+fn there(path: &str) -> Result<&Path, Failure> {
+    let path = Path::new(path);
+    if path.is_file() {
+        return Ok(path);
+    }
+    let message = format!("Audio file not found: {}", path.display());
+    Err(Failure::new(ErrorCode::MediaMissing, message))
 }
 
 fn spoken(word: Word, start_ms: u64) -> SpokenWord {

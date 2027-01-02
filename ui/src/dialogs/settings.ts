@@ -53,7 +53,7 @@ export class SettingsDialog {
     this.about = view.about;
     this.meta = h("div", { class: "sae-hero-meta" }, h("div", { class: "sae-version" }, `v${view.about.version}`));
     const tabs: Tab[] = [
-      { name: t`General`, testId: "general", panel: () => (this.general = new General(this.config, this.savedSize(), () => this.cardsShown())).node },
+      { name: t`General`, testId: "general", panel: () => (this.general = new General(this.config, this.savedSize(), view.speech, () => this.cardsShown())).node },
       { name: t`Presets`, testId: "presets", panel: () => new PresetsTab(this.config).node },
       { name: t`Triggers`, testId: "triggers", panel: () => this.triggersPanel() },
       { name: t`Shortcuts`, testId: "shortcuts", panel: () => new ShortcutsTab(this.config, view.shortcuts as Record<string, string>).node },

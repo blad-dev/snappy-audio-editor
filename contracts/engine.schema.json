@@ -25,7 +25,7 @@
       ]
     },
     "Lane": { "type": "string", "enum": ["interactive", "background"] },
-    "Method": { "type": "string", "enum": ["probe", "render", "analyze", "svg", "export", "transcribe", "warm", "stats", "health"] },
+    "Method": { "type": "string", "enum": ["probe", "render", "analyze", "svg", "export", "transcribe", "spoken_language", "warm", "stats", "health"] },
     "Request": {
       "type": "object",
       "required": ["id", "method", "params", "lane"],
@@ -361,6 +361,26 @@
         "language": { "type": "string", "description": "As the model names it: de, ja, ja-Hira." },
         "start_ms": { "type": "integer", "minimum": 0, "description": "Without it from the beginning." },
         "end_ms": { "type": "integer", "minimum": 0, "description": "Without it to the end." }
+      }
+    },
+    "SpokenLanguageParams": {
+      "description": "Which of these languages is spoken in a clip.",
+      "type": "object",
+      "required": ["path", "model_file", "among"],
+      "additionalProperties": false,
+      "properties": {
+        "path": { "type": "string" },
+        "model_file": { "type": "string" },
+        "among": { "type": "array", "items": { "type": "string" }, "description": "As the models for speech name them." }
+      }
+    },
+    "SpokenLanguageResult": {
+      "type": "object",
+      "required": ["language", "sure"],
+      "additionalProperties": false,
+      "properties": {
+        "language": { "type": ["string", "null"], "description": "One of those asked for; null: nobody speaks." },
+        "sure": { "type": "number", "minimum": 0, "maximum": 1 }
       }
     },
     "TranscribeResult": {

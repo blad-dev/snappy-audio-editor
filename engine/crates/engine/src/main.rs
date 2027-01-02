@@ -27,13 +27,14 @@ use serde::Serialize;
 use snappy_protocol::{EngineError, ErrorCode, ErrorResponse, Incoming, OkResponse, ReadyEvent};
 
 pub const VERSION: &str = env!("CARGO_PKG_VERSION");
-pub const CAPABILITIES: [&str; 9] = [
+pub const CAPABILITIES: [&str; 10] = [
     "probe",
     "render",
     "analyze",
     "svg",
     "export",
     "transcribe",
+    "spoken_language",
     "warm",
     "stats",
     "health",

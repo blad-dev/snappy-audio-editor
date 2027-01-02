@@ -14,7 +14,7 @@ use snappy_ops::{
 };
 use snappy_protocol::{
     AnalyzeParams, Control, ControlKind, ErrorCode, Lane, Method, ProbeParams, ProbeResult, RenderParams, RenderResult,
-    Request, StatsResult, Step, SvgParams, TranscribeParams, WarmParams,
+    Request, SpokenLanguageParams, StatsResult, Step, SvgParams, TranscribeParams, WarmParams,
 };
 
 use crate::analysis::{analyze, svg, Analyses};
@@ -27,7 +27,7 @@ use crate::hum::pitch_hum;
 use crate::levels::{too_loud, wanted_db, LOUD_DB};
 use crate::loudness::level;
 use crate::pauses::shorten_pauses;
-use crate::transcribe::transcribe;
+use crate::transcribe::{spoken_language, transcribe};
 use crate::{emit_error, emit_ok, emit_progress};
 
 type Cancel = Arc<AtomicI32>;
@@ -324,6 +324,10 @@ fn dispatch(request: &Request, cancel: &AtomicI32, shared: &Shared) -> Result<Va
             let p: TranscribeParams = params(&request.params)?;
             let tell = |fraction: f64| emit_progress(request.id, json!({ "fraction": fraction }));
             Ok(json!(transcribe(&p, request.id, &shared.models, cancel, &tell)?))
+        }
+        Method::SpokenLanguage => {
+            let p: SpokenLanguageParams = params(&request.params)?;
+            Ok(json!(spoken_language(&p, request.id, &shared.models, cancel)?))
         }
         Method::Warm => {
             let p: WarmParams = params(&request.params)?;

@@ -7,10 +7,16 @@ import re
 import unicodedata
 from collections.abc import Iterable, Mapping
 from difflib import SequenceMatcher
-from typing import Any, NamedTuple
+from typing import TYPE_CHECKING, Any, NamedTuple
+
+if TYPE_CHECKING:
+    from .contracts import SpeechSettings
 
 CHOICES = "transcribe_choices"
 ALWAYS_ADD = "transcribe_always_adds"
+MINE = "transcribe_languages"
+# In place of a language: find out which of the user's own is spoken.
+AUTO = "auto"
 # In place of a field's name. No field can be called that: Anki allows no colon in one.
 CLIPBOARD = ":clipboard"
 
@@ -83,7 +89,16 @@ def languages_chosen(config: Mapping[str, Any]) -> set[str]:
     """The languages of all note types that have a choice."""
     choices = config.get(CHOICES)
     found = [remembered(config, kind) for kind in choices] if isinstance(choices, dict) else []
-    return {choice.language for choice in found if choice is not None}
+    return {choice.language for choice in found if choice is not None and choice.language != AUTO}
+
+
+def my_languages(config: Mapping[str, Any], known: Iterable[str]) -> list[str]:
+    """The user's own, as Settings have them, or else those Transcribe has been used with."""
+    chosen = config.get(MINE)
+    named = [code for code in chosen if isinstance(code, str)] if isinstance(chosen, list) else []
+    there = set(known)
+    mine = [code for code in dict.fromkeys(named) if code in there]
+    return mine or sorted(languages_chosen(config) & there)
 
 
 def with_choice(config: Mapping[str, Any], note_type: int, choice: Choice) -> dict[str, Any]:
@@ -122,6 +137,10 @@ def _units(text: str) -> tuple[list[int], list[str]]:
             starts.append(found.start())
             keys.append(key)
     return [*starts, len(text)], keys
+
+
+def can_choose(offered: SpeechSettings, language: object) -> bool:
+    return language in offered["languages"] or (language == AUTO and len(offered["mine"]) > 1)
 
 
 def compare(field_html: str, heard: str) -> Comparison | None:

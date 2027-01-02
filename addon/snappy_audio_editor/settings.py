@@ -30,7 +30,7 @@ from .toolbar import (
     quick_settings,
     quick_value,
 )
-from .transcription import ALWAYS_ADD
+from .transcription import ALWAYS_ADD, MINE
 from .triggers import KEY as RULES
 from .triggers import check_rules
 
@@ -89,6 +89,7 @@ def settings_config(config: dict[str, Any]) -> SettingsConfig:
     shown[SIZE] = size_percent(config)
     shown[AFTER_NOTE] = after_note(config.get(AFTER_NOTE))
     shown[SHORTCUTS] = chosen_shortcuts(config.get(SHORTCUTS)) or {}
+    shown[MINE] = _value(MINE, config.get(MINE)) or []
     buttons = _value(BUTTONS, config.get(BUTTONS))
     shown[BUTTONS] = _value(BUTTONS, list(DEFAULT_VISIBLE_EDITOR_BUTTONS)) if buttons is None else buttons
     modes = config.get(MODES)
@@ -144,6 +145,9 @@ def _value(key: str, value: object) -> Any:
         return value if value == "" else chosen_language({LANGUAGE: value})
     if key == BUTTONS:
         return [button for button in _BUTTON_IDS if button in value] if isinstance(value, list) else None
+    if key == MINE:
+        named = isinstance(value, list) and all(isinstance(code, str) for code in value)
+        return list(dict.fromkeys(value)) if named else None  # type: ignore[call-overload]
     if key == MODES:
         return value if isinstance(value, dict) and all(_is_mode(*item) for item in value.items()) else None
     if key not in _LIMITS and key not in ("chorusing_marker_interval_ms", "editor_history_size"):

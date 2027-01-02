@@ -11,19 +11,18 @@ from typing import TYPE_CHECKING, Any
 from aqt import mw
 
 from . import runtime
-from .batch import WARN, Replaced, Report, Request, read_request, replaced_content, run
+from .batch import WARN, Replaced, Report, read_request, replaced_content, run
 from .editor_session import model_keeper
 from .engine_install import StoppedError
-from .l10n import language as ui_language
 from .l10n import tr, tr_later
 from .presets import read_presets
 from .run_dialog import RunController
 from .speech_models import downloading
 from .toolbar import quick_settings
-from .transcription import languages_chosen
+from .transcription import AUTO, can_choose
 
 if TYPE_CHECKING:
-    from .contracts import BatchPreset, BatchView, BatchWarningEvent, DialogCommand, FieldGroup, SpeechSettings
+    from .contracts import BatchPreset, BatchView, BatchWarningEvent, DialogCommand, FieldGroup
     from .dialog_host import HostDialog
 
 TITLE = tr_later("Run Audio Batch Operation")
@@ -49,10 +48,9 @@ def view(config: dict[str, Any], notes: int, groups: list[FieldGroup]) -> BatchV
         ]
     except ValueError as error:
         logger.warning("batch: the saved presets are not used: %s", error)
-    speech: SpeechSettings = {"languages": runtime.speech_languages(), "locale": ui_language()}
-    chosen = languages_chosen(config) & set(speech["languages"])
-    if len(chosen) == 1:  # whoever learns one language need not say so again
-        speech["language"] = chosen.pop()
+    speech = runtime.offered_languages(config)
+    if len(speech["mine"]) == 1:  # whoever learns one language need not say so again
+        speech["language"] = speech["mine"][0]
     return {
         "view": "batch",
         "notes": notes,
@@ -113,6 +111,10 @@ class BatchController(RunController):
     def begin(self, command: DialogCommand) -> Callable[[], Report | Replaced]:
         config = runtime.config()
         request = read_request(command, config)
+        if request.operation == "transcribe" and not can_choose(
+            runtime.offered_languages(config), request.parameters["language"]
+        ):
+            raise ValueError("Choose a language before starting.")
         assert mw is not None and mw.col is not None
         col, tools = mw.col, runtime.batch_tools(config, self.canceled)
         model_keeper().used()
@@ -124,18 +126,21 @@ class BatchController(RunController):
         asks = _warns(config) and not command.get("replace")
 
         def work() -> Report | Replaced:
-            heard = self._with_model(request, log) if request.operation == "transcribe" else request
+            if request.operation == "transcribe":
+                self._fetch_model(request.parameters, log)
             if asks:
                 replaced = replaced_content(col, self.note_ids, request, tools, self.canceled)
                 if replaced is not None and not self.canceled():
                     return replaced
-            return run(col, self.note_ids, heard, tools, self.canceled, log, workers=workers)
+            return run(col, self.note_ids, request, tools, self.canceled, log, workers=workers)
 
         return work
 
-    def _with_model(self, request: Request, log: Callable[[str, Report], None]) -> Request:
-        """The request with the model of its language, which is fetched if it is not there yet."""
-        model, told = runtime.speech_models().model(request.parameters["language"]), -1
+    def _fetch_model(self, parameters: dict[str, Any], log: Callable[[str, Report], None]) -> None:
+        """Before the first note, so that the log says what the run waits for."""
+        models, told = runtime.speech_models(), -1
+        language = parameters["language"]
+        model = models.telling_languages_apart() if language == AUTO else models.model(language)
 
         def tell(percent: int) -> None:
             nonlocal told
@@ -145,8 +150,6 @@ class BatchController(RunController):
 
         with suppress(StoppedError):  # the run then ends before its first note, and says so
             model.ensure(tell, self.canceled)
-        more = {"model": "tinyasr", "model_file": str(model.path)}
-        return request._replace(parameters={**request.parameters, **more})
 
     def asks(self, result: Report | Replaced) -> bool:
         if not isinstance(result, Replaced):

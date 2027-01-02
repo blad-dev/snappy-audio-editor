@@ -9,6 +9,7 @@ from typing import Any
 
 import pytest
 
+from tests.e2e.browser_helpers import browser_dialog, choose, finish, press
 from tests.e2e.conftest import import_runtime_addon_module
 from tests.e2e.cursor_helpers import real_clip
 from tests.e2e.editor_helpers import basic_audio_note, button_selector, open_editor, status_js
@@ -55,10 +56,10 @@ def _set(editor: Any, test_id: str, value: str) -> None:
     )
 
 
-def _begin(editor: Any, to: int, how: str = "run") -> None:
+def _begin(editor: Any, to: int, how: str = "run", language: str = "de") -> None:
     trusted_click(editor, button_selector("transcribe"))
     wait_for_js_condition(editor.web, "!!document.querySelector('[data-testid=\"sae-transcribe-language\"]')", bool)
-    _set(editor, "sae-transcribe-language", "de")
+    _set(editor, "sae-transcribe-language", language)
     _set(editor, "sae-transcribe-to-0", str(to))
     trusted_click(editor, f'[data-testid="sae-transcribe-0-{how}"]')
 
@@ -171,16 +172,37 @@ def test_silence_changes_nothing(anki_mw, says) -> None:
 
 
 @pytest.mark.skipif(MODELS is None, reason="SNAPPY_TINYASR_MODELS says where the models lie")
-def test_a_real_recording_is_written_down(anki_mw, monkeypatch) -> None:
+@pytest.mark.parametrize("language", ["de", "auto"])
+def test_a_real_recording_is_written_down(anki_mw, monkeypatch, language) -> None:
     assert MODELS is not None
     _models(Path(MODELS), monkeypatch)
     note = basic_audio_note(anki_mw, real_clip(anki_mw).name)
-    configure(anki_mw)
+    configure(anki_mw, transcribe_languages=["en", "de", "ja"])
     editor, parent = open_editor(anki_mw, note)
     try:
-        _begin(editor, 1)
+        _begin(editor, 1, language=language)
         _status(editor, "Wrote the text into Back.", timeout=60.0)
         assert "vertrag" in note.fields[1].lower()
     finally:
         editor.set_note(None)
         parent.close()
+
+
+@pytest.mark.skipif(MODELS is None, reason="SNAPPY_TINYASR_MODELS says where the models lie")
+def test_batch_writes_down_the_recordings_of_many_notes(anki_mw, monkeypatch) -> None:
+    assert MODELS is not None
+    _models(Path(MODELS), monkeypatch)
+    configure(anki_mw, transcribe_languages=["en", "de"])
+    clip = real_clip(anki_mw).name
+    empty, full = basic_audio_note(anki_mw, clip), basic_audio_note(anki_mw, clip)
+    full.fields[1] = "mine"
+    anki_mw.col.update_note(full)
+    with browser_dialog(anki_mw, empty, full) as dialog:
+        choose(dialog, "batch-operation", "transcribe")
+        choose(dialog, "batch-language", "auto")
+        choose(dialog, "batch-target-field", "Back")
+        press(dialog, "batch-start")
+        lines = finish(dialog)
+    assert lines[-1] == "Completed: 2/2 notes processed, 1 written, 1 skipped, 0 failures."
+    assert "vertrag" in anki_mw.col.get_note(empty.id).fields[1].lower()
+    assert anki_mw.col.get_note(full.id).fields[1] == "mine"

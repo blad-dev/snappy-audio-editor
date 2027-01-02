@@ -528,6 +528,7 @@ These apply to every operation.
 | `recordings_after_note` | `"ask"` | ask, trash, keep |
 | `transcribe_always_adds` | `false` | true, false |
 | `transcribe_choices` | `{}` |  |
+| `transcribe_languages` | `[]` | array |
 | `recording_reminder` | `true` | true, false |
 | `recording_reminder_minutes` | `5` | 1 to 120 |
 | `recording_stop_minutes` | `5` | 1 to 120 |
