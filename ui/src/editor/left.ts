@@ -37,6 +37,7 @@ function keepPlace(input: HTMLElement, [old, now]: Names, back: (to: (text: stri
   else names.push([old, now]);
   if (renamed.has(input)) return;
   renamed.set(input, names);
+  trace("noted", JSON.stringify(names));
   atNextFocus(input, () => back((text, at) => moved(text, at, names)), () => renamed.delete(input));
 }
 
@@ -54,8 +55,13 @@ export function inputs(container: Element): { rich?: HTMLElement | null; code: C
 }
 
 /** An edit has made the file ``is`` of ``was``. Where the user has left the input, its caret comes back to the same place. */
+const at = (code?: CodeMirror): string => (code ? `cm focus ${String(code.hasFocus())} at ${String(code.listSelections()[0].head.ch)} of ${code.getValue().length}: ${code.getValue()}` : "no cm");
+export const trace = (...what: unknown[]): void => console.info("TRACE", Date.now() % 1e7, ...what.map(String));
 export function keepPlaces(container: Element, was: string, is: string): void {
   const { rich, code: html, active, itself } = inputs(container);
+  const cm = html?.CodeMirror;
+  trace("edited", was, "to", is, "active", active, "page focus", document.hasFocus(), at(cm));
+  for (const kind of ["focus", "blur"]) html?.addEventListener(kind, () => trace("dom", kind, at(cm)), { capture: true, once: true });
   if (active && (itself || document.hasFocus())) return;
   if (rich) {
     keepPlace(rich, [`[sound:${was}]`, `[sound:${is}]`], (to) => {
@@ -70,7 +76,10 @@ export function keepPlaces(container: Element, was: string, is: string): void {
     keepPlace(html, [name(was), name(is)], (to) => {
       const place = ({ line, ch }: Place): Place => ({ line, ch: to(source.getLine(line), ch) });
       const [{ anchor, head }] = source.listSelections();
+      trace("back: before", at(source));
       source.setSelection(place(anchor), place(head));
+      trace("back: after", at(source));
+      for (const wait of [50, 300]) setTimeout(() => trace("back: then", at(source)), wait);
     });
   }
 }
