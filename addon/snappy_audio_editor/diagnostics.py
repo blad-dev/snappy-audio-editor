@@ -56,7 +56,7 @@ class Diagnostics:
         self._files: tuple[logging.Handler, ...] = ()  # besides the log; only the writer changes it
         self._recorder = _Recorder(self)
         self._queue: SimpleQueue[Any] = SimpleQueue()
-        self._lines = QueueHandler(self._queue)
+        self._lines = _Lines(self._queue)
         self._others = _Others(self._logger)
         self._writer = threading.Thread(target=self._write, name="snappy-log", daemon=True)
 
@@ -188,6 +188,17 @@ class _File(RotatingFileHandler):
 
     def handleError(self, record: logging.LogRecord) -> None:  # noqa: N802
         pass
+
+
+class _Lines(QueueHandler):
+    """Hands the lines to the writer. Python's own copies each and has it in words twice, which a card switch feels."""
+
+    def prepare(self, record: logging.LogRecord) -> logging.LogRecord:
+        if record.exc_info or record.exc_text or record.stack_info:
+            prepared: logging.LogRecord = super().prepare(record)
+            return prepared
+        record.msg, record.args = record.getMessage(), None  # as it is now; whoever comes next has less to do
+        return record
 
 
 class _Others(logging.Handler):
