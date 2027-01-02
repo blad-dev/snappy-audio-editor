@@ -205,7 +205,17 @@ fn engine_announces_protocol_one_and_its_methods() {
         .collect();
     assert_eq!(
         capabilities,
-        ["probe", "render", "analyze", "svg", "export", "warm", "stats", "health"]
+        [
+            "probe",
+            "render",
+            "analyze",
+            "svg",
+            "export",
+            "transcribe",
+            "warm",
+            "stats",
+            "health"
+        ]
     );
 }
 
@@ -737,6 +747,23 @@ fn wav_samples(path: &Path) -> Vec<f64> {
     pairs.iter().map(|b| f64::from(i16::from_le_bytes(*b))).collect()
 }
 
+fn write_mono_wav(path: &Path, rate: u32, samples: &[i16]) {
+    let size = samples.len() as u32 * 2;
+    let mut bytes = [
+        b"RIFF",
+        &(36 + size).to_le_bytes()[..],
+        b"WAVEfmt ",
+        &16u32.to_le_bytes(),
+    ]
+    .concat();
+    bytes.extend([1u16, 1].iter().flat_map(|n| n.to_le_bytes()));
+    bytes.extend([rate, rate * 2].iter().flat_map(|n| n.to_le_bytes()));
+    bytes.extend([2u16, 16].iter().flat_map(|n| n.to_le_bytes()));
+    bytes.extend([b"data", &size.to_le_bytes()[..]].concat());
+    bytes.extend(samples.iter().flat_map(|sample| sample.to_le_bytes()));
+    std::fs::write(path, bytes).unwrap();
+}
+
 fn denoise(source: &Path, dir: &Path, stem: &str, post_filter: bool) -> Value {
     json!({"source": source, "output_dir": dir, "output_stem": stem, "format": "source",
            "steps": [{"op": "denoise", "algorithm": "standard", "post_filter": post_filter, "limit_db": 12}]})
@@ -1043,6 +1070,95 @@ fn dialogue_gives_the_speech_with_the_model_it_is_told() {
     let parts: Vec<f64> = progress.iter().filter_map(|word| word["fraction"].as_f64()).collect();
     assert!(parts.is_sorted() && parts.last() == Some(&1.0), "{progress:?}");
     assert_eq!(file_names(&dir), ["speech.wav"], "files between the stages stay");
+}
+
+/// The models of recognition are not in this repository: SNAPPY_TINYASR_MODELS names their folder.
+fn speech_model(name: &str) -> Option<PathBuf> {
+    Some(PathBuf::from(std::env::var_os("SNAPPY_TINYASR_MODELS")?).join(name))
+}
+
+#[test]
+fn transcribe_says_what_is_missing() {
+    let source = repo_path("tests/e2e/fixtures/audio/forvo_Vertrag.ogg");
+    let (mut engine, _, _) = Engine::start();
+    let wanted =
+        |path: &Path, model: &Path| json!({"path": path, "model": "tinyasr", "model_file": model, "language": "de"});
+    let nowhere = Path::new("/nowhere/de.tzf.gz");
+    let error = engine.call(1, "transcribe", wanted(nowhere, nowhere))["error"].clone();
+    assert_eq!(error["code"], "AQE-MEDIA-001", "{error}");
+    for (id, model) in [(2, nowhere), (3, source.as_path())] {
+        let error = engine.call(id, "transcribe", wanted(&source, model))["error"].clone();
+        assert_eq!(
+            (&error["code"], &error["message"]),
+            (&json!("AQE-AUDIO-001"), &json!("The model could not be read.")),
+            "{error}"
+        );
+    }
+}
+
+#[test]
+fn transcribe_hears_a_clip_or_a_part_of_it() {
+    let Some(model) = speech_model("fr-de.tzf.gz") else {
+        return;
+    };
+    let source = repo_path("tests/e2e/fixtures/audio/forvo_Vertrag.ogg");
+    let dir = temp_dir("transcribe");
+    let (once, twice) = (dir.join("once.wav"), dir.join("twice.wav")); // the word, 3 s of nothing, the word
+    ffmpeg(&[
+        "-i",
+        source.to_str().unwrap(),
+        "-ac",
+        "1",
+        "-ar",
+        "24000",
+        once.to_str().unwrap(),
+    ]);
+    let word: Vec<i16> = wav_samples(&once).iter().map(|s| *s as i16).collect();
+    let pause = vec![0i16; 72_000];
+    write_mono_wav(&twice, 24_000, &[&word[..], &pause[..], &word[..]].concat());
+    let later = (word.len() + pause.len()) as u64 * 1000 / 24_000;
+    let (mut engine, _, _) = Engine::start();
+    let wanted = json!({"path": twice, "model": "tinyasr", "model_file": model, "language": "de"});
+    let (progress, reply) = engine.call_with_progress(1, "transcribe", wanted.clone());
+    let words = reply["ok"]["words"]
+        .as_array()
+        .unwrap_or_else(|| panic!("{reply}"))
+        .clone();
+    let bare = |word: &Value| word["text"].as_str().unwrap().trim_end_matches('.').to_lowercase();
+    assert_eq!(
+        words.iter().map(bare).collect::<Vec<_>>(),
+        ["vertrag", "vertrag"],
+        "{reply}"
+    );
+    let start = |word: &Value| word["start_ms"].as_u64().unwrap();
+    let apart = start(&words[1]) - start(&words[0]);
+    assert!(apart.abs_diff(later) <= 160, "{apart} ms, not {later}");
+    let parts: Vec<f64> = progress.iter().filter_map(|word| word["fraction"].as_f64()).collect();
+    assert!(!parts.is_empty() && parts.is_sorted(), "{progress:?}");
+
+    let mut second = wanted.clone();
+    second["start_ms"] = json!(later - 400);
+    let part = engine.call(2, "transcribe", second)["ok"]["words"].clone();
+    assert_eq!(part.as_array().unwrap().len(), 1, "{part}");
+    let moved = start(&part[0]).abs_diff(start(&words[1]));
+    assert!(
+        moved <= 160,
+        "the time counts from the beginning of the clip: {moved} ms off"
+    );
+
+    let mut between = wanted.clone();
+    (between["start_ms"], between["end_ms"]) = (json!(later - 2500), json!(later - 300));
+    assert_eq!(engine.call(3, "transcribe", between)["ok"], json!({"words": []}));
+    for (start_ms, end_ms) in [(5000, 5000), (6000, 5000), (90_000, 95_000)] {
+        let mut nothing = wanted.clone();
+        (nothing["start_ms"], nothing["end_ms"]) = (json!(start_ms), json!(end_ms));
+        assert_eq!(engine.call(4, "transcribe", nothing)["ok"], json!({"words": []}));
+    }
+
+    assert_eq!(engine.call(5, "stats", json!({}))["ok"]["models"], json!(["tinyasr"]));
+    engine.send(json!({"control": "release"}));
+    assert_eq!(engine.call(6, "stats", json!({}))["ok"]["models"], json!([]));
+    assert_eq!(file_names(&dir), ["once.wav", "twice.wav"]);
 }
 
 #[test]

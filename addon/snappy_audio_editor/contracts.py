@@ -15,7 +15,8 @@ DENOISE_ALGORITHM_VALUES = ("standard", "rnnoise", "dpdfnet", "voice_only", "dia
 DECLICK_ALGORITHM_VALUES = ("speech", "decrackle", "declicker")
 DEREVERB_METHOD_VALUES = ("deep_filter", "wpe", "both")
 PITCH_HUM_MODE_VALUES = ("direct", "pitch_tier")
-NEURAL_MODEL_VALUES = ("standard", "rnnoise", "dpdfnet", "voice_only", "dialogue", "silero_vad")
+NEURAL_MODEL_VALUES = ("standard", "rnnoise", "dpdfnet", "voice_only", "dialogue", "silero_vad", "tinyasr")
+SPEECH_MODEL_VALUES = ("tinyasr",)
 DPDFNET_ATTN_LIMIT_DB_VALUES = (6, 12, 18)
 SIZE_REDUCTION_MODE_VALUES = ("gentle", "normal", "aggressive")
 SIZE_REDUCTION_LEVELS = {
@@ -61,7 +62,7 @@ GRAPH_CONNECT_SHORT_DROPOUTS_MS_RANGE = (0, 500)
 ANALYSIS_DECODER_VALUES = ("praat", "ffmpeg")
 ENGINE_PROTOCOL = 1
 LANE_VALUES = ("interactive", "background")
-METHOD_VALUES = ("probe", "render", "analyze", "svg", "export", "warm", "stats", "health")
+METHOD_VALUES = ("probe", "render", "analyze", "svg", "export", "transcribe", "warm", "stats", "health")
 ERROR_CODE_VALUES = ("AQE-AUDIO-001", "AQE-MEDIA-001", "AQE-GRAPH-001", "AQE-ENGINE-CANCELLED", "AQE-ENGINE-PROTOCOL")
 OUTPUT_FORMAT_VALUES = ("source", "mp3", "m4a", "wav", "flac")
 EDIT_OP_VALUES = ("slower", "faster", "volume-down", "volume-up")
@@ -104,7 +105,10 @@ if TYPE_CHECKING:
     PitchHumMode: TypeAlias = 'Literal["direct", "pitch_tier"]'
 
 
-    NeuralModel: TypeAlias = 'Literal["standard", "rnnoise", "dpdfnet", "voice_only", "dialogue", "silero_vad"]'
+    NeuralModel: TypeAlias = 'Literal["standard", "rnnoise", "dpdfnet", "voice_only", "dialogue", "silero_vad", "tinyasr"]'
+
+
+    SpeechModel: TypeAlias = 'Literal["tinyasr"]'
 
 
     DpdfnetAttnLimitDb: TypeAlias = 'Literal[6, 12, 18]'
@@ -159,7 +163,7 @@ if TYPE_CHECKING:
     Lane: TypeAlias = 'Literal["interactive", "background"]'
 
 
-    Method: TypeAlias = 'Literal["probe", "render", "analyze", "svg", "export", "warm", "stats", "health"]'
+    Method: TypeAlias = 'Literal["probe", "render", "analyze", "svg", "export", "transcribe", "warm", "stats", "health"]'
 
 
     class Request(TypedDict):
@@ -368,6 +372,28 @@ if TYPE_CHECKING:
         settings: GraphSettings
         output_dir: str
         output_stem: str
+
+
+    class TranscribeParams(TypedDict):
+        """What is said in a clip, or in a part of it."""
+
+        path: str
+        model: SpeechModel
+        model_file: str
+        language: str
+        start_ms: NotRequired[int]
+        end_ms: NotRequired[int]
+
+
+    class TranscribeResult(TypedDict):
+        words: list[SpokenWord]
+
+
+    class SpokenWord(TypedDict):
+        text: str
+        start_ms: int
+        end_ms: int
+        joined: NotRequired[bool]
 
 
     ExportParams: TypeAlias = 'dict[str, Any] | dict[str, Any] | dict[str, Any]'

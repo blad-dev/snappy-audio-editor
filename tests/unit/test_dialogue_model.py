@@ -125,7 +125,7 @@ def test_a_failure_says_why_and_a_batch_does_not_try_for_each_note(server, model
         with pytest.raises(InstallError, match=r"^The model for Dialogue could not be downloaded: .*sign-in page"):
             model.ensure(again=again)
         assert (len(server.asked) > before) == asked
-    monkeypatch.setattr("snappy_audio_editor.dialogue_model.FAILED_SECONDS", 0.0)
+    monkeypatch.setattr("snappy_audio_editor.downloaded_model.FAILED_SECONDS", 0.0)
     server.data = DATA
     model.ensure(again=False)
     assert model.ready()

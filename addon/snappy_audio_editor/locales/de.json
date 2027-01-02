@@ -207,5 +207,7 @@
  "The model for Dialogue could not be downloaded: {0}": "Das Modell für „Dialog“ konnte nicht heruntergeladen werden: {0}",
  "The downloaded file is damaged.": "Die heruntergeladene Datei ist beschädigt.",
  "Downloading the model for Dialogue… {0}%": "Modell für „Dialog“ wird heruntergeladen… {0}%",
+ "The model for recognition could not be downloaded: {0}": "Das Modell für die Spracherkennung konnte nicht heruntergeladen werden: {0}",
+ "Downloading the model for recognition… {0}%": "Modell für die Spracherkennung wird heruntergeladen… {0}%",
  "This result is {0} dB louder than the original. Lower your volume before you play it.": "Dieses Ergebnis ist {0} dB lauter als das Original. Stelle die Lautstärke niedriger, bevor du es abspielst."
 }

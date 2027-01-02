@@ -29,9 +29,13 @@ export type PitchHumMode = "direct" | "pitch_tier";
 
 export const PITCH_HUM_MODE_VALUES = ["direct", "pitch_tier"] as const;
 
-export type NeuralModel = "standard" | "rnnoise" | "dpdfnet" | "voice_only" | "dialogue" | "silero_vad";
+export type NeuralModel = "standard" | "rnnoise" | "dpdfnet" | "voice_only" | "dialogue" | "silero_vad" | "tinyasr";
 
-export const NEURAL_MODEL_VALUES = ["standard", "rnnoise", "dpdfnet", "voice_only", "dialogue", "silero_vad"] as const;
+export const NEURAL_MODEL_VALUES = ["standard", "rnnoise", "dpdfnet", "voice_only", "dialogue", "silero_vad", "tinyasr"] as const;
+
+export type SpeechModel = "tinyasr";
+
+export const SPEECH_MODEL_VALUES = ["tinyasr"] as const;
 
 export type DpdfnetAttnLimitDb = 6 | 12 | 18;
 
@@ -126,9 +130,9 @@ export type Lane = "interactive" | "background";
 
 export const LANE_VALUES = ["interactive", "background"] as const;
 
-export type Method = "probe" | "render" | "analyze" | "svg" | "export" | "warm" | "stats" | "health";
+export type Method = "probe" | "render" | "analyze" | "svg" | "export" | "transcribe" | "warm" | "stats" | "health";
 
-export const METHOD_VALUES = ["probe", "render", "analyze", "svg", "export", "warm", "stats", "health"] as const;
+export const METHOD_VALUES = ["probe", "render", "analyze", "svg", "export", "transcribe", "warm", "stats", "health"] as const;
 
 export interface Request {
   id: number;
@@ -325,6 +329,27 @@ export interface SvgParams {
   settings: GraphSettings;
   output_dir: string;
   output_stem: string;
+}
+
+/** What is said in a clip, or in a part of it. */
+export interface TranscribeParams {
+  path: string;
+  model: SpeechModel;
+  model_file: string;
+  language: string;
+  start_ms?: number;
+  end_ms?: number;
+}
+
+export interface TranscribeResult {
+  words: Array<SpokenWord>;
+}
+
+export interface SpokenWord {
+  text: string;
+  start_ms: number;
+  end_ms: number;
+  joined?: boolean;
 }
 
 export type ExportParams = Record<string, unknown> | Record<string, unknown> | Record<string, unknown>;

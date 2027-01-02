@@ -207,5 +207,7 @@
  "The model for Dialogue could not be downloaded: {0}": "Không thể tải mô hình cho Hội thoại: {0}",
  "The downloaded file is damaged.": "Tệp đã tải xuống bị hỏng.",
  "Downloading the model for Dialogue… {0}%": "Đang tải mô hình cho Hội thoại… {0}%",
+ "The model for recognition could not be downloaded: {0}": "Không thể tải mô hình nhận dạng giọng nói: {0}",
+ "Downloading the model for recognition… {0}%": "Đang tải mô hình nhận dạng giọng nói… {0}%",
  "This result is {0} dB louder than the original. Lower your volume before you play it.": "Kết quả này to hơn bản gốc {0} dB. Hãy giảm âm lượng trước khi phát."
 }

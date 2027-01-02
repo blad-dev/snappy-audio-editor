@@ -116,19 +116,22 @@ impl Part {
     fn open(self) -> io::Result<Box<dyn Read>> {
         match self {
             Part::Silence(bytes) => Ok(Box::new(io::repeat(0).take(bytes))),
-            Part::Clip(path) => {
-                let mut file = File::open(path)?;
-                file.seek(SeekFrom::Start(12))?; // RIFF, size, WAVE
-                loop {
-                    let mut chunk = [0; 8];
-                    file.read_exact(&mut chunk)?;
-                    let size = u32::from_le_bytes([chunk[4], chunk[5], chunk[6], chunk[7]]);
-                    if &chunk[..4] == b"data" {
-                        return Ok(Box::new(file.take(size.into())));
-                    }
-                    file.seek(SeekFrom::Current(i64::from(size) + i64::from(size % 2)))?;
-                }
-            }
+            Part::Clip(path) => Ok(Box::new(wav_data(&path)?)),
         }
+    }
+}
+
+/// The samples of a WAV, as they are in the file.
+pub(crate) fn wav_data(path: &Path) -> io::Result<io::Take<File>> {
+    let mut file = File::open(path)?;
+    file.seek(SeekFrom::Start(12))?; // RIFF, size, WAVE
+    loop {
+        let mut chunk = [0; 8];
+        file.read_exact(&mut chunk)?;
+        let size = u32::from_le_bytes([chunk[4], chunk[5], chunk[6], chunk[7]]);
+        if &chunk[..4] == b"data" {
+            return Ok(file.take(size.into()));
+        }
+        file.seek(SeekFrom::Current(i64::from(size) + i64::from(size % 2)))?;
     }
 }

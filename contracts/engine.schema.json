@@ -25,7 +25,7 @@
       ]
     },
     "Lane": { "type": "string", "enum": ["interactive", "background"] },
-    "Method": { "type": "string", "enum": ["probe", "render", "analyze", "svg", "export", "warm", "stats", "health"] },
+    "Method": { "type": "string", "enum": ["probe", "render", "analyze", "svg", "export", "transcribe", "warm", "stats", "health"] },
     "Request": {
       "type": "object",
       "required": ["id", "method", "params", "lane"],
@@ -347,6 +347,39 @@
         "settings": { "$ref": "common.schema.json#/$defs/GraphSettings" },
         "output_dir": { "type": "string" },
         "output_stem": { "type": "string" }
+      }
+    },
+    "TranscribeParams": {
+      "description": "What is said in a clip, or in a part of it.",
+      "type": "object",
+      "required": ["path", "model", "model_file", "language"],
+      "additionalProperties": false,
+      "properties": {
+        "path": { "type": "string" },
+        "model": { "$ref": "common.schema.json#/$defs/SpeechModel" },
+        "model_file": { "type": "string" },
+        "language": { "type": "string", "description": "As the model names it: de, ja, ja-Hira." },
+        "start_ms": { "type": "integer", "minimum": 0, "description": "Without it from the beginning." },
+        "end_ms": { "type": "integer", "minimum": 0, "description": "Without it to the end." }
+      }
+    },
+    "TranscribeResult": {
+      "type": "object",
+      "required": ["words"],
+      "additionalProperties": false,
+      "properties": {
+        "words": { "type": "array", "items": { "$ref": "#/$defs/SpokenWord" } }
+      }
+    },
+    "SpokenWord": {
+      "type": "object",
+      "required": ["text", "start_ms", "end_ms"],
+      "additionalProperties": false,
+      "properties": {
+        "text": { "type": "string", "description": "With its punctuation." },
+        "start_ms": { "type": "integer", "minimum": 0, "description": "From the beginning of the clip, also for a part of it." },
+        "end_ms": { "type": "integer", "minimum": 0 },
+        "joined": { "type": "boolean", "description": "No space belongs before it: Japanese and Chinese come character by character." }
       }
     },
     "ExportParams": {

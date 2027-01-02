@@ -11,7 +11,7 @@ use std::time::Instant;
 
 use snappy_media::Reader;
 use snappy_neural::{
-    rnnoise, DeepFilter, Dialogue, DpdfNet, NeuralError, Silero, SileroSettings, Spleeter, RNNOISE_SAMPLE_RATE,
+    rnnoise, DeepFilter, Dialogue, DpdfNet, NeuralError, Silero, SileroSettings, Spleeter, TinyAsr, RNNOISE_SAMPLE_RATE,
 };
 use snappy_ops::{resolve_output_policy, OutputPolicy, SourceMeta};
 use snappy_protocol::{
@@ -32,10 +32,14 @@ pub(crate) struct Models {
     spleeter: Mutex<Option<Arc<Spleeter>>>,
     /// The same.
     dialogue: Mutex<Option<Arc<Dialogue>>>,
+    /// The same. One at a time, with the file it came from: another language may need another.
+    tiny_asr: Mutex<Option<(String, Arc<TinyAsr>)>>,
 }
 
 /// More make Dialogue hardly faster: 2.3 s for a second of sound with one, 1.2 with four, 1.2 with eight.
 const DIALOGUE_THREADS: usize = 4;
+/// 30 s of speech: 1.4 s with one, 0.6 with four (TinyASR, 2027-01-02).
+const SPEECH_THREADS: usize = 4;
 
 /// A job takes a model out while it runs, so jobs at the same time have one each: a click never waits for a long
 /// background job. One of each kind stays.
@@ -147,6 +151,19 @@ impl Models {
         Ok(loaded.insert(model).clone())
     }
 
+    pub(crate) fn tiny_asr(&self, file: &str) -> Result<Arc<TinyAsr>, Failure> {
+        let mut loaded = self.tiny_asr.lock().unwrap();
+        if let Some((_, model)) = loaded.as_ref().filter(|(from, _)| from == file) {
+            return Ok(model.clone());
+        }
+        *loaded = None; // its memory goes before the next one comes
+        let bytes = std::fs::read(file).map_err(|_| Failure::audio("The model could not be read."))?;
+        let threads = std::thread::available_parallelism().map_or(1, |n| n.get().min(SPEECH_THREADS));
+        let model = Arc::new(TinyAsr::load(&bytes, threads)?);
+        *loaded = Some((file.to_owned(), model.clone()));
+        Ok(model)
+    }
+
     pub(crate) fn warm(&self, p: &WarmParams) -> Result<(), Failure> {
         match p.model {
             NeuralModel::Standard => {
@@ -167,6 +184,10 @@ impl Models {
             }
             NeuralModel::Dialogue => {
                 self.dialogue(p.model_file.as_deref())?;
+            }
+            NeuralModel::Tinyasr => {
+                let file = p.model_file.as_deref();
+                self.tiny_asr(file.ok_or_else(|| Failure::audio("The model could not be read."))?)?;
             }
             NeuralModel::SileroVad => {
                 let mut pool = self.silero.lock().unwrap();
@@ -196,6 +217,7 @@ impl Models {
         pool.releases += 1;
         *self.spleeter.lock().unwrap() = None;
         *self.dialogue.lock().unwrap() = None;
+        *self.tiny_asr.lock().unwrap() = None;
     }
 
     pub(crate) fn loaded(&self) -> Vec<NeuralModel> {
@@ -204,12 +226,14 @@ impl Models {
         let silero = self.silero.lock().unwrap().idle.is_some();
         let spleeter = self.spleeter.lock().unwrap().is_some();
         let dialogue = self.dialogue.lock().unwrap().is_some();
+        let tiny_asr = self.tiny_asr.lock().unwrap().is_some();
         let loaded = [
             (standard, NeuralModel::Standard),
             (dpdfnet, NeuralModel::Dpdfnet),
             (spleeter, NeuralModel::VoiceOnly),
             (dialogue, NeuralModel::Dialogue),
             (silero, NeuralModel::SileroVad),
+            (tiny_asr, NeuralModel::Tinyasr),
         ];
         loaded.iter().filter(|(is, _)| *is).map(|(_, model)| *model).collect()
     }

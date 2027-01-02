@@ -8,7 +8,7 @@ Do not edit: `scripts/dev.py check` fails when this file, the rules and the code
 ```mermaid
 flowchart LR
   anki["Anki<br/>editor, review screen, browser"]
-  python["Python, addon/snappy_audio_editor<br/>64 modules"]
+  python["Python, addon/snappy_audio_editor<br/>66 modules"]
   page["The pages, ui/<br/>editor-core.js<br/>editor-lazy.js<br/>editor-help.js<br/>editor-rating.js<br/>editor-review.js<br/>editor-svelte.js"]
   engine["The engine, engine/<br/>a process of its own<br/>crates: media, neural, ops, praat, protocol"]
   media[("Anki's media folder")]
@@ -32,7 +32,7 @@ flowchart TB
   n_editor["<b>editor</b><br/>editor_session, media_trash, needed_files<br/>recordings_offer, recording_question, share_notice<br/>reviewer, editor_fields, editor_edits<br/>editor_files, editor_graph, editor<br/>new_editor, add_waits"]
   n_settings["<b>settings</b><br/>settings, settings_dialog, first_start<br/>second_copy"]
   n_runtime["<b>runtime</b><br/>runtime, dialog_host, diagnostics<br/>error_reports, support_report, error_window<br/>recording, store_again, shortcuts<br/>trigger_hooks"]
-  n_engine["<b>engine</b><br/>engine_client, engine_install, engine_setup<br/>dialogue_model, graph_prefetch"]
+  n_engine["<b>engine</b><br/>engine_client, engine_install, engine_setup<br/>downloaded_model, dialogue_model, speech_models<br/>graph_prefetch"]
   n_sounds["<b>sounds</b><br/>operations, jobs, presets<br/>toolbar, batch, triggers<br/>export, field_session, persistent_undo<br/>review_targets, editor_mount, file_sharing<br/>file_reveal, original_import"]
   n_basics["<b>basics</b><br/>contracts, errors, l10n<br/>records, sound_refs, text_size<br/>stand_in, windows_job, models<br/>pause_artifacts"]
   n_sounds ==>|all layers| n_basics
@@ -164,7 +164,9 @@ flowchart LR
 | `engine_client` | The engine process | contracts, errors, jobs, l10n, windows_job |
 | `engine_install` | Fetch the engine pack and put it in place (F-RUN-01, SPEC §7) | errors, l10n |
 | `engine_setup` | When the engine is fetched, repaired or taken from a file, and what the user reads meanwhile (F-RUN-01, SPEC §7) | engine_install, l10n |
-| `dialogue_model` | Dialogue's model (SPEC C79) | engine_install, l10n |
+| `downloaded_model` | A model that few need | engine_install |
+| `dialogue_model` | Dialogue's model (SPEC C79) | downloaded_model, engine_install, l10n |
+| `speech_models` | The models that write speech down | downloaded_model, engine_install, l10n |
 | `graph_prefetch` | Analyze a shown clip before Graph is clicked, so that click finds the result in the engine's cache (P5) | contracts, engine_client |
 
 **sounds**: What an edit, a preset, a rule and the history are, as data. Nothing here waits for the engine or draws.

@@ -33,6 +33,7 @@ pub enum Method {
     Analyze,
     Svg,
     Export,
+    Transcribe,
     Warm,
     Stats,
     Health,
@@ -283,6 +284,7 @@ pub enum NeuralModel {
     VoiceOnly,
     Dialogue,
     SileroVad,
+    Tinyasr,
 }
 
 #[derive(Debug, Clone, PartialEq, Deserialize, Serialize)]
@@ -417,6 +419,42 @@ pub struct SvgParams {
     pub settings: GraphSettings,
     pub output_dir: String,
     pub output_stem: String,
+}
+
+/// What is said in a clip, or in a part of it.
+#[derive(Debug, Clone, PartialEq, Deserialize, Serialize)]
+#[serde(deny_unknown_fields)]
+pub struct TranscribeParams {
+    pub path: String,
+    pub model: SpeechModel,
+    pub model_file: String,
+    pub language: String,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub start_ms: Option<u64>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub end_ms: Option<u64>,
+}
+
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Deserialize, Serialize)]
+#[serde(rename_all = "lowercase")]
+pub enum SpeechModel {
+    Tinyasr,
+}
+
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
+pub struct TranscribeResult {
+    pub words: Vec<SpokenWord>,
+}
+
+/// Its times count from the beginning of the clip, also for a part of it.
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
+pub struct SpokenWord {
+    pub text: String,
+    pub start_ms: u64,
+    pub end_ms: u64,
+    /// No space belongs before it.
+    #[serde(default, skip_serializing_if = "std::ops::Not::not")]
+    pub joined: bool,
 }
 
 /// One step of an audio export (F-EXP), written to `output`.

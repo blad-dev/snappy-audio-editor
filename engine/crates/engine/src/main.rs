@@ -18,6 +18,7 @@ mod jobs;
 mod levels;
 mod loudness;
 mod pauses;
+mod transcribe;
 
 use std::io::{BufRead, Write};
 use std::sync::Mutex;
@@ -26,7 +27,17 @@ use serde::Serialize;
 use snappy_protocol::{EngineError, ErrorCode, ErrorResponse, Incoming, OkResponse, ReadyEvent};
 
 pub const VERSION: &str = env!("CARGO_PKG_VERSION");
-pub const CAPABILITIES: [&str; 8] = ["probe", "render", "analyze", "svg", "export", "warm", "stats", "health"];
+pub const CAPABILITIES: [&str; 9] = [
+    "probe",
+    "render",
+    "analyze",
+    "svg",
+    "export",
+    "transcribe",
+    "warm",
+    "stats",
+    "health",
+];
 
 static STDOUT: Mutex<()> = Mutex::new(());
 

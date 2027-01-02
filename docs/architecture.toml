@@ -28,7 +28,8 @@ modules = [
 [python.layers.engine]
 what = "The engine: fetched, started, asked."
 modules = [
-  "engine_client", "engine_install", "engine_setup", "dialogue_model", "graph_prefetch",
+  "engine_client", "engine_install", "engine_setup", "downloaded_model", "dialogue_model",
+  "speech_models", "graph_prefetch",
 ]
 
 [python.layers.runtime]
@@ -93,6 +94,8 @@ trigger_hooks = ["editor_session"]
 "zipfile" = ["engine_install", "export"]
 
 [python.changed]
+downloaded_model = "added: out of dialogue_model: recognition fetches its models in the same way"
+speech_models = "added: which model of recognition knows a language (beta 6)"
 
 [ui]
 what = "TypeScript. editor-core.js is on the page before the toolbar shows, and everything else comes later (P12)."

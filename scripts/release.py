@@ -24,7 +24,10 @@ TARGETS = ("x86_64-linux", "x86_64-win32", "aarch64-darwin", "x86_64-darwin")  #
 MAX_ADDON_BYTES = 2_000_000
 LICENSE_NAMES = ("LICENSE", "LICENCE", "COPYING", "NOTICE", "UNLICENSE")
 CODE = (".c", ".cc", ".cpp", ".go", ".h", ".html", ".py", ".rs", ".sh")
-EXPECTED = ("ffmpeg", "lame", "libogg", "libvorbis", "opus", "rnnoise", "praat", "litert/litert", "litert/tensorflow")
+EXPECTED = (
+    *("ffmpeg", "lame", "libogg", "libvorbis", "opus", "rnnoise", "praat", "litert/litert", "litert/tensorflow"),
+    "rust/tinyasr",
+)
 NOT_SHIPPED = ("__pycache__", "user_files", "aqe_artifacts", "meta.json", "editor-test.js")
 WAITS = (5, 15, 30, 60)  # seconds before a download is tried again
 NEEDED = (
@@ -219,7 +222,7 @@ def _crates() -> Iterator[tuple[str, bytes]]:
             left += [dep["pkg"] for dep in nodes[key] if any(kind["kind"] is None for kind in dep["dep_kinds"])]
     index = []
     for package in sorted((packages[key] for key in linked), key=lambda each: (each["name"], each["version"])):
-        if package["source"] is None:
+        if package["source"] is None and "vendor" not in Path(package["manifest_path"]).parts:
             continue  # ours
         name = f"{package['name']}-{package['version']}"
         index.append(f"{name}: {package['license']}, {package['repository'] or package['source']}")
