@@ -694,11 +694,27 @@ export function inOrder(ask: Ask, stored = new Queue()): Ask {
  * between puts the text it still shows, the last note's, into the next note, and stores it. So nothing is stored of a note
  * that the page has never shown, and it keeps the texts it came with. ``comes``: Anki is going to show the note ``id``;
  * ``shows``: it has. Not for ever: what is typed must be stored, should another version of Anki never say so. */
+const trace = (...what: unknown[]): void => console.info("TRACE", Math.round(performance.now()), ...what.map(String));
+
 export function onlyShown(ask: Ask, now: () => NoteInfo): { ask: Ask; comes(id: string): void; shows(id: string): void } {
   const coming = new Map<string, string[] | null>(); // the notes not shown yet, with their texts
-  const shows = (id: string): void => void coming.delete(id);
+  const shows = (id: string, why = "load ended"): void => {
+    trace("shows", id, why, coming.has(id));
+    coming.delete(id);
+  };
   const guarded: Ask = (...asked) => {
     const url = urlOf(asked[0]);
+    if (!/getImage|media/.test(url)) {
+      let had: NoteInfo | null = null;
+      try {
+        had = now();
+      } catch {
+        trace("no note yet");
+      }
+      trace("asks", url.split("/").pop(), "note", had?.id, "coming", [...coming.keys()].join(), "field 1", had?.fields?.[1]);
+      const signal = (asked[1] as RequestInit | undefined)?.signal;
+      signal?.addEventListener("abort", () => trace("called off", url.split("/").pop()));
+    }
     if (!coming.size || !/\/(encodeIriPaths|getMetaJson|getConfigJson|updateNotes)$/.test(url)) return ask(...asked);
     const { id, fields } = now();
     const texts = id === null ? undefined : coming.get(id);
@@ -706,7 +722,7 @@ export function onlyShown(ask: Ask, now: () => NoteInfo): { ask: Ask; comes(id: 
     if (url.endsWith("/encodeIriPaths")) {
       if (!texts) coming.set(id, [...fields]); // the first it asks for, in the very moment that it has the note
     } else if (!url.endsWith("/updateNotes")) {
-      shows(id); // the first after the texts are there
+      shows(id, url); // the first after the texts are there
     } else if (texts) {
       for (const [ord, text] of texts.entries()) fields[ord] = text;
       return Promise.resolve(new Response(new Uint8Array()));
@@ -715,7 +731,8 @@ export function onlyShown(ask: Ask, now: () => NoteInfo): { ask: Ask; comes(id: 
   };
   const comes = (id: string): void => {
     coming.set(id, null);
-    void sleep(LEAVE_MS).then(() => shows(id));
+    trace("comes", id);
+    void sleep(LEAVE_MS).then(() => shows(id, "time"));
   };
   return { ask: guarded, comes, shows };
 }
@@ -748,11 +765,16 @@ export function start(page: AnkiPage & { __snappyN?: NotePage; bridgeCommand?: T
   if (load) {
     page.loadNote = async (...args) => {
       const { nid } = (args[0] ?? {}) as { nid?: unknown };
+      trace("loadNote", JSON.stringify(args[0]), "shown now", notes.noteId());
       const other = nid && String(nid) !== notes.noteId() ? String(nid) : null;
       if (other) shown?.comes(other);
       const loading = (notes.loading = load(...args));
       try {
-        await loading;
+        await loading.catch((e: unknown) => {
+          trace("load threw", nid, e);
+          throw e;
+        });
+        trace("load ended", nid);
         if (other) shown?.shows(other);
       } finally {
         if (notes.loading === loading) notes.loading = null;
