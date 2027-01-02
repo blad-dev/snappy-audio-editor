@@ -731,7 +731,7 @@ export function start(page: AnkiPage & { __snappyN?: NotePage; bridgeCommand?: T
   page.saveNow = (...args) =>
     notes.others(async () => {
       await save.apply(page, args);
-      if (waits()) await over(); // no edit of ours before Anki has its "saved"
+      if (queue.last) await queue.over(); // no edit of ours before Anki has its "saved"
     });
   const tell = page.bridgeCommand;
   // Anki's page waits for its fields only, and not always, and Python closes the window at "saved": a tag's save that still
