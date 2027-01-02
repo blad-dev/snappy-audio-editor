@@ -115,7 +115,7 @@ modules = [
   "editor/align", "editor/beside", "editor/buttons", "editor/cancel", "editor/caret", "editor/caret-keeper",
   "editor/closeness", "editor/commands", "editor/core", "editor/graph", "editor/graph-model",
   "editor/graph-options", "editor/graph-settings", "editor/handover", "editor/help", "editor/help-style",
-  "editor/icons", "editor/icons-lent", "editor/lazy", "editor/links", "editor/markers", "editor/menu-specs",
+  "editor/icons", "editor/icons-lent", "editor/lazy", "editor/left", "editor/left-script", "editor/links", "editor/markers", "editor/menu-specs",
   "editor/next-focus", "editor/options", "editor/playback", "editor/popover", "editor/rating",
   "editor/recording", "editor/region", "editor/region-buttons", "editor/resources", "editor/review",
   "editor/seekable", "editor/selection-toolbar", "editor/shared", "editor/size", "editor/svelte",
@@ -143,6 +143,8 @@ modules = [
 "editor/transcribe" = "added: what Transcribe does and keeps; lazy.ts is long enough (beta 6)"
 "editor/speech-windows" = "added: its two windows, a script of their own that is fetched at the first use, P12 (beta 6)"
 "editor/words" = "added: the words under the pitch curve and the one that is heard, a script of their own, P12 (beta 6)"
+"editor/left" = "added: the caret of a field that the user has left; out of editor/caret, since it has to come with the edit's text"
+"editor/left-script" = "added: the start of editor-left.js, which Python sends in one message with that text"
 
 [engine]
 what = "Rust. Each crate hides one library or one task; only the program itself knows them all."
