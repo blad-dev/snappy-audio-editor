@@ -34,6 +34,11 @@ function failed(error: unknown, text = String(error)): void {
   const line = h("p", { class: "sae-error", role: "alert", "data-testid": "frontend-runtime-error" }, ...coded("AQE-FRONTEND-999", t`The interface hit an unexpected error.`));
   (root.querySelector("header") ?? root).after(line);
 }
+// One for all dialogs: one of each dialog's own would keep its page in memory after it is closed. On the window: a key
+// that no control has the focus for goes to the body, past the page.
+window.addEventListener("keydown", (event) => {
+  if (dialog instanceof SettingsDialog) dialog.find(event);
+});
 window.addEventListener("error", (event) => failed(event.error, event.message));
 window.addEventListener("unhandledrejection", (event) => failed(event.reason));
 
