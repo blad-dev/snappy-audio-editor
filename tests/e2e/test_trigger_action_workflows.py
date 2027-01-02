@@ -174,6 +174,32 @@ def test_the_rule_runs_for_the_note_that_was_edited_not_for_the_next_one(anki_mw
         parent.close()
 
 
+def test_a_rule_made_later_leaves_a_note_alone_that_was_only_left(anki_mw) -> None:
+    """Leaving the field told of the note once more, after it was stored, and it waited for the next save of any other
+    note: GitHub's Linux, 2027-01-02, where the rule converted the sound of a note from before the rule."""
+    sources = [Path(anki_mw.col.media.dir()) / f"trigger_only_left_{name}.wav" for name in ("before", "next")]
+    for source in sources:
+        generate_tone(source, 0.5)
+    before, following = (basic_audio_note(anki_mw, source.name) for source in sources)
+    QTest.qWait(1100)  # Anki notes the time of a change in seconds
+    editor, parent = open_editor(anki_mw, anki_mw.col.get_note(before.id))
+    try:
+        type_into_field(editor, "typed", 1)
+        wait_for_condition(lambda: anki_mw.col.get_note(before.id)["Back"] == "typed", message="not saved")
+        QTest.qWait(300)
+        editor.web.eval("document.activeElement.blur()")
+        QTest.qWait(300)
+        configure(anki_mw, audio_trigger_rules=[convert(anki_mw, "edit")])
+        editor.set_note(anki_mw.col.get_note(following.id))
+        type_into_field(editor, "typed as well", 1)
+        converted(anki_mw, int(following.id), sources[1].name)
+        QTest.qWait(750)
+        assert anki_mw.col.get_note(before.id)["Front"] == f"Prompt [sound:{sources[0].name}]"
+    finally:
+        editor.set_note(None)
+        parent.close()
+
+
 def louder_and_faster(path: Path) -> bool:
     """Of the tone of 0.5 s with a peak of 4096: Volume + and the rule have both worked on it."""
     with wave.open(str(path)) as sound:

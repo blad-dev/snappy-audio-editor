@@ -18,6 +18,7 @@ BY_A_TRIGGER = object()  # who made a change, for Anki's operation_did_execute
 _triggers: Triggers | None = None
 _chosen: ChosenFormats | None = None
 _changed: dict[int, Any] = {}  # what editors were given since the last operation
+_stored: dict[int, tuple[str, ...]] = {}  # the fields that the last operation stored
 _by_toolbar: dict[int, dict[str, Any]] = {}  # files by note, 0 in Add windows, with the rules there were then
 
 
@@ -26,8 +27,9 @@ def on_note_added(note: Any) -> None:
 
 
 def on_note_changed(note: Any) -> None:
-    """The page of an editor of Anki's gave ``note`` a field anew, perhaps the same; Anki stores it soon."""
-    if getattr(note, "id", 0):
+    """The page of an editor of Anki's gave ``note`` a field anew; Anki stores it soon. It gives the same once more when
+    the user leaves the field: nothing is stored then, and the note would wait here for the save of another one."""
+    if getattr(note, "id", 0) and _stored.get(note.id) != tuple(note.fields):
         _changed[note.id] = note
 
 
@@ -41,6 +43,8 @@ def on_operation(initiator: Any) -> None:
     assert mw is not None and mw.col is not None and mw.col.db is not None
     changed = list(_changed.values())
     _changed.clear()
+    _stored.clear()
+    _stored.update((note.id, tuple(note.fields)) for note in changed)
     if not runtime.config().get(KEY):
         return  # without rules no question to the collection, which may be storing the next change just now (P7)
     times = "select mod from notes where id = ?"
@@ -196,4 +200,5 @@ def shutdown() -> None:
         _triggers.stop()
         _triggers = None
     _changed.clear()
+    _stored.clear()
     _by_toolbar.clear()
