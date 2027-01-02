@@ -177,6 +177,7 @@ what = [
   "text: Always add the text at the end of the field, without showing it first",
   "text: Automatic (one of your languages)",
   "text: Check text",
+  "text: Choose the language and the field again.",
   "text: Choose the language that is spoken.",
   "text: Clipboard",
   "text: Compares what is said with the text of the field and shows the *",
