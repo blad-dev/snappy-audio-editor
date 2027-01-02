@@ -76,6 +76,8 @@ def test_three_audio_fields_fast_cross_clicks_lock_globally_and_do_not_corrupt_f
         media_dir / "editor_three_fields_two.wav",
         media_dir / "editor_three_fields_three.wav",
     )
+    for left in media_dir.glob("editor_three_fields_*__aqe_*"):  # of this test before, when it runs several times
+        left.unlink()
     for source in sources:
         generate_tone(source, 3.0)
     note = three_audio_field_note(anki_mw, tuple(source.name for source in sources))

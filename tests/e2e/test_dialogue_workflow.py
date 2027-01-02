@@ -151,6 +151,8 @@ def test_a_voice_that_dialogue_loses_stays_in_the_note(anki_mw, tmp_path, monkey
     client = import_runtime_addon_module(".runtime").client()
     client.release_models()  # the engine keeps the one it has loaded
     source = real_clip(anki_mw, name="editor_dialogue_echo.ogg")
+    for left in source.parent.glob("editor_dialogue_echo__*"):  # of this test before, when it runs several times
+        left.unlink()
     note = basic_audio_note(anki_mw, source.name)
     configure(anki_mw, denoise_algorithm="dialogue")
     editor, parent = open_editor(anki_mw, note)

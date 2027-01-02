@@ -134,7 +134,11 @@ def test_the_view_has_every_setting(anki_mw) -> None:
     """The original's test_initial_state_shape."""
     module = import_runtime_addon_module(".settings_dialog")
     config = anki_mw.addonManager.getConfig(ADDON_NUMERIC_ID)
-    assert set(module.settings_config(config)) == set(config) - {"_config_version", "share_agreed"}
+    assert set(module.settings_config(config)) == set(config) - {
+        "_config_version",
+        "share_agreed",
+        "transcribe_choices",
+    }
     about = module.about()
     assert about["collection"] is True
     assert all(about[key] for key in ("version", "addon_id", "folder", "log_file", "platform", "engine_folder"))

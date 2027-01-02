@@ -694,7 +694,7 @@ def test_p10_settings_dialog_open(anki_mw) -> None:
         # GitHub's Macs show one empty frame now and then, once in a hundred cold windows: there the page may follow.
         full = "document.querySelector('.sae-card')?.getBoundingClientRect().bottom > innerHeight"
         assert wait_for_js(dialog, full) or (not memory.LINUX and wait_for_js_condition(dialog, full)), "no full page"
-        wait_for_js_condition(dialog, "document.querySelectorAll('.sae-card').length", lambda v: v == 27, timeout=5)
+        wait_for_js_condition(dialog, "document.querySelectorAll('.sae-card').length", lambda v: v == 28, timeout=5)
         return dialog, frame - clicked
 
     def page_builds() -> int:

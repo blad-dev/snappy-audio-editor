@@ -40,7 +40,8 @@ FINAL_STATUS = {
 
 # The original's toolbar under its e2e config.
 SHIPPED_TOOLBAR_LABELS = [
-    "Play", "Options", "Graph", "Options", "Folder", "Share", "Options", "Denoise", "Options",
+    "Play", "Options", "Graph", "Options", "Folder", "Share", "Options", "Transcribe", "Options",
+    "Denoise", "Options",
     "De-reverb", "Options", "Mouth De-click", "Options",
     "Shorten Pauses", "Options", "Slower", "Faster", "Options", "Volume -", "Volume +", "Options",
     "Back", "Forward", "Pitch Hum", "Options", "Convert", "Options", "Compress Audio", "Options",
