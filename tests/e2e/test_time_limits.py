@@ -89,11 +89,17 @@ class LongestWait:
 
 @pytest.mark.own_speed
 def test_what_holds_us_up_is_told_from_a_pause_of_the_machine(anki_mw) -> None:
-    waited = LongestWait()
-    QTest.qWait(50)
-    time.sleep(2.0)  # a Mac of GitHub may pause for a part of it (0.73 s were seen), which is rightly not counted
-    QTest.qWait(50)
-    assert 0.5 < waited.worst() < 5
+    told = []
+    for _ in range(4):  # a Mac of GitHub may pause meanwhile, which is rightly not counted: once for 1.6 s of the 2
+        waited = LongestWait()
+        QTest.qWait(50)
+        time.sleep(2.0)
+        QTest.qWait(50)
+        told.append((waited.worst(), sum(end - start for start, end in waited.pauses)))
+        if told[-1][0] > 0.5:
+            break
+        assert told[-1][1] > 1, told  # else it is not the machine that has paused
+    assert 0.5 < told[-1][0] < 5, told
 
     waited = LongestWait()
     QTest.qWait(50)
