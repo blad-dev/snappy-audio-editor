@@ -29,6 +29,7 @@ from .operations import already_in_format, format_label, make_visualization_stem
 from .presets import Preset, preset_by_id, run_steps
 from .sound_refs import SoundReference, replace_sound_reference, safe_media_basename, select_first_sound_reference
 from .toolbar import graph_settings
+from .transcription import has_text, spoken, with_text
 
 if TYPE_CHECKING:
     from collections.abc import Callable, Iterable, Iterator, Mapping, Sequence
@@ -42,6 +43,7 @@ UNDO_LABEL = "Snappy Audio Editor batch operation"
 CANCELED = tr_later("Canceled before starting the next note.")
 WARN = "batch_warn_before_replacing"
 EXAMPLE_LENGTH = 60
+TARGETED = ("graph", "transcribe")  # what they make goes into a field of its own
 _IMAGE = re.compile(r"""<img\b[^>]*?\bsrc\s*=\s*(?:"([^"]*)"|'([^']*)'|([^\s>]+))[^>]*>""", re.IGNORECASE)
 _LAYOUT = re.compile(r"(?i)</?(?:a|b|br|code|div|em|font|h[1-6]|i|li|ol|p|pre|s|span|strong|sub|sup|u|ul)\b[^>]*>")
 _LINE = re.compile(r"(?i)</?(?:br|div|h[1-6]|li|ol|p|pre|ul)\b[^>]*>")
@@ -50,7 +52,7 @@ _LINE = re.compile(r"(?i)</?(?:br|div|h[1-6]|li|ol|p|pre|ul)\b[^>]*>")
 class Request(NamedTuple):
     operation: str
     source_field: str
-    target_field: str | None = None  # where graph puts the image
+    target_field: str | None = None  # where graph puts the image, and transcribe the text
     parameters: dict[str, Any] = {}  # noqa: RUF012 (never changed)
     preset: Preset | None = None
     audio_target_field: str | None = None
@@ -118,13 +120,15 @@ def read_request(command: Mapping[str, Any], config: dict[str, Any]) -> Request:
             raise ValueError("Choose a graph target field before starting.")
         return Request("preset", source, preset=preset, audio_target_field=audio, graph_target_field=graph)
     target = field("target_field")
-    if operation == "graph" and target is None:
+    if operation in TARGETED and target is None:
         raise ValueError("Choose a target field before starting.")
     parameters = command.get("parameters")
+    if operation == "transcribe" and not (isinstance(parameters, dict) and isinstance(parameters.get("language"), str)):
+        raise ValueError("Choose a language before starting.")
     return Request(
         str(operation),
         source,
-        target if operation == "graph" else None,
+        target if operation in TARGETED else None,
         parameters if isinstance(parameters, dict) else {},
     )
 
@@ -149,8 +153,12 @@ def process_note(
     if reference is None:
         return Result(note_id, "skipped", f"source field {request.source_field!r} has no supported sound reference")
     audio = safe_media_basename(reference.filename)
-    if request.operation == "graph" and request.target_field not in fields:
+    if request.operation in TARGETED and request.target_field not in fields:
         return Result(note_id, "skipped", f"missing target field {request.target_field!r}", audio)
+    if request.operation == "transcribe" and not request.parameters.get("add"):
+        assert request.target_field is not None
+        if has_text(fields[request.target_field]):
+            return Result(note_id, "skipped", f"target field {request.target_field!r} has text already", audio)
     source = tools.media_dir / audio
     if not isfile(source):  # Path.is_file() raises for a name that is too long
         missing = coded(AQE_MEDIA_REFERENCED_AUDIO_MISSING, f"media file not found: {audio}")
@@ -159,6 +167,8 @@ def process_note(
         run, code = _preset, AQE_AUDIO_PROCESSING_FAILED if request.preset.steps else AQE_GRAPH_ANALYSIS_FAILED
     elif request.operation == "graph":
         run, code = _graph, AQE_GRAPH_ANALYSIS_FAILED
+    elif request.operation == "transcribe":
+        run, code = _transcribe, AQE_AUDIO_PROCESSING_FAILED
     else:
         run, code = _transform, AQE_AUDIO_PROCESSING_FAILED
     made: list[str] = []
@@ -188,6 +198,21 @@ def _graph(
     name = _take(_image(source, source.name, graph_settings(tools.config, None), tools), tools)
     old = fields[request.target_field]
     return "written", f"appended {name}", {request.target_field: (old, put_image(old, name))}
+
+
+def _transcribe(
+    fields: Mapping[str, str], _: SoundReference, source: Path, request: Request, tools: Tools, __: PutImage
+) -> Outcome:
+    assert request.target_field is not None
+    given = {key: request.parameters[key] for key in ("language", "model", "model_file")}
+    reply = tools.call("transcribe", {"path": str(source), **given})
+    if "ok" not in reply:
+        raise EngineError(reply.get("error") or {})
+    text = spoken(reply["ok"]["words"])
+    if not text:
+        return "skipped", "no speech was recognized", {}
+    old = fields[request.target_field]
+    return "written", f"wrote {len(text)} characters", {request.target_field: (old, with_text(old, text, "add"))}
 
 
 def _transform(
@@ -474,6 +499,7 @@ def _start_line(total: int, request: Request) -> str:
         "volume_down": ("volume_step_db",),
         "volume_up": ("volume_step_db",),
         "remove_pauses": ("pause_aggressiveness", "pause_detection_algorithm"),
+        "transcribe": ("language",),
     }.get(request.operation, ())
     values = [f"{key}={request.parameters[key]}" for key in shown if key in request.parameters]
     if request.preset is not None:

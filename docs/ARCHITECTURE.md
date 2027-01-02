@@ -44,7 +44,8 @@ flowchart TB
   n_windows -->|2| n_editor
   n_windows -->|2| n_settings
   n_windows -->|8| n_runtime
-  n_windows -->|6| n_sounds
+  n_windows -->|2| n_engine
+  n_windows -->|7| n_sounds
   n_editor -->|1| n_settings
   n_editor -->|22| n_runtime
   n_editor -->|5| n_engine
@@ -56,9 +57,9 @@ flowchart TB
   n_runtime -->|6| n_sounds
   n_engine -->|1| n_sounds
   n_runtime -.->|debt| n_editor
-  linkStyle 20 stroke:#d33,color:#d33
-  n_runtime -.->|debt| n_settings
   linkStyle 21 stroke:#d33,color:#d33
+  n_runtime -.->|debt| n_settings
+  linkStyle 22 stroke:#d33,color:#d33
 ```
 
 ### What is still to untangle
@@ -108,7 +109,7 @@ flowchart LR
 | Module | What it is for | Uses |
 |---|---|---|
 | `run_dialog` | What the Batch and Export windows share | contracts, dialog_host, errors, models, runtime |
-| `batch_dialog` | The Batch window | batch, contracts, dialog_host, editor_session, l10n, presets, run_dialog, runtime, settings_dialog, toolbar |
+| `batch_dialog` | The Batch window | batch, contracts, dialog_host, editor_session, engine_install, l10n, presets, run_dialog, runtime, settings_dialog, speech_models, toolbar, transcription |
 | `export_dialog` | The Export window | contracts, dialog_host, export, l10n, run_dialog, runtime |
 | `browser_menu` | The Browse window's Cards menu entries (F-ENT-05), and what they open | batch_dialog, export, export_dialog, l10n, runtime |
 | `card_templates` | Card Templates | errors, review_targets |
@@ -178,7 +179,7 @@ flowchart LR
 | `jobs` | One audio operation with settings of its own as an engine job | contracts, l10n, operations, toolbar |
 | `presets` | Processing presets | contracts, jobs, toolbar |
 | `toolbar` | Which toolbar buttons show and how, and where the Speed/Volume popovers start | contracts, operations |
-| `batch` | One operation on the audio of many notes (F-BAT) | contracts, errors, jobs, l10n, operations, presets, sound_refs, toolbar |
+| `batch` | One operation on the audio of many notes (F-BAT) | contracts, errors, jobs, l10n, operations, presets, sound_refs, toolbar, transcription |
 | `triggers` | Triggers | batch, contracts, errors, presets, sound_refs, toolbar |
 | `export` | Export | batch, contracts, jobs, l10n, sound_refs |
 | `field_session` | Per-file edit state, base file, history and stale checks | l10n, operations, records |
@@ -225,11 +226,11 @@ TypeScript. editor-core.js is on the page before the toolbar shows, and everythi
 ```mermaid
 flowchart TB
   n_dialogs["<b>dialogs</b><br/>assets, batch, drag<br/>export, form, host<br/>icons, matching, operations<br/>quick-fields, run, settings-diagnostics<br/>settings-general, settings-list, settings-presets<br/>settings-search, settings-shortcuts, settings-style<br/>settings-triggers, settings"]
-  n_editor["<b>editor</b><br/>align, beside, buttons<br/>cancel, caret, caret-keeper<br/>closeness, commands, core<br/>graph, graph-model, graph-options<br/>graph-settings, handover, help<br/>help-style, icons, icons-lent<br/>lazy, links, markers<br/>menu-specs, next-focus, options<br/>playback, popover, rating<br/>recording, region, region-buttons<br/>resources, review, seekable<br/>selection-toolbar, shared, size<br/>svelte, test-api, titles<br/>toolbar, tooltip, transcribe<br/>viewport"]
+  n_editor["<b>editor</b><br/>align, beside, buttons<br/>cancel, caret, caret-keeper<br/>closeness, commands, core<br/>graph, graph-model, graph-options<br/>graph-settings, handover, help<br/>help-style, icons, icons-lent<br/>lazy, links, markers<br/>menu-specs, next-focus, options<br/>playback, popover, rating<br/>recording, region, region-buttons<br/>resources, review, seekable<br/>selection-toolbar, shared, size<br/>svelte, test-api, languages<br/>titles, toolbar, tooltip<br/>transcribe, viewport"]
   n_shared["<b>shared</b><br/>contracts, keys, t"]
-  n_dialogs -->|47| n_editor
+  n_dialogs -->|48| n_editor
   n_dialogs -->|19| n_shared
-  n_editor -->|25| n_shared
+  n_editor -->|26| n_shared
 ```
 
 ### Modules
@@ -239,7 +240,7 @@ flowchart TB
 | Module | What it is for | Uses |
 |---|---|---|
 | `dialogs/assets` | The pictures in the add-on's web folder, which the page loads only when it shows them | – |
-| `dialogs/batch` | "Run Audio Batch Operation" | dialogs/form, dialogs/operations, dialogs/quick-fields, editor/options, editor/popover, editor/shared, shared/t |
+| `dialogs/batch` | "Run Audio Batch Operation" | dialogs/form, dialogs/operations, dialogs/quick-fields, editor/languages, editor/options, editor/popover, editor/shared, shared/t |
 | `dialogs/drag` | Dragging one of a column's boxes to another place by its grip | – |
 | `dialogs/export` | The Export dialog's form | dialogs/form, editor/popover, shared/t |
 | `dialogs/form` | The parts the dialogs' forms are built from, with the original's look (settings_ui/src/batch/*.svelte) | editor/icons, editor/links, editor/options, editor/popover, shared/t |
@@ -301,10 +302,11 @@ flowchart TB
 | `editor/size` | The size setting (SPEC C21) | – |
 | `editor/svelte` | The part of our page script for Anki's new editor (SPEC C39), where the page has the note, and Python knows only its id | editor/caret-keeper |
 | `editor/test-api` | editor-test.js | editor/shared |
+| `editor/languages` | The languages that can be recognized, as the user calls them | shared/t |
 | `editor/titles` | What each toolbar button does, as its tooltip says it | editor/shared, shared/t |
 | `editor/toolbar` | The toolbar's buttons and look (F-TB) | editor/buttons, editor/icons, editor/shared, shared/t |
 | `editor/tooltip` | The editor's tooltips (F-STA-02) | editor/shared, editor/size |
-| `editor/transcribe` | Transcribe | editor/menu-specs, editor/popover, shared/t |
+| `editor/transcribe` | Transcribe | editor/languages, editor/menu-specs, editor/popover, shared/t |
 | `editor/viewport` | The graph's time viewport (F-GRA-04) | editor/region |
 
 **shared**: For both: the contracts, the texts, the keys.

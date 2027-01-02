@@ -668,5 +668,9 @@
  "Field": "Trường",
  "In the field": "Trong trường",
  "Heard": "Nghe được",
- "{0} % of the words match": "{0} % số từ trùng khớp"
+ "{0} % of the words match": "{0} % số từ trùng khớp",
+ "Where to write what is said. Experimental: check the texts.": "Nơi ghi lời nói. Thử nghiệm: hãy kiểm tra văn bản.",
+ "Choose the language that is spoken.": "Chọn ngôn ngữ được nói.",
+ "Otherwise notes whose target field has text already are skipped. No text is ever replaced.": "Nếu không, các ghi chú có trường đích đã có văn bản sẽ bị bỏ qua. Văn bản không bao giờ bị thay thế.",
+ "Add the text at the end of fields that have text": "Thêm văn bản vào cuối cả những trường đã có văn bản"
 }

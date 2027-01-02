@@ -25,7 +25,7 @@ const TEXTS: ListTexts = {
   copyTip: t`Make a copy of this rule so you can change it safely.`,
   deleteTip: t`Delete this automatic rule.`,
 };
-const SINGLE = OPERATIONS.filter(([operation]) => operation !== "preset");
+const SINGLE = OPERATIONS.filter(([operation]) => operation !== "preset" && operation !== "transcribe");
 
 const presetOf = (rule: TriggerConfig, presets: PresetConfig[]) => presets.find((preset) => preset.id === rule.preset_id);
 // The format of the file a rule ends with, if it converts one; as chosen_format() in presets.py.

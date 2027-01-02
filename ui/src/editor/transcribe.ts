@@ -2,6 +2,7 @@
 // into a field that has words already.
 import type { HowToWrite, SpeechSettings, TextMatch, TranscribedEvent } from "../shared/contracts";
 import { t } from "../shared/t";
+import { languageOptions } from "./languages";
 import { pageConfig } from "./menu-specs";
 import { button, h } from "./popover";
 import type { FieldControls, MenuHost } from "./shared";
@@ -9,25 +10,6 @@ import type { FieldControls, MenuHost } from "./shared";
 export const TRANSCRIBE = "transcribe";
 export const TRANSCRIBED = "transcribed";
 const CLIPBOARD = -1;
-// Names the browser does not know, or not as people say them: the code it does know, and what is special.
-const NAMES: Readonly<Record<string, readonly [string, string?]>> = {
-  "ar-Gulf": ["ar", t`Gulf`],
-  "ar-Levantine": ["ar", t`Levantine`],
-  "ku-Kurmanji": ["ku", "Kurmancî"],
-  "ku-Sorani": ["ku", "سۆرانی"],
-  "no-Nynorsk": ["nn"],
-};
-
-export function languageName(code: string, locale: string): string {
-  const [known, special] = NAMES[code] ?? [code];
-  let name = known;
-  try {
-    name = new Intl.DisplayNames([locale.replace("_", "-"), "en"], { type: "language" }).of(known) ?? known;
-  } catch {
-    // an unknown locale or code: the code says it, too
-  }
-  return special ? `${name} (${special})` : name;
-}
 
 interface Draft {
   text: string;
@@ -71,9 +53,7 @@ export class Transcribe {
 
   /** The small window of the button's arrow; ``go`` closes it and begins. */
   ask(field: FieldControls, go: (check: boolean) => void): HTMLElement[] {
-    const { languages, locale } = this.speech;
-    const names = languages.map((code) => [code, languageName(code, locale)] as const).sort((a, b) => a[1].localeCompare(b[1], locale.replace("_", "-")));
-    const language = this.select("language", names, this.speech.language, t`Choose...`);
+    const language = this.select("language", languageOptions(this.speech), this.speech.language, t`Choose...`);
     const to = this.targets(field, this.speech.to);
     const start = button({ class: "sae-pop-button sae-pop-run", "data-testid": `sae-transcribe-${field.ord}-run` }, t`Transcribe`);
     const check = button({ class: "sae-pop-button", title: t`Compares what is said with the text of the field and shows the differences. Changes nothing by itself.`, "data-testid": `sae-transcribe-${field.ord}-check` }, t`Check text`);

@@ -2,7 +2,7 @@
 import { beforeEach, describe, expect, it, vi } from "vitest";
 
 import { unnamed, withDefaults } from "./defaults";
-import { languageName } from "../src/editor/transcribe";
+import { languageName } from "../src/editor/languages";
 
 // What the page of the test before listens to: jsdom keeps the document.
 const listening: Parameters<Document["removeEventListener"]>[] = [];

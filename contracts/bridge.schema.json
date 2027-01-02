@@ -919,7 +919,7 @@
     },
     "BatchOperation": {
       "type": "string",
-      "enum": ["graph", "convert", "reduce_size", "denoise", "dereverb", "declick", "remove_pauses", "slower", "faster", "volume_down", "volume_up", "loudness", "preset"]
+      "enum": ["graph", "convert", "reduce_size", "denoise", "dereverb", "declick", "remove_pauses", "slower", "faster", "volume_down", "volume_up", "loudness", "transcribe", "preset"]
     },
     "BatchPreset": {
       "type": "object",
@@ -935,14 +935,15 @@
     "BatchView": {
       "type": "object",
       "description": "What the Batch dialog opens with (F-BAT-01..03); the controls start from the saved settings.",
-      "required": ["view", "notes", "groups", "presets", "quick"],
+      "required": ["view", "notes", "groups", "presets", "quick", "speech"],
       "additionalProperties": false,
       "properties": {
         "view": { "const": "batch" },
         "notes": { "type": "integer", "minimum": 0 },
         "groups": { "type": "array", "items": { "$ref": "#/$defs/FieldGroup" } },
         "presets": { "type": "array", "items": { "$ref": "#/$defs/BatchPreset" } },
-        "quick": { "$ref": "#/$defs/QuickSettings" }
+        "quick": { "$ref": "#/$defs/QuickSettings" },
+        "speech": { "$ref": "#/$defs/SpeechSettings" }
       }
     },
     "ExportMode": { "type": "string", "enum": ["zip", "combined_mp3"] },
@@ -1155,7 +1156,7 @@
         "cmd": { "const": "batch-start" },
         "operation": { "$ref": "#/$defs/BatchOperation" },
         "source_field": { "type": "string" },
-        "target_field": { "type": "string", "description": "Where graph puts the image." },
+        "target_field": { "type": "string", "description": "Where graph puts the image, and transcribe the text." },
         "preset_id": { "type": "string" },
         "audio_target_field": { "type": "string" },
         "graph_target_field": { "type": "string" },

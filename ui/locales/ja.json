@@ -668,5 +668,9 @@
  "Field": "フィールド",
  "In the field": "フィールド内",
  "Heard": "聞き取り",
- "{0} % of the words match": "単語の{0}%が一致"
+ "{0} % of the words match": "単語の{0}%が一致",
+ "Where to write what is said. Experimental: check the texts.": "話された内容の書き込み先。実験的機能です。テキストを確認してください。",
+ "Choose the language that is spoken.": "話されている言語を選択してください。",
+ "Otherwise notes whose target field has text already are skipped. No text is ever replaced.": "オフの場合、対象フィールドにすでにテキストがあるノートはスキップされます。テキストが置き換えられることはありません。",
+ "Add the text at the end of fields that have text": "テキストがあるフィールドの末尾にも追加する"
 }

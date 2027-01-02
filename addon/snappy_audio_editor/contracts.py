@@ -80,7 +80,7 @@ QUICK_KEY_VALUES = ("speed_step", "volume_step_db", "output_format", "share_targ
 HISTORY_DIRECTION_VALUES = ("undo", "redo")
 STATUS_KIND_VALUES = ("idle", "processing", "info", "error")
 TOOLBAR_COMMAND_VALUES = ("play", "graph", "show-file", "share", "copy-file", "transcribe", "preset", "denoise", "dereverb", "declick", "remove-pauses", "slower", "faster", "volume-down", "volume-up", "loudness", "chorusing-back", "chorusing-forward", "record-voice", "play-recording", "share-recording", "show-recording-file", "pitch-hum", "convert", "reduce-size", "undo", "redo", "settings", "copy-selection", "delete-selection", "delete-rest")
-BATCH_OPERATION_VALUES = ("graph", "convert", "reduce_size", "denoise", "dereverb", "declick", "remove_pauses", "slower", "faster", "volume_down", "volume_up", "loudness", "preset")
+BATCH_OPERATION_VALUES = ("graph", "convert", "reduce_size", "denoise", "dereverb", "declick", "remove_pauses", "slower", "faster", "volume_down", "volume_up", "loudness", "transcribe", "preset")
 EXPORT_MODE_VALUES = ("zip", "combined_mp3")
 KEY_COMMAND_VALUES = ("play-from-start", "compare-recording", "copy-recording", "stop", "fold")
 RECORDINGS_AFTER_NOTE_VALUES = ("ask", "trash", "keep")
@@ -1096,7 +1096,7 @@ if TYPE_CHECKING:
         fields: list[str]
 
 
-    BatchOperation: TypeAlias = 'Literal["graph", "convert", "reduce_size", "denoise", "dereverb", "declick", "remove_pauses", "slower", "faster", "volume_down", "volume_up", "loudness", "preset"]'
+    BatchOperation: TypeAlias = 'Literal["graph", "convert", "reduce_size", "denoise", "dereverb", "declick", "remove_pauses", "slower", "faster", "volume_down", "volume_up", "loudness", "transcribe", "preset"]'
 
 
     class BatchPreset(TypedDict):
@@ -1114,6 +1114,7 @@ if TYPE_CHECKING:
         groups: list[FieldGroup]
         presets: list[BatchPreset]
         quick: QuickSettings
+        speech: SpeechSettings
 
 
     ExportMode: TypeAlias = 'Literal["zip", "combined_mp3"]'

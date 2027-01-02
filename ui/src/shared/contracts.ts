@@ -1009,9 +1009,9 @@ export interface FieldGroup {
   fields: Array<string>;
 }
 
-export type BatchOperation = "graph" | "convert" | "reduce_size" | "denoise" | "dereverb" | "declick" | "remove_pauses" | "slower" | "faster" | "volume_down" | "volume_up" | "loudness" | "preset";
+export type BatchOperation = "graph" | "convert" | "reduce_size" | "denoise" | "dereverb" | "declick" | "remove_pauses" | "slower" | "faster" | "volume_down" | "volume_up" | "loudness" | "transcribe" | "preset";
 
-export const BATCH_OPERATION_VALUES = ["graph", "convert", "reduce_size", "denoise", "dereverb", "declick", "remove_pauses", "slower", "faster", "volume_down", "volume_up", "loudness", "preset"] as const;
+export const BATCH_OPERATION_VALUES = ["graph", "convert", "reduce_size", "denoise", "dereverb", "declick", "remove_pauses", "slower", "faster", "volume_down", "volume_up", "loudness", "transcribe", "preset"] as const;
 
 export interface BatchPreset {
   id: string;
@@ -1027,6 +1027,7 @@ export interface BatchView {
   groups: Array<FieldGroup>;
   presets: Array<BatchPreset>;
   quick: QuickSettings;
+  speech: SpeechSettings;
 }
 
 export type ExportMode = "zip" | "combined_mp3";

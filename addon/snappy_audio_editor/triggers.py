@@ -32,7 +32,7 @@ if TYPE_CHECKING:
 KEY = "audio_trigger_rules"
 FILES_KNOWN = 20  # of one field, for each rule
 FOLDER = "trigger_state"
-OPERATIONS = frozenset(BATCH_OPERATION_VALUES) - {"preset"}
+OPERATIONS = frozenset(BATCH_OPERATION_VALUES) - {"preset", "transcribe"}
 FORMATS = frozenset({"convert", "reduce_size"})  # what they make is always in a format of their own
 logger = logging.getLogger(__name__)
 

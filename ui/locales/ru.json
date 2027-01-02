@@ -668,5 +668,9 @@
  "Field": "Поле",
  "In the field": "В поле",
  "Heard": "Услышано",
- "{0} % of the words match": "Совпадает {0} % слов"
+ "{0} % of the words match": "Совпадает {0} % слов",
+ "Where to write what is said. Experimental: check the texts.": "Куда записать сказанное. Экспериментально: проверяйте тексты.",
+ "Choose the language that is spoken.": "Выберите язык речи.",
+ "Otherwise notes whose target field has text already are skipped. No text is ever replaced.": "Иначе записи, в целевом поле которых уже есть текст, пропускаются. Текст никогда не заменяется.",
+ "Add the text at the end of fields that have text": "Добавлять текст и в конец полей, где уже есть текст"
 }

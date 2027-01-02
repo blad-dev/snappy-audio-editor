@@ -668,5 +668,9 @@
  "Field": "Feld",
  "In the field": "Im Feld",
  "Heard": "Gehört",
- "{0} % of the words match": "{0} % der Wörter stimmen überein"
+ "{0} % of the words match": "{0} % der Wörter stimmen überein",
+ "Where to write what is said. Experimental: check the texts.": "Wohin das Gesprochene geschrieben wird. Experimentell: Prüfe die Texte.",
+ "Choose the language that is spoken.": "Wähle die gesprochene Sprache.",
+ "Otherwise notes whose target field has text already are skipped. No text is ever replaced.": "Sonst werden Notizen übersprungen, deren Zielfeld schon Text hat. Text wird nie ersetzt.",
+ "Add the text at the end of fields that have text": "Den Text auch an Felder anhängen, die schon Text haben"
 }

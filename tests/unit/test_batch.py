@@ -44,6 +44,7 @@ class World:
         self.media.mkdir()
         self.out.mkdir()
         self.calls: list[tuple[str, dict[str, Any]]] = []
+        self.says = ["Ein", "Vertrag."]
         self.failures: dict[str, dict[str, Any]] = {}  # by the source file's name
         self.tools = Tools({**CONFIG, **config}, self.media, self.out, lambda n: folder / n, self.call, self.add_media)
 
@@ -57,6 +58,8 @@ class World:
         assert source.is_file()
         if source.name in self.failures:
             return {"error": self.failures[source.name]}
+        if method == "transcribe":
+            return {"ok": {"words": [{"text": word} for word in self.says]}}
         wanted = "svg" if method == "svg" else params["format"]
         extension = source.suffix[1:] if wanted == "source" else wanted
         output = Path(params["output_dir"]) / f"{params['output_stem']}.{extension}"
@@ -114,6 +117,36 @@ def test_graph_appends_an_image_to_the_target_field(world: World) -> None:
     # The same field: after the sound.
     same = world.process(Request("graph", "Front", "Front"), Front="[sound:a b.ogg]")
     assert same.fields["Front"][1].startswith("[sound:a b.ogg]<br><img ")
+
+
+HEARD = Request("transcribe", "Front", "Back", {"language": "de", "model": "tinyasr", "model_file": "/m.tzf.gz"})
+
+
+def test_transcribe_writes_what_is_said_into_the_target_field(world: World) -> None:
+    result = world.process(HEARD, Front=world.clip("a.mp3"), Back="")
+    assert (result.status, result.fields) == ("written", {"Back": ("", "Ein Vertrag.")})
+    path = str(world.media / "a.mp3")
+    assert world.calls == [("transcribe", {"path": path, **HEARD.parameters})]
+
+
+def test_transcribe_skips_a_field_with_text_and_replaces_none(world: World) -> None:
+    fields = {"Front": world.clip("a.mp3"), "Back": "<b>mine</b>"}
+    result = world.process(HEARD, **fields)
+    assert (result.status, result.message, world.calls) == ("skipped", "target field 'Back' has text already", [])
+    result = world.process(HEARD._replace(parameters={**HEARD.parameters, "add": True}), **fields)
+    assert result.fields == {"Back": ("<b>mine</b>", "<b>mine</b><br>Ein Vertrag.")}
+
+
+def test_transcribe_beside_the_sound_keeps_it(world: World) -> None:
+    sound = world.clip("a.mp3")
+    result = world.process(HEARD._replace(target_field="Front"), Front=sound)
+    assert result.fields == {"Front": (sound, f"{sound}<br>Ein Vertrag.")}
+
+
+def test_transcribe_writes_nothing_where_nobody_speaks(world: World) -> None:
+    world.says = []
+    result = world.process(HEARD, Front=world.clip("a.mp3"), Back="")
+    assert (result.status, result.message, result.fields) == ("skipped", "no speech was recognized", {})
 
 
 @pytest.mark.parametrize(
@@ -219,6 +252,8 @@ def test_a_preset_that_cannot_change_the_note_leaves_no_file_behind(
             {"operation": "preset", "preset_id": "P", "audio_target_field": "a"},
             "Choose a graph target field before starting.",
         ),
+        ({"operation": "transcribe"}, "Choose a target field before starting."),
+        ({"operation": "transcribe", "target_field": "Back"}, "Choose a language before starting."),
     ],
 )
 def test_an_incomplete_request_says_what_to_choose(command: dict[str, Any], message: str) -> None:

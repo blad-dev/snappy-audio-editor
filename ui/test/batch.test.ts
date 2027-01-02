@@ -37,6 +37,7 @@ const VIEW: BatchView = {
   ],
   presets: PRESETS,
   quick: QUICK,
+  speech: { languages: ["de", "en"], locale: "en" },
 };
 let sent: Array<Record<string, unknown>>;
 let show: (message: DialogView | DialogEvent) => void;
@@ -79,10 +80,25 @@ beforeEach(() => {
 });
 
 describe("The Batch form", () => {
+  it("transcribes into a field of its own, once it knows the language", () => {
+    start("transcribe");
+    expect(sent.filter(({ cmd }) => cmd === "batch-start")).toEqual([]);
+    expect(names()).toContain("Target field");
+    choose("batch-language", "de");
+    choose("batch-target-field", "Back");
+    find("batch-start").click();
+    expect(last()).toEqual({ cmd: "batch-start", operation: "transcribe", source_field: "Front", target_field: "Back", parameters: { language: "de" } });
+    show({ ...VIEW, speech: { ...VIEW.speech, language: "en" } });
+    choose("batch-operation", "transcribe");
+    find("batch-transcribe-adds").click();
+    find("batch-start").click();
+    expect(last()).toMatchObject({ target_field: "Front", parameters: { language: "en", add: true } });
+  });
+
   it("offers the original's operations, Preset only when there is one, and every field of every note type", () => {
     show(VIEW);
     const texts = (id: string) => [...find<HTMLSelectElement>(id).options].map((option) => option.text);
-    expect(texts("batch-operation")).toEqual(["Graph", "Convert", "Compress Audio", "Denoise", "De-reverb", "Mouth De-click", "Shorten Pauses", "Slower", "Faster", "Volume -", "Volume +", "Same Loudness", "Preset"]);
+    expect(texts("batch-operation")).toEqual(["Graph", "Convert", "Compress Audio", "Denoise", "De-reverb", "Mouth De-click", "Shorten Pauses", "Slower", "Faster", "Volume -", "Volume +", "Same Loudness", "Transcribe", "Preset"]);
     expect(texts("batch-source-field")).toEqual(["Basic / Front", "Basic / Back", "Cloze / Text"]);
     expect(names()).toEqual(["Operation", "Source field", "Target field"]);
     show({ ...VIEW, presets: [] });

@@ -2,7 +2,7 @@
 
 Written by `scripts/dev.py acceptance` from `tests/e2e/`. Do not edit: `scripts/dev.py check` fails when it differs.
 
-629 scenarios run in real Anki, many of them in several forms. The 443 with a ★ are promised to the owner: they
+630 scenarios run in real Anki, many of them in several forms. The 443 with a ★ are promised to the owner: they
 may not be removed, nor check less, without the owner's yes (`tests/e2e/promised.txt`).
 
 ## add waits for the edit
@@ -1147,6 +1147,7 @@ Transcribe (beta 6): what is heard goes into a field.
 
 - `test_an_empty_field_gets_the_text_at_once_and_it_can_be_taken_back`
 - `test_a_field_with_words_gets_the_corrected_text_only_when_the_user_says_so`
+- `test_a_cards_text_is_checked_and_what_was_heard_can_be_taken_over`
 - `test_silence_changes_nothing`
 - `test_a_real_recording_is_written_down`
 

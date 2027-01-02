@@ -668,5 +668,9 @@
  "Field": "字段",
  "In the field": "字段中",
  "Heard": "听到",
- "{0} % of the words match": "{0}% 的词一致"
+ "{0} % of the words match": "{0}% 的词一致",
+ "Where to write what is said. Experimental: check the texts.": "将说话内容写入何处。实验性功能：请检查文本。",
+ "Choose the language that is spoken.": "请选择所说的语言。",
+ "Otherwise notes whose target field has text already are skipped. No text is ever replaced.": "否则会跳过目标字段已有文本的笔记。绝不会替换任何文本。",
+ "Add the text at the end of fields that have text": "也将文本添加到已有文本的字段末尾"
 }

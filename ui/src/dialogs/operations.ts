@@ -19,6 +19,7 @@ export const OPERATIONS: ReadonlyArray<readonly [BatchOperation, string]> = [
   ["volume_down", t`Volume -`],
   ["volume_up", t`Volume +`],
   ["loudness", t`Same Loudness`],
+  ["transcribe", t`Transcribe`],
   ["preset", t`Preset`],
 ];
 export const operationLabel = (operation: BatchOperation): string => OPERATIONS.find(([value]) => value === operation)![1];

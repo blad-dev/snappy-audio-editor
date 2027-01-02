@@ -71,12 +71,19 @@ def with_text(field_html: str, text: str, how: str) -> str:
     return f"{field_html}{'' if _LINE_ENDS.search(field_html) else '<br>'}{new}"
 
 
-def remembered(config: Mapping[str, Any], note_type: int) -> Choice | None:
+def remembered(config: Mapping[str, Any], note_type: int | str) -> Choice | None:
     choices = config.get(CHOICES)
     one = choices.get(str(note_type)) if isinstance(choices, dict) else None
     if not isinstance(one, dict) or not isinstance(one.get("language"), str) or not isinstance(one.get("to"), str):
         return None
     return Choice(one["language"], one["to"])
+
+
+def languages_chosen(config: Mapping[str, Any]) -> set[str]:
+    """The languages of all note types that have a choice."""
+    choices = config.get(CHOICES)
+    found = [remembered(config, kind) for kind in choices] if isinstance(choices, dict) else []
+    return {choice.language for choice in found if choice is not None}
 
 
 def with_choice(config: Mapping[str, Any], note_type: int, choice: Choice) -> dict[str, Any]:

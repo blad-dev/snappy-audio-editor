@@ -9,6 +9,7 @@ from addon.snappy_audio_editor.transcription import (
     Choice,
     compare,
     has_text,
+    languages_chosen,
     remembered,
     spoken,
     with_choice,
@@ -144,3 +145,9 @@ def test_a_field_without_words_has_nothing_to_compare(field: str) -> None:
 def test_only_a_text_heard_whole_has_a_hundred_percent() -> None:
     found = compare("x " * 300 + "y", "x " * 300)
     assert found is not None and found.percent == 99
+
+
+def test_the_languages_of_all_note_types() -> None:
+    config: dict[str, object] = {"transcribe_choices": {"7": {"language": "de", "to": "Back"}, "8": 3}}
+    assert languages_chosen(config) == {"de"}
+    assert languages_chosen({}) == languages_chosen({"transcribe_choices": 3}) == set()

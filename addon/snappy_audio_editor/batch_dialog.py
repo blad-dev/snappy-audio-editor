@@ -4,21 +4,26 @@ from __future__ import annotations
 
 import logging
 from collections.abc import Callable, Sequence
+from contextlib import suppress
 from types import SimpleNamespace
 from typing import TYPE_CHECKING, Any
 
 from aqt import mw
 
 from . import runtime
-from .batch import WARN, Replaced, Report, read_request, replaced_content, run
+from .batch import WARN, Replaced, Report, Request, read_request, replaced_content, run
 from .editor_session import model_keeper
+from .engine_install import StoppedError
+from .l10n import language as ui_language
 from .l10n import tr, tr_later
 from .presets import read_presets
 from .run_dialog import RunController
+from .speech_models import downloading
 from .toolbar import quick_settings
+from .transcription import languages_chosen
 
 if TYPE_CHECKING:
-    from .contracts import BatchPreset, BatchView, BatchWarningEvent, DialogCommand, FieldGroup
+    from .contracts import BatchPreset, BatchView, BatchWarningEvent, DialogCommand, FieldGroup, SpeechSettings
     from .dialog_host import HostDialog
 
 TITLE = tr_later("Run Audio Batch Operation")
@@ -44,7 +49,18 @@ def view(config: dict[str, Any], notes: int, groups: list[FieldGroup]) -> BatchV
         ]
     except ValueError as error:
         logger.warning("batch: the saved presets are not used: %s", error)
-    return {"view": "batch", "notes": notes, "groups": groups, "presets": presets, "quick": quick_settings(config)}
+    speech: SpeechSettings = {"languages": runtime.speech_languages(), "locale": ui_language()}
+    chosen = languages_chosen(config) & set(speech["languages"])
+    if len(chosen) == 1:  # whoever learns one language need not say so again
+        speech["language"] = chosen.pop()
+    return {
+        "view": "batch",
+        "notes": notes,
+        "groups": groups,
+        "presets": presets,
+        "quick": quick_settings(config),
+        "speech": speech,
+    }
 
 
 def _warns(config: dict[str, Any]) -> bool:
@@ -108,13 +124,29 @@ class BatchController(RunController):
         asks = _warns(config) and not command.get("replace")
 
         def work() -> Report | Replaced:
+            heard = self._with_model(request, log) if request.operation == "transcribe" else request
             if asks:
                 replaced = replaced_content(col, self.note_ids, request, tools, self.canceled)
                 if replaced is not None and not self.canceled():
                     return replaced
-            return run(col, self.note_ids, request, tools, self.canceled, log, workers=workers)
+            return run(col, self.note_ids, heard, tools, self.canceled, log, workers=workers)
 
         return work
+
+    def _with_model(self, request: Request, log: Callable[[str, Report], None]) -> Request:
+        """The request with the model of its language, which is fetched if it is not there yet."""
+        model, told = runtime.speech_models().model(request.parameters["language"]), -1
+
+        def tell(percent: int) -> None:
+            nonlocal told
+            if percent // 20 > told:  # each is a line of the log
+                told = percent // 20
+                log(downloading(percent), Report(len(self.note_ids)))
+
+        with suppress(StoppedError):  # the run then ends before its first note, and says so
+            model.ensure(tell, self.canceled)
+        more = {"model": "tinyasr", "model_file": str(model.path)}
+        return request._replace(parameters={**request.parameters, **more})
 
     def asks(self, result: Report | Replaced) -> bool:
         if not isinstance(result, Replaced):

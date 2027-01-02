@@ -1,9 +1,10 @@
 // "Run Audio Batch Operation": the operation, the fields and this run's settings (F-BAT-01..03).
 import type { BatchOperation, BatchPreset, BatchView, DialogCommand, QuickSettings } from "../shared/contracts";
+import { languageOptions } from "../editor/languages";
 import { FORMATS, LIMIT } from "../editor/options";
 import { h } from "../editor/popover";
 import { formatLabel } from "../editor/shared";
-import { field, number, select, type Option } from "./form";
+import { check, field, number, select, type Option } from "./form";
 import { OPERATIONS, SPEED, operationLabel, stepParameters } from "./operations";
 import { clickFields, compressFields, denoiseFields, echoFields, pauseFields } from "./quick-fields";
 import type { RunForm, RunTexts } from "./run";
@@ -12,6 +13,7 @@ import { t } from "../shared/t";
 const IDS = { choice: "batch-", advanced: "batch-" };
 const SOURCE = t`Which field contains the audio?`;
 const TARGET = t`Where to put the graph image.`; // SPEC C4
+const TEXT_TARGET = t`Where to write what is said. Experimental: check the texts.`;
 
 export const BATCH_TEXTS: RunTexts = {
   title: t`Run Audio Batch Operation`,
@@ -33,12 +35,15 @@ export class BatchForm implements RunForm {
   private fields: Record<FieldKey, string>;
   private audioFollows = true; // until the user chooses its target: another field's content is lost under the audio
   private options: Option[];
+  private language: string;
+  private adds = false; // also to fields that have text
   private top: HTMLElement;
 
   constructor(private view: BatchView) {
     this.total = view.notes;
     this.quick = { ...view.quick };
     this.preset = view.presets[0];
+    this.language = view.speech.language ?? "";
     this.options = view.groups.flatMap((group) => group.fields.map((name) => [name, `${group.name} / ${name}`] as const));
     const first = this.options[0]?.[0] ?? "";
     this.fields = { source_field: first, target_field: first, audio_target_field: first, graph_target_field: first };
@@ -55,6 +60,7 @@ export class BatchForm implements RunForm {
 
   missing(): string {
     if (!this.fields.source_field) return t`Choose the source field that contains audio.`;
+    if (this.operation === "transcribe" && !this.language) return t`Choose the language that is spoken.`;
     return this.operation === "preset" && !this.preset ? t`Fill in the required fields before starting.` : "";
   }
 
@@ -65,7 +71,7 @@ export class BatchForm implements RunForm {
   request(): DialogCommand {
     const { operation, preset, fields } = this;
     const start = { cmd: "batch-start", operation, source_field: fields.source_field, parameters: this.parameters() } as const;
-    if (operation === "graph") return { ...start, target_field: fields.target_field };
+    if (operation === "graph" || operation === "transcribe") return { ...start, target_field: fields.target_field };
     if (operation !== "preset" || !preset) return start;
     return {
       ...start,
@@ -78,6 +84,7 @@ export class BatchForm implements RunForm {
   // Only what the operation uses, by the names of a preset's step.
   private parameters(): Record<string, unknown> {
     const quick = this.quick;
+    if (this.operation === "transcribe") return { language: this.language, ...(this.adds && { add: true }) };
     const { [LIMIT]: limit, ...parameters } = stepParameters(this.operation, quick);
     return quick.denoise_algorithm === "dpdfnet" && limit !== undefined ? { ...parameters, [LIMIT]: limit } : parameters;
   }
@@ -92,6 +99,7 @@ export class BatchForm implements RunForm {
         running && this.presetField(),
         this.fieldChoice("source_field", t`Source field`, "batch-source-field", SOURCE),
         operation === "graph" && this.fieldChoice("target_field", t`Target field`, "batch-target-field", TARGET),
+        operation === "transcribe" && this.fieldChoice("target_field", t`Target field`, "batch-target-field", TEXT_TARGET),
         running && preset?.transforms && this.fieldChoice("audio_target_field", t`Audio target field`, "batch-audio-target-field"),
         running && preset?.graph && this.fieldChoice("graph_target_field", t`Graph target field`, "batch-graph-target-field"),
         ...this.settings(),
@@ -145,6 +153,8 @@ export class BatchForm implements RunForm {
         node.addEventListener("change", () => (quick.output_format = node.value as QuickSettings["output_format"]));
         return [field(name, node, { tip: name })];
       }
+      case "transcribe":
+        return this.speech();
       case "denoise":
         return this.denoise();
       case "dereverb":
@@ -158,6 +168,14 @@ export class BatchForm implements RunForm {
       default:
         return [];
     }
+  }
+
+  private speech(): HTMLElement[] {
+    const names = languageOptions(this.view.speech);
+    const node = select(t`Language`, "batch-language", this.language ? names : [["", t`Choose...`], ...names], this.language);
+    node.addEventListener("change", () => (this.language = node.value));
+    const tip = t`Otherwise notes whose target field has text already are skipped. No text is ever replaced.`;
+    return [field(t`Language`, node), check(t`Add the text at the end of fields that have text`, "batch-transcribe-adds", this.adds, tip, (value) => (this.adds = value))];
   }
 
   private denoise(): HTMLElement[] {

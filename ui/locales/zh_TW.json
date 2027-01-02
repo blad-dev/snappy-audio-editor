@@ -668,5 +668,9 @@
  "Field": "欄位",
  "In the field": "欄位中",
  "Heard": "聽到",
- "{0} % of the words match": "{0}% 的詞一致"
+ "{0} % of the words match": "{0}% 的詞一致",
+ "Where to write what is said. Experimental: check the texts.": "將說話內容寫入何處。實驗性功能：請檢查文字。",
+ "Choose the language that is spoken.": "請選擇所說的語言。",
+ "Otherwise notes whose target field has text already are skipped. No text is ever replaced.": "否則會略過目標欄位已有文字的筆記。絕不會取代任何文字。",
+ "Add the text at the end of fields that have text": "也將文字加到已有文字的欄位末尾"
 }
