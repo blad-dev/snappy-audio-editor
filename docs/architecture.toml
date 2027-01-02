@@ -149,7 +149,7 @@ started_as = "8e5b51ed5dc0"
 
 [engine.layers.parts]
 what = "Each of one thing, and none knows another."
-modules = ["protocol", "media", "praat", "neural"]
+modules = ["protocol", "media", "praat", "neural", "readings"]
 
 [engine.layers.plans]
 what = "What an operation is, without doing it."

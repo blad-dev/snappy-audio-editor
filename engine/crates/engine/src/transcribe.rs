@@ -7,8 +7,8 @@ use std::sync::atomic::{AtomicI32, Ordering};
 use snappy_neural::{TinyAsr, TinyLid, Word};
 use snappy_ops::{resolve_output_policy, SourceMeta};
 use snappy_protocol::{
-    CardFiles,    ErrorCode, OutputFormat, SpeechModel, SpokenLanguageParams, SpokenLanguageResult, SpokenWord, TranscribeParams,
-    TranscribeResult,
+    CardFiles, ErrorCode, OutputFormat, ReadPart, ReadingsParams, ReadingsResult, SpeechModel, SpokenLanguageParams,
+    SpokenLanguageResult, SpokenWord, TranscribeParams, TranscribeResult,
 };
 
 use crate::denoise::Models;
@@ -45,6 +45,17 @@ pub(crate) fn transcribe(
     Ok(TranscribeResult {
         words: words.into_iter().map(|word| spoken(word, start_ms)).collect(),
         card_failed,
+    })
+}
+
+pub(crate) fn readings(p: &ReadingsParams, models: &Models) -> Result<ReadingsResult, Failure> {
+    let parts = models.japanese(&p.dictionary)?.read(&p.text);
+    let part = |part: snappy_readings::Part| ReadPart {
+        text: part.text,
+        reading: part.reading,
+    };
+    Ok(ReadingsResult {
+        parts: parts.into_iter().map(part).collect(),
     })
 }
 

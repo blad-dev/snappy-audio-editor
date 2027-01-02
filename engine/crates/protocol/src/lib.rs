@@ -35,6 +35,7 @@ pub enum Method {
     Export,
     Transcribe,
     SpokenLanguage,
+    Readings,
     Warm,
     Stats,
     Health,
@@ -480,6 +481,28 @@ pub struct SpokenLanguageResult {
     /// None: nobody speaks.
     pub language: Option<String>,
     pub sure: f64,
+}
+
+/// How the kanji of a Japanese text are read.
+#[derive(Debug, Clone, PartialEq, Deserialize, Serialize)]
+#[serde(deny_unknown_fields)]
+pub struct ReadingsParams {
+    pub text: String,
+    /// IPADIC in vibrato's form, packed with Zstandard.
+    pub dictionary: String,
+}
+
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
+pub struct ReadingsResult {
+    /// Put together, they are the text.
+    pub parts: Vec<ReadPart>,
+}
+
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
+pub struct ReadPart {
+    pub text: String,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub reading: Option<String>,
 }
 
 /// Its times count from the beginning of the clip, also for a part of it.

@@ -130,9 +130,9 @@ export type Lane = "interactive" | "background";
 
 export const LANE_VALUES = ["interactive", "background"] as const;
 
-export type Method = "probe" | "render" | "analyze" | "svg" | "export" | "transcribe" | "spoken_language" | "warm" | "stats" | "health";
+export type Method = "probe" | "render" | "analyze" | "svg" | "export" | "transcribe" | "spoken_language" | "readings" | "warm" | "stats" | "health";
 
-export const METHOD_VALUES = ["probe", "render", "analyze", "svg", "export", "transcribe", "spoken_language", "warm", "stats", "health"] as const;
+export const METHOD_VALUES = ["probe", "render", "analyze", "svg", "export", "transcribe", "spoken_language", "readings", "warm", "stats", "health"] as const;
 
 export interface Request {
   id: number;
@@ -352,6 +352,21 @@ export interface SpokenLanguageParams {
 export interface SpokenLanguageResult {
   language: string | null;
   sure: number;
+}
+
+/** How the kanji of a Japanese text are read. */
+export interface ReadingsParams {
+  text: string;
+  dictionary: string;
+}
+
+export interface ReadingsResult {
+  parts: Array<ReadPart>;
+}
+
+export interface ReadPart {
+  text: string;
+  reading?: string;
 }
 
 /** What a large model needs for the graphics card: onnxruntime's WebGPU plugin, and its own encoder in half floats. */

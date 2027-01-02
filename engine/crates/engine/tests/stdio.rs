@@ -213,6 +213,7 @@ fn engine_announces_protocol_one_and_its_methods() {
             "export",
             "transcribe",
             "spoken_language",
+            "readings",
             "warm",
             "stats",
             "health"
@@ -1095,6 +1096,26 @@ fn transcribe_says_what_is_missing() {
             "{error}"
         );
     }
+}
+
+#[test]
+fn kanji_get_their_readings() {
+    let (mut engine, _, _) = Engine::start();
+    let error = engine.call(1, "readings", json!({"text": "猫", "dictionary": "/nowhere"}))["error"].clone();
+    assert_eq!(
+        error["message"], "The Japanese dictionary could not be read.",
+        "{error}"
+    );
+    let Some(dictionary) = std::env::var_os("SNAPPY_IPADIC") else {
+        eprintln!("skipped: SNAPPY_IPADIC says where the dictionary lies");
+        return;
+    };
+    let wanted = json!({"text": "猫が来た", "dictionary": dictionary.to_str().unwrap()});
+    let parts = engine.call(2, "readings", wanted)["ok"]["parts"].clone();
+    let read = json!([
+        {"text": "猫", "reading": "ねこ"}, {"text": "が"}, {"text": "来", "reading": "き"}, {"text": "た"}
+    ]);
+    assert_eq!(parts, read);
 }
 
 #[test]

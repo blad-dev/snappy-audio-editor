@@ -25,7 +25,7 @@
       ]
     },
     "Lane": { "type": "string", "enum": ["interactive", "background"] },
-    "Method": { "type": "string", "enum": ["probe", "render", "analyze", "svg", "export", "transcribe", "spoken_language", "warm", "stats", "health"] },
+    "Method": { "type": "string", "enum": ["probe", "render", "analyze", "svg", "export", "transcribe", "spoken_language", "readings", "warm", "stats", "health"] },
     "Request": {
       "type": "object",
       "required": ["id", "method", "params", "lane"],
@@ -383,6 +383,28 @@
         "language": { "type": ["string", "null"], "description": "One of those asked for; null: nobody speaks." },
         "sure": { "type": "number", "minimum": 0, "maximum": 1 }
       }
+    },
+    "ReadingsParams": {
+      "description": "How the kanji of a Japanese text are read.",
+      "type": "object",
+      "required": ["text", "dictionary"],
+      "additionalProperties": false,
+      "properties": {
+        "text": { "type": "string" },
+        "dictionary": { "type": "string", "description": "IPADIC in vibrato's form, packed with Zstandard." }
+      }
+    },
+    "ReadingsResult": {
+      "type": "object",
+      "required": ["parts"],
+      "additionalProperties": false,
+      "properties": { "parts": { "type": "array", "items": { "$ref": "#/$defs/ReadPart" }, "description": "Put together, they are the text." } }
+    },
+    "ReadPart": {
+      "type": "object",
+      "required": ["text"],
+      "additionalProperties": false,
+      "properties": { "text": { "type": "string" }, "reading": { "type": "string", "description": "In hiragana, for kanji." } }
     },
     "CardFiles": {
       "type": "object",

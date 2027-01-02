@@ -62,7 +62,7 @@ GRAPH_CONNECT_SHORT_DROPOUTS_MS_RANGE = (0, 500)
 ANALYSIS_DECODER_VALUES = ("praat", "ffmpeg")
 ENGINE_PROTOCOL = 1
 LANE_VALUES = ("interactive", "background")
-METHOD_VALUES = ("probe", "render", "analyze", "svg", "export", "transcribe", "spoken_language", "warm", "stats", "health")
+METHOD_VALUES = ("probe", "render", "analyze", "svg", "export", "transcribe", "spoken_language", "readings", "warm", "stats", "health")
 ERROR_CODE_VALUES = ("AQE-AUDIO-001", "AQE-MEDIA-001", "AQE-GRAPH-001", "AQE-ENGINE-CANCELLED", "AQE-ENGINE-PROTOCOL")
 OUTPUT_FORMAT_VALUES = ("source", "mp3", "m4a", "wav", "flac")
 EDIT_OP_VALUES = ("slower", "faster", "volume-down", "volume-up")
@@ -164,7 +164,7 @@ if TYPE_CHECKING:
     Lane: TypeAlias = 'Literal["interactive", "background"]'
 
 
-    Method: TypeAlias = 'Literal["probe", "render", "analyze", "svg", "export", "transcribe", "spoken_language", "warm", "stats", "health"]'
+    Method: TypeAlias = 'Literal["probe", "render", "analyze", "svg", "export", "transcribe", "spoken_language", "readings", "warm", "stats", "health"]'
 
 
     class Request(TypedDict):
@@ -398,6 +398,22 @@ if TYPE_CHECKING:
     class SpokenLanguageResult(TypedDict):
         language: str | None
         sure: float
+
+
+    class ReadingsParams(TypedDict):
+        """How the kanji of a Japanese text are read."""
+
+        text: str
+        dictionary: str
+
+
+    class ReadingsResult(TypedDict):
+        parts: list[ReadPart]
+
+
+    class ReadPart(TypedDict):
+        text: str
+        reading: NotRequired[str]
 
 
     class CardFiles(TypedDict):

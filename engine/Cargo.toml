@@ -1,7 +1,7 @@
 [workspace]
 resolver = "2"
 exclude = ["vendor/tinyasr"]
-members = ["crates/protocol", "crates/media", "crates/praat", "crates/ops", "crates/neural", "crates/engine"]
+members = ["crates/protocol", "crates/media", "crates/praat", "crates/ops", "crates/neural", "crates/readings", "crates/engine"]
 
 [workspace.package]
 version = "0.4.0"

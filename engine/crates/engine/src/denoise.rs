@@ -11,14 +11,15 @@ use std::time::{Duration, Instant};
 
 use snappy_media::Reader;
 use snappy_neural::{
-    Card, rnnoise, Cohere, DeepFilter, Dialogue, DpdfNet, NeuralError, Parakeet, Silero, SileroSettings, Spleeter, TinyAsr,
-    TinyLid, Word, RNNOISE_SAMPLE_RATE,
+    rnnoise, Card, Cohere, DeepFilter, Dialogue, DpdfNet, NeuralError, Parakeet, Silero, SileroSettings, Spleeter,
+    TinyAsr, TinyLid, Word, RNNOISE_SAMPLE_RATE,
 };
 use snappy_ops::{resolve_output_policy, OutputPolicy, SourceMeta};
 use snappy_protocol::{
-    CardFiles, DenoiseAlgorithm, ErrorCode, Lane, NeuralModel, OutputFormat, PauseAggressiveness, RenderParams, SpeechModel,
-    WarmParams,
+    CardFiles, DenoiseAlgorithm, ErrorCode, Lane, NeuralModel, OutputFormat, PauseAggressiveness, RenderParams,
+    SpeechModel, WarmParams,
 };
+use snappy_readings::Japanese;
 
 use crate::jobs::{encode, give_back_memory, give_back_own_file, Failure};
 use crate::levels::{Levels, PIECES_A_SECOND};
@@ -38,6 +39,8 @@ pub(crate) struct Models {
     /// The same. One at a time, with the file it came from: another language may need another.
     speech: Arc<Mutex<LoadedSpeech>>,
     tiny_lid: Mutex<Option<Arc<TinyLid>>>,
+    /// 60 MB: given back like the models for speech. With the count of its uses.
+    japanese: Arc<Mutex<(Option<Arc<Japanese>>, u64)>>,
 }
 
 /// More make Dialogue hardly faster: 2.3 s for a second of sound with one, 1.2 with four, 1.2 with eight.
@@ -293,6 +296,30 @@ impl Models {
         let speech = silero.speech(&samples, cancel);
         self.put_back_silero(silero, releases);
         Ok(!speech?.is_empty())
+    }
+
+    /// For a Japanese text. It is loaded in 0.3 s and given back some time after its last use.
+    pub(crate) fn japanese(&self, file: &str) -> Result<Arc<Japanese>, Failure> {
+        let mut loaded = self.japanese.lock().unwrap();
+        let reader = match &loaded.0 {
+            Some(reader) => reader.clone(),
+            None => {
+                let new = Japanese::load(Path::new(file))
+                    .map_err(|_| Failure::audio("The Japanese dictionary could not be read."))?;
+                loaded.0.insert(Arc::new(new)).clone()
+            }
+        };
+        loaded.1 += 1;
+        let (uses, pool) = (loaded.1, self.japanese.clone());
+        std::thread::spawn(move || {
+            std::thread::sleep(KEEP_SPEECH);
+            let mut loaded = pool.lock().unwrap();
+            if loaded.1 == uses && loaded.0.take().is_some() {
+                drop(loaded);
+                give_back_memory();
+            }
+        });
+        Ok(reader)
     }
 
     pub(crate) fn tiny_lid(&self, file: &str) -> Result<Arc<TinyLid>, Failure> {

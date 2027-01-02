@@ -353,9 +353,8 @@ impl Graph {
         };
         let (path, library) = (path_chars(path), path_chars(library));
         // SAFETY: the paths end with a 0 and live until the call returns, and nobody else registers the plugin meanwhile.
-        let loaded = unsafe {
-            snappy_onnx_open_on_card(path.as_ptr(), library.as_ptr(), &mut made.env, &mut made.session)
-        };
+        let loaded =
+            unsafe { snappy_onnx_open_on_card(path.as_ptr(), library.as_ptr(), &mut made.env, &mut made.session) };
         match loaded {
             0 => Err(NeuralError::Failed(
                 "The model could not be loaded onto the graphics card.".to_owned(),

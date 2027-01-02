@@ -12,6 +12,7 @@ snappy-ops = { path = "../ops" }
 snappy-media = { path = "../media" }
 snappy-praat = { path = "../praat" }
 snappy-neural = { path = "../neural" }
+snappy-readings = { path = "../readings" }
 serde.workspace = true
 serde_json.workspace = true
 libc = "0.2"

@@ -1,0 +1,11 @@
+[package]
+name = "snappy-readings"
+description = "How the kanji of a Japanese text are read: vibrato with MeCab's IPADIC"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+publish.workspace = true
+
+[dependencies]
+vibrato = { version = "0.5.3", default-features = false } # without the training of dictionaries
+ruzstd = "0.8"
