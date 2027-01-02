@@ -10,12 +10,18 @@ import argparse
 import re
 import subprocess
 from collections.abc import Iterable
+from pathlib import Path
 
 import release
 
 GUARDS = release.ROOT / "tests" / "e2e" / "data-safety.txt"
 KINDS = {"a": "alpha", "b": "beta", "rc": "release candidate"}
 NEW = "🆕"
+SYSTEMS = {  # as experimental.yml asks for them
+    "linux": ("Linux", ("x86_64-linux",)),
+    "mac": ("Mac", ("x86_64-darwin", "aarch64-darwin")),
+    "windows": ("Windows", ("x86_64-win32",)),
+}
 
 
 def title(version: str) -> str:
@@ -62,19 +68,32 @@ def marked(body: str, before: str) -> str:
     )
 
 
-def page(version: str, base: str, text: str, before: str, targets: Iterable[str]) -> str:
+def left_out(packs: Iterable[Path], systems: Iterable[str]) -> list[Path]:
+    """The engines of ``packs`` that are for none of ``systems``: nobody has tested them with this version."""
+    wanted = tuple(f"-{target}.zip" for system in systems for target in SYSTEMS[system][1])
+    return [pack for pack in packs if not pack.name.endswith(wanted)]
+
+
+def _listed(names: list[str]) -> str:
+    return " and ".join([", ".join(names[:-1]), names[-1]] if len(names) > 1 else names)
+
+
+def page(version: str, base: str, text: str, before: str, systems: Iterable[str]) -> str:
     """What stands on its page on GitHub. ``before``: CHANGELOG.md at the last experimental release, or ""."""
-    no_mac = not any(target.endswith("darwin") for target in targets)
+    asked = set(systems)
+    has = [name for system, (name, _) in SYSTEMS.items() if system in asked]
+    lacks = [name for system, (name, _) in SYSTEMS.items() if system not in asked]
     body = marked(changes(text, base), changes(before, base) if before else "")
     since = f" {NEW}: new since the last experimental version." if before else ""
     return "\n".join(
         [
             "⚠️ **Experimental: only for developers and testers, not to be used by other users.**",
             "",
-            "- **Before you try it:** use an Anki profile of its own, or make a backup (File → Create Backup).",
+            "- **Before you try it:** make a full backup, with your media: File → Export, all decks, as an Anki "
+            "collection package (.colpkg) with media. An Anki profile of its own is safer still.",
+            f"- **For {_listed(has)}.**" + (f" This time there is no version for {_listed(lacks)}." if lacks else ""),
             "- **Tested:** the checks, the unit tests, the installation, and every test that guards your notes, cards "
-            "and sound files, on Linux and Windows. All the other tests are running only now.",
-            "- It is not tested on a Mac" + (", and there is no version for a Mac this time." if no_mac else "."),
+            f"and sound files, on {_listed(has)}. Not all the other tests have run.",
             "- **To go back:** install the last beta or release over it. Your notes and sounds stay as they are.",
             "",
             "Open the file with Anki to install it. It downloads the audio engine by itself.",
@@ -102,20 +121,25 @@ def _changelog_at(ref: str) -> str:
 
 def main() -> None:
     parser = argparse.ArgumentParser(description=__doc__)
-    parser.add_argument("what", choices=["version", "page", "changes"])
-    parser.add_argument("targets", nargs="*", help="page: the systems that have an engine")
+    parser.add_argument("what", choices=["version", "page", "changes", "only"])
+    parser.add_argument("systems", nargs="*", choices=[*SYSTEMS, []], help="page, only: for whom it is")
     args = parser.parse_args()
     base = release.constant("VERSION")
     text = (release.ROOT / "CHANGELOG.md").read_text(encoding="utf-8")
     if args.what == "changes":
         print(changes(text, base))
         return
+    if args.what == "only":
+        for pack in left_out((release.ROOT / "dist").glob("snappy-engine-*.zip"), args.systems):
+            print(f"left out: {pack.name}")
+            pack.unlink()
+        return
     version, last = number(base, release.git("tag", "--list").splitlines())
     if args.what == "version":
         changes(text, base)  # refuses at once, not after the tests
         print(version)
         return
-    print(page(version, base, text, _changelog_at(last) if last else "", args.targets))
+    print(page(version, base, text, _changelog_at(last) if last else "", args.systems))
 
 
 if __name__ == "__main__":

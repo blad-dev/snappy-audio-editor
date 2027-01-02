@@ -1,15 +1,17 @@
 name: experimental
 run-name: experimental release
 
-# For testers, before a beta (SPEC §8.2): started by hand on main, published on GitHub after quick tests. Quick means the
+# For testers, before a beta (SPEC §8.2): started by hand on main, or on the branch of the version after the next
+# (`recognition`), for the systems that are asked for, and published on GitHub after quick tests. Quick means the
 # checks, the unit tests, the installation, and always every scenario that guards notes, cards and sound files
-# (tests/e2e/data-safety.txt), on Linux and Windows. If both are green already for exactly this commit (each runs all of
+# (tests/e2e/data-safety.txt), on each of these systems; the others get no engine. If Linux and Windows are green already for exactly this commit (each runs all of
 # that, and more), their word and their engines are taken, and nothing is tested twice. Then the full set starts for the same commit: once it is green, a tag
 # v<version> on it makes the beta. The version and the change list: scripts/experimental.py. AnkiWeb never gets one.
 
 on:
   workflow_dispatch:
     inputs:
+      systems: { type: choice, options: [linux, linux mac, linux windows, linux mac windows], default: linux windows, description: "for whom" }
       trial: { type: boolean, default: false, description: "make and install everything, publish nothing" }
 
 permissions:
@@ -20,6 +22,7 @@ concurrency: # one after another, for their numbers
 
 env:
   PYTHONUTF8: "1"
+  SYSTEMS: ${{ inputs.systems }}
 
 jobs:
   version:
@@ -35,8 +38,8 @@ jobs:
       engine: ${{ steps.engine.outputs.engine }}
       engine-released: ${{ steps.engine.outputs.released }}
     steps:
-      - if: github.ref != 'refs/heads/main'
-        run: echo "::error::only from main"; exit 1
+      - if: github.ref != 'refs/heads/main' && github.ref != 'refs/heads/recognition'
+        run: echo "::error::only from main and recognition"; exit 1
       - uses: actions/checkout@v7
         with:
           fetch-depth: 0
@@ -76,24 +79,19 @@ jobs:
 
   engine-windows:
     needs: version
-    if: needs.version.outputs.tested != 'true'
+    if: needs.version.outputs.tested != 'true' && contains(inputs.systems, 'windows')
     uses: ./.github/workflows/engine-windows.yml
 
   data:
     name: notes and files, ${{ matrix.system.os }}, part ${{ matrix.system.part }}
     needs: [version, engine-linux, engine-windows]
-    if: needs.version.outputs.tested != 'true'
+    if: ${{ !cancelled() && needs.version.outputs.tested != 'true' && needs.engine-linux.result == 'success' && (needs.engine-windows.result == 'success' || !contains(inputs.systems, 'windows')) }}
     runs-on: ${{ matrix.system.os }}
     timeout-minutes: 60
     strategy:
       fail-fast: false
       matrix:
-        system:
-          - { os: ubuntu-24.04, target: x86_64-linux, part: 1/2 }
-          - { os: ubuntu-24.04, target: x86_64-linux, part: 2/2 }
-          - { os: windows-latest, target: x86_64-win32, part: 1/3 }
-          - { os: windows-latest, target: x86_64-win32, part: 2/3 }
-          - { os: windows-latest, target: x86_64-win32, part: 3/3 }
+        system: ${{ fromJSON(contains(inputs.systems, 'windows') && '[{"os": "ubuntu-24.04", "target": "x86_64-linux", "part": "1/2"}, {"os": "ubuntu-24.04", "target": "x86_64-linux", "part": "2/2"}, {"os": "windows-latest", "target": "x86_64-win32", "part": "1/3"}, {"os": "windows-latest", "target": "x86_64-win32", "part": "2/3"}, {"os": "windows-latest", "target": "x86_64-win32", "part": "3/3"}]' || '[{"os": "ubuntu-24.04", "target": "x86_64-linux", "part": "1/2"}, {"os": "ubuntu-24.04", "target": "x86_64-linux", "part": "2/2"}]') }}
     steps:
       - run: git config --global core.autocrlf false
       - uses: actions/checkout@v7
@@ -110,10 +108,30 @@ jobs:
           what: data
           unit-tests: "false" # `checks` has them
 
+  data-mac:
+    name: notes and files on a Mac
+    needs: version
+    if: contains(inputs.systems, 'mac') # always its own: `tested` speaks of Linux and Windows
+    strategy:
+      fail-fast: false
+      matrix:
+        mac:
+          - { os: macos-15-intel, target: x86_64-darwin, part: 1/3 }
+          - { os: macos-15-intel, target: x86_64-darwin, part: 2/3 }
+          - { os: macos-15-intel, target: x86_64-darwin, part: 3/3 }
+          - { os: macos-15, target: aarch64-darwin, part: "" }
+    uses: ./.github/workflows/mac.yml
+    with:
+      os: ${{ matrix.mac.os }}
+      target: ${{ matrix.mac.target }}
+      anki: stable
+      part: ${{ matrix.mac.part }}
+      what: data
+
   pack:
-    needs: [version, engine-linux, engine-windows]
+    needs: [version, engine-linux, engine-windows, data-mac]
     # From here on each job says itself what must be green: a job that was left out would stop all that follow it.
-    if: ${{ !cancelled() && needs.version.result == 'success' && (needs.version.outputs.tested == 'true' || (needs.engine-linux.result == 'success' && needs.engine-windows.result == 'success')) }}
+    if: ${{ !cancelled() && needs.version.result == 'success' && (needs.version.outputs.tested == 'true' || (needs.engine-linux.result == 'success' && (needs.engine-windows.result == 'success' || !contains(inputs.systems, 'windows')))) && (needs.data-mac.result == 'success' || !contains(inputs.systems, 'mac')) }}
     runs-on: ubuntu-24.04
     permissions:
       contents: read
@@ -123,7 +141,7 @@ jobs:
         with:
           fetch-depth: 0
       - uses: actions/download-artifact@v8
-        if: needs.version.outputs.engine-released != 'true' && needs.version.outputs.tested != 'true'
+        if: needs.version.outputs.engine-released != 'true' # those of this run
         with:
           pattern: engine-pack-*
           merge-multiple: true
@@ -136,33 +154,6 @@ jobs:
         run: |
           for run in $RUNS; do gh run download "$run" --pattern "engine-pack-*" --dir packs; done
           mkdir -p dist && find packs -name '*.zip' -exec mv {} dist/ \; && ls -l dist
-      # A Mac's engine only if there is one already: it was built from the same sources, and passed its own tests.
-      - name: The Macs' keys
-        id: macs
-        if: needs.version.outputs.engine-released != 'true'
-        run: |
-          for target in x86_64-darwin aarch64-darwin; do
-            GITHUB_OUTPUT=/dev/null bash .github/engine-key.sh $target .github/actions/engine-mac/action.yml \
-              | sed "s/^key=/$target=/" >> "$GITHUB_OUTPUT"
-          done
-      - uses: actions/cache/restore@v6
-        if: needs.version.outputs.engine-released != 'true'
-        with: # the same paths as in actions/engine-mac
-          path: |
-            dist/*.zip
-            engine/target/release/snappy-engine
-            engine/third_party/build/*/prefix/bin/ffmpeg
-            engine/third_party/build/*/prefix/bin/ffprobe
-          key: ${{ steps.macs.outputs.x86_64-darwin }}
-      - uses: actions/cache/restore@v6
-        if: needs.version.outputs.engine-released != 'true'
-        with:
-          path: |
-            dist/*.zip
-            engine/target/release/snappy-engine
-            engine/third_party/build/*/prefix/bin/ffmpeg
-            engine/third_party/build/*/prefix/bin/ffprobe
-          key: ${{ steps.macs.outputs.aarch64-darwin }}
       - uses: ./.github/actions/tools
       - name: Make the add-on
         env:
@@ -174,10 +165,10 @@ jobs:
             gh release download "$ENGINE" --pattern engine.lock.json --dir released
             python scripts/dev.py pack-addon --lock released/engine.lock.json --experimental "$VERSION"
           else
+            python scripts/experimental.py only $SYSTEMS # an engine that was not tested with this version stays out
             python scripts/dev.py pack-addon --experimental "$VERSION"
           fi
-          targets="$(python -c 'import json, sys; print(*json.load(open(sys.argv[1]))["packs"])' "$(ls released/engine.lock.json dist/engine.lock.json 2>/dev/null | head -n 1)")"
-          python scripts/experimental.py page $targets > dist/page.md && cat dist/page.md >> "$GITHUB_STEP_SUMMARY"
+          python scripts/experimental.py page $SYSTEMS > dist/page.md && cat dist/page.md >> "$GITHUB_STEP_SUMMARY"
           ls -l dist
       - uses: actions/upload-artifact@v7
         with:
@@ -193,7 +184,7 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        system: [{ os: ubuntu-24.04, target: x86_64-linux }, { os: windows-latest, target: x86_64-win32 }]
+        system: ${{ fromJSON(format('[{{"os": "ubuntu-24.04", "target": "x86_64-linux"}}{0}{1}]', contains(inputs.systems, 'windows') && ', {"os": "windows-latest", "target": "x86_64-win32"}' || '', contains(inputs.systems, 'mac') && ', {"os": "macos-15-intel", "target": "x86_64-darwin"}, {"os": "macos-15", "target": "aarch64-darwin"}' || '')) }}
     env:
       QTWEBENGINE_CHROMIUM_FLAGS: --disable-audio-output # see actions/e2e
     steps:
@@ -209,9 +200,9 @@ jobs:
           bash .github/on_a_display.sh python scripts/fresh_install.py made/*.ankiaddon "${engine[@]}"
 
   publish:
-    needs: [version, checks, data, pack, install]
+    needs: [version, checks, data, data-mac, pack, install]
     # Left out is not green: without the word of Linux and Windows, its own tests must have passed.
-    if: ${{ !cancelled() && !inputs.trial && needs.pack.result == 'success' && needs.install.result == 'success' && (needs.version.outputs.tested == 'true' || (needs.checks.result == 'success' && needs.data.result == 'success')) }}
+    if: ${{ !cancelled() && !inputs.trial && needs.pack.result == 'success' && needs.install.result == 'success' && (needs.data-mac.result == 'success' || !contains(inputs.systems, 'mac')) && (needs.version.outputs.tested == 'true' || (needs.checks.result == 'success' && needs.data.result == 'success')) }}
     runs-on: ubuntu-24.04
     permissions:
       contents: write
@@ -233,6 +224,7 @@ jobs:
             --title "Experimental ${TAG#experimental-}, only for testers" --notes-file page.md "${files[@]}"
           echo "$GITHUB_SERVER_URL/$GITHUB_REPOSITORY/releases/tag/$TAG" >> "$GITHUB_STEP_SUMMARY"
       - name: All the other tests, for the beta
+        if: github.ref == 'refs/heads/main'
         run: gh workflow run pipeline.yml -R "$GITHUB_REPOSITORY" --ref main -f sha="$GITHUB_SHA" -f full=true
 
   # As a tester gets it. It is out already: this only tells us.

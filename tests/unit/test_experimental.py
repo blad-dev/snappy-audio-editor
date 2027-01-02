@@ -89,13 +89,36 @@ def test_what_is_new_since_the_last_one_is_marked() -> None:
 
 
 def test_the_page_says_what_it_is_and_what_is_not_tested() -> None:
-    page = experimental.page("1.0.0b3.dev2", "1.0.0b3", CHANGES, CHANGES, ("x86_64-linux", "x86_64-win32"))
+    page = experimental.page("1.0.0b3.dev2", "1.0.0b3", CHANGES, CHANGES, ("linux",))
     first = page.splitlines()[0]
     assert "Experimental" in first and "not to be used by other users" in first
-    assert "backup" in page and "not tested on a Mac" in page and "no version for a Mac" in page
-    assert "- A button." in page
-    whole = experimental.page("1.0.0b3.dev2", "1.0.0b3", CHANGES, "", release.TARGETS)
-    assert "no version for a Mac" not in whole and "not tested on a Mac" in whole
+    assert "full backup, with your media" in page and "- A button." in page
+    assert (
+        "**For Linux.** This time there is no version for Mac and Windows." in page and "sound files, on Linux." in page
+    )
+    whole = experimental.page("1.0.0b3.dev2", "1.0.0b3", CHANGES, "", ("windows", "linux", "mac"))
+    assert "**For Linux, Mac and Windows.**" in whole and "no version" not in whole
+
+
+def test_an_engine_that_was_not_asked_for_stays_out() -> None:
+    packs = [Path(f"snappy-engine-0.4.0-{target}.zip") for target in release.TARGETS]
+    left = {
+        system: {pack.name[20:-4] for pack in experimental.left_out(packs, system.split())}
+        for system in ("linux", "linux mac", "linux mac windows")
+    }
+    assert left == {
+        "linux": {"x86_64-win32", "x86_64-darwin", "aarch64-darwin"},
+        "linux mac": {"x86_64-win32"},
+        "linux mac windows": set(),
+    }
+
+
+def test_it_waits_for_the_data_safety_tests_of_each_system_it_is_for() -> None:
+    whole = (ROOT / ".github" / "workflows" / "experimental.yml").read_text(encoding="utf-8")
+    publish = whole.partition("\n  publish:\n")[2].partition("runs-on")[0]
+    assert "needs: [version, checks, data, data-mac, pack, install]" in publish
+    assert "(needs.data-mac.result == 'success' || !contains(inputs.systems, 'mac'))" in publish
+    assert "what: data" in whole.partition("\n  data-mac:\n")[2].partition("\n  pack:\n")[0]
 
 
 def test_its_tag_never_asks_for_a_real_release() -> None:
@@ -147,35 +170,54 @@ def test_nothing_is_published_without_the_tests_that_guard_notes_and_files() -> 
 HOW = ("success", "failure", "skipped", "cancelled")
 
 
-def runs(job: str, results: dict[str, str], tested: str, trial: bool = False) -> bool:
+def runs(job: str, results: dict[str, str], tested: str, systems: str, trial: bool = False) -> bool:
     """What GitHub makes of the job's `if`."""
     text = (ROOT / ".github" / "workflows" / "experimental.yml").read_text(encoding="utf-8")
     found = re.search(rf"\n  {job}:\n(?:    .*\n)*?    if: \$\{{\{{ (.*) \}}\}}\n", text)
     assert found, job
     said = found[1].replace("!cancelled()", "True").replace("!inputs.trial", str(not trial))
     said = said.replace("needs.version.outputs.tested", repr(tested))
+    said = re.sub(
+        r"(!?)contains\(inputs\.systems, '(\w+)'\)", lambda each: str((each[2] in systems) != bool(each[1])), said
+    )
     said = re.sub(r"needs\.([\w-]+)\.result", lambda each: repr(results[each[1]]), said)
     return eval(said.replace("&&", "and").replace("||", "or"), {"__builtins__": {}})
 
 
+@pytest.mark.parametrize("systems", ["linux", "linux mac", "linux windows", "linux mac windows"])
 @pytest.mark.parametrize("tested", ["true", "false", ""])
-def test_left_out_is_not_green(tested: str) -> None:
-    for checks, data, pack, install in itertools.product(HOW, repeat=4):
-        results = {"checks": checks, "data": data, "pack": pack, "install": install}
+def test_left_out_is_not_green(tested: str, systems: str) -> None:
+    for checks, data, mac, pack, install in itertools.product(HOW, repeat=5):
+        results = {"checks": checks, "data": data, "data-mac": mac, "pack": pack, "install": install}
         own = checks == data == "success"
-        right = pack == install == "success" and (tested == "true" or own)
-        assert runs("publish", results, tested) == right, results
-        assert not runs("publish", results, tested, trial=True)
-    for version, linux, windows in itertools.product(HOW, repeat=3):
-        results = {"version": version, "engine-linux": linux, "engine-windows": windows}
-        right = version == "success" and (tested == "true" or linux == windows == "success")
-        assert runs("pack", results, tested) == right, results
+        right = (
+            pack == install == "success" and (tested == "true" or own) and ("mac" not in systems or mac == "success")
+        )
+        assert runs("publish", results, tested, systems) == right, results
+        assert not runs("publish", results, tested, systems, trial=True)
+    for version, linux, windows, mac in itertools.product(HOW, repeat=4):
+        results = {"version": version, "engine-linux": linux, "engine-windows": windows, "data-mac": mac}
+        built = linux == "success" and ("windows" not in systems or windows == "success")
+        right = version == "success" and (tested == "true" or built) and ("mac" not in systems or mac == "success")
+        assert runs("pack", results, tested, systems) == right, results
+        assert runs("data", results, tested, systems) == (tested != "true" and built), results
 
 
 def test_what_was_tested_already_is_left_out_and_nothing_else() -> None:
     text = (ROOT / ".github" / "workflows" / "experimental.yml").read_text(encoding="utf-8")
-    left_out = re.findall(r"\n  ([\w-]+):\n(?:    .*\n)*?    if: needs\.version\.outputs\.tested != 'true'\n", text)
+    left_out = re.findall(r"\n  ([\w-]+):\n(?:    .*\n)*?    if: .*needs\.version\.outputs\.tested != 'true'", text)
     assert left_out == ["checks", "engine-linux", "engine-windows", "data"]
+
+
+def test_each_system_that_is_asked_for_is_tested_and_installed() -> None:
+    text = (ROOT / ".github" / "workflows" / "experimental.yml").read_text(encoding="utf-8")
+    data = text.partition("\n  data:\n")[2].partition("\n  pack:\n")[0]
+    with_windows, without = (json.loads(each) for each in re.findall(r"'(\[\{.*?\}\])'", data))
+    assert [each["target"] for each in without] == ["x86_64-linux"] * 2
+    assert [each["part"] for each in with_windows] == ["1/2", "2/2", "1/3", "2/3", "3/3"]
+    install = text.partition("\n  install:\n")[2].partition("\n  publish:\n")[0]
+    for target in release.TARGETS:
+        assert target in install
 
 
 def test_the_group_that_guards_notes_and_files_is_all_there() -> None:
