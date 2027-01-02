@@ -2,6 +2,9 @@
 
 from __future__ import annotations
 
+import random
+import time
+
 import pytest
 
 from addon.snappy_audio_editor.transcription import (
@@ -62,6 +65,20 @@ def test_a_field_with_only_media_has_no_text(field: str, answer: bool) -> None:
         ("Tag", "Tag<br>a &lt;b&gt; &amp; c"),
         ("[sound:a.mp3]", "[sound:a.mp3]<br>a &lt;b&gt; &amp; c"),
         ("<div>Tag</div>", "<div>Tag</div>a &lt;b&gt; &amp; c"),  # a block ends its line itself
+        ('<div><span style="color: red"> &nbsp;</span><br></div>', "a &lt;b&gt; &amp; c"),
+        # No words, but the user's all the same: it was overwritten.
+        *(
+            (kept, f"{kept}<br>a &lt;b&gt; &amp; c")
+            for kept in (
+                '<iframe src="https://example.org"></iframe>',
+                "<canvas></canvas>",
+                "<hr>",
+                '<video src="v.mp4">',
+                '<a href="https://example.org"></a>',
+                "<!-- mine -->",
+                '<table><tr><td style="height: 9px"></td></tr></table><input>',
+            )
+        ),
     ],
 )
 def test_text_goes_to_the_end_of_a_field(field: str, added: str) -> None:
@@ -82,6 +99,11 @@ def test_lines_stay_lines() -> None:
             'new<br><img src="a>b.png"> <video src="v.mp4"></video>',
         ),
         ("[anki:tts lang=de_DE]old[/anki:tts]", "new"),
+        (
+            'old<iframe src="a"></iframe><canvas id="b"></canvas>',
+            'new<br><iframe src="a"></iframe> <canvas id="b"></canvas>',
+        ),
+        ('old<video src="v.mp4">', 'new<br><video src="v.mp4">'),
     ],
 )
 def test_replacing_a_text_keeps_every_sound_and_picture(field: str, replaced: str) -> None:
@@ -147,6 +169,18 @@ def test_a_field_without_words_has_nothing_to_compare(field: str) -> None:
 def test_only_a_text_heard_whole_has_a_hundred_percent() -> None:
     found = compare("x " * 300 + "y", "x " * 300)
     assert found is not None and found.percent == 99
+
+
+def test_a_very_long_text_does_not_hold_up_the_editor() -> None:
+    """Twenty minutes of Chinese took 4 s (40: half a minute), on the thread that draws the window."""
+    chosen = random.Random(5)
+    common, rare = "的一是不了人我在有他", [chr(0x4E00 + n) for n in range(2000)]
+    card = "".join(chosen.choice(common) if chosen.random() < 0.3 else chosen.choice(rare) for _ in range(5_000))
+    heard = "".join("错" if at % 20 == 0 else sign for at, sign in enumerate(card))
+    begun = time.process_time()
+    found = compare(card, heard)
+    assert time.process_time() - begun < 0.5
+    assert found is not None and 93 <= found.percent <= 95
 
 
 def test_the_languages_of_all_note_types() -> None:

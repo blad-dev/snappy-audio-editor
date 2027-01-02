@@ -813,10 +813,22 @@ class SplitMenus implements Menus {
     field.status.append(action);
   }
 
+  configured(): void {
+    if (this.menu?.kind === TRANSCRIBE) this.close(false); // it shows what was to be chosen from
+    this.speech.configure();
+  }
+
+  free(field: FieldControls): void {
+    // A shortcut's edit, say, closed the window with the text; what it said stays.
+    if (!this.menu && this.speech.has(field)) this.offerText(field, field.status.textContent ?? "");
+  }
+
   // The window with the recognized text was closed without writing it.
-  private offerText(field: FieldControls): void {
-    if (this.host.busy) return;
-    this.host.setStatus(field, "info", t`The recognized text is in no field yet.`);
+  private offerText(field: FieldControls, said = ""): void {
+    if (this.host.busy || field.status.querySelector("[data-testid^=sae-show-text]")) return;
+    const text = t`The recognized text is in no field yet.`;
+    if (said) field.status.append(` ${text}`);
+    else this.host.setStatus(field, "info", text);
     const action = button({ "data-testid": `sae-show-text-${field.ord}` }, t`Show`);
     action.addEventListener("click", (event) => {
       event.stopPropagation(); // a click outside a menu closes it

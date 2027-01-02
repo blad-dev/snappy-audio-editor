@@ -92,6 +92,8 @@ def transcribe(
     assert mw is not None and mw.col is not None
     offered = runtime.offered_languages(current_config())
     if not can_choose(offered, language) or not _is_target(editor, to):
+        # Settings or the note type have changed since.
+        send_status(editor, session.token, fs.ord, "info", tr("Choose the language and the field again."))
         return
     assert isinstance(to, int) and isinstance(language, str)
     source = Path(mw.col.media.dir()) / fs.current_filename
@@ -265,10 +267,17 @@ def _bring(editor: Any, session: EditorSession, ord_: int, to: int, text: str, c
     send(editor, event)
 
 
+def not_now(editor: Any, session: EditorSession, ord_: int, to: object, text: object) -> None:
+    """The text could not be written: its window opens again, as no field has it yet."""
+    shown = to if isinstance(to, int) and _is_target(editor, to) else TO_CLIPBOARD
+    send(editor, {"type": "transcribed", "note": session.token, "ord": ord_, "text": str(text), "to": shown})
+
+
 def write_text(editor: Any, session: EditorSession, ord_: int, to: object, text: object, how: object) -> None:
-    if not _is_target(editor, to) or not isinstance(text, str) or not text.strip() or how not in ("add", "replace"):
+    if not _is_target(editor, to) or how not in ("add", "replace"):
+        not_now(editor, session, ord_, to, text)
         return
-    assert isinstance(to, int) and isinstance(how, str)
+    assert isinstance(to, int) and isinstance(how, str) and isinstance(text, str)
     if to == TO_CLIPBOARD:
         clipboard = QApplication.clipboard()
         assert clipboard is not None
@@ -279,7 +288,7 @@ def write_text(editor: Any, session: EditorSession, ord_: int, to: object, text:
     ruby = current_config().get(READINGS) is not False and not shows_brackets(editor.note.note_type(), name)
     after = with_text(before, text.strip(), how, ruby=ruby)
     _write(editor, session, ord_, to, after, added=after[len(before) :] if after.startswith(before) else "")
-    session.wrote = (to, before, after)
+    session.wrote[ord_] = (to, before, after)
     send(
         editor,
         {
@@ -295,10 +304,8 @@ def write_text(editor: Any, session: EditorSession, ord_: int, to: object, text:
 
 def take_back(editor: Any, session: EditorSession, ord_: int) -> None:
     """The field as it was before the last text, unless the user has changed it since: then it stays."""
-    if session.wrote is None:
-        return
-    (to, before, after), session.wrote = session.wrote, None
-    if to >= len(editor.note.fields) or editor.note.fields[to] != after:
+    to, before, after = session.wrote.pop(ord_, (0, "", None))
+    if after is None or to >= len(editor.note.fields) or editor.note.fields[to] != after:
         send_status(editor, session.token, ord_, "info", tr("The field was changed since, so it stays as it is."))
         return
     _write(editor, session, ord_, to, before)

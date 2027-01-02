@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import logging
+import threading
 from collections.abc import Callable, Sequence
 from contextlib import suppress
 from types import SimpleNamespace
@@ -116,18 +117,30 @@ class BatchController(RunController):
         ):
             raise ValueError("Choose a language before starting.")
         assert mw is not None and mw.col is not None
-        col, tools = mw.col, runtime.batch_tools(config, self.canceled)
+        col, last = mw.col, Report(len(self.note_ids))
         model_keeper().used()
 
         def log(line: str, report: Report) -> None:
+            nonlocal last
+            last = report
             self.log(line, report.processed, report.total, report.failures, report.progress if report.processed else "")
 
+        fetched: dict[int, int] = {}
+
+        def tell(percent: int, size: int) -> None:
+            """Each fifth of a model is a line of the log. Several notes may wait for the same one."""
+            with fetching:
+                if percent // 20 > fetched.get(size, -1):
+                    fetched[size] = percent // 20
+                    log(downloading(percent, size), last)
+
+        fetching, tools = threading.Lock(), runtime.batch_tools(config, self.canceled, tell)
         workers = runtime.background_workers()
         asks = _warns(config) and not command.get("replace")
 
         def work() -> Report | Replaced:
             if request.operation == "transcribe":
-                self._fetch_model(request.parameters, log)
+                self._fetch_model(request.parameters["language"], config, tell)
             if asks:
                 replaced = replaced_content(col, self.note_ids, request, tools, self.canceled)
                 if replaced is not None and not self.canceled():
@@ -136,20 +149,12 @@ class BatchController(RunController):
 
         return work
 
-    def _fetch_model(self, parameters: dict[str, Any], log: Callable[[str, Report], None]) -> None:
-        """Before the first note, so that the log says what the run waits for."""
-        models, told = runtime.speech_models(), -1
-        language = parameters["language"]
-        model = models.telling_languages_apart() if language == AUTO else models.model(language)
-
-        def tell(percent: int) -> None:
-            nonlocal told
-            if percent // 20 > told:  # each is a line of the log
-                told = percent // 20
-                log(downloading(percent), Report(len(self.note_ids)))
-
+    def _fetch_model(self, language: str, config: dict[str, Any], tell: Callable[[int, int], None]) -> None:
+        """Before the first note: if it cannot be fetched, the run ends with one error, not with one a note."""
+        models = runtime.speech_models()
+        model = models.telling_languages_apart() if language == AUTO else models.listener(language, config).model
         with suppress(StoppedError):  # the run then ends before its first note, and says so
-            model.ensure(tell, self.canceled)
+            model.ensure(lambda percent: tell(percent, model.size), self.canceled)
 
     def asks(self, result: Report | Replaced) -> bool:
         if not isinstance(result, Replaced):

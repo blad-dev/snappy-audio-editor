@@ -603,17 +603,23 @@ def _run_command(editor: Any, session: EditorSession, ord_: int, command: dict[s
             if not in_note(editor, path.name):  # else it was copied into a field (SPEC C33)
                 let_go(editor, path.name)
         return
-    if command["cmd"] == "remove-copy" and not session.busy:
+    if session.busy and command["cmd"] in ("remove-copy", "take-text-back"):
+        send_status(editor, session.token, ord_, "info", STILL_PROCESSING())
+        return
+    if command["cmd"] == "remove-copy":
         copied = command.get("copied")
         once_saved(editor, lambda: session_of(editor) is session and remove_copy(editor, session, ord_, copied))
         return
-    if command["cmd"] == "write-text" and not session.busy:
+    if command["cmd"] == "write-text":
         text = command.get("to"), command.get("text"), command.get("how")
+        if session.busy:
+            editor_speech.not_now(editor, session, ord_, *text[:2])
+            return
         once_saved(
             editor, lambda: session_of(editor) is session and editor_speech.write_text(editor, session, ord_, *text)
         )
         return
-    if command["cmd"] == "take-text-back" and not session.busy:
+    if command["cmd"] == "take-text-back":
         once_saved(editor, lambda: session_of(editor) is session and editor_speech.take_back(editor, session, ord_))
         return
     if not is_index(index):

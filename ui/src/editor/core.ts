@@ -259,6 +259,7 @@ class Runtime extends Playback implements MenuHost {
     this.mute = !!data.mute;
     PAGE.toggle("sae-away", !!data.away);
     PAGE.toggle(FOLDED, !!data.folded);
+    this.menus?.configured();
   }
 
   // Settings were saved: the toolbars get their new buttons; what is drawn, recorded, chosen and heard stays (F-TB-20).
@@ -973,6 +974,7 @@ class Runtime extends Playback implements MenuHost {
     this.busy = null;
     for (const each of this.fields.values()) this.setLocked(each, false);
     if (this.focused) this.focusAgain(field, this.focused);
+    this.menus?.free(field);
     this.drawNext();
   }
 

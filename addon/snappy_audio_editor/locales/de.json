@@ -220,5 +220,6 @@
  "The text matches the recording.": "Der Text stimmt mit der Aufnahme überein.",
  "The model could not be removed: {0}": "Das Modell konnte nicht entfernt werden: {0}",
  "Downloading the model for recognition ({0} MB)… {1}%": "Das Modell für die Erkennung wird heruntergeladen ({0} MB)… {1} %",
- "The graphics card could not be used. Until Anki's next start the processor does the work.": "Die Grafikkarte konnte nicht verwendet werden. Bis zum nächsten Start von Anki übernimmt der Prozessor die Arbeit."
+ "The graphics card could not be used. Until Anki's next start the processor does the work.": "Die Grafikkarte konnte nicht verwendet werden. Bis zum nächsten Start von Anki übernimmt der Prozessor die Arbeit.",
+ "Choose the language and the field again.": "Bitte Sprache und Feld neu wählen."
 }

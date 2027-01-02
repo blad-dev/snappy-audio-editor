@@ -4,12 +4,14 @@ from __future__ import annotations
 
 import hashlib
 import random
+import time
 import zipfile
 from collections.abc import Iterator
 from pathlib import Path
 from typing import TYPE_CHECKING
 
 import pytest
+from snappy_audio_editor import downloaded_model
 from snappy_audio_editor.engine_install import InstallError, Pack
 from snappy_audio_editor.speech_models import (
     TEXTS,
@@ -199,6 +201,17 @@ def test_a_model_of_several_files_comes_whole_goes_on_and_goes_away(server, mode
     assert not model.here() and not model.ready() and not list(model.path.iterdir())
     model.ensure()
     assert model.ready() and len(server.asked) == 3
+
+
+def test_looking_through_an_installed_model_is_no_download(models, monkeypatch) -> None:
+    """Reading 2 GB takes seconds: "Downloading… 0%" stood there meanwhile, at the first use of each session."""
+    models.offers("de")[1].model.ensure()
+    again, told = models.offers("de")[1].model, list[int]()
+    again._whole = False  # as in the next session
+    read = downloaded_model.is_whole
+    monkeypatch.setattr(downloaded_model, "is_whole", lambda *file: (time.sleep(0.2), read(*file))[1])
+    again.ensure(told.append)
+    assert again.ready() and told == []
 
 
 def test_the_table_of_the_large_ones_is_whole() -> None:

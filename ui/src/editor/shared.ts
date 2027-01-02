@@ -212,6 +212,10 @@ export interface Menus {
   open(field: FieldControls, kind: MenuKind): void;
   close(refocus: boolean): void;
   isOpen(): boolean;
+  /** The page has new settings, or those of another note. */
+  configured(): void;
+  /** What ``field`` was busy with has ended. */
+  free(field: FieldControls): void;
   /** Opens or closes the field's Help panel under ``toggle`` (F-STA-03). */
   help(field: FieldControls, toggle: HTMLElement): void;
   /** A shortcut (SPEC C20): runs ``command`` in the field being typed in, else in the first one with audio. */

@@ -25,10 +25,13 @@ CLIPBOARD = ":clipboard"
 _QUOTED = r"""(?:[^>"']|"[^"]*"|'[^']*')*"""
 # What a field can hold besides text, and what must outlive a new text.
 _MEDIA = re.compile(
-    rf"\[sound:[^\]]*\]|<(video|audio|object|svg|picture)\b{_QUOTED}>.*?</\1\s*>|<(?:img|embed)\b{_QUOTED}>",
+    rf"\[sound:[^\]]*\]|<(video|audio|object|svg|picture|iframe|canvas)\b{_QUOTED}>(?:.*?</\1\s*>)?"
+    rf"|<(?:img|embed)\b{_QUOTED}>",
     re.IGNORECASE | re.DOTALL,
 )
 _TAG = re.compile(rf"</?[a-z]{_QUOTED}>|<!--.*?-->", re.IGNORECASE | re.DOTALL)
+# What an editor leaves in a field whose words were deleted. All else is the user's, also where nothing is to be read.
+_BLANK = re.compile(rf"(?:\s|&nbsp;|</?(?:br|div|p|span|font|b|i|u|em|strong)\b{_QUOTED}>)*", re.IGNORECASE)
 _LINE_ENDS = re.compile(r"(?:<br\s*/?>|</(?:div|p|ul|ol|li|table|blockquote|h[1-6]|pre)\s*>)\s*$", re.IGNORECASE)
 
 # Comparing a card's text with what was heard: readings, hints and the signs of a cloze are not said.
@@ -45,6 +48,10 @@ _UNIT = re.compile(
 )
 # Signs that help a learner and that no model writes: stress, and the vowels of Arabic and Hebrew.
 _AIDS = re.compile("[\u0300-\u036f\u0591-\u05c7\u064b-\u0652\u0670]")
+
+
+# Words, or characters where a language writes no spaces.
+LONG = 1000
 
 
 class Choice(NamedTuple):
@@ -74,10 +81,10 @@ def with_text(field_html: str, text: str, how: str, *, ruby: bool = False) -> st
     new = "<br>".join(html.escape(line, quote=False) for line in text.splitlines())
     if ruby:
         new = as_ruby(new)
-    media = [found.group() for found in _MEDIA.finditer(field_html)]
     if how == "replace":
+        media = [found.group() for found in _MEDIA.finditer(field_html)]
         return f"{new}<br>{' '.join(media)}" if media else new
-    if not media and not has_text(field_html):
+    if _BLANK.fullmatch(field_html):
         return new
     return f"{field_html}{'' if _LINE_ENDS.search(field_html) else '<br>'}{new}"
 
@@ -156,7 +163,9 @@ def compare(field_html: str, heard: str) -> Comparison | None:
         return None
     card_at[0] = heard_at[0] = 0  # a sign before the first word belongs to it
     same, total, parts = 0, 0, []
-    for what, a, b, c, d in SequenceMatcher(None, card_keys, heard_keys, autojunk=False).get_opcodes():
+    # A long text begins no match at its most frequent words: with them, an hour of Chinese took half a minute.
+    matcher = SequenceMatcher(None, card_keys, heard_keys, autojunk=len(heard_keys) > LONG)
+    for what, a, b, c, d in matcher.get_opcodes():
         # "weiter gehen" and "weitergehen" sound the same
         if what == "equal" or "".join(card_keys[a:b]) == "".join(heard_keys[c:d]):
             same, total = same + b - a, total + b - a
