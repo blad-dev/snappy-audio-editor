@@ -38,6 +38,7 @@ if TYPE_CHECKING:
 
 log = logging.getLogger(__name__)
 STILL_PROCESSING = tr_later("Still processing. Please wait.")
+COMMAND_FAILED = tr_later("Audio processing failed.")
 STOPPED = tr_later("Stopped. The note is as it was.")
 NO_AUDIO = tr_later("No [sound:...] reference found in the current field.")
 REFERENCED_AUDIO_MISSING = tr_later("The referenced audio file was not found in Anki's media folder.")

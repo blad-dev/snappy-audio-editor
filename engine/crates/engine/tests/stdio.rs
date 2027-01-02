@@ -1114,7 +1114,8 @@ fn the_spoken_language_is_one_of_those_asked_for() {
     let heard = ask(2, &source, json!(["en", "de", "ja-Hira", "ru"]));
     assert_eq!(heard["language"], "de", "{heard}");
     assert!(heard["sure"].as_f64().unwrap() > 0.25, "{heard}");
-    let silence = temp_dir("silence").join("silence.wav");
+    let dir = temp_dir("silence");
+    let silence = dir.join("silence.wav");
     write_mono_wav(&silence, 24_000, &[0i16; 48_000]);
     let wanted = json!({"language": null, "sure": 0.0});
     assert_eq!(ask(3, &silence, json!(["en", "de"])), wanted);

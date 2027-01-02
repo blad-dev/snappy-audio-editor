@@ -15,7 +15,7 @@ import sysconfig
 import tempfile
 import threading
 import time
-from collections.abc import Callable
+from collections.abc import Callable, Mapping
 from pathlib import Path
 from typing import TYPE_CHECKING, Any, TypeVar
 
@@ -391,7 +391,7 @@ def speech_models() -> SpeechModels:
     return _speech
 
 
-def offered_languages(config: dict[str, Any]) -> SpeechSettings:
+def offered_languages(config: Mapping[str, Any]) -> SpeechSettings:
     """What a window of Transcribe chooses a language from."""
     from .l10n import language
     from .transcription import my_languages

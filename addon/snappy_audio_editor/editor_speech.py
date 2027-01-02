@@ -49,7 +49,7 @@ from .transcription import (
 if TYPE_CHECKING:
     from collections.abc import Callable
 
-    from .contracts import Method, SpeechSettings, TranscribedEvent
+    from .contracts import Method, SpeechSettings, TextPart, TranscribedEvent
     from .downloaded_model import DownloadedModel
 
 TO_CLIPBOARD = -1
@@ -196,10 +196,8 @@ def _bring(editor: Any, session: EditorSession, ord_: int, to: int, text: str, c
         if check and found.percent == 100:
             send_status(editor, session.token, ord_, "info", tr("The text matches the recording."))
             return
-        event["match"] = {
-            "percent": found.percent,
-            "parts": [{"text": text, "only": only} if only else {"text": text} for text, only in found.parts],
-        }
+        parts: list[TextPart] = [{"text": text, "only": only} if only else {"text": text} for text, only in found.parts]
+        event["match"] = {"percent": found.percent, "parts": parts}
     send(editor, event)
 
 

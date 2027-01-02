@@ -71,6 +71,7 @@ if TYPE_CHECKING:
 from .editor import GRAPH_STALE, RECOVERY_STALE
 from .editor_fields import add_beside, add_to, remember_too_loud, show_file
 from .editor_session import (
+    COMMAND_FAILED,
     NO_AUDIO,
     REFERENCED_AUDIO_MISSING,
     EditorSession,
@@ -88,7 +89,6 @@ from .editor_session import (
     trash,
 )
 
-COMMAND_FAILED = tr_later("Audio processing failed.")
 PRESET_NO_CHANGES = tr_later("Preset made no changes.")
 CANCELLED = "AQE-ENGINE-CANCELLED"
 PROCESSING_LABEL = tr_later("Processing with ffmpeg")
