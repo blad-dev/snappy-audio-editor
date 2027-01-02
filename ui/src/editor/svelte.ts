@@ -692,8 +692,7 @@ export function inOrder(ask: Ask, stored = new Queue()): Ask {
 
 /** One loading of a note by Anki's page, which asks for all the note's texts with one AbortSignal. */
 interface Loading {
-  id: string;
-  fields: string[]; // the texts the note came with
+  id: string | null; // the page tells none until it has shown its first one
   signal: AbortSignal;
   answers: Promise<Response>[];
   answered: boolean; // the page has them all, and goes on
@@ -718,13 +717,21 @@ export function onlyShown(ask: Ask, now: () => NoteInfo): { ask: Ask; late(ask: 
   let stale: { id: string; fields: string[] } | null = null;
   let asked = 0; // what a loading still waits for before it shows its texts
 
+  const there = (): NoteInfo | null => {
+    try {
+      return now();
+    } catch {
+      return null; // no note has been shown yet
+    }
+  };
   const begins = (signal: AbortSignal): Loading => {
-    const { id, fields } = now();
+    const note = there();
+    const id = note?.id ?? null;
     let end = (): void => undefined;
     const over = new Promise<void>((done) => (end = done));
     const before = loadings.map((other) => other.over);
-    const mine: Loading = { id, fields: [...fields], signal, answers: [], answered: false, ready: Promise.resolve(), over, end };
-    if (shown !== id || loadings.some((other) => other.id !== id)) unshown.set(id, mine.fields);
+    const mine: Loading = { id, signal, answers: [], answered: false, ready: Promise.resolve(), over, end };
+    if (note && (shown !== id || loadings.some((other) => other.id !== id))) unshown.set(note.id, [...note.fields]); // those it came with
     void over.then(() => loadings.splice(loadings.indexOf(mine), 1));
     mine.ready = Promise.all(before).then(async () => {
       const got = await Promise.all(mine.answers);
@@ -743,8 +750,9 @@ export function onlyShown(ask: Ask, now: () => NoteInfo): { ask: Ask; late(ask: 
     if (loadings.includes(loading)) shows(loading);
   };
   const shows = (loading: Loading): void => {
-    shown = loading.id;
-    if (!loadings.some((other) => other !== loading && other.id === shown)) unshown.delete(shown);
+    const others = loadings.filter((other) => other !== loading);
+    shown = loading.id ?? (others.length ? null : (there()?.id ?? null));
+    if (shown !== null && !others.some((other) => other.id === shown)) unshown.delete(shown);
     loading.end();
   };
   /** Anki's answer, whole, as the page would get no more of it once the loading is called off. */
@@ -752,7 +760,10 @@ export function onlyShown(ask: Ask, now: () => NoteInfo): { ask: Ask; late(ask: 
     const got = await answer;
     return new Response(await got.arrayBuffer(), { status: got.status, headers: got.headers });
   };
-  const isUnshown = (): boolean => unshown.size > 0 && unshown.has(now().id);
+  const unshownNow = (): string | null => {
+    const id = there()?.id;
+    return id !== undefined && unshown.has(id) ? id : null;
+  };
 
   const guarded: Ask = (...request) => {
     const method = /[^/]*$/.exec(urlOf(request[0]))![0];
@@ -771,20 +782,21 @@ export function onlyShown(ask: Ask, now: () => NoteInfo): { ask: Ask; late(ask: 
       const loading = loadings.find((other) => other.answered);
       if (loading) shows(loading);
     } else if (method === "updateNotes") {
-      const { id, fields } = now();
-      const texts = unshown.get(id) ?? (stale?.id === id ? stale.fields : null);
+      const note = there();
+      const texts = note && (unshown.get(note.id) ?? (stale?.id === note.id ? stale.fields : null));
       stale = null;
       if (texts) {
-        for (const [ord, text] of texts.entries()) fields[ord] = text;
+        for (const [ord, text] of texts.entries()) note.fields[ord] = text;
         return Promise.resolve(new Response(new Uint8Array()));
       }
     }
     return ask(...request);
   };
   const late = (around: Ask): Ask => async (...request) => {
-    const old = urlOf(request[0]).endsWith("/decodeIriPaths") && isUnshown() ? now().id : null;
+    const old = urlOf(request[0]).endsWith("/decodeIriPaths") ? unshownNow() : null;
     const answer = await around(...request);
-    if (old !== null && now().id === old && !isUnshown()) stale = { id: old, fields: [...now().fields] };
+    const note = old === null ? null : there();
+    if (note?.id === old && !unshownNow()) stale = { id: note.id, fields: [...note.fields] };
     return answer;
   };
   const ends = (id: string): void => {

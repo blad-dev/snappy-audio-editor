@@ -857,6 +857,7 @@ describe("nothing is stored of a note that Anki's page has not shown yet", () =>
   const KEPT: Record<string, string[]> = { "1": ["one", "word"], "2": ["next", "Back"], "3": ["third", "Rear"] };
   let page: Page;
   let note: NoteInfo | null;
+  let kind: string | null;
   let shows: string[];
   let sent: [string, string[]][];
   let late: string[]; // the requests that are answered only by answer()
@@ -883,7 +884,7 @@ describe("nothing is stored of a note that Anki's page has not shown yet", () =>
     const came = [...KEPT[nid!]];
     await ask("getProfileConfigJson");
     await ask("getProfileConfigJson");
-    shows = came;
+    [shows, kind] = [came, "5"];
     await ask("getMetaJson");
     for (let left = 3; left > 0; left -= 1) await ask("getConfigJson");
   };
@@ -908,6 +909,7 @@ describe("nothing is stored of a note that Anki's page has not shown yet", () =>
   beforeEach(async () => {
     [note, off, shows, sent, late, waiting] = [null, null, ["", ""], [], [], []];
     asks = () => true;
+    kind = null;
     page = {
       fetch: (what, more) => {
         const method = String(what).split("/").pop()!;
@@ -927,7 +929,10 @@ describe("nothing is stored of a note that Anki's page has not shown yet", () =>
         off = new AbortController();
         return loads(args, off.signal);
       },
-      getNoteInfo: () => ({ ...note!, id: note!.id, fields: note!.fields }),
+      getNoteInfo: () => {
+        if (!kind) throw new TypeError("Cannot read properties of null (reading 'id')"); // until the first note is shown
+        return { ...note!, mid: kind };
+      },
       saveNow: async () => undefined,
     };
     start(page as unknown as Parameters<typeof start>[0], () => undefined);
@@ -1072,11 +1077,19 @@ describe("nothing is stored of a note that Anki's page has not shown yet", () =>
   });
 
   it("and a page without a note gets all its answers", async () => {
-    note = null;
-    page.getNoteInfo = () => {
-      throw new TypeError("Cannot read properties of undefined (reading 'id')");
-    };
-    for (const method of ["getProfileConfigJson", "getMetaJson", "getConfigJson", "decodeIriPaths", "getNote"]) expect(await ask(method)).toBe("sent");
+    kind = null;
+    const { signal } = new AbortController();
+    for (const method of ["getProfileConfigJson", "getMetaJson", "getConfigJson", "decodeIriPaths", "updateNotes"]) expect(await ask(method)).toBe("sent");
+    expect(await ask("encodeIriPaths", signal)).toBe("sent");
+  });
+
+  it("nor is anything held back of the first one once it is there", async () => {
+    late = ["getProfileConfigJson"];
+    load("1");
+    await passed();
+    shows = ["one", "typed"];
+    await leave(1);
+    expect(sent).toEqual([["1", ["one", "typed"]]]);
   });
 });
 
