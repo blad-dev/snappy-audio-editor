@@ -1,7 +1,7 @@
 // Our script in Anki's new editor (SPEC C39), with a stand-in for what Anki's page offers.
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
-import { CALM_MS, inOrder, inTurn, LEAVE_MS, LOOK_MS, NotePage, READING_MS, SETTLE_MS, type NoteInfo, rebased, start, tellsOfAdded, USED_MS } from "../src/editor/svelte";
+import { CALM_MS, inOrder, inTurn, LEAVE_MS, LOOK_MS, NotePage, Queue, READING_MS, SETTLE_MS, type NoteInfo, rebased, start, tellsOfAdded, USED_MS } from "../src/editor/svelte";
 
 type Said = { load: number; typed?: boolean; writes: number; id: string; fields: string[]; answers?: number };
 
@@ -803,19 +803,26 @@ describe("Anki's page gets a field's texts in the order in which it asked", () =
     expect(got).toEqual([]);
     answers.get("old")!(new Response("old"));
     await vi.advanceTimersByTimeAsync(0);
-    expect(got).toEqual(["old"]); // the page has it, and is about to put it into the note
-    void ask("http://127.0.0.1/_anki/updateNotes", {}).catch(() => undefined);
-    await vi.advanceTimersByTimeAsync(0);
+    await vi.advanceTimersByTimeAsync(1);
     expect(got).toEqual(["old", "new"]);
   });
 
-  it("nor is the page waited for long that stores nothing then", async () => {
-    answers.get("old")!(new Response("old"));
-    answers.get("new")!(new Response("new"));
-    await vi.advanceTimersByTimeAsync(USED_MS - 1);
-    expect(got).toEqual(["old"]);
+  it("all is over once the page has asked for the save, or stores nothing", async () => {
+    const stored = new Queue();
+    ask = inOrder((what, more) => Promise.resolve(new Response(String(more?.body ?? what))), stored);
+    asks("one");
+    asks("two");
     await vi.advanceTimersByTimeAsync(2);
-    expect(got).toEqual(["old", "new"]);
+    expect(got).toEqual(["one", "two"]);
+    expect(stored.last).not.toBeNull();
+    void ask("http://127.0.0.1/_anki/updateNotes", {});
+    await vi.advanceTimersByTimeAsync(0);
+    expect(stored.last).toBeNull();
+    asks("three");
+    await vi.advanceTimersByTimeAsync(USED_MS - 1);
+    expect(stored.last).not.toBeNull();
+    await vi.advanceTimersByTimeAsync(2);
+    expect(stored.last).toBeNull();
   });
 
   it("one that fails holds up no other, and says so", async () => {
@@ -916,6 +923,22 @@ describe("Anki's saves go one after the other", () => {
     await ask(new Request("http://127.0.0.1/_anki/addNote"));
     await ask("http://127.0.0.1/_anki/getNote");
     expect(added).toHaveBeenCalledTimes(1);
+  });
+
+  it("a field's text does not wait for a save that is held up: the next note could be shown by then", async () => {
+    const save = new Promise<Response>(() => undefined);
+    const fetch = ((what: string, more?: RequestInit) => (what === SAVE ? save : Promise.resolve(new Response(String(more?.body))))) as typeof globalThis.fetch;
+    const page = { saveNow: async () => undefined, loadNote: async () => undefined, getNoteInfo: () => ({ id: null, mid: null, fields: [] }), fetch };
+    start(page as unknown as Parameters<typeof start>[0], () => undefined);
+    const got: string[] = [];
+    const leave = (text: string) =>
+      void page.fetch("http://127.0.0.1/_anki/decodeIriPaths", { method: "POST", body: text }).then(async (answer) => {
+        got.push(await answer.text());
+        void page.fetch(SAVE, { method: "POST", body: text });
+      });
+    for (const text of ["left", "left again", "and again"]) leave(text);
+    await vi.advanceTimersByTimeAsync(5);
+    expect(got).toEqual(["left", "left again", "and again"]);
   });
 
   it("and nothing else waits", () => {

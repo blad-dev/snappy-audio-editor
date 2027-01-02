@@ -654,22 +654,29 @@ export function inTurn(ask: Ask, failed: (save: BodyInit) => void = () => undefi
 
 /** Anki's page has a field's text made ready for the note when the field is left, and again after the next letters, and puts
  * in what it gets: an older text that comes last takes those letters away. So each waits for the one before, but not for
- * ever: until the page has put that in, which it then stores. Our edits move the caret away and back, and type at once. */
-export function inOrder(ask: Ask, queue = new Queue()): Ask {
-  let used = (): void => undefined;
+ * ever, and for nothing else: Anki's page leaves its fields one after the other, and one that is late writes its text into
+ * the note that is shown by then. ``stored`` is over once the page has put in all and asked for the save. */
+export function inOrder(ask: Ask, stored = new Queue()): Ask {
+  let last: Promise<unknown> | null = null;
+  let used: (() => void)[] = [];
   return (...asked) => {
     const url = urlOf(asked[0]);
-    if (/\/(updateNotes|noteFieldsCheck)$/.test(url)) used();
+    if (/\/(updateNotes|noteFieldsCheck)$/.test(url)) {
+      for (const done of used) done();
+      used = [];
+    }
     if (!url.endsWith("/decodeIriPaths")) return ask(...asked);
     const answer = ask(...asked).then(async (got) => {
       await got.clone().arrayBuffer(); // all of it is here: the page has it at once
       return got;
     });
-    const mine = queue.last ? Promise.race([queue.last, sleep(LEAVE_MS)]).then(() => answer) : answer;
+    const mine = last ? Promise.race([last, sleep(LEAVE_MS)]).then(() => answer) : answer;
     answer.catch(() => undefined); // told below, once it is its turn
-    const put = (): Promise<unknown> => Promise.race([new Promise<void>((done) => (used = done)), sleep(USED_MS)]);
-    const over: Promise<unknown> = mine.then(put, () => undefined).then(() => queue.last === over && (queue.last = null));
-    queue.last = over;
+    const over: Promise<unknown> = mine.then(() => sleep(0), () => undefined).then(() => last === over && (last = null));
+    last = over;
+    const put = (): Promise<unknown> => Promise.race([new Promise<void>((done) => used.push(done)), sleep(USED_MS)]);
+    const saved: Promise<unknown> = mine.then(put, () => undefined).then(() => stored.last === saved && (stored.last = null));
+    stored.last = saved;
     return mine;
   };
 }
@@ -716,7 +723,7 @@ export function start(page: AnkiPage & { __snappyN?: NotePage; bridgeCommand?: T
     const ask = page.fetch.bind(page);
     const counted: Ask = (...asked) => ask(...asked).finally(() => (notes.heard += 1));
     page.fetch = tellsOfAdded(
-      inTurn(inOrder(counted, texts), async (save) => send({ cmd: "unstored", request: await coded(new Response(save)) }), queue),
+      inOrder(inTurn(counted, async (save) => send({ cmd: "unstored", request: await coded(new Response(save)) }), queue), texts),
       async (answer) => send({ cmd: "added", answer: await coded(answer) }),
     );
   }
