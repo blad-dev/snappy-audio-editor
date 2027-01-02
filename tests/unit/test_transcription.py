@@ -171,16 +171,42 @@ def test_only_a_text_heard_whole_has_a_hundred_percent() -> None:
     assert found is not None and found.percent == 99
 
 
-def test_a_very_long_text_does_not_hold_up_the_editor() -> None:
-    """Twenty minutes of Chinese took 4 s (40: half a minute), on the thread that draws the window."""
+def _long(signs: str, count: int, wrong: str, *, every: int = 25) -> tuple[str, str]:
     chosen = random.Random(5)
-    common, rare = "的一是不了人我在有他", [chr(0x4E00 + n) for n in range(2000)]
-    card = "".join(chosen.choice(common) if chosen.random() < 0.3 else chosen.choice(rare) for _ in range(5_000))
-    heard = "".join("错" if at % 20 == 0 else sign for at, sign in enumerate(card))
+    card = "".join(chosen.choice(signs) for _ in range(count))
+    return card, "".join(wrong if at % every == 0 else sign for at, sign in enumerate(card))
+
+
+THAI = "กขคงจชซดตถทนบปผพฟมยรลวสหอะาเแโไ"
+HAN = "的一是不了人我在有他" * 80 + "".join(chr(0x4E00 + n) for n in range(2000))
+
+
+@pytest.mark.parametrize(
+    ("signs", "wrong"), [(THAI, "ๆ"), ("あいうえおかきくけこさしすせそたちつてとなにぬねのはひふ", "ん"), (HAN, "错")]
+)
+@pytest.mark.parametrize("count", [900, 3_000, 10_000])
+def test_a_long_text_is_compared_as_well_as_a_short_one_and_soon(signs: str, wrong: str, count: int) -> None:
+    """It is done on the thread that draws the window: 40 minutes of Chinese took half a minute."""
+    card, heard = _long(signs, count, wrong)
     begun = time.process_time()
     found = compare(card, heard)
-    assert time.process_time() - begun < 0.5
-    assert found is not None and 93 <= found.percent <= 95
+    assert time.process_time() - begun < 0.8
+    assert found is not None and 95 <= found.percent <= 97
+    assert "".join(part.text for part in found.parts if part.only != "heard") == card
+    assert "".join(part.text for part in found.parts if part.only != "field") == heard
+
+
+def test_two_long_texts_that_have_nothing_in_common_are_compared_soon() -> None:
+    begun = time.process_time()
+    found = compare(_long(THAI, 10_000, "ๆ")[0], _long(THAI[::-1], 9_000, "ๆ")[1][::-1])
+    assert found is not None and found.percent < 60
+    assert time.process_time() - begun < 1.5
+
+
+def test_a_missing_paragraph_does_not_spoil_what_follows() -> None:
+    card, heard = _long(THAI, 4_000, "ๆ")
+    found = compare(card, heard[:1_000] + heard[2_200:])
+    assert found is not None and 66 <= found.percent <= 68
 
 
 def test_the_languages_of_all_note_types() -> None:
