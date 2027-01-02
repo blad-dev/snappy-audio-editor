@@ -154,4 +154,22 @@ describe("the languages' names", () => {
     ["no-Nynorsk", "en", "Norwegian Nynorsk"],
     ["xx-??", "en", "xx-??"],
   ])("%s in %s is %s", (code, locale, name) => expect(languageName(code, locale)).toBe(name));
+
+  it("shows the words on the graph without writing them, and hides them again", async () => {
+    const runtime = await mounted({ mine: ["de"], language: "de" });
+    press(); // no field is chosen yet, and the graph needs none
+    const show = $<HTMLButtonElement>("sae-transcribe-0-words")!;
+    expect([show.textContent, show.disabled]).toEqual(["Show words on graph", false]);
+    show.click();
+    expect(commands()).toEqual([{ cmd: "transcribe", note: "n1", ord: 0, file: 0, language: "de", to: -1, show: true }]);
+    runtime.receive({ type: "words", note: "n1", ord: 0, filename: "a.mp3", words: [{ text: "Hallo", start_ms: 0, end_ms: 400 }] });
+    runtime.receive({ type: "status", note: "n1", ord: 0, kind: "info", text: "" });
+    sent.length = 0;
+    press();
+    expect($("sae-transcribe-0-words")!.textContent).toBe("Hide words");
+    $("sae-transcribe-0-words")!.click();
+    press();
+    $("sae-transcribe-0-words")!.click(); // they are known by now: only the graph is missing
+    expect(commands()).toMatchObject([{ cmd: "analyze" }]);
+  });
 });

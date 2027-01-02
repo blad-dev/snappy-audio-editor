@@ -213,6 +213,26 @@ def test_transcribed(anki_mw, camera) -> None:
         camera.elements(editor.web, "transcribed-closed")
 
 
+def test_words_on_the_graph(anki_mw, camera) -> None:
+    """C86: with room; more than one line has room for; in two lines; and the one that is heard."""
+    few = ["Der", "Vertrag", "ist", "gestern", "unterschrieben"]
+    text = "Ich habe es dir ja schon ein paar Mal zu sagen versucht aber du hörst mir nie richtig zu wenn es so ist"
+    many = text.split()
+    for name, said, two in (("", few, False), ("-many", many, False), ("-two-lines", many, True)):
+        with editor_page(anki_mw, camera, "word.wav", words_in_two_lines=two) as editor:
+            state = click_graph_and_wait(editor, lambda state: state["pitchPaths"] > 0)
+            each = state["durationMs"] // len(said)
+            words = [{"text": text, "start_ms": at * each, "end_ms": (at + 1) * each} for at, text in enumerate(said)]
+            receive(editor, type="words", filename=state["sourceFilename"], words=words)
+            heard = test_id("sae-word-heard")
+            wait_for_js_condition(editor.web, f"!!document.querySelector({heard!r})?.dataset.shown", timeout=5.0)
+            camera.elements(editor.web, f"graph-words{name}")
+            if not two:
+                # As playback would light it, but at a time that does not pass.
+                run_js(editor.web, f"window.__snappyTest.progress(0, {each * 3 + 5})")
+                camera.elements(editor.web, f"graph-words-heard{name}")
+
+
 def test_tooltips(anki_mw, camera) -> None:
     with editor_page(anki_mw, camera, "word.wav") as editor:
         for name, command, disabled in (("", "graph", False), ("-disabled", "undo", True)):

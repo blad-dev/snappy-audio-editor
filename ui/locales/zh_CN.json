@@ -693,5 +693,9 @@
  "TinyASR is small and fast. The large models make fewer mistakes, take longer and need 1.5 to 3.5 GB of free memory. The figures are for sentences read aloud (Google's FLEURS, as TinyASR's page gives them); with single words there can be more.": "TinyASR小巧快速。大型模型错误更少，但耗时更长，并需要1.5到3.5 GB可用内存。数据针对朗读的句子（Google的FLEURS，取自TinyASR的页面）；单个词的错误可能更多。",
  "Use the graphics card for the large models": "大型模型使用显卡",
  "On a fast graphics card they need a quarter to half of the time. Each large model needs another download for it, of 0.8 to 4 GB. If the card cannot do it, the processor does.": "在较快的显卡上，所需时间为原来的四分之一到一半。为此，每个大型模型还需要下载 0.8 到 4 GB。如果显卡无法处理，则由处理器完成。",
- "The graphics card could not be used: {0}": "无法使用显卡：{0}"
+ "The graphics card could not be used: {0}": "无法使用显卡：{0}",
+ "Show words on graph": "在图上显示词语",
+ "Hide words": "隐藏词语",
+ "Shows each word under the pitch curve where it is said. During playback the word that is heard lights up.": "在音高曲线下方，于每个词说出的位置显示该词。播放时，正在听到的词会亮起。",
+ "Two lines for the words under the pitch curve, so that more of them have room": "音高曲线下方的词语占两行，以便显示更多词"
 }

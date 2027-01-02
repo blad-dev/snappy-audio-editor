@@ -24,6 +24,8 @@ export interface TestApi {
   // The graph as the original's e2e read it from its SVG (F-GRA-01): the runtime's part and what was drawn.
   graph(ord: number): (GraphCore & GraphState) | null;
   setCursor(ord: number, ms: number): number | null;
+  /** As if the playback were at ``ms``. */
+  progress(ord: number, ms: number): void;
   setViewport(ord: number, startMs: number, endMs: number): void;
   setCursorAtClientX(ord: number, clientX: number): { cursorMs: number; cursorX: number } | null;
 }
@@ -123,6 +125,10 @@ function createTestApi(runtime: Inside): TestApi {
       if (!field) return null;
       inside.menus?.setCursor(field, ms);
       return ms;
+    },
+    progress(ord, ms) {
+      const field = inside.fields.get(ord);
+      if (field) inside.menus?.progress(field, ms);
     },
     setViewport: (ord, startMs, endMs) => {
       const field = fields.get(ord);

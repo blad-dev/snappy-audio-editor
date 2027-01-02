@@ -29,22 +29,30 @@ function ask(speech: Transcribe, field: FieldControls, close: (refocus: boolean)
   const to = targets(speech, field, settings.to);
   const start = button({ class: "sae-pop-button sae-pop-run", "data-testid": `sae-transcribe-${field.ord}-run` }, t`Transcribe`);
   const check = button({ class: "sae-pop-button", title: t`Compares what is said with the text of the field and shows the differences. Changes nothing by itself.`, "data-testid": `sae-transcribe-${field.ord}-check` }, t`Check text`);
+  const shows = speech.hasWords(field);
+  const words = button({ class: "sae-pop-button", title: t`Shows each word under the pitch curve where it is said. During playback the word that is heard lights up.`, "data-testid": `sae-transcribe-${field.ord}-words` }, shows ? t`Hide words` : t`Show words on graph`);
   const sync = (): void => {
     settings.language = language.value || undefined;
     settings.to = to.value === "" ? undefined : Number(to.value);
     start.disabled = !speech.chosen;
+    words.disabled = !shows && settings.language === undefined;
     check.disabled = !speech.chosen || settings.to === CLIPBOARD;
   };
   language.addEventListener("change", sync);
   to.addEventListener("change", sync);
   start.addEventListener("click", () => go(false));
   check.addEventListener("click", () => go(true));
+  words.addEventListener("click", () => {
+    close(true);
+    if (shows) speech.hide(field);
+    else speech.showWords(field);
+  });
   sync();
   return [
     h("p", { class: "sae-pop-desc" }, t`Writes down what is said. Experimental: check the text.`),
     h("label", { class: "sae-pop-preset" }, t`Language`, language),
     h("label", { class: "sae-pop-preset" }, t`Field`, to),
-    h("div", { class: "sae-pop-runs" }, check, start),
+    h("div", { class: "sae-pop-runs" }, words, check, start),
   ];
 }
 

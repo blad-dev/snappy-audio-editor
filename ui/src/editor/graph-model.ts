@@ -132,9 +132,9 @@ export interface Voice {
   /** The user drags it (SPEC C23): it starts at ``startMs`` now. */
   moved?: (startMs: number) => void;
 }
-export function pitchScale([lowest, highest]: readonly [number | null, number | null]): (hz: number) => number {
+export function pitchScale([lowest, highest]: readonly [number | null, number | null], base = BASE): (hz: number) => number {
   const low = lowest ?? 0;
   const range = (highest ?? low) - low;
-  return (hz) => (range > 0 ? BASE - ((hz - low) / range) * (BASE - TOP) : (BASE + TOP) / 2);
+  return (hz) => (range > 0 ? base - ((hz - low) / range) * (base - TOP) : (base + TOP) / 2);
 }
 

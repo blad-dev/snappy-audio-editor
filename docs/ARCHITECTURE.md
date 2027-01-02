@@ -9,7 +9,7 @@ Do not edit: `scripts/dev.py check` fails when this file, the rules and the code
 flowchart LR
   anki["Anki<br/>editor, review screen, browser"]
   python["Python, addon/snappy_audio_editor<br/>68 modules"]
-  page["The pages, ui/<br/>editor-core.js<br/>editor-lazy.js<br/>editor-help.js<br/>editor-rating.js<br/>editor-speech.js<br/>editor-review.js<br/>editor-svelte.js"]
+  page["The pages, ui/<br/>editor-core.js<br/>editor-lazy.js<br/>editor-help.js<br/>editor-rating.js<br/>editor-speech.js<br/>editor-words.js<br/>editor-review.js<br/>editor-svelte.js"]
   engine["The engine, engine/<br/>a process of its own<br/>crates: media, neural, ops, praat, protocol"]
   media[("Anki's media folder")]
   anki -->|"hooks"| python
@@ -226,7 +226,7 @@ TypeScript. editor-core.js is on the page before the toolbar shows, and everythi
 ```mermaid
 flowchart TB
   n_dialogs["<b>dialogs</b><br/>assets, batch, drag<br/>export, form, host<br/>icons, matching, operations<br/>quick-fields, run, settings-diagnostics<br/>settings-general, settings-list, settings-presets<br/>settings-search, settings-shortcuts, settings-speech<br/>settings-style, settings-triggers, settings"]
-  n_editor["<b>editor</b><br/>align, beside, buttons<br/>cancel, caret, caret-keeper<br/>closeness, commands, core<br/>graph, graph-model, graph-options<br/>graph-settings, handover, help<br/>help-style, icons, icons-lent<br/>lazy, links, markers<br/>menu-specs, next-focus, options<br/>playback, popover, rating<br/>recording, region, region-buttons<br/>resources, review, seekable<br/>selection-toolbar, shared, size<br/>svelte, test-api, languages<br/>speech-windows, titles, toolbar<br/>tooltip, transcribe, viewport"]
+  n_editor["<b>editor</b><br/>align, beside, buttons<br/>cancel, caret, caret-keeper<br/>closeness, commands, core<br/>graph, graph-model, graph-options<br/>graph-settings, handover, help<br/>help-style, icons, icons-lent<br/>lazy, links, markers<br/>menu-specs, next-focus, options<br/>playback, popover, rating<br/>recording, region, region-buttons<br/>resources, review, seekable<br/>selection-toolbar, shared, size<br/>svelte, test-api, languages<br/>speech-windows, titles, toolbar<br/>tooltip, transcribe, viewport<br/>words"]
   n_shared["<b>shared</b><br/>contracts, keys, t"]
   n_dialogs -->|50| n_editor
   n_dialogs -->|20| n_shared
@@ -310,6 +310,7 @@ flowchart TB
 | `editor/tooltip` | The editor's tooltips (F-STA-02) | editor/shared, editor/size |
 | `editor/transcribe` | Transcribe | editor/beside, editor/menu-specs, shared/t |
 | `editor/viewport` | The graph's time viewport (F-GRA-04) | editor/region |
+| `editor/words` | editor-words.js | editor/graph-model |
 
 **shared**: For both: the contracts, the texts, the keys.
 

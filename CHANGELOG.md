@@ -2,6 +2,21 @@
 
 What is new for you in each version. The newest one is on top.
 
+## 1.0.0 beta 6 (January 2027)
+
+This is a beta: please [tell us](https://github.com/blad-dev/snappy-audio-editor/issues) what goes wrong or could be better.
+
+**New: speech recognition (experimental)**
+
+Everything is recognized on your computer; your recordings are sent nowhere. The model for a language is downloaded once, at its first use or in Settings. Please check what was recognized: no model is free of mistakes.
+
+- Transcribe writes what is said into a field or to the clipboard. An empty field gets the text at once. If the field has words, you see the text first, can correct it, and then add it or put it in their place. Sounds and pictures in the field stay.
+- Check text compares the words of a card with its recording, says how much matches and marks what differs.
+- The words can stand under the pitch curve, each where it is said, and the word you hear lights up. Transcribe's arrow shows and hides them. If they get too tight, zoom in, or give them two lines in Settings → General.
+- Batch can transcribe many notes. Fields that have words are left out, unless you let it add the text at their end.
+- In Settings → General you choose your languages and a model for each: TinyASR (small and fast), or Parakeet or Cohere Transcribe, which make fewer mistakes but need 0.5 to 2.2 GB of disk and more memory. The list says how many words in 100 each gets wrong.
+- The large models can work on the graphics card, if you switch that on. It needs another download. If the card cannot do it, the processor does.
+
 ## 1.0.0 beta 5 (January 2027)
 
 This is a beta: please [tell us](https://github.com/blad-dev/snappy-audio-editor/issues) what goes wrong or could be better.

@@ -19,6 +19,7 @@ import type {
   SourceInfoEvent,
   ToolbarButton,
   TranscribedEvent,
+  WordsEvent,
   KeyCommand,
   ToolbarCommand,
 } from "../shared/contracts";
@@ -189,6 +190,17 @@ export interface MenuHost {
   setStatus(field: FieldControls, kind: StatusKind, text: string, more?: { code?: string; title?: string }): void;
 }
 
+/** The row of words under the pitch curve, from editor-words.js (C86). */
+export interface WordRow {
+  /** The word that is heard, over the row. */
+  readonly node: HTMLElement;
+  /** What the row takes of the plot's height, in the plot's own pixels; ``scale``: the screen's for one of them. */
+  room(scale: number): number;
+  paint(context: CanvasRenderingContext2D, x: (ms: number) => number, right: number, scale: number, offset: number): void;
+  /** The playback is at ``ms``; null: nothing plays. */
+  at(ms: number | null): void;
+}
+
 // The split buttons' menus and popovers, from editor-lazy.js.
 export interface Menus {
   readonly commands: Commands;
@@ -219,6 +231,8 @@ export interface Menus {
   /** A recognized text is in its field: the status offers to take it back. */
   offerTakeBack(field: FieldControls): void;
   /** A recognized text that the user is to see first. */
+  /** When each word of a file is said. */
+  words(field: FieldControls, event: WordsEvent): void;
   transcribed(field: FieldControls, event: TranscribedEvent): void;
   /** A coded error in the status links to its help page (F-STA-01). */
   explained(field: FieldControls, code: string): void;

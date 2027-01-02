@@ -693,5 +693,9 @@
  "TinyASR is small and fast. The large models make fewer mistakes, take longer and need 1.5 to 3.5 GB of free memory. The figures are for sentences read aloud (Google's FLEURS, as TinyASR's page gives them); with single words there can be more.": "TinyASRは小さくて高速です。大きなモデルは誤りが少ない代わりに時間がかかり、1.5～3.5 GBの空きメモリが必要です。数値は読み上げた文についてのものです（GoogleのFLEURS、TinyASRのページによる）。単語だけの場合は誤りが増えることがあります。",
  "Use the graphics card for the large models": "大きなモデルにグラフィックカードを使う",
  "On a fast graphics card they need a quarter to half of the time. Each large model needs another download for it, of 0.8 to 4 GB. If the card cannot do it, the processor does.": "高速なグラフィックカードなら、かかる時間は4分の1から半分になります。大きなモデルごとに、さらに0.8～4 GBのダウンロードが必要です。グラフィックカードで処理できない場合は、プロセッサが処理します。",
- "The graphics card could not be used: {0}": "グラフィックカードを使用できませんでした: {0}"
+ "The graphics card could not be used: {0}": "グラフィックカードを使用できませんでした: {0}",
+ "Show words on graph": "グラフに単語を表示",
+ "Hide words": "単語を隠す",
+ "Shows each word under the pitch curve where it is said. During playback the word that is heard lights up.": "各単語を、発音される位置でピッチ曲線の下に表示します。再生中は、聞こえている単語が強調されます。",
+ "Two lines for the words under the pitch curve, so that more of them have room": "ピッチ曲線の下の単語を2行にして、より多く表示する"
 }

@@ -693,5 +693,9 @@
  "TinyASR is small and fast. The large models make fewer mistakes, take longer and need 1.5 to 3.5 GB of free memory. The figures are for sentences read aloud (Google's FLEURS, as TinyASR's page gives them); with single words there can be more.": "TinyASR nhỏ và nhanh. Các mô hình lớn ít lỗi hơn nhưng lâu hơn và cần 1,5 đến 3,5 GB bộ nhớ trống. Các con số dành cho câu đọc thành tiếng (FLEURS của Google, theo trang của TinyASR); với từ đơn lẻ có thể nhiều lỗi hơn.",
  "Use the graphics card for the large models": "Dùng card đồ họa cho các mô hình lớn",
  "On a fast graphics card they need a quarter to half of the time. Each large model needs another download for it, of 0.8 to 4 GB. If the card cannot do it, the processor does.": "Trên card đồ họa nhanh, chúng chỉ cần một phần tư đến một nửa thời gian. Mỗi mô hình lớn cần tải thêm 0,8 đến 4 GB cho việc này. Nếu card không làm được, bộ xử lý sẽ làm.",
- "The graphics card could not be used: {0}": "Không thể dùng card đồ họa: {0}"
+ "The graphics card could not be used: {0}": "Không thể dùng card đồ họa: {0}",
+ "Show words on graph": "Hiện từ trên đồ thị",
+ "Hide words": "Ẩn từ",
+ "Shows each word under the pitch curve where it is said. During playback the word that is heard lights up.": "Hiện từng từ dưới đường cao độ, tại chỗ từ đó được nói. Khi phát, từ đang nghe sẽ sáng lên.",
+ "Two lines for the words under the pitch curve, so that more of them have room": "Hai dòng cho các từ dưới đường cao độ, để có chỗ cho nhiều từ hơn"
 }

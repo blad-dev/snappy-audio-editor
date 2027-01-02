@@ -48,9 +48,9 @@ from .transcription import (
 )
 
 if TYPE_CHECKING:
-    from collections.abc import Callable
+    from collections.abc import Callable, Iterable, Mapping
 
-    from .contracts import Method, SpeechSettings, TextPart, TranscribedEvent
+    from .contracts import Method, SpeechSettings, TextPart, TimedWord, TranscribedEvent, WordsEvent
     from .downloaded_model import DownloadedModel, Together
 
 TO_CLIPBOARD = -1
@@ -59,6 +59,7 @@ TO_CLIPBOARD = -1
 def speech_settings(note: Any, config: dict[str, Any]) -> SpeechSettings:
     """What the page needs for Transcribe; a field that is gone or was renamed since is not offered again."""
     settings = runtime.offered_languages(config)
+    settings["two_lines"] = config.get("words_in_two_lines") is True
     choice = remembered(config, note.mid)
     if choice is not None and can_choose(settings, choice.language):
         settings["language"] = choice.language
@@ -75,9 +76,16 @@ def _is_target(editor: Any, to: object) -> bool:
 
 
 def transcribe(
-    editor: Any, session: EditorSession, fs: FieldSession, language: object, to: object, check: bool = False
+    editor: Any,
+    session: EditorSession,
+    fs: FieldSession,
+    language: object,
+    to: object,
+    check: bool = False,
+    show: bool = False,
 ) -> None:
-    """``check``: the user wants to know whether the field's words are what is said; nothing is written unasked."""
+    """``check``: the user wants to know whether the field's words are what is said; nothing is written unasked.
+    ``show``: they only want to see the words under the pitch curve."""
     assert mw is not None and mw.col is not None
     offered = runtime.offered_languages(current_config())
     if not can_choose(offered, language) or not _is_target(editor, to):
@@ -87,10 +95,12 @@ def transcribe(
     if not source.is_file():
         send_error(editor, session.token, fs.ord, REFERENCED_AUDIO_MISSING(), AQE_MEDIA_REFERENCED_AUDIO_MISSING)
         return
-    _keep_choice(editor, language, to)
+    if not show:
+        _keep_choice(editor, language, to)
     if check and (to == TO_CLIPBOARD or not has_text(editor.note.fields[to])):
         send_status(editor, session.token, fs.ord, "info", tr("The field has no text to check."))
         return
+    filename = fs.current_filename
     token, generation = session.token, fs.begin_edit(fs.state)  # as an edit: Stop ends it, and Add waits for it
     editor_ref = weakref.ref(editor)
     models = runtime.speech_models()
@@ -180,6 +190,10 @@ def transcribe(
         fs.abandon(generation)
         text = spoken(answer["words"])
         if text:
+            send(editor, words_event(token, fs.ord, filename, answer["words"]))
+        if text and show:
+            send_status(editor, token, fs.ord, "info", "")
+        elif text:
             _bring(editor, session, fs.ord, to, text, check)
         else:
             send_status(editor, token, fs.ord, "info", tr("No speech was recognized."))
@@ -188,6 +202,16 @@ def transcribe(
         ask("spoken_language", models.telling_languages_apart(), lambda: {"among": offered["mine"]}, found_out)
     else:
         listen(language)
+
+
+def words_event(token: str, ord_: int, filename: str, words: Iterable[Mapping[str, Any]]) -> WordsEvent:
+    """For the row under the pitch curve, and the word that is heard (C86)."""
+    timed: list[TimedWord] = [
+        {"text": text, "start_ms": int(word["start_ms"]), "end_ms": int(word["end_ms"])}
+        for word in words
+        if (text := str(word["text"]).strip())
+    ]
+    return {"type": "words", "note": token, "ord": ord_, "filename": filename, "words": timed}
 
 
 def _keep_choice(editor: Any, language: str, to: int) -> None:

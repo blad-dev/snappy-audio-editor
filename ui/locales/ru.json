@@ -693,5 +693,9 @@
  "TinyASR is small and fast. The large models make fewer mistakes, take longer and need 1.5 to 3.5 GB of free memory. The figures are for sentences read aloud (Google's FLEURS, as TinyASR's page gives them); with single words there can be more.": "TinyASR — маленькая и быстрая модель. Большие модели ошибаются реже, но работают дольше и требуют от 1,5 до 3,5 ГБ свободной памяти. Цифры относятся к прочитанным вслух предложениям (FLEURS от Google, по данным страницы TinyASR); с отдельными словами ошибок может быть больше.",
  "Use the graphics card for the large models": "Использовать видеокарту для больших моделей",
  "On a fast graphics card they need a quarter to half of the time. Each large model needs another download for it, of 0.8 to 4 GB. If the card cannot do it, the processor does.": "На быстрой видеокарте им нужно от четверти до половины времени. Для этого каждой большой модели требуется ещё одна загрузка, от 0,8 до 4 ГБ. Если видеокарта не справится, работу выполнит процессор.",
- "The graphics card could not be used: {0}": "Не удалось использовать видеокарту: {0}"
+ "The graphics card could not be used: {0}": "Не удалось использовать видеокарту: {0}",
+ "Show words on graph": "Показать слова на графике",
+ "Hide words": "Скрыть слова",
+ "Shows each word under the pitch curve where it is said. During playback the word that is heard lights up.": "Показывает каждое слово под кривой высоты тона, там, где оно произносится. При воспроизведении звучащее слово подсвечивается.",
+ "Two lines for the words under the pitch curve, so that more of them have room": "Две строки для слов под кривой высоты тона, чтобы их помещалось больше"
 }

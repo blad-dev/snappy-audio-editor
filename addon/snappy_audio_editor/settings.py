@@ -44,6 +44,7 @@ _SWITCHES = {
     "denoise_keeps_loudness": True,
     "dereverb_keeps_loudness": True,
     "transcribe_on_card": False,
+    "words_in_two_lines": False,
     "show_graph_by_default": True,
     "play_on_open": True,
     "play_on_open_in_review": True,

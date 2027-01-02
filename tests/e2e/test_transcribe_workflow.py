@@ -13,6 +13,7 @@ from tests.e2e.browser_helpers import browser_dialog, choose, finish, press
 from tests.e2e.conftest import import_runtime_addon_module
 from tests.e2e.cursor_helpers import real_clip
 from tests.e2e.editor_helpers import basic_audio_note, button_selector, open_editor, status_js
+from tests.e2e.graph_helpers import wait_for_track
 from tests.e2e.helpers import run_js, wait_for_condition, wait_for_js_condition
 from tests.e2e.playback_helpers import configure, trusted_click
 
@@ -50,7 +51,8 @@ def says(anki_mw, tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> list[str]:
         if method != "transcribe":
             return real(method, params, **more)
         assert params["language"] == "de" and Path(params["path"]).is_file()
-        reply = {"ok": {"words": [{"text": word, "start_ms": 0, "end_ms": 1} for word in words]}}
+        said = [{"text": word, "start_ms": 300 * at, "end_ms": 300 * at + 250} for at, word in enumerate(words)]
+        reply = {"ok": {"words": said}}
         anki_mw.progress.single_shot(50, lambda: more["callback"](reply))
         return -1
 
@@ -76,6 +78,39 @@ def _begin(editor: Any, to: int, how: str = "run", language: str = "de") -> None
 
 def _status(editor: Any, wanted: str, timeout: float = 30.0) -> None:
     wait_for_js_condition(editor.web, status_js(), lambda text: text is not None and wanted in text, timeout=timeout)
+
+
+def test_the_words_stand_on_the_graph_and_light_up(anki_mw, says: list[str]) -> None:
+    """C86. They are written nowhere; an edit takes them away with their sound, and Undo brings them back."""
+    configure(anki_mw, show_graph_by_default=True)
+    says.extend(["Guten", "Tag", "zusammen"])
+    note = _note(anki_mw, real_clip(anki_mw, name="words.ogg").name)
+    editor, parent = open_editor(anki_mw, note)
+    heard = "document.querySelector('[data-testid=\"sae-word-heard\"]')"
+    lit = f"{heard} && !{heard}.hidden ? {heard}.textContent : ''"
+    try:
+        wait_for_track(editor)
+        trusted_click(editor, button_selector("transcribe"))
+        wait_for_js_condition(editor.web, "!!document.querySelector('[data-testid=\"sae-transcribe-language\"]')", bool)
+        _set(editor, "sae-transcribe-language", "de")
+        trusted_click(editor, '[data-testid="sae-transcribe-0-words"]')
+        wait_for_js_condition(editor.web, f"{heard}?.dataset.shown", lambda shown: shown == "3", timeout=15)
+        assert note.fields[1] == "" == anki_mw.col.get_note(note.id).fields[1]
+        run_js(
+            editor.web,
+            f"(() => {{ const node = {heard}; window.lit = []; new MutationObserver(() =>"
+            " { if (!node.hidden && window.lit.at(-1) !== node.textContent) window.lit.push(node.textContent); })"
+            ".observe(node, { attributes: true, childList: true }); })()",
+        )
+        trusted_click(editor, button_selector("play"))
+        wait_for_js_condition(editor.web, "window.lit.join(' ')", lambda text: text == "Guten Tag zusammen", timeout=10)
+        wait_for_js_condition(editor.web, lit, lambda text: text == "", timeout=10)
+        trusted_click(editor, button_selector("slower"))
+        wait_for_js_condition(editor.web, f"!{heard}", bool, timeout=20)
+        trusted_click(editor, button_selector("undo"))
+        wait_for_js_condition(editor.web, f"{heard}?.dataset.shown", lambda shown: shown == "3", timeout=20)
+    finally:
+        parent.close()
 
 
 def _stored(anki_mw: Any, note: Any, ord_: int, wanted: str) -> None:
@@ -206,7 +241,10 @@ def test_a_large_model_writes_a_recording_down_when_the_user_chose_it(
 ) -> None:
     """Also on the graphics card, where the computer has one; if that fails, the processor does it."""
     assert LARGE is not None
-    files = tmp_path / model
+    # A folder of its own name: pytest gives the next test the same one again, and the engine keeps a model by its path.
+    folder = tmp_path / (card or "processor")
+    folder.mkdir()
+    files = folder / model
     if card != "fails":
         files.symlink_to(Path(LARGE) / model)
     else:  # the plugin, once the engine has loaded it, stays; so it is the encoder that is none
@@ -214,11 +252,11 @@ def test_a_large_model_writes_a_recording_down_when_the_user_chose_it(
         for file in (path for path in (Path(LARGE) / model).iterdir() if path.is_file()):
             (files / file.name).symlink_to(file)
         (files / "card" / "encoder-model.fp16.onnx").write_bytes(bytes(1000))
-    models = _models(tmp_path, monkeypatch)
+    models = _models(folder, monkeypatch)
     if card:
         if WHEEL is None:
             pytest.skip("SNAPPY_WEBGPU_WHEEL says where the plugin lies")
-        (tmp_path / Path(WHEEL).name).symlink_to(WHEEL)
+        (folder / Path(WHEEL).name).symlink_to(WHEEL)
         models._plugin = import_runtime_addon_module(".speech_models").card_plugin("x86_64-linux")
         models.offers("de", on_card=True)
         models._files[f"{model}/card"]._whole = True  # or else a damaged file is fetched again

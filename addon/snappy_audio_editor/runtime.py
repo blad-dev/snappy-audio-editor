@@ -36,7 +36,7 @@ if TYPE_CHECKING:
     from .persistent_undo import PersistentUndo
     from .speech_models import SpeechModels
 
-VERSION = "1.0.0b5"
+VERSION = "1.0.0b6"
 ENGINE_VERSION = "0.4.0"  # and engine.lock.json's
 DIAGNOSTICS_DELAY_MS = 200
 ENGINE_START_DELAY_MS = 300

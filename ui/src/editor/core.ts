@@ -325,6 +325,9 @@ class Runtime extends Playback implements MenuHost {
       this.drawPreset(field, event.settings);
     } else if (event.type === "recording" || event.type === "take") {
       this.menus?.recording(field, event);
+    } else if (event.type === "words") {
+      const { filename } = event;
+      if (filename === field.filename) this.withMenus(field, (menus) => menus.words(field, event));
     } else if (event.type === "transcribed") {
       const { note, ord } = event;
       this.applyStatus(field, { type: "status", note, ord, kind: "info", text: "" });

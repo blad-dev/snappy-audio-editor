@@ -663,6 +663,7 @@ export interface TranscribeCommand {
   language: string;
   to: number;
   check?: boolean;
+  show?: boolean;
 }
 
 /** Put a recognized text, as the user has corrected it, into a field or the clipboard. */
@@ -697,6 +698,21 @@ export interface TextPart {
   only?: "field" | "heard";
 }
 
+/** The words of a file and when each is said, for the row under the pitch curve (C86). */
+export interface WordsEvent {
+  type: "words";
+  note: string;
+  ord: number;
+  filename: string;
+  words: Array<TimedWord>;
+}
+
+export interface TimedWord {
+  text: string;
+  start_ms: number;
+  end_ms: number;
+}
+
 /** What was heard, for a field that has words already, or for the clipboard: the user sees it first. */
 export interface TranscribedEvent {
   type: "transcribed";
@@ -714,6 +730,7 @@ export interface SpeechSettings {
   mine: Array<string>;
   language?: string;
   to?: number;
+  two_lines?: boolean;
   card?: boolean;
   card_failed?: string;
 }
@@ -855,7 +872,7 @@ export type StatusKind = "idle" | "processing" | "info" | "error";
 
 export const STATUS_KIND_VALUES = ["idle", "processing", "info", "error"] as const;
 
-export type BridgeEvent = StatusEvent | FieldEvent | HistoryEvent | SourceEvent | DefaultsEvent | SourceInfoEvent | GraphEvent | RecordingEvent | TakeEvent | DrawEvent | EngineEvent | TranscribedEvent;
+export type BridgeEvent = StatusEvent | FieldEvent | HistoryEvent | SourceEvent | DefaultsEvent | SourceInfoEvent | GraphEvent | RecordingEvent | TakeEvent | DrawEvent | EngineEvent | TranscribedEvent | WordsEvent;
 
 /** Why the audio engine cannot work yet, e.g. how far its download is (SPEC §7): the page disables what needs it. Empty once it can. For every field of the page. */
 export interface EngineEvent {
@@ -1176,6 +1193,7 @@ export interface SettingsConfig {
   interface_size_percent: number;
   transcribe_languages: Array<string>;
   transcribe_models: ChosenModels;
+  words_in_two_lines: boolean;
   transcribe_on_card: boolean;
   transcribe_always_adds: boolean;
   recordings_after_note: RecordingsAfterNote;

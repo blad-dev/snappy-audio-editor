@@ -17,6 +17,7 @@ import type {
   SourceInfoEvent,
   TakeEvent,
   TranscribedEvent,
+  WordsEvent,
   KeyCommand,
   ToolbarCommand,
 } from "../shared/contracts";
@@ -130,7 +131,7 @@ class SplitMenus implements Menus {
 
   constructor(private readonly host: MenuHost) {
     this.commands = new Commands(host);
-    this.speech = new Transcribe(host);
+    this.speech = new Transcribe(host, (field) => this.graphs.get(field));
     this.voices = new Voices(host, this.commands, (field) => this.graphs.get(field));
     // Anki switches its theme by these attributes; the canvas has the old theme's colour until it is painted again.
     const themed = new MutationObserver(() => {
@@ -409,6 +410,7 @@ class SplitMenus implements Menus {
     this.voices.redrawn(field);
     this.made.set(field, [this.look(), JSON.stringify(this.host.graphSettings(field.ord))]);
     field.root.toggleAttribute("data-sae-drawn", field.track !== null); // Record is red once it records at a press
+    this.speech.label(field, false);
     if (field.track) graph.show(field.track);
     else graph.clear();
   }
@@ -667,6 +669,10 @@ class SplitMenus implements Menus {
     const anchor = h("span", { class: "sae-menu-anchor", tabindex: "-1" });
     field.root.prepend(anchor);
     this.open(field, kind, anchor);
+  }
+
+  words(field: FieldControls, { filename, words }: WordsEvent): void {
+    this.speech.keep(field, filename, words);
   }
 
   transcribed(field: FieldControls, event: TranscribedEvent): void {

@@ -9,7 +9,7 @@ import { cancelSelection, settleSelection } from "./cancel";
 import { icon } from "./icons";
 import { clampedStart, distanceTo } from "./align";
 import { clampToRange, DRAG_THRESHOLD_PX, expandRange, isClick, normalizeRange, type Range, resizeRange, stepStart } from "./region";
-import type { FieldControls, GraphState, MenuHost } from "./shared";
+import type { FieldControls, GraphState, MenuHost, WordRow } from "./shared";
 import { boxOf, sizeNow } from "./size";
 import {
   KEY_PAN,
@@ -55,6 +55,7 @@ export class FieldGraph {
   private recorded: Voice | null = null;
   private others: readonly Voice[] = []; // recordings before or after that one (SPEC C24)
   private levels: Array<readonly [number, number]> = []; // [ms, 0..1]: what the microphone hears, while it records
+  private words: WordRow | null = null;
   private live = false; // the audio plays or is paused: the line is its position
   private cursorMs = 0; // the line: where the audio is while it plays or is paused, else the anchor
   private anchorMs = 0; // where the user placed the cursor
@@ -462,7 +463,7 @@ export class FieldGraph {
     if (!recorded?.runs.length || event.target instanceof HTMLButtonElement) return false;
     const { left, top } = boxOf(this.canvas);
     const size = sizeNow();
-    const y = pitchScale(this.pitchBounds());
+    const y = pitchScale(this.pitchBounds(), this.base);
     const [atX, atY] = [(event.clientX / size - left) / this.scale, (event.clientY / size - top - this.offset) / this.scale];
     return distanceTo(recorded.runs, ([ms, hz]) => [this.x(recorded.startMs + ms), y(hz)], atX, atY) <= GRAB / this.scale;
   }
@@ -602,7 +603,7 @@ export class FieldGraph {
       context.fill();
     }
     // Pitch: each voiced run as one line.
-    const y = pitchScale(this.pitchBounds());
+    const y = pitchScale(this.pitchBounds(), this.base);
     // The original's drop shadow (1 px down, 18 % black) as a stroke of its own: a blurred canvas shadow
     // costs a long clip tens of ms to raster without a GPU (P5).
     const line = this.pitchLine(model.paths, 0, y);
@@ -640,6 +641,7 @@ export class FieldGraph {
       context.strokeStyle = getComputedStyle(this.node).getPropertyValue("--sae-voice");
       context.stroke(this.pitchLine(recorded.runs, recorded.startMs, y));
     }
+    this.words?.paint(context, (ms) => this.x(ms), this.logical - SIDE, this.scale, this.offset);
     if (zoomed) context.restore();
     // The time axis: three ticks with their labels.
     context.globalAlpha = 0.8;
@@ -667,9 +669,23 @@ export class FieldGraph {
     if (hz.length) {
       context.textAlign = "left";
       context.fillText(hz[0], SIDE + 4, TOP + 9);
-      context.fillText(hz[1], SIDE + 4, BASE - 3);
+      context.fillText(hz[1], SIDE + 4, this.base - 3);
     }
     context.globalAlpha = 1;
+  }
+
+  /** The lowest the pitch goes: the words have their row below it. */
+  private get base(): number {
+    return BASE - (this.words?.room(this.scale) ?? 0);
+  }
+
+  /** The words of the sound in a row under its curve, or none (C86). Right before ``show``, that draws them. */
+  label(row: WordRow | null, draw: boolean): void {
+    if (row === this.words) return;
+    this.words?.node.remove();
+    this.words = row;
+    if (row) this.plot.append(row.node);
+    if (draw) this.draw(true);
   }
 
   // The runs in view as one path, ``startMs`` after the timeline's start.
@@ -1042,6 +1058,7 @@ export class FieldGraph {
   }
 
   private placeCursor(): void {
+    this.words?.at(this.live ? this.cursorMs : null);
     // A cursor outside the zoomed view is hidden, with its flag; it stays where it is for when the view returns.
     const inView = this.track !== null && this.cursorMs >= this.view.startMs && this.cursorMs <= this.view.endMs;
     if (this.cursor.hidden === inView) this.cursor.hidden = this.flag.hidden = !inView;
@@ -1219,7 +1236,7 @@ export class FieldGraph {
   state(): GraphState {
     const track = this.track;
     const model = this.model;
-    const scale = track && pitchScale(this.pitchBounds());
+    const scale = track && pitchScale(this.pitchBounds(), this.base);
     const box = this.plotBox();
     return {
       hidden: this.node.hidden !== false || !this.node.isConnected,

@@ -734,6 +734,7 @@ if TYPE_CHECKING:
         language: str
         to: int
         check: NotRequired[bool]
+        show: NotRequired[bool]
 
 
     class WriteTextCommand(TypedDict):
@@ -770,6 +771,22 @@ if TYPE_CHECKING:
         only: NotRequired[Literal["field", "heard"]]
 
 
+    class WordsEvent(TypedDict):
+        """The words of a file and when each is said, for the row under the pitch curve (C86)."""
+
+        type: Literal["words"]
+        note: str
+        ord: int
+        filename: str
+        words: list[TimedWord]
+
+
+    class TimedWord(TypedDict):
+        text: str
+        start_ms: int
+        end_ms: int
+
+
     class TranscribedEvent(TypedDict):
         """What was heard, for a field that has words already, or for the clipboard: the user sees it first."""
 
@@ -789,6 +806,7 @@ if TYPE_CHECKING:
         mine: list[str]
         language: NotRequired[str]
         to: NotRequired[int]
+        two_lines: NotRequired[bool]
         card: NotRequired[bool]
         card_failed: NotRequired[str]
 
@@ -933,7 +951,7 @@ if TYPE_CHECKING:
     StatusKind: TypeAlias = 'Literal["idle", "processing", "info", "error"]'
 
 
-    BridgeEvent: TypeAlias = 'StatusEvent | FieldEvent | HistoryEvent | SourceEvent | DefaultsEvent | SourceInfoEvent | GraphEvent | RecordingEvent | TakeEvent | DrawEvent | EngineEvent | TranscribedEvent'
+    BridgeEvent: TypeAlias = 'StatusEvent | FieldEvent | HistoryEvent | SourceEvent | DefaultsEvent | SourceInfoEvent | GraphEvent | RecordingEvent | TakeEvent | DrawEvent | EngineEvent | TranscribedEvent | WordsEvent'
 
 
     class EngineEvent(TypedDict):
@@ -1268,6 +1286,7 @@ if TYPE_CHECKING:
         interface_size_percent: int
         transcribe_languages: list[str]
         transcribe_models: ChosenModels
+        words_in_two_lines: bool
         transcribe_on_card: bool
         transcribe_always_adds: bool
         recordings_after_note: RecordingsAfterNote

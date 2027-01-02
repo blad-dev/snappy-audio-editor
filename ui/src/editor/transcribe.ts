@@ -1,12 +1,13 @@
 // Transcribe: what the button does, and the texts that are in no field yet. Its windows are in speech-windows.ts.
-import type { HowToWrite, SpeechSettings, TextMatch, TranscribedEvent } from "../shared/contracts";
+import type { HowToWrite, SpeechSettings, TextMatch, TimedWord, TranscribedEvent } from "../shared/contracts";
 import { t } from "../shared/t";
 import { beside } from "./beside";
 import { pageConfig } from "./menu-specs";
-import type { FieldControls, MenuHost } from "./shared";
+import type { FieldGraph } from "./graph";
+import type { FieldControls, MenuHost, WordRow } from "./shared";
 
 type Windows = (speech: Transcribe, kind: string, field: FieldControls, close: (refocus: boolean) => void) => HTMLElement[];
-const win = window as Window & { __snappySpeech?: Windows };
+const win = window as Window & { __snappySpeech?: Windows; __snappyWords?: (words: readonly TimedWord[], lines: number) => WordRow };
 
 export const TRANSCRIBE = "transcribe";
 export const TRANSCRIBED = "transcribed";
@@ -25,11 +26,65 @@ export class Transcribe {
   // What was heard and is in no field yet, by field: closing the window does not lose it.
   readonly drafts = new Map<FieldControls, Draft>();
 
-  constructor(readonly host: MenuHost) {}
+  // By file: an edit makes a new one, and Undo brings the old one back.
+  private readonly words = new Map<string, readonly TimedWord[]>();
+  shown = true;
+
+  constructor(
+    readonly host: MenuHost,
+    private readonly graphOf: (field: FieldControls) => FieldGraph | undefined,
+  ) {}
+
+  hasWords(field: FieldControls): boolean {
+    return this.shown && this.words.has(field.filename ?? "");
+  }
+
+  /** The words of ``field``'s file are known, or the user hides or shows them. */
+  keep(field: FieldControls, filename: string, words: readonly TimedWord[]): void {
+    this.words.set(filename, words);
+    if (field.track) this.label(field, true);
+  }
+
+  hide(field: FieldControls): void {
+    this.shown = false;
+    this.label(field, true);
+  }
+
+  /** The row under the graph of ``field``; ``draw``: the graph is there and stays. */
+  label(field: FieldControls, draw: boolean): void {
+    const filename = field.track?.filename ?? "";
+    const words = this.shown && this.words.get(filename);
+    const row = (): void => {
+      if (words && win.__snappyWords) this.graphOf(field)?.label(win.__snappyWords(words, this.speech.two_lines ? 2 : 1), draw);
+    };
+    if (!words) this.graphOf(field)?.label(null, draw);
+    else if (win.__snappyWords) row();
+    else
+      beside("editor-words.js", () => {
+        draw = true;
+        if (field.track?.filename === filename && this.shown) row();
+      });
+  }
 
   /** Whether the note type has a language and a field already, so that the button needs to ask nothing. */
   get chosen(): boolean {
     return this.speech.language !== undefined && this.speech.to !== undefined;
+  }
+
+  /** Only show the words on the graph, which is drawn if it is not there yet. */
+  showWords(field: FieldControls): void {
+    const { host } = this;
+    const { language } = this.speech;
+    this.shown = true;
+    if (host.busy || field.filename === null || language === undefined) return;
+    if (this.words.has(field.filename)) {
+      if (field.track) this.label(field, true);
+      else host.analyze(field, true);
+      return;
+    }
+    host.lock(field);
+    host.setStatus(field, "processing", t`Transcribing...`);
+    host.send({ cmd: "transcribe", note: host.note, ord: field.ord, file: field.file, language, to: -1, show: true });
   }
 
   /** ``check``: only compare the text with the words of the field. */

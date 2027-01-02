@@ -229,6 +229,7 @@ export const GRAPH_STYLE =
   ".sae-graph .sae-selection-handle{display:flex;padding:0;flex-direction:column;align-items:center;justify-content:center;gap:9px;background:var(--button-bg,ButtonFace);color:var(--fg,ButtonText);" +
   "border:1px solid var(--border-subtle,var(--sae-border));border-radius:5px;cursor:col-resize;touch-action:none}.sae-selection-handle>span{display:block;width:6px;border-top:1px solid currentColor}" +
   ".sae-graph .sae-selection-handle:is(:hover,.dragging){box-shadow:0 0 5px currentColor}" +
+  ".sae-word-heard{position:absolute;left:0;top:0;z-index:8;box-sizing:border-box;padding:0 2px;border-radius:3px;line-height:14px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;color:var(--canvas,Canvas);background:var(--fg,CanvasText);pointer-events:none}" +
   ".sae-graph-cursor{position:absolute;left:0;top:0;z-index:9;width:1.5px;opacity:.95;background:var(--sae-progress);pointer-events:none;will-change:transform}" +
   `.sae-graph-flag{position:absolute;left:0;top:0;z-index:9;width:${FLAG_WIDTH}px;height:${FLAG_HEIGHT}px;box-sizing:border-box;font-size:10px;font-weight:700;` +
   "line-height:18px;text-align:center;white-space:nowrap;border:1px solid var(--sae-progress);color:var(--sae-progress);border-radius:4px;pointer-events:none;" +

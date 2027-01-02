@@ -73,6 +73,7 @@
   "transcribe_languages": [],
   "transcribe_models": {},
   "transcribe_on_card": false,
+  "words_in_two_lines": false,
   "recording_reminder": true,
   "recording_reminder_minutes": 5,
   "recording_stop_minutes": 5,
