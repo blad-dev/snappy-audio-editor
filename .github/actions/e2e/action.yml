@@ -101,7 +101,7 @@ runs:
         SNAPPY_MEMORY_MB: "1500" # for Anki, our engine and the test itself; they need up to 1200
       run: bash .github/on_a_display.sh python scripts/dev.py test-e2e --data-safety --part "$PART" -rfEs --tb=short
     - name: Anki on a full disk
-      if: ${{ !cancelled() && inputs.what == 'slow' && runner.os == 'Linux' && inputs.part == '1/3' }}
+      if: ${{ !cancelled() && inputs.what == 'slow' && runner.os == 'Linux' && startsWith(inputs.part, '1/') }}
       shell: bash
       run: bash .github/on_a_display.sh python scripts/dev.py test-full-disk -rfEs --tb=short
     - name: A long working day, other users each night

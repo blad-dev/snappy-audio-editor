@@ -79,6 +79,12 @@ def test_the_night_has_a_slow_computer_of_each_kind_and_a_red_one_holds_up_no_re
     assert "one" not in {part.workflow for part in pipeline.FULL}
 
 
+def test_a_step_of_the_first_part_runs_however_many_parts_there_are() -> None:
+    everything = "".join(each.read_text(encoding="utf-8") for each in GITHUB.rglob("*.yml"))
+    assert "startsWith(inputs.part, '1/')" in everything
+    assert not re.search(r"part == '\d/\d'", everything)
+
+
 def test_the_night_has_a_computer_with_little_memory() -> None:
     assert "start one -f what=little -f system=linux" in text("workflows/nightly.yml")
     step = text("actions/e2e/action.yml").partition(
