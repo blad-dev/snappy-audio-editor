@@ -1707,7 +1707,36 @@ def test_a_trigger_takes_no_letter_away_that_is_typed_meanwhile(anki_mw, new_edi
     wait_for_js_condition(new_editor.web, SOURCES, lambda now: len(now) == 1 and now[0] in front, timeout=5.0)
 
 
-@pytest.mark.parametrize("leaves", ["the field", "the window"])
+def test_the_tags_of_one_note_never_land_in_the_next_one(anki_mw, new_editor) -> None:
+    """As the texts above: the tags are left while the page has the next note, but still shows those of the last one."""
+    name, other = tone(anki_mw, "new_editor_tag_one.wav"), tone(anki_mw, "new_editor_tag_next.wav")
+    note, following = basic_audio_note(anki_mw, name), basic_audio_note(anki_mw, other)
+    configure(anki_mw)
+    for each, tag in ((note, "mine"), (following, "yours")):
+        each.tags = [tag]
+        anki_mw.col.update_note(each)
+    new_editor.set_note(note)
+    wait_for_single_controls(new_editor, name, timeout=15.0)
+    activate(new_editor)
+    into_the_tags(new_editor)
+    a_moment(0.5)
+    late = """{ const ask = window.fetch; window.fetch = async (what, ...more) => {
+        if (String(what.url ?? what).endsWith("/getProfileConfigJson")) await new Promise((done) => setTimeout(done, 1000));
+        return ask(what, ...more); }; }"""
+    run_js(new_editor.web, late)
+    new_editor.set_note(following)
+    wait_for_js_condition(new_editor.web, f"getNoteInfo().id === '{following.id}'", bool, timeout=10.0)
+    run_js(new_editor.web, "document.activeElement.blur()")
+    a_moment(4.0)
+    assert anki_mw.col.get_note(following.id).tags == ["yours"]
+    type_into_field(new_editor, "after", 1)
+    wait_for_condition(lambda: stored(anki_mw, following)[1] == "after", timeout=5.0)
+    a_moment(1.0)
+    assert anki_mw.col.get_note(following.id).tags == ["yours"]
+    assert anki_mw.col.get_note(note.id).tags == ["mine"]
+
+
+@pytest.mark.parametrize("leaves", ["the field", "the field, read late", "the window"])
 def test_the_text_of_one_note_never_lands_in_the_next_one(anki_mw, new_editor, leaves: str) -> None:
     """Anki's page has the next note before it shows its texts. Who left the field in that moment had the text still
     shown stored in the next note (slow Windows, 2027-01-02; Anki alone does it as well)."""
@@ -1719,15 +1748,19 @@ def test_the_text_of_one_note_never_lands_in_the_next_one(anki_mw, new_editor, l
     type_into_field(new_editor, "word", 1)
     wait_for_condition(lambda: stored(anki_mw, note)[1] == "word", timeout=5.0)
     a_moment(1.0)
-    # Asked for just before the page shows the texts.
-    late = """{ const ask = window.fetch; window.fetch = async (what, ...more) => {
-        if (String(what.url ?? what).endsWith("/getProfileConfigJson")) await new Promise((done) => setTimeout(done, 1000));
-        return ask(what, ...more); }; }"""
+    # Asked for just before the page shows the texts. The answer to a text it reads in several steps.
+    late = """{ const ask = window.fetch, wait = (ms) => new Promise((done) => setTimeout(done, ms));
+        window.fetch = async (what, ...more) => {
+            const asks = (name) => String(what.url ?? what).endsWith(name);
+            if (asks("/getProfileConfigJson")) await wait(1000);
+            const got = await ask(what, ...more), blob = got.blob.bind(got);
+            if (asks("/decodeIriPaths") && READ) got.blob = () => wait(READ).then(blob);
+            return got; }; }""".replace("READ", "3000" if "read late" in leaves else "0")
     run_js(new_editor.web, late)
     new_editor.set_note(following)
     there = f"getNoteInfo().id === '{following.id}'"
     wait_for_js_condition(new_editor.web, there, bool, timeout=10.0)
-    if leaves == "the field":
+    if leaves.startswith("the field"):
         run_js(new_editor.web, "document.activeElement.blur()")
     else:
         new_editor.call_after_note_saved(lambda: None)

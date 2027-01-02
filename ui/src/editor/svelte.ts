@@ -584,6 +584,16 @@ export class NotePage {
     await this.reread(this.load);
   }
 
+  /** The page has the last note's tags in this one: it reads it once more, and no key is pressed before it is ``done``. */
+  anew(done: () => void): void {
+    const reads = async (): Promise<void> => {
+      await this.loading?.catch(() => undefined); // it still shows the rest
+      this.look();
+      await this.reread(this.load);
+    };
+    this.next(() => this.holding(() => Promise.race([reads(), sleep(LEAVE_MS)]).finally(done)));
+  }
+
   private async reread(load: number): Promise<void> {
     // Anki begins one after ours when it hears late of what was stored: once more, or it would take away what is typed next.
     for (let left = TRIES; left > 0 && load === this.load; left -= 1) {
@@ -690,6 +700,18 @@ export function inOrder(ask: Ask, stored = new Queue()): Ask {
   };
 }
 
+/** Protobuf's message with one text, which is its field 1. */
+export function textMessage(text: string): Uint8Array<ArrayBuffer> {
+  const bytes = new TextEncoder().encode(text);
+  const size: number[] = [];
+  let left = bytes.length;
+  for (; left > 127; left >>>= 7) size.push((left & 127) | 128);
+  const message = new Uint8Array(2 + size.length + bytes.length);
+  message.set([10, ...size, left]);
+  message.set(bytes, 2 + size.length);
+  return message;
+}
+
 /** One loading of a note by Anki's page, which asks for all the note's texts with one AbortSignal. */
 interface Loading {
   id: string | null; // the page tells none until it has shown its first one
@@ -703,18 +725,22 @@ interface Loading {
 
 /** Anki's page has the next note before it shows its texts, and on a slow computer much later: a field that is left in
  * between puts the text it still shows, the last note's, into the next note, and stores it. So nothing is stored of a note
- * whose texts are not shown yet, and it keeps those it came with.
+ * whose texts are not shown yet, and the page gets the one that the field came with: when it puts that in does not matter.
  *
  * A loading shows its texts just before it asks for getMetaJson. That request does not say whose it is, and a loading that
  * was called off goes on if it had all its answers. So one waits for the other, and gets all answers at once or none:
- * whoever asks is the one that has them. Not for ever: what is typed must be stored, should another version of Anki never ask. ``ends``: Anki says that it
- * has loaded the note ``id``. ``late`` goes around what holds decodeIriPaths back: a text that was asked for before the
- * note was shown is put into it afterwards. */
-export function onlyShown(ask: Ask, now: () => NoteInfo): { ask: Ask; late(ask: Ask): Ask; ends(id: string): void } {
+ * whoever asks is the one that has them. Not for ever: what is typed must be stored, should another version of Anki never
+ * ask. ``ends``: Anki says that it has loaded the note ``id``. ``left``: the page is about to ask for that field's text.
+ *
+ * The tags that the page still shows get into the next note in the same way, and there we cannot take them out again. So
+ * that note is read ``anew``, which calls ``done``, and until then nothing is stored of it either. */
+export function onlyShown(ask: Ask, now: () => NoteInfo, anew: (done: () => void) => void): { ask: Ask; left(ord: number): void; ends(id: string): void } {
   const loadings: Loading[] = [];
   const unshown = new Map<string, string[]>();
   let shown: string | null = null;
-  let stale: { id: string; fields: string[] } | null = null;
+  let leaves: number | null = null;
+  let text = false; // the next save is that of a field, not of the tags
+  let mistagged: string | null = null;
   let asked = 0; // what a loading still waits for before it shows its texts
 
   const there = (): NoteInfo | null => {
@@ -752,7 +778,14 @@ export function onlyShown(ask: Ask, now: () => NoteInfo): { ask: Ask; late(ask: 
   const shows = (loading: Loading): void => {
     const others = loadings.filter((other) => other !== loading);
     shown = loading.id ?? (others.length ? null : (there()?.id ?? null));
-    if (shown !== null && !others.some((other) => other.id === shown)) unshown.delete(shown);
+    if (shown !== null && !others.some((other) => other.id === shown)) {
+      const id = shown;
+      const own = unshown.get(id);
+      const given = (): unknown => unshown.get(id) === own && unshown.delete(id);
+      if (mistagged === id) anew(given);
+      else given();
+      mistagged = null;
+    }
     loading.end();
   };
   /** Anki's answer, whole, as the page would get no more of it once the loading is called off. */
@@ -761,10 +794,7 @@ export function onlyShown(ask: Ask, now: () => NoteInfo): { ask: Ask; late(ask: 
     const body = await got.arrayBuffer();
     return new Response(body.byteLength ? body : null, { status: got.status, headers: got.headers });
   };
-  const unshownNow = (): string | null => {
-    const id = there()?.id;
-    return id !== undefined && unshown.has(id) ? id : null;
-  };
+  const cameWith = (note: NoteInfo | null): string[] | undefined => (note ? unshown.get(note.id) : undefined);
 
   const guarded: Ask = (...request) => {
     const method = /[^/]*$/.exec(urlOf(request[0]))![0];
@@ -782,29 +812,32 @@ export function onlyShown(ask: Ask, now: () => NoteInfo): { ask: Ask; late(ask: 
     if (method === "getMetaJson") {
       const loading = loadings.find((other) => other.answered);
       if (loading) shows(loading);
+    } else if (method === "decodeIriPaths") {
+      text = true;
+      const own = leaves === null ? undefined : cameWith(there())?.[leaves];
+      if (own !== undefined) return Promise.resolve(new Response(textMessage(own)));
     } else if (method === "updateNotes") {
       const note = there();
-      const texts = note && (unshown.get(note.id) ?? (stale?.id === note.id ? stale.fields : null));
-      stale = null;
+      const texts = cameWith(note);
+      const tags = !text;
+      text = false;
       if (texts) {
-        for (const [ord, text] of texts.entries()) note.fields[ord] = text;
+        for (const [ord, own] of texts.entries()) note!.fields[ord] = own;
+        if (tags) mistagged = note!.id;
         return Promise.resolve(new Response(new Uint8Array()));
       }
     }
     return ask(...request);
   };
-  const late = (around: Ask): Ask => async (...request) => {
-    const old = urlOf(request[0]).endsWith("/decodeIriPaths") ? unshownNow() : null;
-    const answer = await around(...request);
-    const note = old === null ? null : there();
-    if (note?.id === old && !unshownNow()) stale = { id: note.id, fields: [...note.fields] };
-    return answer;
+  const left = (ord: number): void => {
+    leaves = ord;
+    queueMicrotask(() => (leaves = null)); // it asks at once
   };
   const ends = (id: string): void => {
     const loading = loadings.find((other) => other.answered && other.id === id);
     if (loading) shows(loading);
   };
-  return { ask: guarded, late, ends };
+  return { ask: guarded, left, ends };
 }
 
 const coded = async (body: Response): Promise<string> =>
@@ -854,9 +887,10 @@ export function start(page: AnkiPage & { __snappyN?: NotePage; bridgeCommand?: T
     shown = onlyShown(
       inTurn(counted, async (save) => send({ cmd: "unstored", request: await coded(new Response(save)) }), queue),
       () => page.getNoteInfo(),
+      (done) => notes.anew(done),
     );
     page.fetch = tellsOfAdded(
-      shown.late(inOrder(shown.ask, texts)),
+      inOrder(shown.ask, texts),
       async (answer) => send({ cmd: "added", answer: await coded(answer) }),
     );
   }
@@ -871,6 +905,8 @@ export function start(page: AnkiPage & { __snappyN?: NotePage; bridgeCommand?: T
   // waits for its turn would be gone with the page.
   if (tell)
     page.bridgeCommand = (message, ...more) => {
+      const field = /^(?:key|blur):(\d+)$/.exec(message);
+      if (field) shown?.left(Number(field[1]));
       if (notes.silences(message)) return undefined;
       if (message !== "saved" || !waits()) return tell(message, ...more);
       return void over().then(() => tell(message, ...more));
