@@ -8,7 +8,7 @@ import aqt.editor
 import pytest
 from PyQt6.QtCore import Qt
 from PyQt6.QtTest import QTest
-from PyQt6.QtWidgets import QLineEdit
+from PyQt6.QtWidgets import QApplication, QLineEdit
 
 from tests.e2e.editor_helpers import (
     activate,
@@ -159,6 +159,10 @@ def test_the_caret_is_right_also_when_a_slow_computer_is_late(anki_mw, request, 
         sound = field().partition("]")[0]
         if other.isVisible():
             other.close()
+            activate(editor)
+        elif (
+            QApplication.focusWidget() is None
+        ):  # Anki's progress window had it, on a slow disk; no desktop gives it back
             activate(editor)
         wait_for_js_condition(editor.web, FOCUSED, bool, timeout=5.0)
         QTest.qWait(150)
