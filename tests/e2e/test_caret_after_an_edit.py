@@ -8,12 +8,13 @@ import aqt.editor
 import pytest
 from PyQt6.QtCore import Qt
 from PyQt6.QtTest import QTest
-from PyQt6.QtWidgets import QApplication, QLineEdit
+from PyQt6.QtWidgets import QLineEdit
 
 from tests.e2e.editor_helpers import (
     activate,
     basic_audio_note,
     button_selector,
+    focused,
     open_editor,
     wait_for_single_controls,
 )
@@ -59,7 +60,7 @@ def test_what_is_typed_after_an_edit_never_lands_in_the_sounds_name(anki_mw, req
         else:
             run_js(editor.web, "focusField(0)")
         at_the_sound()
-        page = QApplication.focusWidget()
+        page = focused()
         QTest.keyClicks(page, text)
         wait_for_condition(lambda: field().endswith(f"]{text}"), timeout=5.0)
         for _ in text[1:2]:
@@ -84,7 +85,7 @@ def test_what_is_typed_after_an_edit_never_lands_in_the_sounds_name(anki_mw, req
         else:
             QTest.keyClick(page, Qt.Key.Key_Backtab, Qt.KeyboardModifier.ShiftModifier)
         at_the_sound()
-        QTest.keyClicks(QApplication.focusWidget(), "qz")
+        QTest.keyClicks(focused(), "qz")
         wait_for_condition(lambda: "qz" in field(), timeout=5.0, message="not where it was")
         wanted = [f"{sound}]{text[:2]}qz{text[2:]}"]
         if (kind, view, leaves) == ("new", "html", "with Tab"):  # Tab goes to our toolbar: Anki then takes the end
@@ -161,7 +162,7 @@ def test_the_caret_is_right_also_when_a_slow_computer_is_late(anki_mw, request, 
             activate(editor)
         wait_for_js_condition(editor.web, FOCUSED, bool, timeout=5.0)
         QTest.qWait(150)
-        QTest.keyClicks(QApplication.focusWidget(), "q")
+        QTest.keyClicks(focused(), "q")
         QTest.qWait(50)
         if late.startswith("our script"):
             run_js(editor.web, "window.__come?.()")
@@ -170,7 +171,7 @@ def test_the_caret_is_right_also_when_a_slow_computer_is_late(anki_mw, request, 
             for js in held:
                 editor.web.eval(js)
         wait_for_condition(lambda: field() == f"{sound}]q", timeout=3.0, message="not with the first letter alone")
-        QTest.keyClicks(QApplication.focusWidget(), "z")
+        QTest.keyClicks(focused(), "z")
         wait_for_condition(lambda: "z" in field(), timeout=5.0)
         assert field() == f"{sound}]qz"
     finally:
