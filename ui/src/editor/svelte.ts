@@ -758,7 +758,8 @@ export function onlyShown(ask: Ask, now: () => NoteInfo): { ask: Ask; late(ask: 
   /** Anki's answer, whole, as the page would get no more of it once the loading is called off. */
   const whole = async (answer: Promise<Response>): Promise<Response> => {
     const got = await answer;
-    return new Response(await got.arrayBuffer(), { status: got.status, headers: got.headers });
+    const body = await got.arrayBuffer();
+    return new Response(body.byteLength ? body : null, { status: got.status, headers: got.headers });
   };
   const unshownNow = (): string | null => {
     const id = there()?.id;

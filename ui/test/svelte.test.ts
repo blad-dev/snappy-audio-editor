@@ -858,6 +858,7 @@ describe("nothing is stored of a note that Anki's page has not shown yet", () =>
   let page: Page;
   let note: NoteInfo | null;
   let kind: string | null;
+  let empty: boolean;
   let shows: string[];
   let sent: [string, string[]][];
   let late: string[]; // the requests that are answered only by answer()
@@ -910,11 +911,13 @@ describe("nothing is stored of a note that Anki's page has not shown yet", () =>
     [note, off, shows, sent, late, waiting] = [null, null, ["", ""], [], [], []];
     asks = () => true;
     kind = null;
+    empty = false;
     page = {
       fetch: (what, more) => {
         const method = String(what).split("/").pop()!;
         if (method === "updateNotes") sent.push([note!.id, [...note!.fields]]);
-        const got = new Response("sent");
+        // As Anki's server says it of an empty field, each second one here.
+        const got = method === "encodeIriPaths" && (empty = !empty) ? new Response(null, { status: 204 }) : new Response("sent");
         // The answer to a request that was called off cannot be read any more.
         const read = <T>(body: () => Promise<T>) => () => (more?.signal?.aborted ? Promise.reject(more.signal.reason as Error) : body());
         Object.assign(got, { text: read(got.text.bind(got)), arrayBuffer: read(got.arrayBuffer.bind(got)) });
@@ -1080,7 +1083,7 @@ describe("nothing is stored of a note that Anki's page has not shown yet", () =>
     kind = null;
     const { signal } = new AbortController();
     for (const method of ["getProfileConfigJson", "getMetaJson", "getConfigJson", "decodeIriPaths", "updateNotes"]) expect(await ask(method)).toBe("sent");
-    expect(await ask("encodeIriPaths", signal)).toBe("sent");
+    expect(await ask("encodeIriPaths", signal)).toBe("");
   });
 
   it("nor is anything held back of the first one once it is there", async () => {
