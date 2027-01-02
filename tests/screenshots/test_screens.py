@@ -600,7 +600,7 @@ def test_settings_search(anki_mw, camera, monkeypatch, name: str, typed: str) ->
 
 
 def test_settings_diagnostics_of_an_experimental_version(anki_mw, camera, monkeypatch) -> None:
-    monkeypatch.setattr(import_runtime_addon_module(".runtime"), "VERSION", "1.0.0b6.dev1")
+    monkeypatch.setitem(ABOUT, "version", "1.0.0b6.dev1")
     with settings(anki_mw, camera, monkeypatch) as dialog:
         tab(dialog, "diagnostics")
         shoot(camera, dialog, "settings-diagnostics-experimental")
