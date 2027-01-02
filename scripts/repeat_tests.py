@@ -233,7 +233,7 @@ def again(
     ended = True
     try:
         code = subprocess.run(
-            command, cwd=ROOT, env={**env, "SNAPPY_EVENT_LOG": "1"}, timeout=minutes * 60, check=False
+            command, cwd=ROOT, env=env, timeout=minutes * 60, check=False
         ).returncode
     except subprocess.TimeoutExpired:
         code, ended = 0, False  # no fault of the tests: what ran counts
