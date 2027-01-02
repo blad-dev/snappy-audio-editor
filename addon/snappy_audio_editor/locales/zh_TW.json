@@ -219,5 +219,6 @@
  "The field has no text to check.": "該欄位沒有可檢查的文字。",
  "The text matches the recording.": "文字與錄音一致。",
  "The model could not be removed: {0}": "無法移除模型：{0}",
- "Downloading the model for recognition ({0} MB)… {1}%": "正在下載辨識模型（{0} MB）… {1}%"
+ "Downloading the model for recognition ({0} MB)… {1}%": "正在下載辨識模型（{0} MB）… {1}%",
+ "The graphics card could not be used. Until Anki's next start the processor does the work.": "無法使用顯示卡。在下次啟動 Anki 之前，由處理器完成這項工作。"
 }

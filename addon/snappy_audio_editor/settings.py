@@ -43,6 +43,7 @@ _SWITCHES = {
     "deep_filter_post_filter": True,
     "denoise_keeps_loudness": True,
     "dereverb_keeps_loudness": True,
+    "transcribe_on_card": False,
     "show_graph_by_default": True,
     "play_on_open": True,
     "play_on_open_in_review": True,

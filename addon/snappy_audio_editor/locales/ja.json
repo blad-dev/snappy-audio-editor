@@ -219,5 +219,6 @@
  "The field has no text to check.": "このフィールドには確認するテキストがありません。",
  "The text matches the recording.": "テキストは録音と一致しています。",
  "The model could not be removed: {0}": "モデルを削除できませんでした: {0}",
- "Downloading the model for recognition ({0} MB)… {1}%": "認識用のモデルをダウンロードしています（{0} MB）… {1}%"
+ "Downloading the model for recognition ({0} MB)… {1}%": "認識用のモデルをダウンロードしています（{0} MB）… {1}%",
+ "The graphics card could not be used. Until Anki's next start the processor does the work.": "グラフィックカードを使用できませんでした。次にAnkiを起動するまでは、プロセッサが処理します。"
 }

@@ -18,6 +18,7 @@ from tests.e2e.playback_helpers import configure, trusted_click
 
 MODELS = os.environ.get("SNAPPY_TINYASR_MODELS")
 LARGE = os.environ.get("SNAPPY_LARGE_SPEECH_MODELS")  # a folder with parakeet, cohere-nano and cohere
+WHEEL = os.environ.get("SNAPPY_WEBGPU_WHEEL")  # onnxruntime's plugin for the graphics card
 TEXT = '[data-testid="sae-transcribed-0-text"]'
 
 
@@ -199,17 +200,36 @@ def test_a_real_recording_is_written_down(anki_mw, monkeypatch, language) -> Non
 
 @pytest.mark.skipif(LARGE is None, reason="SNAPPY_LARGE_SPEECH_MODELS says where the models lie")
 @pytest.mark.parametrize("model", ["parakeet", "cohere-nano"])
-def test_a_large_model_writes_a_recording_down_when_the_user_chose_it(anki_mw, monkeypatch, tmp_path, model) -> None:
+@pytest.mark.parametrize("card", ["", "works", "fails"])
+def test_a_large_model_writes_a_recording_down_when_the_user_chose_it(
+    anki_mw, monkeypatch, tmp_path, model, card
+) -> None:
+    """Also on the graphics card, where the computer has one; if that fails, the processor does it."""
     assert LARGE is not None
-    (tmp_path / model).symlink_to(Path(LARGE) / model)
-    _models(tmp_path, monkeypatch)
+    files = tmp_path / model
+    if card != "fails":
+        files.symlink_to(Path(LARGE) / model)
+    else:  # the plugin, once the engine has loaded it, stays; so it is the encoder that is none
+        (files / "card").mkdir(parents=True)
+        for file in (path for path in (Path(LARGE) / model).iterdir() if path.is_file()):
+            (files / file.name).symlink_to(file)
+        (files / "card" / "encoder-model.fp16.onnx").write_bytes(bytes(1000))
+    models = _models(tmp_path, monkeypatch)
+    if card:
+        if WHEEL is None:
+            pytest.skip("SNAPPY_WEBGPU_WHEEL says where the plugin lies")
+        (tmp_path / Path(WHEEL).name).symlink_to(WHEEL)
+        models._plugin = import_runtime_addon_module(".speech_models").card_plugin("x86_64-linux")
+        models.offers("de", on_card=True)
+        models._files[f"{model}/card"]._whole = True  # or else a damaged file is fetched again
     note = _note(anki_mw, real_clip(anki_mw).name)
-    configure(anki_mw, transcribe_models={"de": model})
+    configure(anki_mw, transcribe_models={"de": model}, transcribe_on_card=bool(card))
     editor, parent = open_editor(anki_mw, note)
     try:
         _begin(editor, 1)
         _status(editor, "Wrote the text into Back.", timeout=60.0)
         assert "Vertrag" in note.fields[1]
+        assert bool(models.card_failed) == (card == "fails"), models.card_failed
     finally:
         editor.set_note(None)
         parent.close()

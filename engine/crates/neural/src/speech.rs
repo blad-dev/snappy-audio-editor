@@ -54,6 +54,22 @@ pub(crate) fn part(folder: &Path, name: &str) -> Result<PathBuf, NeuralError> {
         .ok_or_else(|| failed("The model could not be read."))
 }
 
+/// The graphics card's part: a model's encoder in half floats (its own are for the processor), and onnxruntime's WebGPU
+/// plugin, which works on it. The decoder stays with the processor: word by word, the way there and back costs more than
+/// the work, and the plugin cannot run that of the large Cohere.
+#[derive(Debug, Clone, PartialEq)]
+pub struct Card {
+    pub encoder: PathBuf,
+    pub library: PathBuf,
+}
+
+pub(crate) fn encoder(folder: &Path, threads: usize, card: Option<&Card>) -> Result<Graph, NeuralError> {
+    match card {
+        Some(card) => Graph::open_on_card(&card.encoder, &card.library),
+        None => Graph::open(&part(folder, "encoder-model")?, threads),
+    }
+}
+
 /// `id` of each line "token id".
 pub(crate) fn vocabulary(folder: &Path) -> Result<Vec<String>, NeuralError> {
     let text = std::fs::read_to_string(folder.join("vocab.txt")).map_err(|_| failed("The model could not be read."))?;

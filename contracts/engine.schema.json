@@ -360,7 +360,8 @@
         "model_file": { "type": "string", "description": "TinyASR's file; of the others, the folder with their files." },
         "language": { "type": "string", "description": "As the model names it: de, ja, ja-Hira. Parakeet hears it by itself." },
         "start_ms": { "type": "integer", "minimum": 0, "description": "Without it from the beginning." },
-        "end_ms": { "type": "integer", "minimum": 0, "description": "Without it to the end." }
+        "end_ms": { "type": "integer", "minimum": 0, "description": "Without it to the end." },
+        "card": { "$ref": "#/$defs/CardFiles", "description": "With it, a large model works on the graphics card, if that can." }
       }
     },
     "SpokenLanguageParams": {
@@ -383,12 +384,23 @@
         "sure": { "type": "number", "minimum": 0, "maximum": 1 }
       }
     },
+    "CardFiles": {
+      "type": "object",
+      "description": "What a large model needs for the graphics card: onnxruntime's WebGPU plugin, and its own encoder in half floats.",
+      "required": ["library", "encoder"],
+      "additionalProperties": false,
+      "properties": { "library": { "type": "string" }, "encoder": { "type": "string" } }
+    },
     "TranscribeResult": {
       "type": "object",
       "required": ["words"],
       "additionalProperties": false,
       "properties": {
-        "words": { "type": "array", "items": { "$ref": "#/$defs/SpokenWord" } }
+        "words": { "type": "array", "items": { "$ref": "#/$defs/SpokenWord" } },
+        "card_failed": {
+          "type": "string",
+          "description": "Why the processor did it although the graphics card was wanted."
+        }
       }
     },
     "SpokenWord": {

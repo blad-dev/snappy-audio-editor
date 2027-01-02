@@ -30,7 +30,7 @@ if TYPE_CHECKING:
     from .contracts import Method, SpeechSettings
     from .diagnostics import Diagnostics
     from .dialogue_model import DialogueModel
-    from .downloaded_model import DownloadedModel
+    from .downloaded_model import DownloadedModel, Together
     from .engine_client import EngineClient
     from .engine_setup import EngineSetup
     from .persistent_undo import PersistentUndo
@@ -385,10 +385,37 @@ def dialogue_model() -> DialogueModel:
 def speech_models() -> SpeechModels:
     global _speech
     if _speech is None:
-        from .speech_models import SpeechModels
+        from .speech_models import SpeechModels, card_plugin
 
-        _speech = SpeechModels(USER_FILES / "models")
+        _speech = SpeechModels(USER_FILES / "models", plugin=card_plugin(target()))
     return _speech
+
+
+def card_answered(reply: Mapping[str, Any]) -> None:
+    """After speech was to be written down on the graphics card. If it could not be, or the engine ended over it, the
+    processor does it until Anki's next start, and the user hears of it once."""
+    from .errors import AQE_RUNTIME_ENGINE_STOPPED
+
+    models = speech_models()
+    error = reply.get("error") or {}
+    why = (
+        reply["ok"].get("card_failed")
+        if "ok" in reply
+        else error.get("code") == AQE_RUNTIME_ENGINE_STOPPED and error.get("message")
+    )
+    if not why or models.card_failed:
+        return
+    models.card_failed = str(why)
+    logger.warning("the graphics card could not be used: %s", why)
+    run_on_main(_tell_of_card)
+
+
+def _tell_of_card() -> None:
+    from aqt.utils import tooltip
+
+    tooltip(
+        tr("The graphics card could not be used. Until Anki's next start the processor does the work."), period=6000
+    )
 
 
 def offered_languages(config: Mapping[str, Any]) -> SpeechSettings:
@@ -398,6 +425,16 @@ def offered_languages(config: Mapping[str, Any]) -> SpeechSettings:
 
     known = speech_models().languages()
     return {"languages": known, "locale": language(), "mine": my_languages(config, known)}
+
+
+def speech_settings(config: Mapping[str, Any]) -> SpeechSettings:
+    """The same, for the window Settings."""
+    models = speech_models()
+    told = offered_languages(config)
+    told["card"] = models.has_card_plugin()
+    if models.card_failed:
+        told["card_failed"] = models.card_failed
+    return told
 
 
 def engine_call(
@@ -448,21 +485,24 @@ def _hear(path: Path, language: str, config: dict[str, Any], canceled: Callable[
 
     models = speech_models()
 
-    def ask(method: Method, model: DownloadedModel, params: dict[str, Any]) -> Any:
+    def ask(method: Method, model: DownloadedModel | Together, params: Callable[[], dict[str, Any]]) -> Any:
         model.ensure(canceled=canceled, again=False)
-        reply = engine_call(method, {"path": str(path), "model_file": str(model.path), **params}, gives_up=canceled)
+        full = {"path": str(path), "model_file": str(model.path), **params()}
+        reply = engine_call(method, full, gives_up=canceled)
+        if "card" in full:
+            card_answered(reply)
         if "ok" not in reply:
             raise EngineError(reply.get("error") or {})
         return reply["ok"]
 
     if language == AUTO:
         among = {"among": my_languages(config, models.languages())}
-        found = ask("spoken_language", models.telling_languages_apart(), among)["language"]
+        found = ask("spoken_language", models.telling_languages_apart(), lambda: among)["language"]
         if found is None:
             return ""
         language = found
-    kind, model, own = models.listener(language, config)
-    return spoken(ask("transcribe", model, {"model": kind, "language": own})["words"])
+    listener = models.listener(language, config)
+    return spoken(ask("transcribe", listener.model, lambda: models.asked(listener))["words"])
 
 
 @main_thread_work("clean_up_artifacts")

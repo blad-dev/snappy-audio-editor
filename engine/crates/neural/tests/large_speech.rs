@@ -1,14 +1,21 @@
 //! Parakeet and Cohere, with SNAPPY_SPEECH_MODELS=<folder with parakeet, cohere-nano, cohere> and the clips beside them.
 
-use std::path::PathBuf;
+use std::path::{Path, PathBuf};
 use std::sync::atomic::AtomicI32;
 use std::time::Instant;
 
-use snappy_neural::{Cohere, NeuralError, Parakeet, Word};
+use snappy_neural::{Card, Cohere, NeuralError, Parakeet, Word};
 
 fn model(name: &str) -> Option<PathBuf> {
     let folder = PathBuf::from(std::env::var_os("SNAPPY_SPEECH_MODELS")?).join(name);
     folder.is_dir().then_some(folder)
+}
+
+/// With SNAPPY_WEBGPU=<the plugin's file>, and encoder-model.fp16.onnx in the model's folder "card": on the graphics card.
+fn card(folder: &Path) -> Option<Card> {
+    let library = PathBuf::from(std::env::var_os("SNAPPY_WEBGPU")?);
+    let encoder = folder.join("card/encoder-model.fp16.onnx");
+    Some(Card { encoder, library })
 }
 
 fn clip(name: &str) -> Vec<f32> {
@@ -45,7 +52,7 @@ fn told(what: &str, begun: Instant, words: &[Word]) -> String {
 fn parakeet_writes_down_what_is_said() {
     let Some(folder) = model("parakeet") else { return };
     let begun = Instant::now();
-    let model = Parakeet::load(&folder, 4).unwrap();
+    let model = Parakeet::load(&folder, 4, card(&folder).as_ref()).unwrap();
     println!("loaded: {:.2} s", begun.elapsed().as_secs_f64());
     for name in std::env::var("CLIPS").unwrap_or("vertrag.f32".to_owned()).split(',') {
         let begun = Instant::now();
@@ -60,7 +67,7 @@ fn parakeet_writes_down_what_is_said() {
 fn cohere_writes_down_what_is_said() {
     let Some(folder) = model("cohere") else { return };
     let begun = Instant::now();
-    let model = Cohere::load(&folder, 4).unwrap();
+    let model = Cohere::load(&folder, 4, card(&folder).as_ref()).unwrap();
     println!("loaded: {:.2} s", begun.elapsed().as_secs_f64());
     for name in std::env::var("CLIPS").unwrap_or("vertrag.f32:de".to_owned()).split(',') {
         let (file, language) = name.split_once(':').unwrap_or((name, "de"));

@@ -10,8 +10,8 @@ use unicode_normalization::char::is_combining_mark;
 use unicode_normalization::UnicodeNormalization;
 
 use crate::onnx::{watched, Graph, Run, Tensor};
-use crate::speech::{failed, largest, part, pieces, vocabulary, Mel, SAMPLE_RATE};
-use crate::{NeuralError, Word};
+use crate::speech::{encoder, failed, largest, part, pieces, vocabulary, Mel, SAMPLE_RATE};
+use crate::{Card, NeuralError, Word};
 
 const SHORTEST_SAMPLES: usize = SAMPLE_RATE / 10;
 /// Frames of sound, a hundred a second, for one of the encoder's.
@@ -40,7 +40,8 @@ struct Tokens {
 
 impl Cohere {
     /// `folder` has encoder-model, decoder-model, vocab.txt, config.json and alignment.json of onnx-asr's export.
-    pub fn load(folder: &Path, threads: usize) -> Result<Self, NeuralError> {
+    /// `card`: where the encoder runs on the graphics card.
+    pub fn load(folder: &Path, threads: usize, card: Option<&Card>) -> Result<Self, NeuralError> {
         let odd = || failed("The model could not be read.");
         let read = |name: &str| -> Option<Value> {
             serde_json::from_str(&std::fs::read_to_string(folder.join(name)).ok()?).ok()
@@ -60,7 +61,7 @@ impl Cohere {
             most_tokens: number("max_sequence_length")? as usize,
             memory: [2 * number("decoder_layers")?, number("decoder_kv_size")?],
             decoder: Graph::open(&part(folder, "decoder-model")?, threads)?,
-            encoder: Graph::open(&part(folder, "encoder-model")?, threads)?,
+            encoder: encoder(folder, threads, card)?,
         })
     }
 
@@ -105,6 +106,7 @@ impl Cohere {
             c"word_boundary_logits",
         ];
         let [sound, mask, labels, edges] = self.encoder.run(run, &inputs, names)?;
+        let sound = sound.whole(); // the decoder is always the processor's
         let [first, second, third, fourth, fifth] = self.tokens.before;
         let mut next = vec![first, second, third, fourth, fifth, slot];
         let mut length = next.len();

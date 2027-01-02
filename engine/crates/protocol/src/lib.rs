@@ -437,6 +437,17 @@ pub struct TranscribeParams {
     pub start_ms: Option<u64>,
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub end_ms: Option<u64>,
+    /// With it, a large model works on the graphics card, if that can.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub card: Option<CardFiles>,
+}
+
+/// What a large model needs for the graphics card: onnxruntime's WebGPU plugin, and its own encoder in half floats.
+#[derive(Debug, Clone, PartialEq, Eq, Deserialize, Serialize)]
+#[serde(deny_unknown_fields)]
+pub struct CardFiles {
+    pub library: String,
+    pub encoder: String,
 }
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Deserialize, Serialize)]
@@ -450,6 +461,9 @@ pub enum SpeechModel {
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
 pub struct TranscribeResult {
     pub words: Vec<SpokenWord>,
+    /// Why the processor did it although the graphics card was wanted.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub card_failed: Option<String>,
 }
 
 /// Which of `among` is spoken in a clip.

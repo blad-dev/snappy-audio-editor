@@ -15,10 +15,10 @@ const find = <T extends HTMLElement>(id: string) => document.querySelector<T>(`[
 const box = (id: string) => find<HTMLInputElement>(id);
 const card = (slug: string) => find(`button-settings-${slug}`);
 
-async function show(config: Partial<SettingsConfig> = {}): Promise<void> {
-  receive({ view: "settings", config: { ...structuredClone(CONFIG), ...config }, about: ABOUT, shortcuts: KEYS, speech: SPEECH } as unknown as SettingsView);
+async function show(config: Partial<SettingsConfig> = {}, speech: object = SPEECH): Promise<void> {
+  receive({ view: "settings", config: { ...structuredClone(CONFIG), ...config }, about: ABOUT, shortcuts: KEYS, speech } as unknown as SettingsView);
   await allCards();
-  expect(sent).toEqual([{ cmd: "speech-models", language: "de", act: "look" }, { cmd: "note-types" }]); // once everything shows
+  expect(sent).toEqual([{ cmd: "speech-models", language: "de", act: "look", card: false }, { cmd: "note-types" }]); // once everything shows
   sent = [];
 }
 
@@ -202,18 +202,34 @@ describe("The Settings window (F-SET-01)", () => {
     choice().value = "parakeet";
     choice().dispatchEvent(new Event("change", { bubbles: true }));
     find("transcribe-model-de-fetch").click();
-    expect(sent[sent.length - 1]).toEqual({ cmd: "speech-models", language: "de", act: "fetch", id: "parakeet" });
+    expect(sent[sent.length - 1]).toEqual({ cmd: "speech-models", language: "de", act: "fetch", id: "parakeet", card: false });
     tell({ percent: 12 });
     expect(row()).toBe("Downloading… 12%");
     tell({}, { error: "No space left.", by_character: true });
     expect([row(), choice().options[1]!.text]).toEqual(["No space left.", "Parakeet, 660 MB: 5.0 wrong characters in 100"]);
     tell({ here: true });
     find("transcribe-model-de-remove").click();
-    expect(sent[sent.length - 1]).toEqual({ cmd: "speech-models", language: "de", act: "remove", id: "parakeet" });
+    expect(sent[sent.length - 1]).toEqual({ cmd: "speech-models", language: "de", act: "remove", id: "parakeet", card: false });
     expect(saved()).toEqual({ transcribe_models: { ja: "cohere", de: "parakeet" } });
     choice().value = "tinyasr";
     choice().dispatchEvent(new Event("change", { bubbles: true }));
     expect(saved()).toEqual({ transcribe_models: { ja: "cohere" } });
+  });
+
+  it("the graphics card is offered where there is a plugin, and what it needs is shown", async () => {
+    await show();
+    expect(document.querySelector('[data-testid="transcribe-on-card"]')).toBeNull();
+    await show({}, { ...SPEECH, card: true, card_failed: "No card." });
+    expect(find("transcribe-card-failed").textContent).toBe("The graphics card could not be used: No card.");
+    const offer = { id: "parakeet", name: "Parakeet", mb: 660, here: true };
+    find("transcribe-on-card").click();
+    expect(sent).toContainEqual({ cmd: "speech-models", language: "de", act: "look", card: true });
+    receive({ type: "speech-models", language: "de", offers: [{ ...offer, mb: 2060, here: false, missing: 1400 }], card: true });
+    const row = () => find("transcribe-model-de").lastElementChild!.textContent;
+    expect(row()).toBe("Download (1.4 GB)");
+    receive({ type: "speech-models", language: "de", offers: [offer], card: false }); // asked before the switch was changed
+    expect(row()).toBe("Download (1.4 GB)");
+    expect(saved()).toEqual({ transcribe_on_card: true });
   });
 
   it("the text size is a slider and a number, and the preview shows it", async () => {

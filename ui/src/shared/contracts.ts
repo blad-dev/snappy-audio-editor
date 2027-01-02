@@ -339,6 +339,7 @@ export interface TranscribeParams {
   language: string;
   start_ms?: number;
   end_ms?: number;
+  card?: CardFiles;
 }
 
 /** Which of these languages is spoken in a clip. */
@@ -353,8 +354,15 @@ export interface SpokenLanguageResult {
   sure: number;
 }
 
+/** What a large model needs for the graphics card: onnxruntime's WebGPU plugin, and its own encoder in half floats. */
+export interface CardFiles {
+  library: string;
+  encoder: string;
+}
+
 export interface TranscribeResult {
   words: Array<SpokenWord>;
+  card_failed?: string;
 }
 
 export interface SpokenWord {
@@ -706,6 +714,8 @@ export interface SpeechSettings {
   mine: Array<string>;
   language?: string;
   to?: number;
+  card?: boolean;
+  card_failed?: string;
 }
 
 /** Remove again (SPEC C18): takes what the last copy from this field added back out. */
@@ -1166,6 +1176,7 @@ export interface SettingsConfig {
   interface_size_percent: number;
   transcribe_languages: Array<string>;
   transcribe_models: ChosenModels;
+  transcribe_on_card: boolean;
   transcribe_always_adds: boolean;
   recordings_after_note: RecordingsAfterNote;
   recording_reminder: boolean;
@@ -1274,6 +1285,7 @@ export interface SpeechModelsCommand {
   language: string;
   act: "look" | "fetch" | "remove";
   id?: string;
+  card?: boolean;
 }
 
 /** An error of our page's own that nothing caught, for the log (F-RUN-02). */
@@ -1355,6 +1367,7 @@ export interface SpeechModelOffer {
   mb: number;
   errors?: number;
   here: boolean;
+  missing?: number;
   percent?: number;
 }
 
@@ -1363,6 +1376,7 @@ export interface SpeechModelsEvent {
   type: "speech-models";
   language: string;
   offers: Array<SpeechModelOffer>;
+  card?: boolean;
   by_character?: boolean;
   error?: string;
 }

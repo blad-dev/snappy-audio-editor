@@ -83,6 +83,10 @@ class DownloadedModel:
         with self._lock:
             return self._percent if self._work is not None and not self._work.done() else None
 
+    def missing(self) -> int:
+        """Bytes still to fetch."""
+        return sum(pack.size for path, pack in self._files.items() if not path.is_file())
+
     def remove(self) -> None:
         """Its files, and what a download left of them; not while it is fetched. OSError says why not."""
         if self.coming() is not None:
@@ -111,3 +115,49 @@ class DownloadedModel:
             if not isinstance(error, (InstallError, StoppedError)):
                 logger.exception("The model %s could not be fetched", self._name)
             work.set_exception(error)
+
+
+class Together:
+    """Several of them that one use needs, as if they were one: first the model itself, then what it needs besides.
+    ``remove`` takes the model and those of ``its_own``; the others serve more than this one."""
+
+    def __init__(self, model: DownloadedModel, *besides: DownloadedModel, its_own: Sequence[DownloadedModel]) -> None:
+        self._parts = (model, *besides)
+        self._its_own = (model, *its_own)
+        self.path = model.path
+        self.size = sum(part.size for part in self._parts)
+
+    def ready(self) -> bool:
+        return all(part.ready() for part in self._parts)
+
+    def here(self) -> bool:
+        return all(part.here() for part in self._parts)
+
+    def missing(self) -> int:
+        return sum(part.missing() for part in self._parts)
+
+    def ensure(
+        self,
+        tell: Callable[[int], None] = lambda _: None,
+        canceled: Callable[[], bool] = lambda: False,
+        *,
+        again: bool = True,
+    ) -> None:
+        for part in self._parts:
+            part.ensure(lambda _: tell(self._percent()), canceled, again=again)
+
+    def coming(self) -> int | None:
+        return self._percent() if any(part.coming() is not None for part in self._parts) else None
+
+    def remove(self) -> None:
+        if self.coming() is None:
+            for part in self._its_own:
+                part.remove()
+
+    def _percent(self) -> int:
+        """Of all: what is not being fetched is there or not."""
+        done = 0
+        for part in self._parts:
+            percent = part.coming()
+            done += part.size - part.missing() if percent is None else percent * part.size // 100
+        return done * 100 // self.size

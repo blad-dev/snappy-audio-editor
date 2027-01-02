@@ -2,6 +2,7 @@
 
 #include <stddef.h>
 #include <stdint.h>
+#include <string.h>
 
 #include "onnxruntime_c_api.h"
 
@@ -68,6 +69,85 @@ int snappy_onnx_open(const ORTCHAR_T *path, int threads, OrtEnv **env, OrtSessio
                ok(api()->CreateSession(*env, path, options, session));
   api()->ReleaseSessionOptions(options);
   return loaded;
+}
+
+/* The graphics card that onnxruntime's WebGPU plugin can work on: one with memory of its own before one that is part of
+ * the processor. */
+static const OrtEpDevice *card(const OrtEpDevice *const *devices, size_t count) {
+  const OrtEpDevice *best = NULL;
+  for (size_t i = 0; i < count; i++) {
+    const OrtHardwareDevice *device = api()->EpDevice_Device(devices[i]);
+    if (strcmp(api()->EpDevice_EpName(devices[i]), "WebGpuExecutionProvider") != 0) continue;
+    if (api()->HardwareDevice_Type(device) != OrtHardwareDeviceType_GPU) continue;
+    const char *discrete = api()->GetKeyValue(api()->HardwareDevice_Metadata(device), "Discrete");
+    const int own = (discrete != NULL && strcmp(discrete, "1") == 0) || api()->HardwareDevice_VendorId(device) == 0x10de;
+    if (best == NULL || own) best = devices[i];
+    if (own) break;
+  }
+  return best;
+}
+
+/* As snappy_onnx_open, on the graphics card, by the plugin in the file `library`. */
+int snappy_onnx_open_on_card(const ORTCHAR_T *path, const ORTCHAR_T *library, OrtEnv **env, OrtSession **session) {
+  /* One more reference, for good: with the last one the runtime would unload the plugin, and its threads may still run. */
+  static OrtEnv *kept = NULL;
+  const OrtEpDevice *const *devices = NULL;
+  size_t count = 0;
+  const OrtEpDevice *chosen = NULL;
+  OrtSessionOptions *options = NULL;
+  int loaded = 0;
+  if (!ok(api()->CreateEnv(ORT_LOGGING_LEVEL_ERROR, "snappy", env))) return 0;
+  if (kept == NULL && ok(api()->RegisterExecutionProviderLibrary(*env, "snappy_webgpu", library)))
+    ok(api()->CreateEnv(ORT_LOGGING_LEVEL_ERROR, "snappy", &kept));
+  if (kept != NULL && ok(api()->GetEpDevices(*env, &devices, &count))) chosen = card(devices, count);
+  if (chosen != NULL)
+    loaded = ok(api()->CreateSessionOptions(&options)) &&
+             ok(api()->SessionOptionsAppendExecutionProvider_V2(options, *env, &chosen, 1, NULL, NULL, 0)) &&
+             ok(api()->CreateSession(*env, path, options, session));
+  api()->ReleaseSessionOptions(options);
+  return loaded;
+}
+
+static float from_half(uint16_t half) {
+  const uint32_t sign = (uint32_t)(half & 0x8000) << 16, exponent = (half >> 10) & 31, rest = half & 1023;
+  union {
+    uint32_t bits;
+    float value;
+  } out;
+  if (exponent == 0) { /* zero, and what is too small for a whole first digit */
+    out.value = (float)rest / 16777216.0f;
+    out.bits |= sign;
+  } else {
+    out.bits = sign | (exponent == 31 ? 255u : exponent + 112) << 23 | rest << 13;
+  }
+  return out.value;
+}
+
+/* A tensor of half floats as one of floats, with memory of its own; NULL if it is none. */
+OrtValue *snappy_onnx_as_floats(OrtValue *halves) {
+  OrtTensorTypeAndShapeInfo *info = NULL;
+  ONNXTensorElementDataType kind = ONNX_TENSOR_ELEMENT_DATA_TYPE_UNDEFINED;
+  OrtAllocator *allocator = NULL;
+  OrtValue *floats = NULL;
+  int64_t shape[8];
+  size_t dimensions = 0, count = 0;
+  const uint16_t *from = NULL;
+  float *to = NULL;
+  int made = ok(api()->GetTensorTypeAndShape(halves, &info)) && ok(api()->GetTensorElementType(info, &kind)) &&
+             kind == ONNX_TENSOR_ELEMENT_DATA_TYPE_FLOAT16 && ok(api()->GetDimensionsCount(info, &dimensions)) &&
+             dimensions <= 8 && ok(api()->GetDimensions(info, shape, dimensions)) &&
+             ok(api()->GetTensorShapeElementCount(info, &count)) &&
+             ok(api()->GetAllocatorWithDefaultOptions(&allocator)) &&
+             ok(api()->CreateTensorAsOrtValue(allocator, shape, dimensions, ONNX_TENSOR_ELEMENT_DATA_TYPE_FLOAT,
+                                              &floats)) &&
+             ok(api()->GetTensorMutableData(halves, (void **)&from)) &&
+             ok(api()->GetTensorMutableData(floats, (void **)&to));
+  if (made)
+    for (size_t i = 0; i < count; i++) to[i] = from_half(from[i]);
+  api()->ReleaseTensorTypeAndShapeInfo(info);
+  if (made) return floats;
+  api()->ReleaseValue(floats);
+  return NULL;
 }
 
 /* A tensor over memory that has to live as long as it does; NULL if that failed. */

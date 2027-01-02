@@ -33,10 +33,11 @@ if TYPE_CHECKING:
         SettingsAbout,
         SettingsConfig,
         SpeechModelOffer,
+        SpeechModelsCommand,
         SpeechModelsEvent,
     )
     from .dialog_host import HostDialog
-    from .downloaded_model import DownloadedModel
+    from .downloaded_model import DownloadedModel, Together
 
 WINDOW = "SnappyAudioEditorSettings"  # for Anki, whatever the language
 TITLE = tr_later("Snappy Audio Editor - Settings")
@@ -112,7 +113,7 @@ class SettingsController:
             "config": self.shown,
             "about": about(),
             "shortcuts": default_shortcuts(),
-            "speech": runtime.offered_languages(self.shown),
+            "speech": runtime.speech_settings(self.shown),
         }
 
     def point_at(self, dialog: HostDialog, key: Literal["batch_warn_before_replacing"]) -> None:
@@ -181,7 +182,7 @@ class SettingsController:
             if not show_errors(dialog):
                 dialog.send({"type": "diagnostics", "job": name, "text": tr("No error since Anki was started.")})
         elif name == "speech-models":
-            self._speech_models(dialog, command["language"], command["act"], command.get("id", ""))
+            self._speech_models(dialog, command)
         elif name == "settings-changed":
             self.unsaved = command["unsaved"]
             self.follow(dialog)
@@ -194,21 +195,23 @@ class SettingsController:
             act = {"settings-reset": self._reset, "check-media": check_media}.get(name, self._choose_engine)
             QTimer.singleShot(0, dialog.reject if name == "close" else lambda: act(dialog))
 
-    def _speech_models(self, dialog: HostDialog, language: str, act: str, chosen: str) -> None:
+    def _speech_models(self, dialog: HostDialog, command: SpeechModelsCommand) -> None:
         """What there is for a language; one that is being fetched is told of until it is here."""
         from .engine_install import InstallError, StoppedError
 
-        offers = {offer.id: offer.model for offer in runtime.speech_models().offers(language)}
+        language, act, chosen = command["language"], command["act"], command.get("id", "")
+        on_card = command.get("card", False)
+        offers = {offer.id: offer.model for offer in runtime.speech_models().offers(language, on_card=on_card)}
         failure = ""
         if act == "remove" and chosen in offers:
             try:
                 offers[chosen].remove()
             except OSError as error:  # Windows, while the engine has it open
                 failure = tr("The model could not be removed: {0}", error.strerror or error)
-        self._tell_of_models(dialog, language, failure)
+        self._tell_of_models(dialog, language, on_card, failure)
 
-        def follow(model: DownloadedModel) -> None:
-            tell = functools.partial(self._tell_of_models, dialog, language)
+        def follow(model: DownloadedModel | Together) -> None:
+            tell = functools.partial(self._tell_of_models, dialog, language, on_card)
             try:
                 model.ensure(lambda _percent: runtime.run_on_main(tell), lambda: dialog.controller is not self)
             except StoppedError:
@@ -223,13 +226,13 @@ class SettingsController:
             if (act == "fetch" and id_ == chosen) or (act == "look" and model.coming() is not None):
                 threading.Thread(target=follow, args=(model,), name="snappy-recognition-model", daemon=True).start()
 
-    def _tell_of_models(self, dialog: HostDialog, language: str, error: str = "") -> None:
+    def _tell_of_models(self, dialog: HostDialog, language: str, on_card: bool, error: str = "") -> None:
         from .speech_models import counted_by_character
 
         if dialog.controller is not self:
             return
         told: list[SpeechModelOffer] = []
-        for offer in runtime.speech_models().offers(language):
+        for offer in runtime.speech_models().offers(language, on_card=on_card):
             percent, mb = offer.model.coming(), round(offer.model.size / 1e6)
             here = percent is None and offer.model.here()
             one: SpeechModelOffer = {"id": offer.id, "name": offer.name, "mb": mb, "here": here}
@@ -237,8 +240,10 @@ class SettingsController:
                 one["errors"] = offer.errors
             if percent is not None:
                 one["percent"] = percent
+            elif 0 < (missing := offer.model.missing()) < offer.model.size:
+                one["missing"] = round(missing / 1e6)
             told.append(one)
-        event: SpeechModelsEvent = {"type": "speech-models", "language": language, "offers": told}
+        event: SpeechModelsEvent = {"type": "speech-models", "language": language, "offers": told, "card": on_card}
         if counted_by_character(language):
             event["by_character"] = True
         if error:

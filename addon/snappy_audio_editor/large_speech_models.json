@@ -52,6 +52,14 @@
      "sha256": "9aae7296cc0207f48dab8f983a8a359ec21cf7bdc224d0e70af1a817681cc441",
      "starts": "080a120d"
     }
+   ],
+   "card": [
+    {
+     "file": "encoder-model.fp16.onnx",
+     "size": 1393389769,
+     "sha256": "ad144c3745d9f87b6832e8e6cff0dc39f38d6f46e75989cc4c1229e8df235bd9",
+     "starts": "080a1207"
+    }
    ]
   },
   {
@@ -106,6 +114,14 @@
      "size": 395566171,
      "sha256": "6dbf416a67c1fd426b4b14af46351da7ab04d6068db56160cd56c5e515dd9534",
      "starts": "080a120d"
+    }
+   ],
+   "card": [
+    {
+     "file": "encoder-model.fp16.onnx",
+     "size": 767477807,
+     "sha256": "ef4e36eca5f5f93541c33a2a22098fa0777cbce19cd9f163792e0943b6597626",
+     "starts": "080a1207"
     }
    ]
   },
@@ -168,9 +184,62 @@
      "sha256": "15af5677c1447a66ce5a8a19b036a26141fa0a4dd76ca47bc4e590740e9e990a",
      "starts": "0000a83d"
     }
+   ],
+   "card": [
+    {
+     "file": "encoder-model.fp16.onnx",
+     "size": 12896013,
+     "sha256": "0d8ba5129c1bbf53223acdd4422aec5e2830f9fc0867a599b5a7b56e3d82957c",
+     "starts": "080a1207"
+    },
+    {
+     "file": "encoder-model.fp16.onnx.data",
+     "size": 4026044884,
+     "sha256": "107a498d03a5b0a4300047cdc46446a1ca887fb37726cc7a4383620ae09272e7",
+     "starts": "402d10b4"
+    }
    ]
   }
  ],
+ "plugins": {
+  "x86_64-linux": {
+   "url": "https://files.pythonhosted.org/packages/98/57/656e7b4071d754674fc9f749bcd9dc0229efc685b084ca71932a34d7cad4/onnxruntime_ep_webgpu-0.6.0-py3-none-manylinux_2_28_x86_64.whl",
+   "size": 7244584,
+   "sha256": "791d991f2779ae23cdd273d4689413e798080cfa4b736012ec53da8cd14a7c79",
+   "starts": "504b0304",
+   "libraries": [
+    "onnxruntime_ep_webgpu/libonnxruntime_providers_webgpu.so"
+   ]
+  },
+  "x86_64-win32": {
+   "url": "https://files.pythonhosted.org/packages/0e/12/25312b2220bdf969a6cdc937e0faad9d6456cadbd602e88bced36f1011af/onnxruntime_ep_webgpu-0.6.0-py3-none-win_amd64.whl",
+   "size": 18122790,
+   "sha256": "00853e242f74f4b9072e1620bce9222547c2f988265eb674b5749680c8d62fb9",
+   "starts": "504b0304",
+   "libraries": [
+    "onnxruntime_ep_webgpu/onnxruntime_providers_webgpu.dll",
+    "onnxruntime_ep_webgpu/dxcompiler.dll"
+   ]
+  },
+  "x86_64-darwin": {
+   "url": "https://files.pythonhosted.org/packages/b7/36/87398c782af00f7f49efbff0b2e17f650b22788939e9b440a3e576ff73db/onnxruntime_ep_webgpu-0.6.0-py3-none-macosx_14_0_universal2.whl",
+   "size": 5069045,
+   "sha256": "a4cb7f57f74dcebf6b420413dbc6c7624fa8153ff546dbff2a21109935274cc5",
+   "starts": "504b0304",
+   "libraries": [
+    "onnxruntime_ep_webgpu/libonnxruntime_providers_webgpu.dylib"
+   ]
+  },
+  "aarch64-darwin": {
+   "url": "https://files.pythonhosted.org/packages/b7/36/87398c782af00f7f49efbff0b2e17f650b22788939e9b440a3e576ff73db/onnxruntime_ep_webgpu-0.6.0-py3-none-macosx_14_0_universal2.whl",
+   "size": 5069045,
+   "sha256": "a4cb7f57f74dcebf6b420413dbc6c7624fa8153ff546dbff2a21109935274cc5",
+   "starts": "504b0304",
+   "libraries": [
+    "onnxruntime_ep_webgpu/libonnxruntime_providers_webgpu.dylib"
+   ]
+  }
+ },
  "scores_of": "2027-01-01",
  "scores": {
   "en": {

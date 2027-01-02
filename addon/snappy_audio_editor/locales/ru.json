@@ -219,5 +219,6 @@
  "The field has no text to check.": "В поле нет текста для проверки.",
  "The text matches the recording.": "Текст совпадает с записью.",
  "The model could not be removed: {0}": "Не удалось удалить модель: {0}",
- "Downloading the model for recognition ({0} MB)… {1}%": "Загрузка модели для распознавания ({0} МБ)… {1}%"
+ "Downloading the model for recognition ({0} MB)… {1}%": "Загрузка модели для распознавания ({0} МБ)… {1}%",
+ "The graphics card could not be used. Until Anki's next start the processor does the work.": "Не удалось использовать видеокарту. До следующего запуска Anki работу выполняет процессор."
 }

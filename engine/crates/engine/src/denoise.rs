@@ -11,12 +11,12 @@ use std::time::{Duration, Instant};
 
 use snappy_media::Reader;
 use snappy_neural::{
-    rnnoise, Cohere, DeepFilter, Dialogue, DpdfNet, NeuralError, Parakeet, Silero, SileroSettings, Spleeter, TinyAsr,
+    Card, rnnoise, Cohere, DeepFilter, Dialogue, DpdfNet, NeuralError, Parakeet, Silero, SileroSettings, Spleeter, TinyAsr,
     TinyLid, Word, RNNOISE_SAMPLE_RATE,
 };
 use snappy_ops::{resolve_output_policy, OutputPolicy, SourceMeta};
 use snappy_protocol::{
-    DenoiseAlgorithm, ErrorCode, Lane, NeuralModel, OutputFormat, PauseAggressiveness, RenderParams, SpeechModel,
+    CardFiles, DenoiseAlgorithm, ErrorCode, Lane, NeuralModel, OutputFormat, PauseAggressiveness, RenderParams, SpeechModel,
     WarmParams,
 };
 
@@ -60,7 +60,8 @@ const KEEP_SPEECH: Duration = Duration::from_secs(120);
 
 #[derive(Default)]
 struct LoadedSpeech {
-    model: Option<(SpeechModel, String, Speech)>,
+    /// With what it was asked for.
+    model: Option<(SpeechModel, String, Option<CardFiles>, Speech)>,
     uses: u64,
 }
 
@@ -89,9 +90,11 @@ impl Speech {
     }
 }
 
+/// Without those of folders in it.
 fn size_of_files(folder: &Path) -> std::io::Result<u64> {
     std::fs::read_dir(folder)?
-        .map(|file| Ok(std::fs::metadata(file?.path())?.len()))
+        .map(|file| std::fs::metadata(file?.path()))
+        .map(|of| of.map(|of| if of.is_file() { of.len() } else { 0 }))
         .sum()
 }
 
@@ -220,12 +223,13 @@ impl Models {
     }
 
     /// The model that writes speech down: `file` is TinyASR's file, or the folder with the files of a larger one.
-    pub(crate) fn speech(&self, kind: SpeechModel, file: &str) -> Result<Speech, Failure> {
+    /// `card`: to work on the graphics card.
+    pub(crate) fn speech(&self, kind: SpeechModel, file: &str, card: Option<&CardFiles>) -> Result<Speech, Failure> {
         let mut loaded = self.speech.lock().unwrap();
-        if let Some((_, _, model)) = loaded
+        if let Some((.., model)) = loaded
             .model
             .as_ref()
-            .filter(|(is, from, _)| *is == kind && from == file)
+            .filter(|(is, from, on, _)| *is == kind && from == file && on.as_ref() == card)
         {
             return Ok(model.clone());
         }
@@ -234,6 +238,19 @@ impl Models {
         }
         let unreadable = |_| Failure::audio("The model could not be read.");
         let path = Path::new(file);
+        let wanted = card.cloned();
+        // On the card the encoder's numbers are twice as large, and a card without memory of its own takes the computer's.
+        let fits = || {
+            let files = match card {
+                Some(card) => size_of_files(Path::new(&card.encoder).parent().unwrap_or(path)),
+                None => size_of_files(path),
+            };
+            enough_memory(files.map_err(unreadable)?)
+        };
+        let card = card.map(|card| Card {
+            encoder: PathBuf::from(&card.encoder),
+            library: PathBuf::from(&card.library),
+        });
         let threads = std::thread::available_parallelism().map_or(1, |n| n.get().min(SPEECH_THREADS));
         let model = match kind {
             SpeechModel::Tinyasr => {
@@ -241,15 +258,15 @@ impl Models {
                 Speech::Tiny(Arc::new(TinyAsr::load(&bytes, threads)?))
             }
             SpeechModel::Parakeet => {
-                enough_memory(size_of_files(path).map_err(unreadable)?)?;
-                Speech::Parakeet(Arc::new(Parakeet::load(path, threads)?))
+                fits()?;
+                Speech::Parakeet(Arc::new(Parakeet::load(path, threads, card.as_ref())?))
             }
             SpeechModel::Cohere => {
-                enough_memory(size_of_files(path).map_err(unreadable)?)?;
-                Speech::Cohere(Arc::new(Cohere::load(path, threads)?))
+                fits()?;
+                Speech::Cohere(Arc::new(Cohere::load(path, threads, card.as_ref())?))
             }
         };
-        loaded.model = Some((kind, file.to_owned(), model.clone()));
+        loaded.model = Some((kind, file.to_owned(), wanted, model.clone()));
         Ok(model)
     }
 
@@ -318,6 +335,7 @@ impl Models {
                 self.speech(
                     kind,
                     file.ok_or_else(|| Failure::audio("The model could not be read."))?,
+                    None,
                 )?;
             }
             NeuralModel::SileroVad => {

@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import functools
 import threading
 import weakref
 from pathlib import Path
@@ -50,7 +51,7 @@ if TYPE_CHECKING:
     from collections.abc import Callable
 
     from .contracts import Method, SpeechSettings, TextPart, TranscribedEvent
-    from .downloaded_model import DownloadedModel
+    from .downloaded_model import DownloadedModel, Together
 
 TO_CLIPBOARD = -1
 
@@ -111,10 +112,18 @@ def transcribe(
         if (found := here()) is not None:
             send_status(found[0], token, fs.ord, "processing", text)
 
-    def ask(method: Method, model: DownloadedModel, params: dict[str, Any], then: Callable[[Any], None]) -> None:
-        """Ask the engine, with a model that is fetched first if it is not there yet."""
+    def ask(
+        method: Method,
+        model: DownloadedModel | Together,
+        params: Callable[[], dict[str, Any]],
+        then: Callable[[Any], None],
+        *,
+        at_once: bool = True,
+    ) -> None:
+        """Ask the engine, with a model that is fetched first if it is not there yet. Not ``at_once``: ``params``
+        takes a while."""
 
-        def request() -> None:
+        def request(params: dict[str, Any]) -> None:
             if (found := here()) is None:
                 return
             tell(tr("Transcribing..."))
@@ -125,6 +134,8 @@ def transcribe(
             if (found := here()) is None:
                 return
             found[1].requests.pop(fs.key, None)
+            if not at_once:
+                runtime.card_answered(reply)
             if "ok" in reply:
                 then(reply["ok"])
                 return
@@ -137,22 +148,24 @@ def transcribe(
                     lambda percent: runtime.run_on_main(lambda: tell(downloading(percent, model.size))),
                     lambda: not fs.is_current(generation),
                 )
+                told = params()
             except InstallError as error:
                 text = str(error)
                 runtime.run_on_main(lambda: failed(text, AQE_RUNTIME_ASSET_MISSING))
             except StoppedError:
                 pass  # Stop, or another note: both have said so
             else:
-                runtime.run_on_main(request)
+                runtime.run_on_main(lambda: request(told))
 
-        if model.ready():
-            request()
+        if model.ready() and at_once:
+            request(params())
         else:
             threading.Thread(target=fetch, name="snappy-recognition-model", daemon=True).start()
 
     def listen(language: str) -> None:
-        kind, model, own = models.listener(language, current_config())
-        ask("transcribe", model, {"model": kind, "language": own}, heard)
+        listener = models.listener(language, current_config())
+        asked = functools.partial(models.asked, listener)
+        ask("transcribe", listener.model, asked, heard, at_once=listener.card is None)
 
     def found_out(answer: Any) -> None:
         if answer["language"] is None:
@@ -172,7 +185,7 @@ def transcribe(
             send_status(editor, token, fs.ord, "info", tr("No speech was recognized."))
 
     if language == AUTO:
-        ask("spoken_language", models.telling_languages_apart(), {"among": offered["mine"]}, found_out)
+        ask("spoken_language", models.telling_languages_apart(), lambda: {"among": offered["mine"]}, found_out)
     else:
         listen(language)
 

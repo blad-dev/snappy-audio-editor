@@ -8,8 +8,8 @@ from collections.abc import Callable, Mapping, Sequence
 from pathlib import Path
 from typing import TYPE_CHECKING, Any, NamedTuple
 
-from .downloaded_model import DownloadedModel
-from .engine_install import PAUSES, Pack, Texts
+from .downloaded_model import DownloadedModel, Together
+from .engine_install import PAUSES, InstallError, Pack, Texts, unpack_libraries
 from .l10n import tr, tr_later
 
 if TYPE_CHECKING:
@@ -19,6 +19,7 @@ TABLE = Path(__file__).with_name("speech_models.json")
 LARGE = Path(__file__).with_name("large_speech_models.json")
 TINY = "tinyasr"
 CHOSEN = "transcribe_models"  # the setting: language code -> id of a model
+ON_CARD = "transcribe_on_card"  # the setting: the large models work on the graphics card
 TEXTS = Texts(
     tr_later("The model for recognition could not be downloaded: {0}"), tr_later("The downloaded file is damaged.")
 )
@@ -43,6 +44,15 @@ class LargeModel(NamedTuple):
     engine: SpeechModel
     languages: dict[str, str]  # our code -> the model's own
     packs: tuple[Pack, ...]
+    card: tuple[Pack, ...] = ()  # its encoder for the graphics card, the file that is loaded first
+
+
+class Plugin(NamedTuple):
+    """What lets the engine work on the graphics card: a wheel of onnxruntime's, and the libraries in it, the plugin
+    itself first."""
+
+    pack: Pack
+    libraries: tuple[str, ...]
 
 
 class Offer(NamedTuple):
@@ -50,16 +60,29 @@ class Offer(NamedTuple):
 
     id: str
     name: str
-    model: DownloadedModel
+    model: DownloadedModel | Together
     errors: float | None
 
 
 class Listener(NamedTuple):
-    """What writes a language down: the engine's name of the kind, the file, and what it calls the language."""
+    """What writes a language down: the engine's name of the kind, the file, and what it calls the language. ``card``:
+    the encoder and the plugin, to work on the graphics card."""
 
     engine: SpeechModel
-    model: DownloadedModel
+    model: DownloadedModel | Together
     language: str
+    card: tuple[Path, Unpacked] | None = None
+
+
+class Unpacked(NamedTuple):
+    """The libraries of the plugin, beside its wheel."""
+
+    wheel: Path
+    names: Sequence[str]
+
+    def library(self) -> Path:
+        """Unpacks them first if they are not there. OSError or InstallError: that failed."""
+        return unpack_libraries(self.wheel, self.names)
 
 
 def large_models(table: Path = LARGE) -> list[LargeModel]:
@@ -71,20 +94,22 @@ def large_models(table: Path = LARGE) -> list[LargeModel]:
             each["name"],
             each["engine"],
             each["languages"],
-            tuple(
-                Pack(
-                    each["from"] + file["file"],
-                    file["size"],
-                    file["sha256"],
-                    bytes.fromhex(file["starts"]),
-                    unpacked=0,
-                    texts=TEXTS,
-                )
-                for file in each["files"]
-            ),
+            tuple(_plain(each["from"] + file["file"], file) for file in each["files"]),
+            tuple(_plain(each["from"] + file["file"], file) for file in each["card"]),
         )
         for each in told["models"]
     ]
+
+
+def card_plugin(target: str, table: Path = LARGE) -> Plugin | None:
+    """``target``: as the engine's packs are named, such as x86_64-linux."""
+    told = json.loads(table.read_text(encoding="utf-8"))["plugins"].get(target)
+    return None if told is None else Plugin(_plain(told["url"], told), tuple(told["libraries"]))
+
+
+def _plain(url: str, file: dict[str, Any]) -> Pack:
+    """A file that stays as it is."""
+    return Pack(url, file["size"], file["sha256"], bytes.fromhex(file["starts"]), unpacked=0, texts=TEXTS)
 
 
 def scores(table: Path = LARGE) -> dict[str, dict[str, float]]:
@@ -120,12 +145,15 @@ class SpeechModels:
         apart: Callable[[], Pack] = tinylid,
         large: Callable[[], list[LargeModel]] = large_models,
         *,
+        plugin: Plugin | None = None,
         pauses: Sequence[float] = PAUSES,
     ) -> None:
         self._folder, self._pauses = folder, pauses
         self._models = models()
         self._apart = apart()
         self._large = large()
+        self._plugin = plugin
+        self.card_failed = ""  # why, since Anki's start: then the processor does it
         self._files: dict[str, DownloadedModel] = {}
 
     def languages(self) -> list[str]:
@@ -141,18 +169,35 @@ class SpeechModels:
         if model is None and large and not any(language in tiny.languages for tiny in self._models):
             model = min(large, key=lambda each: self._folder_of(each).size)
         if model is not None:
-            return Listener(model.engine, self._folder_of(model), model.languages[language])
+            on_card = config.get(ON_CARD) is True and not self.card_failed
+            files, card = self._whole(model, on_card=on_card)
+            return Listener(model.engine, files, model.languages[language], card)
         return Listener(TINY, self.model(language), language)
 
-    def offers(self, language: str) -> list[Offer]:
-        """The models that know ``language``, the small one first."""
+    def asked(self, listener: Listener) -> dict[str, Any]:
+        """What the engine is told, once the model is there. Unpacks the plugin the first time (20 MB)."""
+        told: dict[str, Any] = {"model": listener.engine, "language": listener.language}
+        if listener.card is not None:
+            encoder, plugin = listener.card
+            try:
+                told["card"] = {"library": str(plugin.library()), "encoder": str(encoder)}
+            except (OSError, InstallError) as error:
+                self.card_failed = str(error)
+        return told
+
+    def has_card_plugin(self) -> bool:
+        return self._plugin is not None
+
+    def offers(self, language: str, *, on_card: bool = False) -> list[Offer]:
+        """The models that know ``language``, the small one first; ``on_card``: with what the graphics card needs."""
         known = scores().get(language, {})
         found = []
         if any(language in model.languages for model in self._models):
             found.append(Offer(TINY, "TinyASR", self.model(language), known.get(TINY)))
         for model in self._large:
             if language in model.languages:
-                found.append(Offer(model.id, model.name, self._folder_of(model), known.get(model.id)))
+                files, _ = self._whole(model, on_card=on_card)
+                found.append(Offer(model.id, model.name, files, known.get(model.id)))
         return found
 
     def model(self, language: str) -> DownloadedModel:
@@ -174,6 +219,21 @@ class SpeechModels:
     def close(self) -> None:
         for file in self._files.values():
             file.close()
+
+    def _whole(self, model: LargeModel, *, on_card: bool) -> tuple[Together, tuple[Path, Unpacked] | None]:
+        """All that a large model needs."""
+        files = self._folder_of(model)
+        if not model.card:
+            return Together(files, its_own=()), None
+        key = f"{model.id}/card"
+        if key not in self._files:
+            self._files[key] = DownloadedModel("recognition", files.path / "card", model.card, pauses=self._pauses)
+        half = self._files[key]
+        if not on_card or self._plugin is None:
+            return Together(files, its_own=[half]), None
+        wheel = self._file(self._plugin.pack)
+        card = half.path / model.card[0].url.rpartition("/")[2], Unpacked(wheel.path, self._plugin.libraries)
+        return Together(files, half, wheel, its_own=[half]), card
 
     def _folder_of(self, model: LargeModel) -> DownloadedModel:
         if model.id not in self._files:

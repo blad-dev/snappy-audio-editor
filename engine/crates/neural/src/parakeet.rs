@@ -5,8 +5,8 @@ use std::path::Path;
 use std::sync::atomic::AtomicI32;
 
 use crate::onnx::{watched, Graph, Run, Tensor};
-use crate::speech::{failed, largest, part, pieces, vocabulary, Mel, SAMPLE_RATE};
-use crate::{NeuralError, Word};
+use crate::speech::{encoder, failed, largest, part, pieces, vocabulary, Mel, SAMPLE_RATE};
+use crate::{Card, NeuralError, Word};
 
 /// The model's outputs come every 80 ms.
 const FRAME_SECONDS: f64 = 0.08;
@@ -24,8 +24,9 @@ pub struct Parakeet {
 }
 
 impl Parakeet {
-    /// `folder` has encoder-model, decoder_joint-model and vocab.txt of onnx-asr's export.
-    pub fn load(folder: &Path, threads: usize) -> Result<Self, NeuralError> {
+    /// `folder` has encoder-model, decoder_joint-model and vocab.txt of onnx-asr's export. `card`: where the encoder
+    /// runs on the graphics card.
+    pub fn load(folder: &Path, threads: usize, card: Option<&Card>) -> Result<Self, NeuralError> {
         let tokens = vocabulary(folder)?;
         let blank = tokens.iter().position(|token| token == "<blk>");
         Ok(Self {
@@ -33,7 +34,7 @@ impl Parakeet {
             blank: blank.ok_or_else(|| failed("The model could not be read."))?,
             tokens,
             decoder: Graph::open(&part(folder, "decoder_joint-model")?, threads)?,
-            encoder: Graph::open(&part(folder, "encoder-model")?, threads)?,
+            encoder: encoder(folder, threads, card)?,
         })
     }
 

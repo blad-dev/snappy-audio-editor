@@ -3,6 +3,7 @@ import type { DialogCommand, SettingsConfig, SpeechModelOffer, SpeechModelsEvent
 import { byName, languageName } from "../editor/languages";
 import { button, h } from "../editor/popover";
 import { t } from "../shared/t";
+import { check } from "./form";
 
 const SMALL = "tinyasr"; // what is used without a choice
 
@@ -23,6 +24,12 @@ export class SpeechFields {
   ) {
     const note = t`They come first in the lists. With two or more, “Automatic” finds out which of them is spoken.`;
     const models = t`TinyASR is small and fast. The large models make fewer mistakes, take longer and need 1.5 to 3.5 GB of free memory. The figures are for sentences read aloud (Google's FLEURS, as TinyASR's page gives them); with single words there can be more.`;
+    const card = check(t`Use the graphics card for the large models`, "transcribe-on-card", config.transcribe_on_card, "", (value) => {
+      config.transcribe_on_card = value;
+      for (const code of this.own()) this.look(code);
+    });
+    const about = t`On a fast graphics card they need a quarter to half of the time. Each large model needs another download for it, of 0.8 to 4 GB. If the card cannot do it, the processor does.`;
+    const failed = speech.card_failed === undefined ? [] : [h("span", { class: "sae-error", role: "alert", "data-testid": "transcribe-card-failed" }, t`The graphics card could not be used: ${speech.card_failed}`)];
     this.node = h(
       "div",
       { class: "sae-field", role: "group", "aria-label": t`Your languages` },
@@ -31,11 +38,13 @@ export class SpeechFields {
       h("span", { class: "sae-note" }, note),
       this.rows,
       h("span", { class: "sae-note" }, models),
+      ...(speech.card ? [card, ...failed, h("span", { class: "sae-note" }, about)] : []),
     );
     this.draw();
   }
 
   receive(event: SpeechModelsEvent): void {
+    if (event.card !== undefined && event.card !== this.config.transcribe_on_card) return; // asked before the switch was changed
     const before = this.known.get(event.language);
     this.known.set(event.language, event);
     this.row(event.language);
@@ -50,7 +59,7 @@ export class SpeechFields {
   }
 
   private look(language: string): void {
-    this.send({ cmd: "speech-models", language, act: "look" });
+    this.send({ cmd: "speech-models", language, act: "look", card: this.config.transcribe_on_card });
   }
 
   private change(own: string[]): void {
@@ -107,12 +116,12 @@ export class SpeechFields {
     return byCharacter ? t`${name}, ${size(mb)}: ${figure} wrong characters in 100` : t`${name}, ${size(mb)}: ${figure} wrong words in 100`;
   }
 
-  private state(language: string, { id, mb, here, percent }: SpeechModelOffer): HTMLElement {
+  private state(language: string, { id, mb, here, percent, missing = mb }: SpeechModelOffer): HTMLElement {
     if (percent !== undefined) return h("span", { class: "sae-note", role: "status" }, t`Downloading… ${percent}%`);
     const act = here ? "remove" : "fetch";
-    const node = button({ class: "sae-button", "data-testid": `transcribe-model-${language}-${act}` }, here ? t`Remove from this computer` : t`Download (${size(mb)})`);
+    const node = button({ class: "sae-button", "data-testid": `transcribe-model-${language}-${act}` }, here ? t`Remove from this computer` : t`Download (${size(missing)})`);
     node.title = here ? t`Free ${size(mb)}. The next use downloads it again.` : t`Otherwise the first use downloads it.`;
-    node.addEventListener("click", () => this.send({ cmd: "speech-models", language, act, id }));
+    node.addEventListener("click", () => this.send({ cmd: "speech-models", language, act, id, card: this.config.transcribe_on_card }));
     return node;
   }
 }

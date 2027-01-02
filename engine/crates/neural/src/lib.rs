@@ -23,6 +23,7 @@ pub use parakeet::Parakeet;
 pub use rnnoise::{rnnoise, RNNOISE_SAMPLE_RATE};
 pub use silero::{Hearing, Silero, SileroSettings};
 pub use spleeter::Spleeter;
+pub use speech::Card;
 pub use tiny_asr::{TinyAsr, TinyLid, Word};
 
 #[derive(Debug, Clone, PartialEq, Eq)]

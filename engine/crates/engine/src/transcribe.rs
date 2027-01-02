@@ -2,12 +2,12 @@
 
 use std::io::Read;
 use std::path::{Path, PathBuf};
-use std::sync::atomic::AtomicI32;
+use std::sync::atomic::{AtomicI32, Ordering};
 
 use snappy_neural::{TinyAsr, TinyLid, Word};
 use snappy_ops::{resolve_output_policy, SourceMeta};
 use snappy_protocol::{
-    ErrorCode, OutputFormat, SpeechModel, SpokenLanguageParams, SpokenLanguageResult, SpokenWord, TranscribeParams,
+    CardFiles,    ErrorCode, OutputFormat, SpeechModel, SpokenLanguageParams, SpokenLanguageResult, SpokenWord, TranscribeParams,
     TranscribeResult,
 };
 
@@ -26,15 +26,25 @@ pub(crate) fn transcribe(
     let start_ms = p.start_ms.unwrap_or(0);
     let samples = samples(path, id, (start_ms, p.end_ms), cancel)?;
     if p.model != SpeechModel::Tinyasr && !models.anybody_speaks(&samples, cancel)? {
-        return Ok(TranscribeResult { words: Vec::new() });
+        return Ok(TranscribeResult {
+            words: Vec::new(),
+            card_failed: None,
+        });
     }
-    let model = models.speech(p.model, &p.model_file)?;
-    let words = model.transcribe(&samples, &p.language, cancel, &mut |done| tell(done));
-    drop(model);
-    models.speech_used();
-    let words = words?;
+    let heard = |card: Option<&CardFiles>| -> Result<Vec<Word>, Failure> {
+        let model = models.speech(p.model, &p.model_file, card)?;
+        let words = model.transcribe(&samples, &p.language, cancel, &mut |done| tell(done));
+        drop(model);
+        models.speech_used();
+        Ok(words?)
+    };
+    let (words, card_failed) = match heard(p.card.as_ref()) {
+        Err(failure) if p.card.is_some() && cancel.load(Ordering::SeqCst) == 0 => (heard(None)?, Some(failure.message)),
+        words => (words?, None),
+    };
     Ok(TranscribeResult {
         words: words.into_iter().map(|word| spoken(word, start_ms)).collect(),
+        card_failed,
     })
 }
 

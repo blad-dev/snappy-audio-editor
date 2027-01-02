@@ -163,6 +163,24 @@ def install_file(
         raise InstallError(pack.texts.failed(error)) from error
 
 
+def unpack_libraries(pack: Path, names: Sequence[str]) -> Path:
+    """Files of a zip into a folder beside it, unless they are there already; where the first one is."""
+    folder = pack.with_suffix("")
+    folder.mkdir(exist_ok=True)
+    try:
+        with zipfile.ZipFile(pack) as packed:
+            for name in names:
+                path = folder / name.rpartition("/")[2]
+                if path.is_file() and path.stat().st_size == packed.getinfo(name).file_size:
+                    continue
+                part = path.with_name(f"{path.name}.part")
+                part.write_bytes(packed.read(name))
+                os.replace(part, path)
+    except zipfile.BadZipFile as error:
+        raise InstallError(str(error)) from error
+    return folder / names[0].rpartition("/")[2]
+
+
 def is_whole(path: Path, pack: Pack) -> bool:
     try:
         return path.stat().st_size == pack.size and _sha256(path) == pack.sha256

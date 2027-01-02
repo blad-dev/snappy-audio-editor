@@ -5,6 +5,7 @@ use std::marker::PhantomData;
 use std::path::Path;
 use std::ptr::{null_mut, NonNull};
 use std::sync::atomic::{AtomicBool, AtomicI32, Ordering};
+use std::sync::Mutex;
 use std::time::Duration;
 
 use crate::NeuralError;
@@ -37,6 +38,13 @@ extern "C" {
         dimensions: usize,
     ) -> i32;
     fn snappy_onnx_open(path: *const PathChar, threads: i32, env: *mut *mut c_void, session: *mut *mut c_void) -> i32;
+    fn snappy_onnx_open_on_card(
+        path: *const PathChar,
+        library: *const PathChar,
+        env: *mut *mut c_void,
+        session: *mut *mut c_void,
+    ) -> i32;
+    fn snappy_onnx_as_floats(halves: *mut c_void) -> *mut c_void;
     fn snappy_onnx_tensor(
         data: *mut c_void,
         bytes: usize,
@@ -277,6 +285,18 @@ impl<'a> Tensor<'a> {
             .ok_or_else(|| NeuralError::Failed("The model could not be started.".to_owned()))
     }
 
+    /// With whole floats, if it has half ones.
+    pub(crate) fn whole(self) -> Self {
+        // SAFETY: the value is alive; what comes back is a value of its own, or null.
+        match NonNull::new(unsafe { snappy_onnx_as_floats(self.value.as_ptr()) }) {
+            Some(value) => Self {
+                value,
+                memory: PhantomData,
+            },
+            None => self,
+        }
+    }
+
     /// Its shape and its numbers; None if it holds another type.
     pub(crate) fn look<T: Element>(&self) -> Option<(Vec<i64>, &[T])> {
         let (mut kind, mut shape, mut data) = (0, [0; MOST_DIMENSIONS], null_mut());
@@ -318,6 +338,28 @@ impl Graph {
         let loaded = unsafe { snappy_onnx_open(path.as_ptr(), threads as i32, &mut made.env, &mut made.session) };
         match loaded {
             0 => Err(NeuralError::Failed("The model could not be loaded.".to_owned())),
+            _ => Ok(Self(made)),
+        }
+    }
+
+    /// On the graphics card. `library`: onnxruntime's WebGPU plugin.
+    pub(crate) fn open_on_card(path: &Path, library: &Path) -> Result<Self, NeuralError> {
+        static ONE_AT_A_TIME: Mutex<()> = Mutex::new(());
+        let _registering = ONE_AT_A_TIME.lock().unwrap();
+        let mut made = Session {
+            env: null_mut(),
+            session: null_mut(),
+            names: [c"", c""],
+        };
+        let (path, library) = (path_chars(path), path_chars(library));
+        // SAFETY: the paths end with a 0 and live until the call returns, and nobody else registers the plugin meanwhile.
+        let loaded = unsafe {
+            snappy_onnx_open_on_card(path.as_ptr(), library.as_ptr(), &mut made.env, &mut made.session)
+        };
+        match loaded {
+            0 => Err(NeuralError::Failed(
+                "The model could not be loaded onto the graphics card.".to_owned(),
+            )),
             _ => Ok(Self(made)),
         }
     }

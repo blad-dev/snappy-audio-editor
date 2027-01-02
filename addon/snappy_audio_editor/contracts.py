@@ -384,6 +384,7 @@ if TYPE_CHECKING:
         language: str
         start_ms: NotRequired[int]
         end_ms: NotRequired[int]
+        card: NotRequired[CardFiles]
 
 
     class SpokenLanguageParams(TypedDict):
@@ -399,8 +400,16 @@ if TYPE_CHECKING:
         sure: float
 
 
+    class CardFiles(TypedDict):
+        """What a large model needs for the graphics card: onnxruntime's WebGPU plugin, and its own encoder in half floats."""
+
+        library: str
+        encoder: str
+
+
     class TranscribeResult(TypedDict):
         words: list[SpokenWord]
+        card_failed: NotRequired[str]
 
 
     class SpokenWord(TypedDict):
@@ -780,6 +789,8 @@ if TYPE_CHECKING:
         mine: list[str]
         language: NotRequired[str]
         to: NotRequired[int]
+        card: NotRequired[bool]
+        card_failed: NotRequired[str]
 
 
     class RemoveCopyCommand(TypedDict):
@@ -1257,6 +1268,7 @@ if TYPE_CHECKING:
         interface_size_percent: int
         transcribe_languages: list[str]
         transcribe_models: ChosenModels
+        transcribe_on_card: bool
         transcribe_always_adds: bool
         recordings_after_note: RecordingsAfterNote
         recording_reminder: bool
@@ -1374,6 +1386,7 @@ if TYPE_CHECKING:
         language: str
         act: Literal["look", "fetch", "remove"]
         id: NotRequired[str]
+        card: NotRequired[bool]
 
 
     class PageErrorCommand(TypedDict):
@@ -1466,6 +1479,7 @@ if TYPE_CHECKING:
         mb: int
         errors: NotRequired[float]
         here: bool
+        missing: NotRequired[int]
         percent: NotRequired[int]
 
 
@@ -1475,6 +1489,7 @@ if TYPE_CHECKING:
         type: Literal["speech-models"]
         language: str
         offers: list[SpeechModelOffer]
+        card: NotRequired[bool]
         by_character: NotRequired[bool]
         error: NotRequired[str]
 
