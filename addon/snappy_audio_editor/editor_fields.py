@@ -5,6 +5,8 @@ from __future__ import annotations
 import itertools
 import json
 import weakref
+from functools import cache
+from pathlib import Path
 from typing import TYPE_CHECKING, Any
 
 from anki.utils import int_version
@@ -39,6 +41,7 @@ from .editor_session import (
     EditorSession,
     current_config,
     drop_prefetch,
+    events_script,
     history_event,
     in_note,
     is_index,
@@ -366,12 +369,15 @@ def remove_copy(editor: Any, session: EditorSession, ord_: int, copied: object) 
     send_status(editor, session.token, ord_, "info", tr("Removed the copy again."))
 
 
-def write_field(editor: Any, ord_: int, new_html: str) -> None:
+def write_field(editor: Any, ord_: int, new_html: str, then: str = "") -> None:
+    """``then``: a script that comes to the page with the text. Between two, the user could be back in the field."""
     assert mw is not None and mw.col is not None
     before = [ref.filename for ref in supported_sound_references(editor.note.fields[ord_])]
     editor.note.fields[ord_] = new_html
     if isinstance(editor, StandIn):
         editor.write()
+        if then:
+            editor.web.eval(then)
     else:
         # setFields only changes the stores whose content differs: just this field. Anki then
         # saves the note through its own debounced "key" command, as when the user types.
@@ -385,15 +391,20 @@ def write_field(editor: Any, ord_: int, new_html: str) -> None:
         assert session is not None
         changes = session.unseen.setdefault(ord_, [])
         changes.append((before, new_html))
-        script = f"setFields({', '.join(map(json.dumps, arguments))})"
+        script = f"try {{ setFields({', '.join(map(json.dumps, arguments))}) }} finally {{\n{then}\n}}"
         editor.web.evalWithCallback(script, lambda _: changes.pop(0))
+
+
+@cache
+def _caret_script() -> str:
+    return (Path(__file__).parent / "web" / "editor-left.js").read_text(encoding="utf-8")
 
 
 def show_file(editor: Any, fs: FieldSession, token: str, new_html: str, text: str) -> None:
     """Put ``fs.current_filename`` in the field and the page, with ``text`` as status and the new history."""
     trigger_hooks.on_toolbar_edit(editor.note, fs.current_filename)
-    write_field(editor, fs.ord, new_html)
     name = fs.current_filename
+    was = [ref.filename for ref in supported_sound_references(editor.note.fields[fs.ord])][fs.index]
     fs.mtime_ns = mtime_ns(name)  # one stat: a later change on disk resets the history (F-HIS-01)
     field: FieldEvent = {
         "type": "field",
@@ -404,5 +415,8 @@ def show_file(editor: Any, fs: FieldSession, token: str, new_html: str, text: st
         "html": new_html,
         "text": text,
     }
-    send(editor, field, history_event(token, fs))
+    edited = json.dumps([fs.ord, was, name])
+    shown = events_script([field, history_event(token, fs)])
+    script = f"window.__snappyEdited={edited};\n{_caret_script()}{shown}"
+    write_field(editor, fs.ord, new_html, script)
     prefetch(editor, current_config(), [fs])

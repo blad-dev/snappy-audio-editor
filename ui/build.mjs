@@ -9,7 +9,7 @@ const here = dirname(fileURLToPath(import.meta.url));
 const outdir = join(here, "..", "addon", "snappy_audio_editor", "web");
 const bundles = { "editor-core": "src/editor/core.ts", "editor-lazy": "src/editor/lazy.ts", "editor-help": "src/editor/help.ts", "editor-rating": "src/editor/rating.ts", "editor-review": "src/editor/review.ts", "editor-svelte": "src/editor/svelte.ts", dialogs: "src/dialogs/host.ts" };
 const test = { "editor-test": "src/editor/test-api.ts" };
-const once = { "editor-handover": "src/editor/handover.ts" }; // without texts: one for all languages
+const once = { "editor-handover": "src/editor/handover.ts", "editor-left": "src/editor/left-script.ts" }; // without texts: one for all languages
 
 // A class's private names get short ones (P12): those that stand nowhere but after "this.", so nothing else can mean them.
 const sources = readdirSync(join(here, "src"), { recursive: true }).filter((path) => path.endsWith(".ts"));

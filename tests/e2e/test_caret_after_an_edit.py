@@ -95,3 +95,80 @@ def test_what_is_typed_after_an_edit_never_lands_in_the_sounds_name(anki_mw, req
         editor.set_note(None)
         if parent is not None:
             parent.close()
+
+
+# What comes late on a slow computer, until the user is back in the field and has typed the first letter.
+LATE_SCRIPT = """(() => { const add = document.head.appendChild.bind(document.head);
+    document.head.appendChild = (node) => node.src?.includes("editor-lazy")
+        ? ((window.__come = () => { document.head.appendChild = add; add(node); }), node) : add(node); })()"""
+
+
+@pytest.mark.parametrize("late", ["our script", "our message", "nothing, and the field is not left"])
+@pytest.mark.parametrize("view", ["rich", "html"])
+@pytest.mark.parametrize("kind", CLASSIC_AND_NEW)
+def test_the_caret_is_right_also_when_a_slow_computer_is_late(anki_mw, request, monkeypatch, kind, view, late) -> None:
+    source = Path(anki_mw.col.media.dir()) / "caret_late.wav"
+    generate_tone(source, 0.5)
+    note = basic_audio_note(anki_mw, source.name)
+    if kind == "new":
+        editor, parent = request.getfixturevalue("new_editor"), None
+        editor.set_note(note)
+    else:
+        editor, parent = open_editor(anki_mw, note)
+    other = QLineEdit()
+    held: list[str] = []
+
+    def field() -> str:
+        return anki_mw.col.get_note(note.id).fields[0].replace("&nbsp;", " ")
+
+    try:
+        wait_for_single_controls(editor, source.name, timeout=15.0)
+        activate(editor)
+        if view == "html":
+            open_html_view(editor, f"Prompt [sound:{source.name}]", 0)
+        else:
+            run_js(editor.web, "focusField(0)")
+        wait_for_js_condition(editor.web, FOCUSED, bool, timeout=5.0)
+        QTest.qWait(450)
+        if late == "our script":
+            run_js(editor.web, LATE_SCRIPT)
+        elif late == "our message":
+            evaluate = editor.web.evalWithCallback
+
+            def later(js: str, cb) -> None:
+                if "w.__snappy.receive(x)" in js and "setFields(" not in js:
+                    held.append(js)
+                else:
+                    evaluate(js, cb)
+
+            monkeypatch.setattr(editor.web, "evalWithCallback", later)
+        click_selector(editor.web, button_selector("volume-up"))
+        if late.startswith("our"):
+            other.show()
+            other.activateWindow()
+            other.setFocus()
+        wait_for_condition(lambda: "__aqe_" in field(), timeout=10.0)
+        QTest.qWait(300)
+        sound = field().partition("]")[0]
+        if other.isVisible():
+            other.close()
+            activate(editor)
+        wait_for_js_condition(editor.web, FOCUSED, bool, timeout=5.0)
+        QTest.qWait(150)
+        QTest.keyClicks(QApplication.focusWidget(), "q")
+        QTest.qWait(50)
+        if late == "our script":
+            run_js(editor.web, "window.__come?.()")
+        elif late == "our message":
+            monkeypatch.setattr(editor.web, "evalWithCallback", evaluate)
+            for js in held:
+                editor.web.eval(js)
+        wait_for_condition(lambda: field() == f"{sound}]q", timeout=3.0, message="not with the first letter alone")
+        QTest.keyClicks(QApplication.focusWidget(), "z")
+        wait_for_condition(lambda: "z" in field(), timeout=5.0)
+        assert field() == f"{sound}]qz"
+    finally:
+        other.close()
+        editor.set_note(None)
+        if parent is not None:
+            parent.close()
