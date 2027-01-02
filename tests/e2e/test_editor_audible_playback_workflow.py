@@ -119,7 +119,7 @@ def test_audible_unsupported_m4a_recovery_converts_plays_and_preserves_history(a
         drag_cursor(editor, 0.0)
         wait_for_graph(editor, lambda state: state["cursorMs"] <= 80)
 
-        install_audible_capture(editor, max_duration_ms=1600)
+        install_audible_capture(editor, max_duration_ms=4500)  # an Intel Mac once took 0.8 s for the click on Stop
         click_selector(editor.web, button_selector("play"), timeout=5.0)
         wait_for_audio(
             editor, lambda value: value["state"]["state"] == "playing" and 700 <= value["currentTimeMs"] < 1500

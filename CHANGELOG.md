@@ -34,6 +34,7 @@ This is a beta: please [tell us](https://github.com/blad-dev/snappy-audio-editor
 **Repaired**
 
 - In the new editor that Anki 26 offers to try, no letter is lost and the caret stays where it is when something else, such as a sync or another window, changes the note just as you begin to type. Anki itself loses them there.
+- A trigger that you make for edited notes no longer changes the sound of a note that you had edited before you made it. This could happen when you then edited another note.
 - On Macs with macOS 12.0 to 13.2, the audio engine starts. Until now it needed functions that macOS has only since 13.3.
 - On Linux, the add-on's audio engine takes much less memory after Denoise: under 30 MB instead of up to 120.
 
