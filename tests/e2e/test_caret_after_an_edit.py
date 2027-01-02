@@ -60,6 +60,7 @@ def test_what_is_typed_after_an_edit_never_lands_in_the_sounds_name(anki_mw, req
         else:
             run_js(editor.web, "focusField(0)")
         at_the_sound()
+        activate(editor)  # GitHub's Linux has no window manager: a closed window can take it along
         page = focused()
         QTest.keyClicks(page, text)
         wait_for_condition(lambda: field().endswith(f"]{text}"), timeout=5.0)

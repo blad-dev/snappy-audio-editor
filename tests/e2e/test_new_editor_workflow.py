@@ -1720,8 +1720,9 @@ def test_the_tags_of_one_note_never_land_in_the_next_one(anki_mw, new_editor) ->
     activate(new_editor)
     into_the_tags(new_editor)
     a_moment(0.5)
-    late = """{ const ask = window.fetch; window.fetch = async (what, ...more) => {
-        if (String(what.url ?? what).endsWith("/getProfileConfigJson")) await new Promise((done) => setTimeout(done, 1000));
+    late = """{ const ask = window.fetch, wait = (ms) => new Promise((done) => setTimeout(done, ms));
+        window.fetch = async (what, ...more) => {
+        if (String(what.url ?? what).endsWith("/getProfileConfigJson")) await wait(1000);
         return ask(what, ...more); }; }"""
     run_js(new_editor.web, late)
     new_editor.set_note(following)
