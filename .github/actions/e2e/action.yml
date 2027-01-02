@@ -76,12 +76,17 @@ runs:
       if: ${{ inputs.what == 'random' }}
       shell: bash
       env:
+        PART: ${{ inputs.part }}
         SNAPPY_RANDOM_LOG: e2e-artifacts/random-users.txt
       run: |
         mkdir -p e2e-artifacts
-        first=$(($(date +%s) / 86400 * 20))
+        day=$(($(date +%s) / 86400)) first=$(($(date +%s) / 86400 * 20)) slow=()
+        if [ -n "$PART" ]; then # one.yml: others than those, and each second part on a slow computer
+          turn=${PART%/*} first=$((day * 1000 + ${PART%/*} * 20))
+          [ $((turn % 2)) = 1 ] || slow=(--slow $((day + turn)))
+        fi
         export SNAPPY_RANDOM_SEEDS=$first-$((first + 19))
-        bash .github/on_a_display.sh python scripts/dev.py test-e2e tests/e2e/test_random_user.py tests/e2e/test_random_playback.py -rfEs --tb=short
+        bash .github/on_a_display.sh python scripts/dev.py test-e2e tests/e2e/test_random_user.py tests/e2e/test_random_playback.py ${slow[@]+"${slow[@]}"} -rfEs --tb=short
     - name: Notes, cards and files on a slow computer, another each night
       if: ${{ inputs.what == 'slow' }}
       shell: bash

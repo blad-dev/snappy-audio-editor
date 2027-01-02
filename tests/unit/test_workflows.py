@@ -74,7 +74,7 @@ def test_whatever_a_run_does_the_next_step_waits_for_it() -> None:
 
 def test_the_night_has_a_slow_computer_of_each_kind_and_a_red_one_holds_up_no_release() -> None:
     assert "start one -f what=slow -f system=" in text("workflows/nightly.yml")
-    assert "options: [one, slow, little, long, beside, speed]" in text("workflows/one.yml")
+    assert "options: [one, random, slow, little, long, beside, speed]" in text("workflows/one.yml")
     assert "inputs.what == 'slow'" in text("actions/e2e/action.yml")
     assert "one" not in {part.workflow for part in pipeline.FULL}
 

@@ -10,7 +10,7 @@ run-name: "${{ inputs.system }}, Anki ${{ inputs.anki }}, ${{ inputs.what == 'be
 on:
   workflow_dispatch:
     inputs:
-      what: { type: choice, options: [one, slow, little, long, beside, speed], default: one, description: "slow: all that guards notes and files, on a slow computer; little: the same with little memory, only on linux; long: one Anki for `minutes`, only on linux; beside: another add-on, only on linux; speed: against the last release" }
+      what: { type: choice, options: [one, random, slow, little, long, beside, speed], default: one, description: "random: 80 more random users, half of them on a slow computer; slow: all that guards notes and files, on a slow computer; little: the same with little memory, only on linux; long: one Anki for `minutes`, only on linux; beside: another add-on, only on linux; speed: against the last release" }
       beside: { type: string, default: "", description: "with beside: its name in tests/other-add-ons.toml" }
       test: { type: string, default: "", description: "with one: its name, as test_x[new-a]" }
       slow: { type: string, default: "", description: "with one: the seed of a slow computer, as in a failure" }
@@ -42,7 +42,7 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        part: ${{ fromJSON(inputs.what == 'slow' && !startsWith(inputs.system, 'mac') && '["1/5", "2/5", "3/5", "4/5", "5/5"]' || (inputs.what == 'slow' || inputs.what == 'little' || inputs.what == 'beside') && '["1/3", "2/3", "3/3"]' || '["1/1"]') }}
+        part: ${{ fromJSON(inputs.what == 'random' && '["1/4", "2/4", "3/4", "4/4"]' || inputs.what == 'slow' && !startsWith(inputs.system, 'mac') && '["1/5", "2/5", "3/5", "4/5", "5/5"]' || (inputs.what == 'slow' || inputs.what == 'little' || inputs.what == 'beside') && '["1/3", "2/3", "3/3"]' || '["1/1"]') }}
     env:
       TARGET: ${{ fromJSON('{"linux":"x86_64-linux","windows":"x86_64-win32","mac-intel":"x86_64-darwin","mac-apple":"aarch64-darwin"}')[inputs.system] }}
     steps:
