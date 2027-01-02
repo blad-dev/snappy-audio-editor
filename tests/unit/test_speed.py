@@ -57,3 +57,8 @@ def test_the_table_begins_with_what_is_slower() -> None:
     lines = speed.table(rows, "v1", "a Mac").splitlines()
     assert lines[0] == "### Speed and memory on a Mac: 1 of 2 worse than v1"
     assert lines[4] == "| b, ms | 10.0 | 20.5 | **worse** |"
+
+
+def test_the_last_release_is_built_as_it_was_then() -> None:
+    """Its build script names its own files: with today's, a file that came later could not be found."""
+    assert {"addon", "contracts", "ui/src", "ui/build.mjs"} <= set(speed.PARTS)
