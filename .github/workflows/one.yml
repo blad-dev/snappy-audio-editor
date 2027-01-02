@@ -42,7 +42,7 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        part: ${{ fromJSON((inputs.what == 'slow' || inputs.what == 'little' || inputs.what == 'beside') && '["1/3", "2/3", "3/3"]' || '["1/1"]') }}
+        part: ${{ fromJSON(inputs.what == 'slow' && !startsWith(inputs.system, 'mac') && '["1/5", "2/5", "3/5", "4/5", "5/5"]' || (inputs.what == 'slow' || inputs.what == 'little' || inputs.what == 'beside') && '["1/3", "2/3", "3/3"]' || '["1/1"]') }}
     env:
       TARGET: ${{ fromJSON('{"linux":"x86_64-linux","windows":"x86_64-win32","mac-intel":"x86_64-darwin","mac-apple":"aarch64-darwin"}')[inputs.system] }}
     steps:

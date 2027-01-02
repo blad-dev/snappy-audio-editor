@@ -29,6 +29,7 @@ class FakeGitHub:
         self.published: list[str] = []
         self.restarted: list[int] = []
         self.started: list[tuple[str, str, dict[str, str]]] = []
+        self.older: dict[str, tuple[FakeGitHub, list[str] | None]] = {}  # earlier commits, and what changed since
 
     def add(
         self,
@@ -64,12 +65,20 @@ class FakeGitHub:
         for part in parts:
             self.add(part.workflow, part.title, how)
 
+    def before(self, sha: str) -> list[str]:
+        return list(self.older)
+
+    def changed(self, old: str, sha: str) -> list[str] | None:
+        return self.older[old][1]
+
     def runs(self, sha: str) -> list[dict[str, Any]]:
+        if sha in self.older:
+            return self.older[sha][0].runs(SHA)
         assert sha == SHA
         return list(self.listed)
 
     def jobs(self, run: int) -> list[dict[str, Any]]:
-        return self.of[run]
+        return next(each.of[run] for each in (self, *(old for old, _ in self.older.values())) if run in each.of)
 
     def annotations(self, job: int) -> list[str]:
         return self.said.get(job, [])
@@ -350,3 +359,100 @@ def test_the_workflows_are_named_as_the_script_expects() -> None:
     assert "'full set'" in asks and f"'{pipeline.NIGHT}'" in asks
     assert "-f night=true" in (folder / "nightly.yml").read_text(encoding="utf-8")
     assert "workflow_dispatch:" in (folder / "release.yml").read_text(encoding="utf-8")
+
+
+OLD = "0" * 40
+ONLY_TESTS = ["tests/e2e/test_caret_after_an_edit.py", "tests/unit/test_pipeline.py", "ui/test/core.test.ts"]
+
+
+def after_an_older_one(changed: list[str] | None, older: str = "success") -> FakeGitHub:
+    """A tagged commit whose push is green, and one before it for which everything has run."""
+    github, old = FakeGitHub(tags=("v1",)), FakeGitHub()
+    github.all(PUSH)
+    old.listed = [{"id": 0}] * 100  # other numbers for its runs
+    old.all(FULL, older)
+    old.listed = old.listed[100:]
+    github.older[OLD] = (old, changed)
+    return github
+
+
+def test_what_was_green_for_the_same_add_on_does_not_run_again() -> None:
+    github = after_an_older_one(ONLY_TESTS)
+    said, _ = pipeline.next_steps(github, SHA)
+    assert [each[0] for each in github.started] == ["release"]
+    assert f"{REST[0]}: green, from 00000000: only tests have changed since" in said
+    assert [run > 100 for run in pipeline.packs(github, SHA)] == [False, False, False, True]
+
+
+@pytest.mark.parametrize(
+    "changed",
+    [
+        None,
+        *(
+            [*ONLY_TESTS, other]
+            for other in (
+                "addon/snappy_audio_editor/editor.py", "ui/src/editor/svelte.ts", "engine/crates/engine/src/main.rs",
+                "tests/e2e/conftest.py", "tests/e2e/editor_helpers.py", "tests/e2e/data-safety.txt",
+                "scripts/pipeline.py", ".github/workflows/linux.yml", "addon/test_x.py",
+            )
+        ),
+    ],
+)  # fmt: skip
+def test_everything_runs_when_more_than_tests_may_have_changed(changed: list[str] | None) -> None:
+    github = after_an_older_one(changed)
+    with pytest.raises(SystemExit, match="not green"):
+        pipeline.packs(github, SHA)
+    pipeline.next_steps(github, SHA)
+    assert len(github.started) == len(REST)
+
+
+@pytest.mark.parametrize("how", ["failure", "running", "cancelled"])
+def test_what_was_not_green_runs_again(how: str) -> None:
+    github = after_an_older_one(ONLY_TESTS, how)
+    pipeline.next_steps(github, SHA)
+    assert len(github.started) == len(REST)
+
+
+def test_an_older_green_one_does_not_hide_a_red_one_between() -> None:
+    github = after_an_older_one(ONLY_TESTS)
+    between = FakeGitHub()
+    between.all(REST[:1], "failure")
+    github.older = {"1" * 40: (between, ONLY_TESTS), **github.older}
+    pipeline.next_steps(github, SHA)
+    assert [each[0] for each in github.started] == [REST[0].workflow]
+
+
+def test_a_push_and_its_own_red_runs_take_nothing_from_an_older_one() -> None:
+    github = after_an_older_one(ONLY_TESTS)
+    github.add(REST[0].workflow, REST[0].title, "failure")
+    github.add(PUSH[0].workflow, PUSH[0].title, "failure")
+    pipeline.next_steps(github, SHA)
+    assert not github.started
+    with pytest.raises(SystemExit, match=r"linux \(Anki all\): red, .*: red"):
+        pipeline.packs(github, SHA)
+
+
+def test_what_a_push_runs_is_never_kept_for_it_has_the_changed_tests() -> None:
+    github = after_an_older_one(ONLY_TESTS)
+    github.listed = [run for run in github.listed if run["display_title"] != PUSH[1].title]
+    pipeline.next_steps(github, SHA)
+    assert [each[0] for each in github.started] == [PUSH[1].workflow]
+    with pytest.raises(SystemExit, match="not green"):
+        pipeline.packs(FakeGitHub(tags=("v1",)), SHA)
+
+
+def test_github_says_what_has_changed(monkeypatch) -> None:
+    answers: dict[str, Any] = {}
+    monkeypatch.setattr(pipeline.RealGitHub, "ask", lambda _self, path: answers.get(path))
+    github = pipeline.RealGitHub("x/y")
+    assert github.changed("a", "b") is None
+    moved = {"filename": "tests/e2e/test_a.py", "previous_filename": "scripts/a.py"}
+    for status, files, known in (
+        ("ahead", [moved], ["tests/e2e/test_a.py", "scripts/a.py"]),
+        ("diverged", [moved], None),
+        ("ahead", [moved] * pipeline.MOST_FILES, None),
+    ):
+        answers["compare/a...b"] = {"status": status, "files": files}
+        assert github.changed("a", "b") == known
+    answers["commits?sha=b&per_page=10"] = [{"sha": "b"}, {"sha": "a"}]
+    assert github.before("b") == ["a"]
