@@ -6,6 +6,7 @@ from __future__ import annotations
 import array
 import os
 import wave
+from collections.abc import Iterator
 from pathlib import Path
 from typing import Any
 
@@ -86,8 +87,8 @@ def _set(editor: Any, test_id: str, value: str) -> None:
     )
 
 
-def _begin(editor: Any, to: int, how: str = "run", language: str = "de") -> None:
-    trusted_click(editor, button_selector("transcribe"))
+def _begin(editor: Any, to: int, how: str = "run", language: str = "de", opens: str = "") -> None:
+    trusted_click(editor, opens or button_selector("transcribe"))
     wait_for_js_condition(editor.web, "!!document.querySelector('[data-testid=\"sae-transcribe-language\"]')", bool)
     _set(editor, "sae-transcribe-language", language)
     _set(editor, "sae-transcribe-to-0", str(to))
@@ -350,6 +351,161 @@ def _in_collection(anki_mw: Any, note: Any, wanted: str) -> None:
         raise AssertionError(f"stored is {there()!r}, not {wanted!r}") from None
 
 
+def _of_type(anki_mw: Any, name: str, fields: dict[str, str]) -> Any:
+    """A note of a type of its own with these fields."""
+    col = anki_mw.col
+    kind = col.models.new(name)
+    for field in fields:
+        col.models.add_field(kind, col.models.new_field(field))
+    card = col.models.new_template("Card 1")
+    card["qfmt"] = card["afmt"] = f"{{{{{next(iter(fields))}}}}}"
+    col.models.add_template(kind, card)
+    col.models.add(kind)
+    note = col.new_note(col.models.by_name(name))
+    note.fields[:] = fields.values()
+    col.add_note(note, col.decks.id("Default"))
+    return note
+
+
+@pytest.fixture(params=["classic", "new"])
+def either_editor(anki_mw, request) -> Iterator[Any]:
+    """Anki's classic editor or its new one: a function that shows a note in it."""
+    if request.param == "new":
+        if not hasattr(aqt.editor, "NewEditor"):
+            pytest.skip("this Anki has only the classic editor")
+        editor = request.getfixturevalue("new_editor")
+
+        def show(note: Any) -> Any:
+            editor.set_note(note)
+            return editor
+
+        yield show
+        editor.set_note(None)
+        return
+    opened: list[Any] = []
+
+    def open_or_show(note: Any) -> Any:
+        if opened:
+            opened[0].set_note(note, focusTo=0)
+        else:
+            opened.extend(open_editor(anki_mw, note))
+        return opened[0]
+
+    yield open_or_show
+    opened[0].set_note(None)
+    opened[1].close()
+
+
+def _names(editor: Any, ord_: int = 0) -> list[str]:
+    options = f"document.querySelectorAll('[data-testid=\"sae-transcribe-to-{ord_}\"] option')"
+    return wait_for_js_condition(editor.web, f"[...{options}].map(one => one.textContent)", bool)
+
+
+def test_a_note_of_another_type_has_fields_and_a_choice_of_its_own(anki_mw, says, either_editor) -> None:
+    """The page kept those of the first note: the text went into the field at the same place, unasked."""
+    says += ["Ein", "Vertrag."]
+    clip = real_clip(anki_mw).name
+    sound = f"[sound:{clip}]"
+    one = _of_type(anki_mw, "First", {"Audio": sound, "Transcript": "", "Meaning": ""})
+    two = _of_type(anki_mw, "Second", {"Audio": sound, "Source": "", "Transcript": ""})
+    configure(anki_mw)
+    editor = either_editor(one)
+    wait_for_single_controls(editor, clip)
+    _begin(editor, 1)
+    _in_collection(anki_mw, one, "Ein Vertrag.")
+    either_editor(two)
+    wait_for_js_condition(editor.web, status_js(), lambda text: text == "")
+    wait_for_single_controls(editor, clip)
+    trusted_click(editor, button_selector("transcribe"))
+    assert _names(editor)[1:4] == ["Audio", "Source", "Transcript"]
+    assert anki_mw.col.get_note(two.id).fields[1:] == ["", ""]
+    run_js(editor.web, "document.body.click()")
+    _begin(editor, 2)
+    wait_for_condition(lambda: anki_mw.col.get_note(two.id).fields[1:] == ["", "Ein Vertrag."])
+
+
+def test_each_sound_takes_back_its_own_text(anki_mw, says) -> None:
+    """The button of the first took the text of the second away."""
+    says += ["Ein", "Vertrag."]
+    sound = f"[sound:{real_clip(anki_mw).name}]"
+    note = _of_type(anki_mw, "Two sounds", {"One": sound, "Two": sound, "Three": "", "Four": ""})
+    configure(anki_mw)
+    editor, parent = open_editor(anki_mw, note)
+    try:
+        _begin(editor, 2)
+        _stored(anki_mw, note, 2, "Ein Vertrag.")
+        trusted_click(editor, '[data-sae-ord="1"] [data-sae-menu="transcribe"]')
+        _names(editor, 1)
+        _set(editor, "sae-transcribe-to-1", "3")
+        trusted_click(editor, '[data-testid="sae-transcribe-1-run"]')
+        _stored(anki_mw, note, 3, "Ein Vertrag.")
+        trusted_click(editor, '[data-testid="sae-take-text-back-0"]')
+        _stored(anki_mw, note, 2, "")
+        assert note.fields[3] == "Ein Vertrag."
+        trusted_click(editor, '[data-testid="sae-take-text-back-1"]')
+        _stored(anki_mw, note, 3, "")
+    finally:
+        editor.set_note(None)
+        parent.close()
+
+
+def test_what_is_no_text_stays_beside_the_new_one(anki_mw, says) -> None:
+    says += ["Ein", "Vertrag."]
+    frame = '<iframe src="about:blank" width="10"></iframe>'
+    note = _of_type(anki_mw, "Framed", {"Audio": f"[sound:{real_clip(anki_mw).name}]", "Map": frame})
+    configure(anki_mw)
+    editor, parent = open_editor(anki_mw, note)
+    try:
+        _begin(editor, 1)
+        _stored(anki_mw, note, 1, f"{frame}<br>Ein Vertrag.")
+        trusted_click(editor, '[data-testid="sae-take-text-back-0"]')
+        _stored(anki_mw, note, 1, frame)
+    finally:
+        editor.set_note(None)
+        parent.close()
+
+
+def test_a_refusal_leaves_nothing_locked(anki_mw, says) -> None:
+    """Python has no more what the page asks for, or is busy with something else: each time the page hears of it."""
+    says += ["Ein", "Vertrag."]
+    note = _note(anki_mw, real_clip(anki_mw).name)
+    configure(anki_mw, transcribe_languages=["de", "en"])
+    editor, parent = open_editor(anki_mw, note)
+    unlocked = f"!document.querySelector({button_selector('transcribe')!r}).disabled"
+    speech = import_runtime_addon_module(".editor_speech")
+    try:
+        # The page still has "Automatic", and Settings have only one language by now.
+        config = import_runtime_addon_module(".runtime").config()
+        config["transcribe_languages"] = ["de"]
+        anki_mw.addonManager.writeConfig(import_runtime_addon_module(".runtime").__package__, config)
+        _begin(editor, 1, language="auto")
+        _status(editor, "Choose the language and the field again.")
+        wait_for_js_condition(editor.web, unlocked, bool)
+
+        _begin(editor, 1, opens='[data-sae-menu="transcribe"]')
+        _stored(anki_mw, note, 1, "Ein Vertrag.")
+        session = speech.session_of(editor)
+        session.restoring = True
+        trusted_click(editor, '[data-testid="sae-take-text-back-0"]')
+        _status(editor, "Still processing.")
+        session.restoring = False
+        wait_for_js_condition(editor.web, unlocked, bool)
+
+        trusted_click(editor, button_selector("transcribe"))  # the field has words: the text is shown first
+        wait_for_js_condition(editor.web, f"!!document.querySelector('{TEXT}')", bool)
+        _set(editor, "sae-transcribed-0-text", "Kein Vertrag.")
+        session.restoring = True
+        trusted_click(editor, '[data-testid="sae-transcribed-0-replace"]')
+        QTest.qWait(300)
+        session.restoring = False
+        assert wait_for_js_condition(editor.web, f"document.querySelector('{TEXT}')?.value", bool) == "Kein Vertrag."
+        trusted_click(editor, '[data-testid="sae-transcribed-0-replace"]')
+        _stored(anki_mw, note, 1, "Kein Vertrag.")
+    finally:
+        editor.set_note(None)
+        parent.close()
+
+
 def test_silence_changes_nothing(anki_mw, says) -> None:
     note = _note(anki_mw, real_clip(anki_mw).name)
     before = list(note.fields)
@@ -464,6 +620,42 @@ def test_a_large_model_writes_a_recording_down_when_the_user_chose_it(
     finally:
         editor.set_note(None)
         parent.close()
+
+
+@pytest.mark.parametrize(
+    ("language", "fetched"), [("mt", ["parakeet"]), ("de", ["parakeet"]), ("auto", ["lid", "parakeet"])]
+)
+def test_batch_fetches_the_model_that_listens_and_says_so(anki_mw, tmp_path, monkeypatch, language, fetched) -> None:
+    """It fetched TinyASR's for a language that has another chosen, and stopped at one that only a large model knows."""
+    _models(tmp_path, monkeypatch)
+    runtime = import_runtime_addon_module(".runtime")
+    came: list[str] = []
+
+    def ensure(model: Any, tell: Any = lambda _: None, canceled: Any = None, *, again: bool = True) -> None:
+        if not model._whole:
+            came.append("parakeet" if "parakeet" in str(model.path) else "lid" if "lid" in str(model.path) else "tiny")
+            tell(0)
+            tell(100)
+            model._whole = True
+
+    def answer(method: str, params: dict[str, Any], **_: Any) -> dict[str, Any]:
+        if method == "spoken_language":
+            return {"ok": {"language": "de"}}
+        return {"ok": {"words": [{"text": "Hallo", "start_ms": 0, "end_ms": 300}]}}
+
+    monkeypatch.setattr(import_runtime_addon_module(".downloaded_model").DownloadedModel, "ensure", ensure)
+    monkeypatch.setattr(runtime, "engine_call", answer)
+    configure(anki_mw, transcribe_languages=["en", "de", "mt"], transcribe_models={"de": "parakeet"})
+    note = _note(anki_mw, real_clip(anki_mw).name)
+    with browser_dialog(anki_mw, note) as dialog:
+        choose(dialog, "batch-operation", "transcribe")
+        choose(dialog, "batch-language", language)
+        choose(dialog, "batch-target-field", "Back")
+        press(dialog, "batch-start")
+        lines = finish(dialog)
+    assert anki_mw.col.get_note(note.id).fields[1] == "Hallo", lines
+    assert list(dict.fromkeys(came)) == fetched
+    assert any("Downloading" in line and " MB)" in line for line in lines), lines  # the large one
 
 
 @pytest.mark.skipif(MODELS is None, reason="SNAPPY_TINYASR_MODELS says where the models lie")

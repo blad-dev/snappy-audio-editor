@@ -5,6 +5,7 @@ from __future__ import annotations
 import html
 import io
 import tarfile
+import time
 from pathlib import Path
 
 import pytest
@@ -88,3 +89,11 @@ def test_an_archive_that_is_none_is_damaged(tmp_path: Path, what: str) -> None:
     with pytest.raises(InstallError, match="damaged"):
         unpack_dictionary(archive)
     assert [path.name for path in tmp_path.iterdir()] == ["x.tar.xz"]
+
+
+def test_a_long_row_of_kanji_does_not_hold_up_the_editor() -> None:
+    row = "漢" * 1_500
+    begun = time.process_time()
+    assert as_ruby(row) == row
+    assert as_ruby(f"{row}[かん]") == f"<ruby>{row}<rt>かん</rt></ruby>"
+    assert time.process_time() - begun < 0.3

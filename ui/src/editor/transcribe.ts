@@ -21,8 +21,8 @@ export interface Draft {
 }
 
 export class Transcribe {
-  readonly speech: SpeechSettings = { languages: [], locale: "en", mine: [], ...pageConfig().speech };
-  readonly names: readonly string[] = pageConfig().names ?? []; // of the note's fields
+  speech!: SpeechSettings;
+  names!: readonly string[]; // of the note's fields
   // What was heard and is in no field yet, by field: closing the window does not lose it.
   readonly drafts = new Map<FieldControls, Draft>();
 
@@ -33,7 +33,17 @@ export class Transcribe {
   constructor(
     readonly host: MenuHost,
     private readonly graphOf: (field: FieldControls) => FieldGraph | undefined,
-  ) {}
+  ) {
+    this.configure();
+  }
+
+  /** What the page has for the shown note, whose type may be another than that of the note before. */
+  configure(): void {
+    const { speech, names = [] } = pageConfig();
+    this.speech = { languages: [], locale: "en", mine: [], ...speech };
+    this.names = names;
+    for (const field of this.drafts.keys()) if (!this.host.shows(field)) this.drafts.delete(field);
+  }
 
   hasWords(field: FieldControls): boolean {
     return this.shown && this.words.has(field.filename ?? "");

@@ -2,7 +2,7 @@
 
 Written by `scripts/dev.py acceptance` from `tests/e2e/`. Do not edit: `scripts/dev.py check` fails when it differs.
 
-639 scenarios run in real Anki, many of them in several forms. The 443 with a ★ are promised to the owner: they
+644 scenarios run in real Anki, many of them in several forms. The 443 with a ★ are promised to the owner: they
 may not be removed, nor check less, without the owner's yes (`tests/e2e/promised.txt`).
 
 ## add waits for the edit
@@ -1153,10 +1153,15 @@ Transcribe (beta 6): what is heard goes into a field.
 - `test_typing_on_in_the_field_that_gets_the_text_keeps_both`: The letters come before, while and after the text is added at the end.
 - `test_in_review_the_text_goes_into_the_note_too`
 - `test_the_field_with_the_caret_shows_the_text`: Anki leaves the input with the caret as it is, and its next key would store what that shows.
+- `test_a_note_of_another_type_has_fields_and_a_choice_of_its_own`: The page kept those of the first note: the text went into the field at the same place, unasked.
+- `test_each_sound_takes_back_its_own_text`: The button of the first took the text of the second away.
+- `test_what_is_no_text_stays_beside_the_new_one`
+- `test_a_refusal_leaves_nothing_locked`: Python has no more what the page asks for, or is busy with something else: each time the page hears of it.
 - `test_silence_changes_nothing`
 - `test_a_real_recording_is_written_down`
 - `test_japanese_gets_readings_as_the_cards_show_them`: C88, in the editor and in Batch, with the real engine, model and dictionary.
 - `test_a_large_model_writes_a_recording_down_when_the_user_chose_it`: Also on the graphics card, where the computer has one; if that fails, the processor does it.
+- `test_batch_fetches_the_model_that_listens_and_says_so`: It fetched TinyASR's for a language that has another chosen, and stopped at one that only a large model knows.
 - `test_batch_writes_down_the_recordings_of_many_notes`
 
 ## trigger action workflows

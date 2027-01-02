@@ -465,8 +465,12 @@ def engine_call(
     return engine.call(method, params, canceled=canceled)
 
 
-def batch_tools(config: dict[str, Any], canceled: Callable[[], bool] = lambda: False) -> Tools:
-    """What Batch and the triggers work with, for a thread of theirs."""
+def batch_tools(
+    config: dict[str, Any],
+    canceled: Callable[[], bool] = lambda: False,
+    tell: Callable[[int, int], None] = lambda _percent, _size: None,
+) -> Tools:
+    """What Batch and the triggers work with, for a thread of theirs. ``tell``: see ``_hear``."""
     from .batch import Tools
     from .jobs import add_file
     from .pause_artifacts import new_run
@@ -480,12 +484,19 @@ def batch_tools(config: dict[str, Any], canceled: Callable[[], bool] = lambda: F
         artifact_dir=lambda name: new_run(artifacts, name),
         call=functools.partial(engine_call, gives_up=canceled),
         add_media=lambda path: add_file(media, path),
-        hear=lambda path, language: _hear(path, language, config, canceled),
+        hear=lambda path, language: _hear(path, language, config, canceled, tell),
     )
 
 
-def _hear(path: Path, language: str, config: dict[str, Any], canceled: Callable[[], bool]) -> str:
-    """What is said in a file, for a thread, which fetches a missing model. Japanese has its readings in brackets."""
+def _hear(
+    path: Path,
+    language: str,
+    config: dict[str, Any],
+    canceled: Callable[[], bool],
+    tell: Callable[[int, int], None],
+) -> str:
+    """What is said in a file, for a thread, which fetches a missing model: ``tell`` hears how many percent of how many
+    bytes have come. Japanese has its readings in brackets."""
     from .batch import EngineError
     from .readings import bracketed, wanted
     from .speech_models import at_clip
@@ -494,7 +505,7 @@ def _hear(path: Path, language: str, config: dict[str, Any], canceled: Callable[
     models = speech_models()
 
     def ask(method: Method, model: DownloadedModel | Together, params: Callable[[], dict[str, Any]]) -> Any:
-        model.ensure(canceled=canceled, again=False)
+        model.ensure(lambda percent: tell(percent, model.size), canceled, again=False)
         full = params()
         reply = engine_call(method, full, gives_up=canceled)
         if "card" in full:

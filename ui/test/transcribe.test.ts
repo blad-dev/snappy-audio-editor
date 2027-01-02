@@ -23,8 +23,12 @@ const pick = (id: string, value: string) => {
 const press = () => document.querySelector<HTMLButtonElement>('[data-sae-command="transcribe"]')!.click();
 const status = () => document.querySelector<HTMLElement>("[role=status]")!;
 
-async function mounted(speech: object, names = ["Front", "Back"]) {
+const configured = (speech: object, names = ["Front", "Back"]) => {
   (window as { __snappyC?: object }).__snappyC = { names, speech: { languages: ["de", "en", "ar-Gulf"], locale: "en", mine: [], ...speech } };
+};
+
+async function mounted(speech: object, names = ["Front", "Back"]) {
+  configured(speech, names);
   document.body.innerHTML = `<div class="fields">${names.map((_, at) => `<div class="field-container" data-index="${at}"><div class="field"></div></div>`).join("")}</div>`;
   const page = window as unknown as Record<string, unknown>;
   page.pycmd = (message: string) => sent.push(unnamed(message));
@@ -36,7 +40,7 @@ async function mounted(speech: object, names = ["Front", "Back"]) {
   await import("../src/editor/speech-windows");
   await import("../src/editor/test-api");
   await import("../src/editor/core");
-  const runtime = withDefaults(page.__snappy as { mount(data: object): void; receive(event: object): void });
+  const runtime = withDefaults(page.__snappy as { mount(data: object): void; receive(event: object): void; adopt(data: object): void; key(command: string): void });
   runtime.mount({ note: "n1", fields: [{ ord: 0, files: ["a.mp3"] }], test: true });
   sent.length = 0;
   return runtime;
@@ -143,6 +147,46 @@ describe("Transcribe", () => {
     runtime.receive({ type: "status", note: "n1", ord: 0, kind: "info", text: "Wrote the text into Back.", wrote: true });
     $("sae-take-text-back-0")!.click();
     expect(commands()[1]).toEqual({ cmd: "take-text-back", note: "n1", ord: 0 });
+  });
+
+  it("knows the fields and the choice of the next note, which may be of another type", async () => {
+    const runtime = await mounted({ language: "de", to: 1 }, ["Audio", "Transcript", "Meaning"]);
+    press();
+    configured({ languages: ["de", "en"], language: "en", to: 2 }, ["Audio", "Source", "Transcript"]);
+    runtime.mount({ note: "n2", fields: [{ ord: 0, files: ["b.mp3"] }] });
+    press();
+    expect(commands().pop()).toMatchObject({ note: "n2", language: "en", to: 2 });
+    configured({}, ["Audio", "Other"]); // and one that was never asked for
+    runtime.mount({ note: "n3", fields: [{ ord: 0, files: ["c.mp3"] }] });
+    press();
+    expect(commands().pop()).toMatchObject({ note: "n2" });
+    expect([...$("sae-transcribe-to-0")!.children].map((option) => option.textContent)).toEqual(["Choose...", "Audio", "Other", "Clipboard"]);
+  });
+
+  it("offers only what Settings still have", async () => {
+    const runtime = await mounted({ language: "auto", to: 1, mine: ["de", "en"] });
+    document.querySelector<HTMLButtonElement>('[data-sae-menu="transcribe"]')!.click();
+    configured({ mine: ["de"] });
+    runtime.adopt((window as unknown as { __snappyC: object }).__snappyC);
+    expect($("sae-transcribe-language")).toBeNull(); // the window of before
+    press();
+    expect(commands()).toEqual([]); // it asks anew
+    expect($("sae-transcribe-language")).not.toBeNull();
+  });
+
+  it("offers a corrected text again after a shortcut has edited the sound", async () => {
+    const runtime = await mounted({ language: "de", to: 1 });
+    press();
+    runtime.receive({ type: "transcribed", note: "n1", ord: 0, text: "Guten Dag.", to: 1 });
+    const text = $<HTMLTextAreaElement>("sae-transcribed-0-text")!;
+    text.value = "Guten Tag.";
+    text.dispatchEvent(new Event("input", { bubbles: true }));
+    runtime.key("denoise");
+    expect($("sae-transcribed-0-text")).toBeNull();
+    runtime.receive({ type: "status", note: "n1", ord: 0, kind: "info", text: "Denoised." });
+    expect(status().textContent).toBe("Denoised. The recognized text is in no field yet.Show");
+    $("sae-show-text-0")!.click();
+    expect($<HTMLTextAreaElement>("sae-transcribed-0-text")!.value).toBe("Guten Tag.");
   });
 });
 

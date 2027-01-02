@@ -10,7 +10,8 @@ ON = "transcribe_readings"  # the setting
 JAPANESE = "ja"
 _KANJI = "\u3005-\u3007\u3400-\u4dbf\u4e00-\u9fff\uf900-\ufaff"
 # As Anki's own filters have it: the space says where the kanji begin, and nobody sees it.
-_BRACKETS = re.compile(rf" ?([{_KANJI}ヶ]+[{_KANJI}\u3040-\u30ff]*)\[([\u3040-\u30ff]+)\]")
+# From the first kanji of a row only: to begin at each took seconds in a long row.
+_BRACKETS = re.compile(rf" ?(?<![{_KANJI}ヶ])([{_KANJI}ヶ][{_KANJI}\u3040-\u30ff]*)\[([\u3040-\u30ff]+)\]")
 _FILTERS = "furigana|kanji|kana"
 
 

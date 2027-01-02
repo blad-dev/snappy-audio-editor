@@ -97,7 +97,8 @@ class EditorSession:
         self.adding = False  # Add was pressed and waits for an edit (SPEC C65)
         self.waiting = 0  # commands that have not begun: the page is still to say what the fields have
         self.failed = False  # that edit has failed, or was stopped
-        self.wrote: tuple[int, str, str] | None = None  # the last recognized text: its field, before and after
+        # The last recognized text of each field's sound: where it went, and that field before and after.
+        self.wrote: dict[int, tuple[int, str, str]] = {}
         self.typed_at = float("-inf")  # when the page last said that the user types
 
     @property

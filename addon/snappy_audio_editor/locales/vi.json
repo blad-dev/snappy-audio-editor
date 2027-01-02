@@ -220,5 +220,6 @@
  "The text matches the recording.": "Văn bản khớp với bản ghi âm.",
  "The model could not be removed: {0}": "Không thể xóa mô hình: {0}",
  "Downloading the model for recognition ({0} MB)… {1}%": "Đang tải mô hình nhận dạng ({0} MB)… {1}%",
- "The graphics card could not be used. Until Anki's next start the processor does the work.": "Không thể dùng card đồ họa. Cho đến lần khởi động Anki tiếp theo, bộ xử lý sẽ làm việc này."
+ "The graphics card could not be used. Until Anki's next start the processor does the work.": "Không thể dùng card đồ họa. Cho đến lần khởi động Anki tiếp theo, bộ xử lý sẽ làm việc này.",
+ "Choose the language and the field again.": "Hãy chọn lại ngôn ngữ và trường."
 }

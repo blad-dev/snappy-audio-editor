@@ -62,11 +62,11 @@ class DownloadedModel:
         with self._lock:
             failed_now = time.monotonic() - self._failed_at < FAILED_SECONDS
             if self._work is None or (self._work.done() and (again or not failed_now)):
-                self._work = Future()
+                self._work, self._percent = Future(), 0
                 name = f"snappy-{self._name}"
                 threading.Thread(target=self._fetch, args=(self._work,), name=name, daemon=True).start()
             work = self._work
-        told = -1
+        told = 0 if self.here() else -1  # they are only looked through at first: nothing to tell
         while not wait([work], 0.1).done:
             if canceled() or self._closing.is_set():
                 raise StoppedError
