@@ -37,6 +37,9 @@ function keepPlace(input: HTMLElement, [old, now]: Names, back: (to: (text: stri
   else names.push([old, now]);
   if (renamed.has(input)) return;
   renamed.set(input, names);
+  // A window that is being left has no focus already, and the page hears of it a moment later. An edit in between has
+  // changed the text at the caret itself (showSounds), and the place that Anki saves then is counted with the new name.
+  if (input.contains((input.getRootNode() as Document | ShadowRoot).activeElement)) window.addEventListener("blur", () => (names.length = 0), { once: true });
   atNextFocus(input, () => back((text, at) => moved(text, at, names)), () => renamed.delete(input));
 }
 

@@ -39,12 +39,13 @@ This is a beta: please [tell us](https://github.com/blad-dev/snappy-audio-editor
 - Undo offers older edits of a sound again after the fields of its note type have changed their order, or after the Anki folder has been moved or renamed.
 - When the disk was full and Anki could not store what you typed or undid in a note, it is stored once there is room again, as long as Anki stays open and the note has not been changed elsewhere since. Before, it was lost as soon as the editor showed another note.
 - An error in the first moments after Anki's start is now in the log, too.
-- When you leave a field or Anki's window while a sound is being edited and come back with the keyboard, what you type no longer lands in the sound's name. The card had lost its sound then, though no file was lost.
+- When you leave a field or Anki's window while a sound is being edited and come back with the keyboard, what you type no longer lands in the sound's name. The card had lost its sound then, though no file was lost. The cursor also stays between the same letters if you leave the window in the very moment the edit arrives.
 - "Remove again" after Copy Region or Copy to field leaves the sound file in the media folder, so Anki's own Undo brings the sound back with it. Before, the card then had a sound whose file was in Anki's trash. Tools → Check Media finds the file when no note uses it.
 - On a busy computer, the line on the graph now stands exactly where the sound was paused.
 - Removing a recording from the graph leaves its file in the media folder when another note uses it, and also when Undo's history cannot be read and nobody can say whether Undo needs it. This settles the known issue of beta 3.
 - When Pause was pressed in the very moment a selection had finished playing, the next Play started at the beginning of the clip instead of the selection. On busy computers this could also happen shortly after.
 - In the new editor that Anki 26 offers to try, an edit no longer writes over what came into the note from outside, for example by a sync, in the split second before it. We found this with new tests; nobody has reported it.
+- In the same editor, text and tags of one note can no longer get into the next one. On a slow computer, Anki itself could store them there when you left a field or the tags in the moment in which it went on to another note.
 - In the same editor, a tag typed right after a field is no longer lost when you close the window at once on a slow computer. Anki itself can lose it there; our protection against that had a gap.
 - On a slow computer, Redo no longer stays gray now and then after you undo an edit from an earlier session.
 - In the same editor, letters are no longer lost when a trigger, a sync or another window changes the note while you type into it: both come together.
